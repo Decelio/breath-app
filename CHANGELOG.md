@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.4 — 2026-12-15
+**Fixes you reported**
+- **Map:** the old tile provider (CARTO) started returning an "API KEY REQUIRED" image. Breath now uses keyless OpenStreetMap tiles, with two further fallbacks, a check that rejects blank/placeholder tiles, and a drawn route if no tiles load at all.
+- **Everything is in sync:** one place computes steps, CO₂, streak, points and totals, and every screen refreshes live. The run screen and Home can no longer disagree.
+- **Steps on the run screen:** a live ring showing today's steps against your goal, the steps taken during this activity, and today's CO₂ — updating every second, also while paused.
+- **Themes repaint the whole app:** background, cards, text, nav bar, charts, activity buttons, route colours and confetti all follow the theme. Six themes: Rainbow, Fresh, Ocean, Blossom, Lavender, Dark.
+- **Friends:** a Remove button on every person, with confirmation; clearer Add buttons for people who follow you and people you support.
+- **Fewer notifications:** a master "Allow notifications" switch; detected-activity notifications are now off by default and limited to one per 4 hours; water reminders cut from 5 a day to 3; all notifications use Android's quiet importance.
+
+**New**
+- **Support & feedback** page: send an idea, a bug or a thank-you, with optional app and phone details, plus a one-tap diagnostic copy.
+- **About Breath**: version, Decelio copyright and trademark notice, open-source credits (Leaflet, OpenStreetMap, Capacitor, fonts) and a link to the privacy policy.
+- **Sensor correction (your suggestion):** a native plugin samples the accelerometer and gyroscope at about 5 Hz. When the phone is still, GPS drift is ignored (zero-velocity update); when you move or turn, the Kalman filter loosens so corners are not cut. It can be turned off in Settings → Tracking.
+- **Playful mode** now explains itself: Nafi the mascot, confetti and celebration messages; off gives a plain, grown-up look.
+
 ## 1.0.3 — 2026-12-15
 **Automatic**
 - Automatic activity detection (Android Activity Recognition): walks, runs and rides are noticed even when Breath is closed; "Detected for you" inbox on Home, optional auto-save, and a notification after 10+ minute activities.

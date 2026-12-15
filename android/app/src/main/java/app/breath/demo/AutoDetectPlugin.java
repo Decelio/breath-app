@@ -75,6 +75,14 @@ public class AutoDetectPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Turn the "activity detected" notification on or off (read by the receiver). */
+    @PluginMethod
+    public void setNotify(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", Boolean.FALSE));
+        getContext().getSharedPreferences(AutoDetectReceiver.PREFS, Context.MODE_PRIVATE).edit().putBoolean("notify", on).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void getEvents(PluginCall call) {
         SharedPreferences sp = getContext().getSharedPreferences(AutoDetectReceiver.PREFS, Context.MODE_PRIVATE);

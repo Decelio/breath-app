@@ -60,7 +60,7 @@ public class AutoDetectReceiver extends BroadcastReceiver {
                         JSONObject p = arr.getJSONObject(i);
                         if (p.getString("k").equals(k) && p.getInt("e") == 1) { start = p.getLong("t"); break; }
                     }
-                    if (start > 0 && t - start >= 10 * 60 * 1000L) notifyDone(ctx, k, (t - start) / 60000L);
+                    if (start > 0 && t - start >= 10 * 60 * 1000L) maybeNotify(ctx, sp, k, (t - start) / 60000L);
                 }
             }
             while (arr.length() > 300) arr.remove(0);
@@ -68,11 +68,20 @@ public class AutoDetectReceiver extends BroadcastReceiver {
         } catch (Exception ignored) { }
     }
 
+    /** At most one notification every 4 hours, and only if the user turned them on. */
+    private void maybeNotify(Context ctx, SharedPreferences sp, String k, long minutes) {
+        if (!sp.getBoolean("notify", false)) return;
+        long now = System.currentTimeMillis();
+        if (now - sp.getLong("lastNotify", 0L) < 4 * 60 * 60 * 1000L) return;
+        sp.edit().putLong("lastNotify", now).apply();
+        notifyDone(ctx, k, minutes);
+    }
+
     private void notifyDone(Context ctx, String k, long minutes) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Detected activities", NotificationManager.IMPORTANCE_DEFAULT));
+                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Detected activities", NotificationManager.IMPORTANCE_LOW));
             }
             Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
             PendingIntent pi = PendingIntent.getActivity(ctx, 7, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

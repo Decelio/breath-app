@@ -7,7 +7,7 @@ const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const plug = (n) => { if (!native) return null; try { return Cap.Plugins[n] || Cap.registerPlugin(n); } catch (e) { return null; } };
 const Geo = plug('Geolocation'), Notif = plug('LocalNotifications'), Hap = plug('Haptics'),
   Share = plug('Share'), FS = plug('Filesystem'), AppP = plug('App'), Steps = plug('StepCounter'),
-  AutoDet = plug('AutoDetect'), Speech = plug('SpeechRecognition'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher');
+  AutoDet = plug('AutoDetect'), Speech = plug('SpeechRecognition'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher'), MotionP = plug('Motion');
 const CO2_PER_KM = 0.17;                       // kg CO2 avoided vs an average car
 // Activity types: color, max plausible km/h (anti-cheat), Green Points per km, demo speed, icon
 const KINDS = {
@@ -18,7 +18,16 @@ const KINDS = {
 const KIND_IDS = Object.keys(KINDS);
 const KMH_CAP = Object.fromEntries(KIND_IDS.map((k) => [k, KINDS[k].cap]));
 const PTS_PER_KM = Object.fromEntries(KIND_IDS.map((k) => [k, KINDS[k].pts]));
-const KIND_HEX = { walk: '#10B981', run: '#F43F5E', hike: '#F59E0B', bike: '#8B5CF6', mtb: '#0EA5E9', wheel: '#14B8A6' };
+let _hexCache = {}, _hexTheme = '';
+// Activity colours come from the active theme's CSS variables, so maps and legends always match.
+function kindHex(k) {
+  const th = document.documentElement.dataset.theme || '';
+  if (th !== _hexTheme) { _hexCache = {}; _hexTheme = th; }
+  if (!_hexCache[k]) { const v = getComputedStyle(document.documentElement).getPropertyValue('--k-' + k).trim();
+    _hexCache[k] = v || { walk: '#10B981', run: '#F43F5E', hike: '#F59E0B', bike: '#8B5CF6', mtb: '#0EA5E9', wheel: '#14B8A6' }[k] || '#10B981'; }
+  return _hexCache[k];
+}
+const KIND_HEX = new Proxy({}, { get: (_, k) => kindHex(String(k)) });
 const TIERS = [['bronze', 500], ['silver', 1500], ['gold', 3000]];
 const LEVELS = [0, 100, 300, 700, 1500, 3000];
 const KEY = 'breath.v1';
@@ -28,7 +37,7 @@ function defaults() {
   return {
     lang: (['fa', 'it', 'de', 'nl'].find((l) => (navigator.language || '').startsWith(l))) || 'en',
     profile: { name: '', sex: '', age: '', goalSteps: 6000, focus: '', offer: null, want: null, onboarded: false },
-    settings: { auto: true, autoSave: false, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
+    settings: { notif: true, autoNotify: false, fusion: true, auto: true, autoSave: false, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
     acts: [], stepHist: {}, guardians: [], supported: [], photos: [], avatar: 0, inbox: [], autoSeen: 0, shields: 0, shielded: {}, goalHint: '', checkins: [], steps: { date: '', base: 0, last: 0, today: 0 },
     points: 0, breaths: [], missionsDone: {}, goalDays: {}, cheersSent: [], reports: [], badges: {},
     cloud: { token: '', refresh: '', exp: 0, uid: '', code: '', queue: [] }
@@ -73,7 +82,7 @@ const haptic = (type) => { try { if (Hap) type === 'success' ? Hap.notification(
 function toast(msg) { S.toast = msg; clearTimeout(toastTimer); paintToast(); toastTimer = setTimeout(() => { S.toast = ''; paintToast(); }, 2600); }
 function paintToast() { let el = document.getElementById('toast'); if (!S.toast) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); app.appendChild(el); } el.textContent = S.toast; }
-function confetti() { const c = document.createElement('div'); c.className = 'conf'; const cols = ['#22C55E', '#EC4899', '#8B5CF6', '#FBBF24', '#38BDF8', '#86EFAC'];
+function confetti() { const c = document.createElement('div'); c.className = 'conf'; const cs = getComputedStyle(document.documentElement), cols = ['--green', '--pink', '--purple', '--sun', '--sky', '--teal'].map((v) => cs.getPropertyValue(v).trim() || '#22C55E');
   for (let i = 0; i < 46; i++) { const p = document.createElement('i'); p.style.left = Math.random() * 100 + '%'; p.style.background = cols[i % cols.length];
     p.style.animationDelay = (Math.random() * 0.6) + 's'; p.style.transform = 'rotate(' + (Math.random() * 180) + 'deg)'; c.appendChild(p); }
   app.appendChild(c); setTimeout(() => c.remove(), 3400); }
@@ -101,14 +110,33 @@ const ICON = {
   map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   sparkle: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', inbox: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', mountainUp: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M17 3v6M14 6l3-3 3 3"/>'
+  plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>', bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M4 12h3M17 12h3M5 17h2M17 17h2M5 8h2M17 8h2"/>', inbox: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', mountainUp: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M17 3v6M14 6l3-3 3 3"/>'
 };
 const ic = (n, s) => `<svg aria-hidden="true" width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 
 // ---------- derived numbers ----------
 function actsSince(days) { const from = Date.now() - days * 864e5; return D.acts.filter((a) => a.ts >= from); }
 const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
-function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : 3240; }
+function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : (3240 + (S.demoSteps || 0)); }
+// One place computes the numbers that several screens show, so they can never disagree.
+function liveVals() {
+  const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
+  return {
+    stepsToday: num(st), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
+    stepsCo2: '\u2248 ' + num(st * 0.00075 * CO2_PER_KM * 1000) + ' g CO\u2082 ' + t('savedShort'),
+    actSteps: num(T ? trkSteps() : 0), streak: num(streak()), points: num(D.points),
+    score: num(E.score), weekKm: num(E.km, 1), totalKm: num(sum(D.acts, (a) => a.km), 1),
+    totalCo2: num(sum(D.acts, (a) => a.co2), 1), acts: num(D.acts.length)
+  };
+}
+function refreshLive() {
+  const v = liveVals();
+  document.querySelectorAll('[data-live]').forEach((el) => { const x = v[el.dataset.live]; if (x !== undefined && el.textContent !== x) el.textContent = x; });
+  document.querySelectorAll('[data-ring]').forEach((el) => {
+    const pct = el.dataset.ring === 'steps' ? Math.min(1, stepsToday() / (D.profile.goalSteps || 6000)) : 0;
+    const C = 2 * Math.PI * (+el.getAttribute('r') || 54); el.setAttribute('stroke-dasharray', (pct * C).toFixed(1) + ' ' + C.toFixed(1));
+  });
+}
 function dayKm(key) { return sum(D.acts.filter((a) => dk(a.ts) === key), (a) => a.km); }
 function activeDay(key) { return D.acts.some((a) => dk(a.ts) === key) || !!D.goalDays[key] || !!D.shielded[key]; }
 function streak() { let n = 0, i = activeDay(today()) ? 0 : 1; while (activeDay(daysAgo(i))) { n++; i++; } return n; }
@@ -162,8 +190,7 @@ function onSteps(v) {
   else if (v < st.last) { st.base = v - (st.last - st.base); }
   st.last = v; st.today = Math.max(0, Math.round(v - st.base)); D.stepHist[k] = st.today;
   if (st.today >= D.profile.goalSteps && !D.goalDays[k]) { D.goalDays[k] = 1; addPoints(20); save(); confetti(); haptic('success'); toast(t('goalReached')); checkMissions(); }
-  save();
-  const el = document.getElementById('stepsNow'); if (el) el.textContent = num(st.today);
+  save(); refreshLive(); if (S.screen === 'track') updateTrack();
 }
 let stepsListening = false;
 async function startSteps() {
@@ -177,12 +204,14 @@ async function startSteps() {
 
 // ---------- reminders ----------
 async function scheduleReminders(ask) {
+  if (AutoDet) AutoDet.setNotify({ on: !!(D.settings.notif && D.settings.autoNotify) }).catch(() => {});
   if (!Notif) return false;
   try {
     await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303].map((id) => ({ id })) }).catch(() => {});
     const list = [];
+    if (!D.settings.notif) { return true; }
     if (D.settings.remind) { const [h, m] = D.settings.remindAt.split(':').map(Number); list.push({ id: 101, title: t('nMoveTitle'), body: t('nMoveBody'), schedule: { on: { hour: h, minute: m } } }); }
-    if (D.settings.water) [10, 12, 14, 16, 18].forEach((h, i) => list.push({ id: 201 + i, title: t('nWaterTitle'), body: t('nWaterBody'), schedule: { on: { hour: h, minute: 0 } } }));
+    if (D.settings.water) [10, 14, 18].forEach((h, i) => list.push({ id: 201 + i, title: t('nWaterTitle'), body: t('nWaterBody'), schedule: { on: { hour: h, minute: 0 } } }));
     const ck = D.settings.checkin; if (ck.on) { const [h, m] = ck.time.split(':').map(Number); list.push({ id: 302, title: t('nCheckTitle'), body: D.guardians[0] ? tf('nCheckBody', { n: D.guardians[0].name }) : t('nCheckBody0'), schedule: { on: { weekday: ck.day + 1, hour: h, minute: m } } }); }
     if (D.settings.quiet) { const last = D.acts.length ? D.acts[D.acts.length - 1].ts : Date.now(); const at = new Date(last + D.settings.quiet * 864e5); at.setHours(18, 0, 0, 0);
       if (at.getTime() > Date.now()) list.push({ id: 303, title: t('nQuietTitle'), body: D.guardians[0] ? tf('nQuietBody', { n: D.guardians[0].name }) : t('nQuietBody0'), schedule: { at } }); }
@@ -223,7 +252,9 @@ const FOOT = { walk: 1, run: 1, hike: 1 };
 const isRide = (k) => k === 'bike' || k === 'mtb' || k === 'wheel';
 function hav(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.la - a.la) * r, dLo = (b.lo - a.lo) * r;
   const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
-function speedColor(ms) { const k = ms * 3.6; return k < 5 ? '#38BDF8' : k < 9 ? '#22C55E' : k < 15 ? '#FBBF24' : k < 22 ? '#EC4899' : '#8B5CF6'; }
+function speedColor(ms) { const k = ms * 3.6, cs = getComputedStyle(document.documentElement);
+  const v = (n, f) => cs.getPropertyValue(n).trim() || f;
+  return k < 5 ? v('--sky', '#38BDF8') : k < 9 ? v('--green', '#22C55E') : k < 15 ? v('--sun', '#FBBF24') : k < 22 ? v('--pink', '#EC4899') : v('--purple', '#8B5CF6'); }
 function Kalman(q) { this.q = q; this.v = -1; }
 Kalman.prototype.step = function (la, lo, acc, t) {
   acc = Math.max(3, acc);
@@ -235,15 +266,21 @@ function stride() { const b = STRIDE[S.trk ? S.trk.kind : 'walk'] || 0.76; retur
 function trkSecs() { const T = S.trk; return (T.acc + (T.state === 'run' ? Date.now() - T.since : 0)) / 1000; }
 function newTrack(kind) { return { kind: kind || 'walk', state: 'idle', acc: 0, since: 0, start: 0, m: 0, pts: [], skipped: 0, gps: native ? 'wait' : 'sim', accM: null,
   watch: null, bgWatch: null, brk: true, simA: 0, gain: 0, alt: null, kf: null, stepBase: null, steps: 0, lastGood: 0, gapMs: 0, lastTick: 0, hist: [] }; }
-function trkSteps() { const T = S.trk; if (!FOOT[T.kind]) return 0; if (!native) return Math.round(T.m / stride());
-  if (T.stepBase == null || !D.steps.last) return T.steps; return Math.max(T.steps, Math.round(D.steps.last - T.stepBase)); }
+function trkSteps() { const T = S.trk; if (!T || !FOOT[T.kind]) return 0; if (!native) return Math.round(T.m / stride());
+  if (!D.steps.last) return T.steps;
+  if (T.stepBase == null) { T.stepBase = D.steps.last - (T.steps || 0); }   // sensor arrived late: start counting now
+  return Math.max(T.steps, Math.round(D.steps.last - T.stepBase)); }
 function trkMeters() { // GPS distance, or step distance when GPS was missing for a good part of the time
   const T = S.trk, gpsM = T.m, stepM = trkSteps() * stride(), secs = Math.max(1, trkSecs());
   if (FOOT[T.kind] && stepM > gpsM && (T.gapMs / 1000 / secs > 0.3 || T.gps === 'denied')) { T.src = 'steps'; return stepM; }
   T.src = 'gps'; return gpsM;
 }
+async function startMotion() { if (!MotionP || !D.settings.fusion) return; try { const r = await MotionP.start(); S.motionOn = !!r.started; } catch (e) { S.motionOn = false; } }
+async function readMotion() {
+  if (!S.motionOn || !MotionP) return; try { const m = await MotionP.read(); if (m && m.ready) S.motion = m; } catch (e) {}
+}
 async function openTrack(kind) {
-  S.trk = newTrack(kind); go('track');
+  S.trk = newTrack(kind); go('track'); startMotion();
   if (FOOT[kind] && native && D.settings.stepsOn !== false) startSteps();
   if (!native || (!BG && !Geo)) { S.trk.gps = 'sim'; updateTrack(); return; }
   if (BG) {
@@ -269,6 +306,10 @@ function onPos(pos, err) {
   T.accM = c.accuracy; T.gps = c.accuracy > 30 ? 'weak' : 'ok';
   if (c.accuracy > 50) { updateTrack(); return; }                       // too vague to use at all
   if (!T.kf) T.kf = new Kalman(Q[T.kind] || 3);
+  // Sensor fusion: when the accelerometer says the phone is still, trust the old position and
+  // ignore GPS wander; when it says we are moving or turning, let the filter follow more freely.
+  const mo = S.motion;
+  if (mo) { const base = Q[T.kind] || 3; T.kf.q = mo.still ? base * 0.15 : base * (0.55 + 0.9 * (mo.motion || 0) + Math.min(1.2, (mo.turning || 0) * 0.8)); }
   T.kf.step(c.latitude, c.longitude, c.accuracy, t0);
   const p = { la: T.kf.la, lo: T.kf.lo, t: t0 };
   if (T.state === 'auto') { const lp = T.pts[T.pts.length - 1]; if (lp && hav(lp, p) > 12) { T.state = 'run'; T.since = Date.now(); T.brk = true; T.lastMove = Date.now(); speak(t('autoResumed')); } }
@@ -278,6 +319,7 @@ function onPos(pos, err) {
   const prev = T.pts[T.pts.length - 1];
   if (!prev || T.brk) { T.pts.push(p); T.brk = false; drawHere(p); updateTrack(); return; }
   const d = hav(prev, p), dt = Math.max(1, (p.t - prev.t) / 1000);
+  if (mo && mo.still && d < 25) { T.zupt = (T.zupt || 0) + 1; drawHere(p); updateTrack(); return; }   // zero-velocity update: phone isn't moving
   if (d < Math.max(8, 3 * Math.sqrt(T.kf.v))) { drawHere(p); updateTrack(); return; }   // still within the noise: don't add distance
   const v = d / dt;
   if (v > KMH_CAP[T.kind] / 3.6) { T.skipped += d; p.gap = 1; T.pts.push(p); drawHere(p); updateTrack(); return; }
@@ -290,9 +332,10 @@ function trkTick() { // once a second while running: GPS gap time, pace history,
   if (T.gps === 'sim' || (!native)) { const v = KINDS[T.kind].sim / 3.6; T.m += v; T.simA += 0.035; if (T.kind === 'hike' || T.kind === 'mtb') T.gain += 0.12;
     const base = { la: 45.0625, lo: 7.6625 }, p = { la: base.la + Math.sin(T.simA) * 0.004 + T.simA * 0.0004, lo: base.lo + Math.cos(T.simA * 1.3) * 0.005, t: now, v };
     const prev = T.pts[T.pts.length - 1]; T.pts.push(p); if (prev) drawSeg(prev, p, v); drawHere(p); }
+  readMotion();
   T.hist.push([now, trkMeters()]); while (T.hist.length && now - T.hist[0][0] > 60000) T.hist.shift();
   if (!native || now - (T.lastMove || T.since) < 10000) T.moving = (T.moving || 0) + 1;
-  if (native && D.settings.autopause && (T.kind === 'run' || isRide(T.kind)) && trkSecs() > 30 && now - (T.lastMove || T.since) > 12000) {
+  if (native && D.settings.autopause && (T.kind === 'run' || isRide(T.kind)) && trkSecs() > 30 && now - (T.lastMove || T.since) > 12000 && (!S.motion || S.motion.still || S.motion.motion < 0.12)) {
     T.acc += now - T.since; T.state = 'auto'; speak(t('autoPaused')); updateTrack(); return; }
   spokenUpdate(T); suggestKind(T);
 }
@@ -315,7 +358,8 @@ function paceTxt(secs, m) { if (m < 30) return '–'; const p = secs / 60 / (m /
 function trkStart() { const T = S.trk; if (T.state === 'auto') { T.state = 'pause'; } if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; T.brk = true; }
   else { if (!T.start) { T.start = Date.now(); T.stepBase = D.steps.last || null; } else if (T.stepBase != null && D.steps.last) { T.steps = trkSteps(); T.stepBase = D.steps.last - T.steps; }
     T.since = Date.now(); T.lastTick = 0; T.lastGood = T.lastGood || Date.now(); T.state = 'run'; T.brk = true; haptic(); } updateTrack(); }
-async function stopWatch(T) { if (!T) return; if (T.bgWatch && BG) { try { await BG.removeWatcher({ id: T.bgWatch }); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
+async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.stop(); } catch (e) {} S.motionOn = false; S.motion = null; }
+  if (!T) return; if (T.bgWatch && BG) { try { await BG.removeWatcher({ id: T.bgWatch }); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
 async function trkFinish() {
   const T = S.trk; if (!T) return; if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; }
   await stopWatch(T);
@@ -349,19 +393,28 @@ function updateTrack() {
 }
 
 // ---------- maps ----------
+// Keyless tile sources only. (CARTO's basemaps now return an "API KEY REQUIRED" image.)
 const TILES = [
-  ['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO', maxZoom: 19 }],
-  ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }]
+  ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }],
+  ['https://tile.openstreetmap.de/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 18 }],
+  ['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { subdomains: 'abc', attribution: '© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)', maxZoom: 17 }]
 ];
 // Try each tile source; if none loads (offline, blocked), fall back to drawing the route without a background map.
 function addTiles(m, el, pts) {
   let i = 0, ok = false, errs = 0, layer = null;
+  // Some providers answer 200 with a "key required" placeholder, so check a sample tile really is a map.
+  const looksBlank = (img) => { try { const c = document.createElement('canvas'); c.width = c.height = 16;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data;
+      let mn = 255, mx = 0; for (let p = 0; p < d.length; p += 4) { const g = (d[p] + d[p + 1] + d[p + 2]) / 3; if (g < mn) mn = g; if (g > mx) mx = g; }
+      return mx - mn < 6; } catch (e) { return false; } };
   const fail = () => { killMap(); el.innerHTML = routeSvg(pts) + `<div class="pill" style="position:absolute;bottom:10px;inset-inline-start:10px;background:var(--card)">${t('mapOffline')}</div>`; el.style.position = 'relative'; };
   const use = () => {
     if (layer) { try { m.removeLayer(layer); } catch (e) {} }
     if (i >= TILES.length) { fail(); return; }
-    layer = L.tileLayer(TILES[i][0], TILES[i][1]); errs = 0;
-    layer.on('tileload', () => { ok = true; });
+    layer = L.tileLayer(TILES[i][0], Object.assign({ crossOrigin: true }, TILES[i][1])); errs = 0;
+    let checked = 0;
+    layer.on('tileload', (e) => { ok = true;
+      if (checked < 3) { checked++; if (looksBlank(e.tile) && checked >= 2 && i < TILES.length - 1) { ok = false; i++; use(); } } });
     layer.on('tileerror', () => { if (!ok && ++errs >= 4) { i++; use(); } });
     layer.addTo(m);
   };
@@ -549,7 +602,7 @@ async function sendTo(g, text) {
   if (!url || !(await openLink(url))) await shareText(text);
   D.checkins.push(Date.now()); save();
 }
-function avatarOf(p, cls) { return p && p.photo ? `<img class="av ${cls || ''}" src="${p.photo}" alt="">` : `<div class="av ${cls || ''}" style="background:${['#10B981', '#EC4899', '#8B5CF6', '#F59E0B', '#0EA5E9'][((p && p.name) || 'x').length % 5]}">${esc(((p && p.name) || '?')[0].toUpperCase())}</div>`; }
+function avatarOf(p, cls) { return p && p.photo ? `<img class="av ${cls || ''}" src="${p.photo}" alt="">` : `<div class="av ${cls || ''}" style="background:${['var(--green)', 'var(--pink)', 'var(--purple)', 'var(--sun)', 'var(--sky)'][((p && p.name) || 'x').length % 5]}">${esc(((p && p.name) || '?')[0].toUpperCase())}</div>`; }
 function myAvatar(cls) { const ph = D.photos[D.avatar] || D.photos[0]; return ph ? `<img class="av ${cls || ''}" src="${ph}" alt="">` : `<div class="av ${cls || ''}">${esc((D.profile.name || 'B')[0].toUpperCase())}</div>`; }
 function compress(file, max, q) { return new Promise((res) => { const img = new Image(); img.onload = () => { const sc = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas');
   c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', q)); };
@@ -593,7 +646,7 @@ function render(keepScroll) {
   let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.shareImg) html += vShareImg();
-  app.innerHTML = html; paintToast();
+  app.innerHTML = html; paintToast(); refreshLive();
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.screen === 'track' && S.trk) { makeMap('tMap', S.trk.pts.map((p) => [p.la, p.lo, p.v]), true); updateTrack(); }
   if (S.screen === 'summary' && S.sum) makeMap('sMap', S.sum.a.pts || [], false);
@@ -644,11 +697,11 @@ function vHome() {
   return `<div class="scr">
   <div class="band b-green">
    <div class="row between"><div><div class="mut" style="font-weight:800">${t(h < 12 ? 'helloM' : h < 18 ? 'helloA' : 'helloE')}</div><h2>${P.name ? esc(P.name) : t('friendCap')}</h2></div>
-    <div class="row" style="gap:6px"><span class="wpill" title="${t('streakTip')}">${ic('flame', 16)}${num(sk)}${D.shields ? ` · ${ic('shield', 14)}${num(D.shields)}` : ''}</span><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 22)}</button></div></div>
+    <div class="row" style="gap:6px"><span class="wpill" title="${t('streakTip')}">${ic('flame', 16)}<span data-live="streak">${num(sk)}</span>${D.shields ? ` · ${ic('shield', 14)}${num(D.shields)}` : ''}</span><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 22)}</button></div></div>
    <div class="row" style="margin-top:16px;gap:16px">
-    <div style="position:relative;width:118px;height:118px;flex:none"><svg width="118" height="118" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg>
-     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b id="stepsNow" style="font-size:24px;font-weight:900">${num(st)}</b><span class="mut" style="font-size:12px">/ ${num(goal)}</span></div></div>
-    <div class="col grow" style="gap:6px"><b style="font-size:17px">${t('stepsForEarthToday')}</b><span style="font-weight:800">≈ ${num(st * 0.00075 * CO2_PER_KM * 1000)} g CO₂ ${t('savedShort')}</span><span class="mut">${num(st * 0.00075, 1)} ${t('km')}${native ? '' : ' · ' + t('demoTag')}</span><span style="font-weight:700;font-size:14px">${msg}</span>${stepsBtn}</div>
+    <div style="position:relative;width:118px;height:118px;flex:none"><svg width="118" height="118" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg>
+     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b data-live="stepsToday" style="font-size:24px;font-weight:900">${num(st)}</b><span class="mut" style="font-size:12px">/ <span data-live="stepsGoal">${num(goal)}</span></span></div></div>
+    <div class="col grow" style="gap:6px"><b style="font-size:17px">${t('stepsForEarthToday')}</b><span style="font-weight:800" data-live="stepsCo2">≈ ${num(st * 0.00075 * CO2_PER_KM * 1000)} g CO₂ ${t('savedShort')}</span><span class="mut"><span data-live="stepsKm">${num(st * 0.00075, 1)} ${t('km')}</span>${native ? '' : ' · ' + t('demoTag')}</span><span style="font-weight:700;font-size:14px">${msg}</span>${stepsBtn}</div>
     ${playful() ? `<div style="flex:none;margin-inline-start:-8px">${Nafi(mood, 86, lv, true)}</div>` : ''}</div>
    <button class="glass col" data-a="score" style="width:100%;margin-top:14px;color:#fff;text-align:start;gap:8px">
     <div class="row between" style="width:100%"><div class="row" style="gap:8px">${ic('globe', 20)}<b>${t('earthScore')}</b><span class="mut" style="font-size:12px">${t('tapDetails')}</span></div><b style="font-size:24px">${num(E.score)}<span style="font-size:13px;opacity:.85">/${num(100)}</span></b></div>
@@ -669,10 +722,10 @@ function vHome() {
    <span style="font-size:13px;opacity:.92">${nt ? tf('toTier', { n: num(nt.v - D.points), tier: t('tier_' + nt.id) }) : t('allTiers')}</span>
    <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${nt ? Math.min(100, D.points / nt.v * 100) : 100}%;background:#fff"></i></div></div></button>
   <div class="card c-green col"><div class="row between"><h3>${t('thisWeek')}</h3><span class="pill">${num(E.km, 1)} ${t('km')} · ${num(E.co2, 1)} kg CO₂</span></div>
-   <div class="week">${wk.map((w, i) => `<div><i style="height:${Math.max(6, w.km / mx * 100)}%;background:linear-gradient(180deg,#34D399,#0E7490);${i === 6 ? '' : 'opacity:.6'}"></i><span class="mut" style="font-size:11px">${w.d.toLocaleDateString(LOC(), { weekday: 'narrow' })}</span></div>`).join('')}</div></div>
+   <div class="week">${wk.map((w, i) => `<div><i style="height:${Math.max(6, w.km / mx * 100)}%;background:linear-gradient(180deg,var(--green),var(--green-d));${i === 6 ? '' : 'opacity:.6'}"></i><span class="mut" style="font-size:11px">${w.d.toLocaleDateString(LOC(), { weekday: 'narrow' })}</span></div>`).join('')}</div></div>
   <div class="g2">
-   <button class="card col c-sky" data-a="breathe" style="gap:8px;text-align:start"><div class="icon" style="background:linear-gradient(140deg,#0EA5E9,#1D4ED8);color:#fff">${ic('wind')}</div><b>${t('breatheTitle')}</b><span class="mut">${t('breatheSub')}</span></button>
-   <button class="card col c-sun" data-a="report" style="gap:8px;text-align:start"><div class="icon" style="background:linear-gradient(140deg,#F59E0B,#C2410C);color:#fff">${ic('wrench')}</div><b>${t('reportTitle')}</b><span class="mut">${t('reportSub')}</span></button></div>
+   <button class="card col c-sky" data-a="breathe" style="gap:8px;text-align:start"><div class="icon" style="background:var(--b4);color:#fff">${ic('wind')}</div><b>${t('breatheTitle')}</b><span class="mut">${t('breatheSub')}</span></button>
+   <button class="card col c-sun" data-a="report" style="gap:8px;text-align:start"><div class="icon" style="background:linear-gradient(140deg,var(--sun),var(--sun-d));color:#fff">${ic('wrench')}</div><b>${t('reportTitle')}</b><span class="mut">${t('reportSub')}</span></button></div>
   <h3>${t('recent')}</h3>
   ${recent.length ? `<div class="card col" style="padding:6px 16px;gap:0">${recent.map((a) => actRow(a)).join('')}</div>` : `<div class="card row c-green">${Nafi('wave', 64, lv)}<div class="grow"><b>${t('noActs')}</b><div class="mut">${t('noActsHint')}</div></div></div>`}
   </div>`;
@@ -685,7 +738,11 @@ function vTrack() {
   return `<div class="scr s-${K.c}" style="padding-bottom:20px">
   <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}" style="background:var(--card)">${ic(K.ic, 16)}${t(T.kind)}</span><span class="pill" id="tGps">${t('gps_wait')}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div>
   <div class="row wrap" id="tKinds" style="gap:8px">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:1 1 30%">${t(k)}</button>`).join('')}</div>
-  ${FOOT[T.kind] ? `<div class="card row" style="background:linear-gradient(140deg,#059669,#0E7490);color:#fff;gap:14px"><div class="icon" style="width:56px;height:56px;background:rgba(255,255,255,.2);color:#fff">${ic('walk', 28)}</div><div class="grow"><div style="font-size:40px;font-weight:900;line-height:1" id="tSteps">0</div><div style="font-weight:700;opacity:.95">${t('stepsForEarth')}</div></div></div>` : ''}
+  ${FOOT[T.kind] ? `<div class="card row" style="background:var(--b1);color:#fff;gap:16px">
+   <div style="position:relative;width:104px;height:104px;flex:none"><svg width="104" height="104" viewBox="0 0 124 124" role="img" aria-label="${t('stepsToday')}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="0 340" transform="rotate(-90 62 62)"/></svg>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b data-live="stepsToday" style="font-size:21px;font-weight:900">0</b><span style="font-size:11px;opacity:.9">/ <span data-live="stepsGoal">0</span></span></div></div>
+   <div class="grow col" style="gap:2px"><div style="font-size:40px;font-weight:900;line-height:1" id="tSteps" data-live="actSteps">0</div><div style="font-weight:700;opacity:.95">${t('stepsForEarth')}</div>
+    <div style="font-size:13px;opacity:.9;margin-top:4px">${t('todayTotal')}: <b data-live="stepsToday">0</b> · <span data-live="stepsCo2"></span></div></div></div>` : ''}
   <div class="map" id="tMap" style="height:${FOOT[T.kind] ? 210 : 250}px"></div>
   <div class="card g2"><div><div class="big" id="tDist">0.00</div><div class="mut">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div><div><div class="big" id="tTime">0:00</div><div class="mut">${t('time')}</div></div>
    <div><div class="big" id="tPace">–</div><div class="mut">${isRide(T.kind) ? t('avgSpeed') : t('avgPace')}</div></div><div><div class="big" id="tNow">–</div><div class="mut">${isRide(T.kind) ? t('nowSpeed') : t('nowPace')}</div></div>
@@ -736,13 +793,13 @@ function vRanks() {
   else { const mine = sum(actsSince(S.range === 'week' ? 7 : 30), (a) => a.km), f = S.range === 'week' ? 1 : 4;
     rows = [['Neda', 'ندا', 21.4], ['Luca', 'لوکا', 17.9], ['Amir', 'امیر', 12.2], ['Giulia', 'جولیا', 8.6]].map((r) => ({ name: D.lang === 'fa' ? r[1] : r[0], km: r[2] * f }));
     rows.push({ name: t('you'), km: mine, me: true }); rows.sort((a, b) => b.km - a.km); note = `<p class="mut" style="margin:0">${Cloud.enabled && S.board === 'error' ? t('cloudErr') : t('sampleBoard')}</p>`; }
-  const mx = Math.max(1, ...rows.map((r) => r.km)), medal = ['linear-gradient(140deg,#FDE68A,#F59E0B)', 'linear-gradient(140deg,#F3F4F6,#9CA3AF)', 'linear-gradient(140deg,#FED7AA,#C2410C)'];
-  return seg + `<div class="card col" style="padding:8px 14px;gap:0">${rows.length ? rows.map((r, i) => `<div class="row" style="padding:10px 4px;${r.me ? 'background:var(--purple-t);border-radius:20px;padding-inline:10px' : ''}"><div class="icon" style="width:36px;height:36px;font-weight:900;background:${medal[i] || 'var(--purple-t)'};color:${i < 3 ? '#fff' : 'var(--purple-d)'}">${num(i + 1)}</div><div class="grow"><b>${esc(r.name)}</b><div class="bar" style="margin-top:6px;height:8px"><i style="width:${r.km / mx * 100}%;background:linear-gradient(90deg,#8B5CF6,#4F46E5)"></i></div></div><b>${num(r.km, 1)} ${t('km')}</b></div>`).join('') : `<p class="mut">${t('boardEmpty')}</p>`}</div>${note}`;
+  const mx = Math.max(1, ...rows.map((r) => r.km)), medal = ['linear-gradient(140deg,#FDE68A,#D97706)', 'linear-gradient(140deg,#E5E7EB,#6B7280)', 'linear-gradient(140deg,#FDBA74,#B45309)'];
+  return seg + `<div class="card col" style="padding:8px 14px;gap:0">${rows.length ? rows.map((r, i) => `<div class="row" style="padding:10px 4px;${r.me ? 'background:var(--purple-t);border-radius:20px;padding-inline:10px' : ''}"><div class="icon" style="width:36px;height:36px;font-weight:900;background:${medal[i] || 'var(--purple-t)'};color:${i < 3 ? '#fff' : 'var(--purple-d)'}">${num(i + 1)}</div><div class="grow"><b>${esc(r.name)}</b><div class="bar" style="margin-top:6px;height:8px"><i style="width:${r.km / mx * 100}%;background:linear-gradient(90deg,var(--purple),var(--purple-d))"></i></div></div><b>${num(r.km, 1)} ${t('km')}</b></div>`).join('') : `<p class="mut">${t('boardEmpty')}</p>`}</div>${note}`;
 }
 function vPatterns() {
   const cells = []; let mx = 0; const val = (k) => dayKm(k) + (D.stepHist[k] || 0) * 0.00075;
   for (let i = 83; i >= 0; i--) { const v = val(daysAgo(i)); mx = Math.max(mx, v); cells.push(v); }
-  const lvl = (v) => (v <= 0 ? 0 : v < mx * 0.25 ? 1 : v < mx * 0.5 ? 2 : v < mx * 0.75 ? 3 : 4), shade = ['var(--line)', '#C4B5FD', '#A78BFA', '#8B5CF6', '#5B21B6'];
+  const lvl = (v) => (v <= 0 ? 0 : v < mx * 0.25 ? 1 : v < mx * 0.5 ? 2 : v < mx * 0.75 ? 3 : 4), shade = ['var(--line)', 'var(--purple-t)', 'var(--purple)', 'var(--purple)', 'var(--purple-d)'];
   const cols = []; for (let c = 0; c < 12; c++) cols.push(cells.slice(c * 7, c * 7 + 7));
   const hours = Array(24).fill(0); D.acts.forEach((a) => { hours[new Date(a.ts).getHours()] += a.secs / 60; }); const hm = Math.max(1, ...hours);
   const modes = KIND_IDS.map((k) => [k, sum(D.acts.filter((a) => a.kind === k), (a) => a.km)]), tot = Math.max(0.001, sum(modes, (m) => m[1]));
@@ -751,7 +808,7 @@ function vPatterns() {
    <div class="heat">${[0, 1, 2, 3, 4, 5, 6].map((r) => cols.map((c) => `<i style="background:${shade[lvl(c[r] || 0)]}"></i>`).join('')).join('')}</div>
    <div class="row mut" style="gap:6px;font-size:12px">${t('less')}${shade.map((x) => `<i style="width:14px;height:14px;border-radius:4px;background:${x};display:inline-block"></i>`).join('')}${t('more')}</div></div>
   <div class="card col c-pink"><h3>${t('histTitle')}</h3><div class="mut">${D.acts.length ? tf('histBest', { h: num(best) + ':00' }) : t('histEmpty')}</div>
-   <div class="hist">${hours.map((x) => `<i style="height:${Math.max(3, x / hm * 100)}%;background:linear-gradient(180deg,#F472B6,#BE185D)"></i>`).join('')}</div><div class="row between mut" style="font-size:11px"><span>${num(0)}</span><span>${num(6)}</span><span>${num(12)}</span><span>${num(18)}</span><span>${num(23)}</span></div></div>
+   <div class="hist">${hours.map((x) => `<i style="height:${Math.max(3, x / hm * 100)}%;background:linear-gradient(180deg,var(--pink),var(--pink-d))"></i>`).join('')}</div><div class="row between mut" style="font-size:11px"><span>${num(0)}</span><span>${num(6)}</span><span>${num(12)}</span><span>${num(18)}</span><span>${num(23)}</span></div></div>
   <div class="card col"><h3>${t('modesTitle')}</h3><div class="row" style="height:16px;border-radius:999px;overflow:hidden;gap:3px">${modes.filter((m) => m[1] > 0).map(([k, v]) => `<i style="display:block;height:100%;flex:${v / tot};background:${KIND_HEX[k]};border-radius:999px"></i>`).join('') || '<i style="display:block;height:100%;flex:1;background:var(--line);border-radius:999px"></i>'}</div>
    <div class="row wrap" style="gap:8px">${modes.map(([k, v]) => `<span class="pill c-${KINDS[k].c}">${t(k)} ${num(v, 1)} ${t('km')}</span>`).join('')}</div></div>
   <div class="card row c-sky"><div class="icon">${ic('globe')}</div><div><b>${tf('totalImpact', { co2: num(sum(D.acts, (a) => a.co2), 1) })}</b><div class="mut">${t('co2Note')}</div></div></div>`;
@@ -759,9 +816,12 @@ function vPatterns() {
 
 function weekSummary() { const E = earth(); return tf('updateText', { km: num(E.km, 1), days: num(E.days), streak: num(streak()), score: num(E.score), name: D.profile.name ? ' (' + D.profile.name + ')' : '' }); }
 function personRow(p, kind) {
+  const rm = S.rmAsk === p.id;
   return `<div class="row" style="padding:10px 0;border-bottom:1.5px solid var(--line)">${avatarOf(p, 'sm')}<div class="grow"><b>${esc(p.name)}</b><div class="mut">${t('rel_' + (p.rel || 'other'))} · ${t('via_' + (p.via || 'share'))}</div></div>
-   <button class="btn sm" data-a="${kind === 'g' ? 'g-send' : 's-cheer'}" data-v="${p.id}" aria-label="${kind === 'g' ? t('sendUpdate') : t('sendCheer')}">${ic(kind === 'g' ? 'send' : 'heart', 18)}</button>
-   <button class="icon" data-a="g-edit" data-k="${kind}" data-v="${p.id}" aria-label="${t('edit')}" style="width:40px;height:40px;background:var(--line);color:var(--ink)">${ic('edit', 16)}</button></div>`;
+   ${rm ? `<button class="btn sm c-pink" data-a="g-rm-yes" data-k="${kind}" data-v="${p.id}">${t('removeSure')}</button><button class="btn sm soft" data-a="g-rm-no">${t('no')}</button>`
+   : `<button class="btn sm" data-a="${kind === 'g' ? 'g-send' : 's-cheer'}" data-v="${p.id}" aria-label="${kind === 'g' ? t('sendUpdate') : t('sendCheer')}">${ic(kind === 'g' ? 'send' : 'heart', 18)}</button>
+   <button class="icon" data-a="g-edit" data-k="${kind}" data-v="${p.id}" aria-label="${t('edit')}" style="width:40px;height:40px;background:var(--line);color:var(--ink)">${ic('edit', 16)}</button>
+   <button class="icon" data-a="g-rm" data-v="${p.id}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button>`}</div>`;
 }
 function vTogether() {
   const P = D.profile, SE = D.settings, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
@@ -783,7 +843,7 @@ function vTogether() {
   <div class="band b-pink"><div class="row between"><div class="grow"><h2>${t('together')}</h2><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length), t('statGuardians')], [num(D.supported.length), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
 
-  <div class="card col"><div class="row between"><h3>${t('myGuardians')}</h3><button class="btn sm soft" data-a="g-add" data-k="g">${ic('plus', 16)}${t('add')}</button></div>
+  <div class="card col"><div class="row between"><h3>${t('myGuardians')}</h3><!-- people who follow my progress --><button class="btn sm soft" data-a="g-add" data-k="g">${ic('plus', 16)}${t('add')}</button></div>
    ${D.guardians.length ? `<div class="col" style="gap:0">${D.guardians.map((g) => personRow(g, 'g')).join('')}</div><button class="btn" data-a="send-all">${ic('send', 18)}${t('sendUpdateAll')}</button>`
      : `<div class="row">${Nafi('wave', 60, level())}<div class="grow mut" style="color:var(--ink)">${t('noGuardians')}</div></div><button class="btn" data-a="g-add" data-k="g">${ic('plus', 18)}${t('addFirstGuardian')}</button>`}
    ${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}</div>
@@ -799,7 +859,7 @@ function vTogether() {
    <button class="btn soft" data-a="be-guardian">${t('beGuardianBtn')}</button></div>
 
   ${live || `<div class="tint c-sky row"><div class="icon" style="background:var(--card)">${ic('sparkle')}</div><div class="mut grow" style="color:var(--ink);font-weight:700">${t('liveSoon')}</div></div>`}
-  <div class="card col c-sun"><div class="row between"><h3>${t('monthChallenge')}</h3><span class="pill">${num(Math.min(100, monthKm / goal * 100))}%</span></div><div class="bar"><i style="width:${Math.min(100, monthKm / goal * 100)}%;background:linear-gradient(90deg,#F59E0B,#EA580C)"></i></div><div class="mut">${tf('monthProgress', { a: num(monthKm, 1), b: num(goal) })}</div>
+  <div class="card col c-sun"><div class="row between"><h3>${t('monthChallenge')}</h3><span class="pill">${num(Math.min(100, monthKm / goal * 100))}%</span></div><div class="bar"><i style="width:${Math.min(100, monthKm / goal * 100)}%;background:linear-gradient(90deg,var(--sun),var(--sun-d))"></i></div><div class="mut">${tf('monthProgress', { a: num(monthKm, 1), b: num(goal) })}</div>
    <button class="btn ${joined ? 'soft' : ''}" data-a="ch-join">${joined ? ic('check', 18) + t('joinedCh') : t('joinCh')}</button></div>
   <button class="banner b-green" data-a="invite"><div class="icon" style="background:rgba(255,255,255,.2);color:#fff">${ic('gift')}</div><div class="grow"><b style="font-size:16px">${t('inviteTitle')}</b><div style="font-size:13px;opacity:.92">${t('inviteHint')}</div></div>${ic('share', 22)}</button></div>`;
 }
@@ -828,7 +888,7 @@ const THEMES = [['rainbow', 'linear-gradient(135deg,#10B981,#8B5CF6,#EC4899,#3B8
   ['blossom', 'linear-gradient(135deg,#F472B6,#BE185D)'], ['lavender', 'linear-gradient(135deg,#A78BFA,#5B21B6)'], ['dark', 'linear-gradient(135deg,#1F2937,#0B1220)']];
 function subHead(title) { return `<div class="row" style="gap:10px"><button class="icon" data-a="me-back" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 style="font-size:24px">${title}</h2></div>`; }
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -837,23 +897,27 @@ function vMe() {
    <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${prog * 100}%;background:#fff"></i></div><div class="mut" style="font-size:13px">${next ? tf('toNext', { n: num(next - D.points) }) : t('maxLevel')}</div></div></div>
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(sum(D.acts, (a) => a.km), 1), t('totalKm')], [num(sum(D.acts, (a) => a.co2), 1), t('kgCo2')], [num(D.points), t('greenPoints')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:20px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
   <div class="card" style="padding:4px 18px">
-   ${row('photos', '#10B981', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
-   ${row('badges', '#8B5CF6', t('badges'), num(nb) + '/' + num(BADGES.length))}
-   <button class="lrow" data-a="impact"><i class="dot" style="background:#EC4899"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
-   ${row('reports', '#F59E0B', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
+   ${row('photos', 'var(--green)', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
+   ${row('badges', 'var(--purple)', t('badges'), num(nb) + '/' + num(BADGES.length))}
+   <button class="lrow" data-a="impact"><i class="dot" style="background:var(--pink)"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
+   ${row('reports', 'var(--sun)', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
   </div>
   <div class="card" style="padding:4px 18px">
-   ${row('settings', '#0EA5E9', t('settings'))}
-   ${row('voice', '#14B8A6', t('voiceCommands'))}
-   ${row('data', '#64748B', t('yourData'))}
+   ${row('settings', 'var(--sky)', t('settings'))}
+   ${row('voice', 'var(--teal)', t('voiceCommands'))}
+   ${row('data', 'var(--mut)', t('yourData'))}
+  </div>
+  <div class="card" style="padding:4px 18px">
+   ${row('support', 'var(--pink)', t('support'))}
+   ${row('about', 'var(--purple)', t('about'))}
   </div>
   <p class="mut" style="text-align:center;margin:0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
 }
 function vMePhotos() { const P = D.profile;
   return `${subHead(t('profilePhotos'))}
   <div class="card col"><div class="row">${myAvatar()}<div class="grow"><b style="font-size:18px">${P.name ? esc(P.name) : t('friendCap')}</b><div class="mut">${t('photoHint')}</div></div></div>
-   ${D.photos.length ? `<div class="pgrid">${D.photos.map((ph, i) => `<div class="ph"><img src="${ph}" alt="">${i === D.avatar ? `<span class="pill main c-green" style="background:#fff">${ic('check', 14)}${t('main')}</span>` : ''}
-     <div class="row" style="position:absolute;bottom:6px;inset-inline-end:6px;gap:6px">${i !== D.avatar ? `<button class="icon" data-a="ph-main" data-v="${i}" aria-label="${t('setMain')}" style="width:34px;height:34px;background:#fff;color:#047857">${ic('star', 16)}</button>` : ''}<button class="icon" data-a="ph-del" data-v="${i}" aria-label="${t('remove')}" style="width:34px;height:34px;background:#fff;color:#BE185D">${ic('x', 16)}</button></div></div>`).join('')}</div>` : ''}
+   ${D.photos.length ? `<div class="pgrid">${D.photos.map((ph, i) => `<div class="ph"><img src="${ph}" alt="">${i === D.avatar ? `<span class="pill main c-green" style="background:var(--card)">${ic('check', 14)}${t('main')}</span>` : ''}
+     <div class="row" style="position:absolute;bottom:6px;inset-inline-end:6px;gap:6px">${i !== D.avatar ? `<button class="icon" data-a="ph-main" data-v="${i}" aria-label="${t('setMain')}" style="width:34px;height:34px;background:var(--card);color:var(--green-d)">${ic('star', 16)}</button>` : ''}<button class="icon" data-a="ph-del" data-v="${i}" aria-label="${t('remove')}" style="width:34px;height:34px;background:#fff;color:#BE185D">${ic('x', 16)}</button></div></div>`).join('')}</div>` : ''}
    ${D.photos.length < 9 ? `<button class="btn" data-a="ph-add">${ic('camera', 18)}${t('addPhotos')}</button>` : ''}<p class="mut" style="margin:0">${t('photoPrivacy')}</p></div>
   <button class="btn soft" data-a="edit-ob">${t('editAnswers')}</button>`; }
 function vMeBadges() {
@@ -867,24 +931,58 @@ function vMeData() { return `${subHead(t('yourData'))}<div class="card col"><p s
 function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col"><p style="margin:0">${t('voiceIntro')}</p>
   ${['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4', 'voiceEx5', 'voiceEx6', 'voiceEx7'].map((k) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('mic', 16)}</span><b>“${t(k)}”</b></div>`).join('')}
   <button class="btn" data-a="voice">${ic('mic', 18)}${t('voiceTry')}</button></div>`; }
+function deviceInfo() {
+  const ua = navigator.userAgent || '', and = (ua.match(/Android\s+([\d.]+)/) || [])[1] || '?', mdl = (ua.match(/;\s*([^;)]+)\s+Build\//) || [])[1] || '?';
+  return `Breath ${VERSION} · ${native ? 'Android ' + and + ' · ' + mdl : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
+}
+function vSupport() {
+  return `${subHead(t('support'))}
+  <div class="card col c-pink"><div class="row"><div class="icon" style="background:var(--b3);color:#fff">${ic('mail')}</div><div class="grow"><h3>${t('sayOpinion')}</h3><div class="mut">${t('sayOpinionHint')}</div></div></div>
+   <label for="spMsg"><b>${t('yourMessage')}</b></label><textarea id="spMsg" class="txt" rows="5" maxlength="1500" placeholder="${t('msgPh')}">${esc(S.spMsg || '')}</textarea>
+   <b>${t('aboutWhat')}</b><div class="row wrap" style="gap:8px">${['idea', 'bug', 'thanks', 'other'].map((k) => `<button class="chip${(S.spKind || 'idea') === k ? ' on' : ''}" data-a="sp-kind" data-v="${k}">${t('sp_' + k)}</button>`).join('')}</div>
+   <div class="set"><div class="grow"><b>${t('attachInfo')}</b><div class="mut">${esc(deviceInfo())}</div></div><button class="sw${S.spInfo !== false ? ' on' : ''}" role="switch" aria-checked="${S.spInfo !== false}" aria-label="${t('attachInfo')}" data-a="sp-info"><i></i></button></div>
+   <button class="btn" data-a="sp-send">${ic('send', 18)}${t('sendToTeam')}</button>
+   <p class="mut" style="margin:0">${t('supportPrivacy')}</p></div>
+  <div class="card col c-sun"><div class="row"><div class="icon">${ic('bug')}</div><div class="grow"><b>${t('foundBug')}</b><div class="mut">${t('foundBugHint')}</div></div></div>
+   <button class="btn soft" data-a="sp-logs">${t('copyDiag')}</button></div>
+  <div class="card col"><b>${t('contactUs')}</b><a class="btn soft" href="mailto:contact@decelio.com">contact@decelio.com</a></div>`;
+}
+function vAbout() {
+  const yr = new Date().getFullYear();
+  return `${subHead(t('about'))}
+  <div class="card col" style="align-items:center;text-align:center"><img src="logo.png" alt="" width="96" height="96" style="border-radius:26px">
+   <h2 style="font-size:26px">${t('appName')}</h2><div class="mut">${t('tagShort')}</div><span class="pill c-green">${t('version')} ${VERSION}</span></div>
+  <div class="card col"><b>${t('madeBy')}</b><p class="mut" style="margin:0">${t('aboutText')}</p>
+   <a class="btn soft" href="https://decelio.com">decelio.com</a></div>
+  <div class="card col"><b>${t('copyright')}</b><p class="mut" style="margin:0">© ${yr} Decelio Group. ${t('rightsReserved')}</p>
+   <p class="mut" style="margin:0">${t('trademarkNote')}</p></div>
+  <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
+   <div class="mut">• Leaflet (BSD-2-Clause)<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
+  <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
+   <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
+}
 function vSettings() {
   const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
   return `${subHead(t('settings'))}
   <h3>${t('setGeneral')}</h3><div class="card" style="padding:4px 18px">
    <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
    <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
-   ${sw('playful', playful(), t('playful'), t('playfulHint'))}</div>
+   <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>
   <h3>${t('setTracking')}</h3><div class="card" style="padding:4px 18px">
    ${sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}
    ${SE.auto ? sw('autosave', SE.autoSave, t('autoSave'), t('autoSaveHint')) : ''}
    ${sw('autopause', SE.autopause, t('autopause'), t('autopauseHint'))}
    ${sw('voiceupd', SE.voiceUpdates, t('voiceUpdates'), t('voiceUpdatesHint'))}
+   ${sw('fusion', SE.fusion, t('fusion'), t('fusionHint'))}
    ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
    ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}</div>
   <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
-   ${sw('remind', SE.remind, t('remind'), t('remindHint'))}
-   ${SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
-   ${sw('water', SE.water, t('water'), t('waterHint'))}</div>
+   ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
+   ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
+   ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
+   ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
+   ${SE.notif ? sw('water', SE.water, t('water'), t('waterHint')) : ''}
+   <p class="mut" style="padding:8px 0">${t('notifNote')}</p></div>
   <h3>${t('setPrivacy')}</h3><div class="card" style="padding:4px 18px">
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
    ${sw('ghost', SE.ghost, t('ghost'), t('ghostHint'))}</div>`;
@@ -893,10 +991,10 @@ function vImpact() {
   const E = earth(), co2 = sum(D.acts, (a) => a.co2), treeDays = co2 / (21 / 365), km = sum(D.acts, (a) => a.km), i = S.slide || 0, last = 3;
   const tierRow = ([id, v]) => `<div class="tier"><div class="icon" style="background:rgba(255,255,255,.22);color:#fff">${ic(D.points >= v ? 'check' : 'trophy', 20)}</div><div class="grow col" style="gap:6px"><div class="row between"><b>${t('tier_' + id)}</b><span style="font-weight:800">${num(Math.min(D.points, v))}/${num(v)}</span></div><div class="bar"><i style="width:${Math.min(100, D.points / v * 100)}%"></i></div></div></div>`;
   const slides = [
-    ['linear-gradient(160deg,#059669,#0E7490)', `<div style="align-self:center" class="glass"><img src="logo.png" alt="" width="110" height="110" style="border-radius:28px;display:block"></div><h1>${t('imp1T')}</h1><div class="bignum">${num(co2, 1)} <span style="font-size:24px">kg CO₂</span></div><p>${co2 > 0 ? tf('imp1Trees', { n: num(Math.max(1, Math.round(treeDays))) }) : t('imp1Start')}</p>`],
-    ['linear-gradient(160deg,#0369A1,#4F46E5)', `<div style="align-self:center">${Nafi('calm', 150, level(), true)}</div><h1>${t('imp2T')}</h1><p>${t('imp2P')}</p><div class="g2"><div class="glass"><div class="bignum" style="font-size:40px">${num(km, 1)}</div><div>${t('km')}</div></div><div class="glass"><div class="bignum" style="font-size:40px">${num(E.days)}</div><div>${t('activeDaysWeek')}</div></div></div>`],
-    ['linear-gradient(160deg,#DB2777,#C2410C)', `<div style="align-self:center">${Nafi('cheer', 150, level(), true)}</div><h1>${t('imp3T')}</h1><p>${t('imp3P')}</p><button class="btn" data-a="invite" style="background:#fff;color:#BE185D">${ic('share', 18)}${t('inviteTitle')}</button>`],
-    ['linear-gradient(160deg,#7C3AED,#4338CA)', `<h1>${t('imp4T')}</h1><p>${t('imp4P')}</p>${TIERS.map(tierRow).join('')}<p style="font-size:13px;opacity:.85">${t('imp4Note')}</p>`]
+    ['var(--b1)', `<div style="align-self:center" class="glass"><img src="logo.png" alt="" width="110" height="110" style="border-radius:28px;display:block"></div><h1>${t('imp1T')}</h1><div class="bignum">${num(co2, 1)} <span style="font-size:24px">kg CO₂</span></div><p>${co2 > 0 ? tf('imp1Trees', { n: num(Math.max(1, Math.round(treeDays))) }) : t('imp1Start')}</p>`],
+    ['var(--b4)', `<div style="align-self:center">${Nafi('calm', 150, level(), true)}</div><h1>${t('imp2T')}</h1><p>${t('imp2P')}</p><div class="g2"><div class="glass"><div class="bignum" style="font-size:40px">${num(km, 1)}</div><div>${t('km')}</div></div><div class="glass"><div class="bignum" style="font-size:40px">${num(E.days)}</div><div>${t('activeDaysWeek')}</div></div></div>`],
+    ['var(--b3)', `<div style="align-self:center">${Nafi('cheer', 150, level(), true)}</div><h1>${t('imp3T')}</h1><p>${t('imp3P')}</p><button class="btn" data-a="invite" style="background:var(--card);color:var(--pink-d)">${ic('share', 18)}${t('inviteTitle')}</button>`],
+    ['var(--b2)', `<h1>${t('imp4T')}</h1><p>${t('imp4P')}</p>${TIERS.map(tierRow).join('')}<p style="font-size:13px;opacity:.85">${t('imp4Note')}</p>`]
   ];
   return `<div class="scr" style="padding:0;gap:0;background:${slides[i][0]};transition:background .4s">
    <div class="row between" style="padding:16px 18px 0;color:#fff"><div class="dots">${slides.map((_, j) => `<i class="${j === i ? 'on' : ''}" style="${j === i ? 'background:#fff' : 'background:rgba(255,255,255,.4)'}"></i>`).join('')}</div><button class="wpill" data-a="impact-close" style="border:0">${t(S.impactFirst ? 'skip' : 'close')}</button></div>
@@ -918,7 +1016,7 @@ function vNav() {
   return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go" data-a="start" data-v="walk" aria-label="${t('startActivity')}">${ic('play', 28)}</button>${b('together', 'heart', 'pink')}${b('me', 'user', 'sky')}</nav>`;
 }
 function vBreathe() { const ph = Math.floor(S.bt / 4) % 2;
-  return `<div class="ov" style="background:linear-gradient(180deg,#0C4A6E,#155E75);color:#fff;align-items:center;justify-content:center;gap:30px;padding:30px">
+  return `<div class="ov" style="background:var(--b4);color:#fff;align-items:center;justify-content:center;gap:30px;padding:30px">
   <b style="font-size:18px">${t('breatheTitle')}</b><div style="width:250px;height:250px;display:flex;align-items:center;justify-content:center"><div class="orb" id="orb" style="transform:scale(${ph ? 0.62 : 1})">${Nafi('calm', 120, level())}</div></div>
   <div style="font-size:30px;font-weight:900" id="bl">${ph ? t('breatheOut') : t('breatheIn')}</div><div id="bs" style="opacity:.85">${num(60 - S.bt)} ${t('secLeft')}</div>
   <button class="btn line" data-a="breathe-close" style="color:#fff;border-color:rgba(255,255,255,.6)">${t('close')}</button></div>`; }
@@ -926,7 +1024,7 @@ function vReport() { const R = S.report;
   return `<div class="ov s-sun c-sun"><div class="scr" style="background:transparent">
   <div class="row between"><h2>${t('reportTitle')}</h2><button class="icon" data-a="report-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button></div>
   <p style="margin:0">${t('reportIntro')}</p>
-  <button data-a="photo" class="photo" style="${R.photo ? `background:url(${R.thumb}) center/cover` : 'background:linear-gradient(140deg,#FEF3C7,#FED7AA)'}">${R.photo ? '' : `<span class="col" style="align-items:center;color:#9A3412;font-weight:800">${ic('camera', 40)}${t('addPhoto')}</span>`}</button>
+  <button data-a="photo" class="photo" style="${R.photo ? `background:url(${R.thumb}) center/cover` : 'background:var(--sun-t)'}">${R.photo ? '' : `<span class="col" style="align-items:center;color:#9A3412;font-weight:800">${ic('camera', 40)}${t('addPhoto')}</span>`}</button>
   <h3>${t('whatsWrong')}</h3><div class="row wrap" style="gap:8px">${['equipment', 'path', 'litter', 'crossing', 'light', 'other'].map((c) => `<button class="chip${R.cat === c ? ' on' : ''}" data-a="report-cat" data-v="${c}">${t('cat_' + c)}</button>`).join('')}</div>
   <label for="rNote"><h3>${t('noteOpt')}</h3></label><textarea id="rNote" class="txt" rows="3" maxlength="400" placeholder="${t('notePh')}">${esc(R.note)}</textarea>
   <div class="tint row"><div class="icon" style="background:var(--card)">${ic('pin')}</div><div class="mut" style="color:var(--ink);font-weight:700">${R.locState === 'ok' ? tf('locOk', { m: num(R.loc.acc) }) : R.locState === 'wait' ? t('locWait') : t('locNone')}</div></div>
@@ -998,6 +1096,21 @@ const A = {
   'gf-del': () => { const F = S.gForm; if (F.k === 's') D.supported = D.supported.filter((x) => x.id !== F.id); else D.guardians = D.guardians.filter((x) => x.id !== F.id); S.gForm = null; save(); render(true); },
   'ck-on': async () => { D.settings.checkin.on = !D.settings.checkin.on; save(); const ok = await scheduleReminders(true); if (D.settings.checkin.on && !ok && native) toast(t('notifDenied')); render(true); },
   'ms-on': () => { D.settings.milestoneShare = !D.settings.milestoneShare; save(); render(true); },
+  'g-rm': (el) => { S.rmAsk = el.dataset.v; render(true); },
+  'g-rm-no': () => { S.rmAsk = null; render(true); },
+  'g-rm-yes': (el) => { const id = el.dataset.v; if (el.dataset.k === 's') D.supported = D.supported.filter((x) => x.id !== id); else D.guardians = D.guardians.filter((x) => x.id !== id);
+    S.rmAsk = null; save(); scheduleReminders(false); toast(t('removed')); render(true); },
+  'sp-kind': (el) => { const m = document.getElementById('spMsg'); if (m) S.spMsg = m.value; S.spKind = el.dataset.v; render(true); },
+  'sp-info': () => { const m = document.getElementById('spMsg'); if (m) S.spMsg = m.value; S.spInfo = S.spInfo === false; render(true); },
+  'sp-send': () => { const m = document.getElementById('spMsg'); S.spMsg = m ? m.value : '';
+    if (!S.spMsg.trim()) { toast(t('msgNeeded')); return; }
+    const body = S.spMsg + (S.spInfo !== false ? '\n\n---\n' + deviceInfo() : '');
+    openLink('mailto:contact@decelio.com?subject=' + encodeURIComponent('Breath ' + t('sp_' + (S.spKind || 'idea'))) + '&body=' + encodeURIComponent(body))
+      .then((ok) => { if (!ok) shareText(body); toast(t('thanksFeedback')); S.spMsg = ''; render(true); }); },
+  'sp-logs': () => { shareText(deviceInfo() + '\n' + JSON.stringify({ acts: D.acts.length, steps: stepsToday(), auto: S.autoOn, motion: !!S.motionOn, cloud: Cloud.enabled, gps: S.trk ? S.trk.gps : null, stepsState: S.stepsState }, null, 1)); },
+  notif: async () => { D.settings.notif = !D.settings.notif; save(); const ok = await scheduleReminders(true); if (D.settings.notif && !ok && native) toast(t('notifDenied')); render(true); },
+  autonotify: () => { D.settings.autoNotify = !D.settings.autoNotify; save(); scheduleReminders(false); render(true); },
+  fusion: () => { D.settings.fusion = !D.settings.fusion; save(); if (!D.settings.fusion && MotionP && S.motionOn) { MotionP.stop().catch(() => {}); S.motionOn = false; S.motion = null; } else if (D.settings.fusion && S.trk) startMotion(); render(true); },
   'me-sub': (el) => { S.meSub = el.dataset.v; S.confirmDel = false; render(); const sc = app.querySelector('.scr'); if (sc) sc.scrollTop = 0; },
   'me-back': () => { S.meSub = null; render(); },
   'ph-add': () => multiIn.click(),
@@ -1049,8 +1162,12 @@ app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'quiet') { D.settings.quiet = +el.value; save(); scheduleReminders(true); } });
 
 // ---------- timers & lifecycle ----------
+let tickN = 0;
 setInterval(() => {
-  if (S.trk && S.trk.state === 'run') { trkTick(); updateTrack(); }
+  tickN++;
+  if (S.trk && S.trk.state === 'run') { trkTick(); if (!native) S.demoSteps = (S.demoSteps || 0) + 2; }
+  if (S.screen === 'track') updateTrack();
+  if (tickN % 5 === 0) refreshLive();
   if (S.breathe) { S.bt++; if (S.bt >= 60) { S.breathe = false; D.breaths.push(Date.now()); addPoints(2); save(); checkMissions(); checkBadges(); toast(t('breatheDone')); render(true); return; }
     const ph = Math.floor(S.bt / 4) % 2, o = document.getElementById('orb'); if (o) { o.style.transform = 'scale(' + (ph ? 0.62 : 1) + ')'; document.getElementById('bl').textContent = ph ? t('breatheOut') : t('breatheIn'); document.getElementById('bs').textContent = num(60 - S.bt) + ' ' + t('secLeft'); } }
 }, 1000);
@@ -1060,8 +1177,9 @@ if (AppP) {
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });
-  AppP.addListener('resume', () => { pullAuto(); updateShields(); if (S.screen === 'home') render(true); cloudSync(); });
+  AppP.addListener('resume', () => { pullAuto(); updateShields(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshLive(); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
 if (D.settings.stepsOn) startSteps();
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto().then(pullAuto); scheduleReminders(false); }
