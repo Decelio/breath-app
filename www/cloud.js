@@ -1,0 +1,102 @@
+// Breath cloud sync (Supabase, free plan). Everything works offline when no server is set.
+window.Cloud = (() => {
+  const cfg = window.BREATH_CONFIG || {};
+  const base = (cfg.supabaseUrl || '').replace(/\/$/, '');
+  const key = cfg.supabaseAnonKey || '';
+  const enabled = !!(base && key);
+  let D = null, save = () => {};
+
+  function init(data, saver) { D = data; save = saver; }
+
+  async function call(path, { method = 'GET', body, auth = true, prefer } = {}) {
+    const h = { apikey: key, 'Content-Type': 'application/json' };
+    if (auth) h.Authorization = 'Bearer ' + D.cloud.token;
+    if (prefer) h.Prefer = prefer;
+    const r = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    const txt = await r.text();
+    let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+    if (!r.ok) { const m = (data && (data.message || data.msg || data.error_description)) || ('HTTP ' + r.status); throw new Error(m); }
+    return data;
+  }
+
+  function keep(s) {
+    D.cloud.token = s.access_token; D.cloud.refresh = s.refresh_token;
+    D.cloud.exp = Date.now() + (s.expires_in || 3600) * 1000;
+    if (s.user && s.user.id) D.cloud.uid = s.user.id;
+    save();
+  }
+
+  async function session() {
+    if (!enabled) throw new Error('offline');
+    if (D.cloud.token && Date.now() < D.cloud.exp - 60000) return;
+    if (D.cloud.refresh) {
+      try { keep(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: D.cloud.refresh } })); return; }
+      catch (e) { D.cloud.refresh = ''; }
+    }
+    // Anonymous account: no email or password needed. Enable "Anonymous sign-ins" in Supabase Auth settings.
+    keep(await call('/auth/v1/signup', { method: 'POST', auth: false, body: { data: {} } }));
+  }
+
+  async function syncProfile(p) {
+    await session();
+    const rows = await call('/rest/v1/profiles?on_conflict=id', {
+      method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
+      body: [{ id: D.cloud.uid, display_name: p.display_name, age_band: p.age_band || null, goal_steps: p.goal_steps,
+        show_on_board: p.show_on_board, offers_support: p.offers_support, wants_support: p.wants_support }]
+    });
+    if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; save(); }
+    return D.cloud.code;
+  }
+
+  async function flush() {
+    if (!enabled || !D.cloud.queue.length) return;
+    await session();
+    const batch = D.cloud.queue.slice(0, 50);
+    try {
+      await call('/rest/v1/activities', { method: 'POST', prefer: 'return=minimal', body: batch });
+    } catch (e) {
+      if (!String(e.message).includes('speed_not_plausible')) throw e;
+      // One implausible activity must not block the rest: send one by one, drop the rejected ones.
+      for (const a of batch) {
+        try { await call('/rest/v1/activities', { method: 'POST', prefer: 'return=minimal', body: [a] }); }
+        catch (e2) { if (!String(e2.message).includes('speed_not_plausible')) throw e2; }
+      }
+    }
+    D.cloud.queue = D.cloud.queue.slice(batch.length); save();
+  }
+
+  function queue(a) {
+    D.cloud.queue.push({ kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), started_at: new Date(a.ts).toISOString() });
+    save();
+  }
+
+  const rpc = async (name, args = {}) => { await session(); return call('/rest/v1/rpc/' + name, { method: 'POST', body: args }); };
+
+  // Problem reports: photo goes to the private "report-photos" bucket, the report row to "reports".
+  async function report(r) {
+    await session();
+    const id = (crypto.randomUUID && crypto.randomUUID()) || ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, (c) => (c ^ Math.random() * 16 >> c / 4).toString(16));
+    let photo_path = null;
+    if (r.photo) {
+      const blob = await (await fetch(r.photo)).blob();
+      photo_path = D.cloud.uid + '/' + id + '.jpg';
+      const up = await fetch(base + '/storage/v1/object/report-photos/' + photo_path, {
+        method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token, 'Content-Type': 'image/jpeg' }, body: blob });
+      if (!up.ok) photo_path = null;
+    }
+    await call('/rest/v1/reports', { method: 'POST', prefer: 'return=minimal', body: [{ id, category: r.cat, note: r.note || null,
+      lat: r.loc ? r.loc.la : null, lon: r.loc ? r.loc.lo : null, photo_path, created_at: new Date(r.ts).toISOString() }] });
+    return id;
+  }
+  async function reportStatus() { await session(); return call('/rest/v1/reports?select=id,status&order=created_at.desc&limit=50'); }
+
+  return {
+    enabled, init, syncProfile, flush, queue, report, reportStatus,
+    board: (days) => rpc('board', { days }),
+    circle: () => rpc('my_circle'),
+    join: (code) => rpc('join_circle', { code }),
+    cheers: () => rpc('my_cheers'),
+    deleteMe: () => rpc('delete_my_data'),
+    cheer: async (to, kind) => { await session(); return call('/rest/v1/cheers', { method: 'POST', prefer: 'return=minimal', body: [{ to_user: to, kind }] }); }
+  };
+})();

@@ -1,0 +1,178 @@
+-- Breath 1.0.1 — free Supabase backend.
+-- How to use: Supabase dashboard -> SQL Editor -> New query -> paste this whole file -> Run.
+-- Then: Authentication -> Sign In / Providers -> turn ON "Allow anonymous sign-ins".
+-- Every table uses row-level security: people only ever read their own rows,
+-- plus the small summaries that the functions below choose to share.
+
+create extension if not exists pgcrypto;
+
+-- ---------- profiles ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text check (char_length(display_name) <= 24),
+  age_band text check (age_band in ('u13','13-17','18-24','25-34','35-49','50+')),
+  goal_steps int check (goal_steps between 1000 and 50000),
+  show_on_board boolean not null default true,
+  offers_support boolean not null default false,
+  wants_support boolean not null default false,
+  invite_code text unique not null default upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 6)),
+  updated_at timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+drop policy if exists "profile: read own" on public.profiles;
+drop policy if exists "profile: insert own" on public.profiles;
+drop policy if exists "profile: update own" on public.profiles;
+create policy "profile: read own" on public.profiles for select using (id = auth.uid());
+create policy "profile: insert own" on public.profiles for insert with check (id = auth.uid());
+create policy "profile: update own" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+-- Under-18s are never shown on public boards, whatever the app sends.
+create or replace function public.profiles_guard() returns trigger language plpgsql as $$
+begin
+  if new.age_band in ('u13','13-17') then new.show_on_board := false; end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists profiles_guard on public.profiles;
+create trigger profiles_guard before insert or update on public.profiles for each row execute function public.profiles_guard();
+
+-- ---------- activities ----------
+create table if not exists public.activities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('walk','run','bike')),
+  km numeric(7,3) not null check (km >= 0 and km < 300),
+  seconds int not null check (seconds >= 0 and seconds < 86400),
+  co2_kg numeric(7,3),
+  started_at timestamptz not null default now()
+);
+create index if not exists activities_user_time on public.activities(user_id, started_at desc);
+alter table public.activities enable row level security;
+drop policy if exists "activities: own" on public.activities;
+create policy "activities: own" on public.activities for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+-- Server-side anti-cheat: average speed must fit the activity type.
+create or replace function public.activities_guard() returns trigger language plpgsql as $$
+declare kmh numeric;
+begin
+  if new.seconds > 0 then
+    kmh := new.km / (new.seconds / 3600.0);
+    if (new.kind = 'walk' and kmh > 12) or (new.kind = 'run' and kmh > 25) or (new.kind = 'bike' and kmh > 45) then
+      raise exception 'speed_not_plausible';
+    end if;
+  end if;
+  new.co2_kg := round(new.km * 0.17, 3);
+  return new;
+end $$;
+drop trigger if exists activities_guard on public.activities;
+create trigger activities_guard before insert on public.activities for each row execute function public.activities_guard();
+
+-- ---------- support circle (Guardian <-> Member) ----------
+create table if not exists public.circle_links (
+  supporter uuid not null references auth.users(id) on delete cascade,  -- the Guardian
+  member uuid not null references auth.users(id) on delete cascade,     -- the person being supported (owner of the code)
+  created_at timestamptz not null default now(),
+  primary key (supporter, member),
+  check (supporter <> member)
+);
+alter table public.circle_links enable row level security;
+drop policy if exists "links: see own" on public.circle_links;
+drop policy if exists "links: leave" on public.circle_links;
+create policy "links: see own" on public.circle_links for select using (supporter = auth.uid() or member = auth.uid());
+create policy "links: leave" on public.circle_links for delete using (supporter = auth.uid() or member = auth.uid());
+
+create table if not exists public.cheers (
+  id bigint generated always as identity primary key,
+  from_user uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  to_user uuid not null references auth.users(id) on delete cascade,
+  kind smallint not null check (kind between 1 and 4),   -- preset messages only, no free text
+  created_at timestamptz not null default now()
+);
+alter table public.cheers enable row level security;
+drop policy if exists "cheers: send to circle" on public.cheers;
+drop policy if exists "cheers: see mine" on public.cheers;
+create policy "cheers: send to circle" on public.cheers for insert with check (
+  from_user = auth.uid() and exists (
+    select 1 from public.circle_links l
+    where (l.supporter = auth.uid() and l.member = to_user) or (l.member = auth.uid() and l.supporter = to_user)));
+create policy "cheers: see mine" on public.cheers for select using (to_user = auth.uid() or from_user = auth.uid());
+
+-- ---------- problem reports (for the municipality panel) ----------
+create table if not exists public.reports (
+  id uuid primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  category text not null check (category in ('equipment','path','litter','crossing','light','other')),
+  note text check (char_length(note) <= 400),
+  lat double precision, lon double precision,
+  photo_path text,
+  status text not null default 'received' check (status in ('received','forwarded','progress','solved')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.reports enable row level security;
+drop policy if exists "reports: insert own" on public.reports;
+drop policy if exists "reports: read own" on public.reports;
+create policy "reports: insert own" on public.reports for insert with check (user_id = auth.uid() and status = 'received');
+create policy "reports: read own" on public.reports for select using (user_id = auth.uid());
+-- City staff change "status" in the Supabase Table Editor (or a future dashboard); the app shows each step.
+
+insert into storage.buckets (id, name, public) values ('report-photos', 'report-photos', false) on conflict (id) do nothing;
+drop policy if exists "report photos: upload own folder" on storage.objects;
+create policy "report photos: upload own folder" on storage.objects for insert to authenticated
+  with check (bucket_id = 'report-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------- functions the app calls ----------
+create or replace function public.join_circle(code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare target uuid; tname text;
+begin
+  select id, coalesce(display_name, 'Friend') into target, tname from profiles where invite_code = upper(trim(code));
+  if target is null then raise exception 'code_not_found'; end if;
+  if target = auth.uid() then raise exception 'own_code'; end if;
+  insert into circle_links(supporter, member) values (auth.uid(), target) on conflict do nothing;
+  return tname;
+end $$;
+
+create or replace function public.my_circle()
+returns table(user_id uuid, name text, week_km numeric, last_active timestamptz, role text)
+language sql security definer set search_path = public stable as $$
+  with l as (
+    select member as uid, 'member'::text as role from circle_links where supporter = auth.uid()
+    union all
+    select supporter, 'supporter' from circle_links where member = auth.uid()
+  ), u as (select uid, min(role) as role from l group by uid)
+  select u.uid, coalesce(p.display_name, 'Friend'),
+    coalesce((select round(sum(a.km), 1) from activities a where a.user_id = u.uid and a.started_at > now() - interval '7 days'), 0),
+    (select max(a.started_at) from activities a where a.user_id = u.uid),
+    u.role
+  from u left join profiles p on p.id = u.uid;
+$$;
+
+create or replace function public.my_cheers()
+returns table(from_name text, kind smallint, created_at timestamptz)
+language sql security definer set search_path = public stable as $$
+  select coalesce(p.display_name, 'Friend'), c.kind, c.created_at
+  from cheers c left join profiles p on p.id = c.from_user
+  where c.to_user = auth.uid() order by c.created_at desc limit 20;
+$$;
+
+create or replace function public.board(days int default 7)
+returns table(name text, km numeric, is_me boolean)
+language sql security definer set search_path = public stable as $$
+  select coalesce(p.display_name, 'Runner'), round(sum(a.km), 1), a.user_id = auth.uid()
+  from activities a join profiles p on p.id = a.user_id
+  where a.started_at > now() - make_interval(days => least(greatest(days, 1), 31))
+    and (p.show_on_board or a.user_id = auth.uid())
+  group by a.user_id, p.display_name
+  order by 2 desc limit 20;
+$$;
+
+create or replace function public.delete_my_data() returns void
+language sql security definer set search_path = public as $$
+  delete from cheers where from_user = auth.uid() or to_user = auth.uid();
+  delete from circle_links where supporter = auth.uid() or member = auth.uid();
+  delete from activities where user_id = auth.uid();
+  delete from reports where user_id = auth.uid();
+  delete from profiles where id = auth.uid();
+$$;
+
+revoke execute on function public.join_circle(text), public.my_circle(), public.my_cheers(), public.board(int), public.delete_my_data() from public, anon;
+grant execute on function public.join_circle(text), public.my_circle(), public.my_cheers(), public.board(int), public.delete_my_data() to authenticated;

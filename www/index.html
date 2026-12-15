@@ -1,234 +1,113 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="happy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Breath</title>
-<meta name="claude:search" content="Breath (نفس) is a bilingual English and Persian campus fitness app demo. You log walks, runs and bike rides, see the CO2 saved versus driving as an Earth Score, compare on campus leaderboards and join a campus challenge. It looks like a calm green phone app with a bottom tab bar and a guided breathing exercise.">
-<meta name="theme-color" content="#1F6B4F">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap">
+<meta name="claude:search" content="Breath (نفس) 1.0.1 is a colorful bilingual English and Persian activity app demo with a friendly green mascot. You answer optional questions, track walks, runs and rides, see steps, Earth Score, Green Points, levels, missions, heatmaps, a support circle with guardians and cheers, and report broken equipment with photos. Rounded happy design in green, pink, purple, yellow and sky blue.">
+<meta name="theme-color" content="#22C55E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Vazirmatn:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <style>
-:root{color-scheme:light;--g:#1F6B4F;--g2:#DDEEDF;--bg:#F3F6F1;--ink:#17231C;--mut:#4A5A51;--line:#E3ECE1}
+:root{color-scheme:light;
+ --bg:#FAFAF5;--card:#FFFFFF;--ink:#1F2937;--mut:#5B6472;--line:#ECEDE6;--shadow:0 6px 18px rgba(31,41,55,.07);
+ --green:#22C55E;--green-d:#15803D;--green-t:#DCFCE7;--green-bg:#F0FDF4;
+ --pink:#EC4899;--pink-d:#BE185D;--pink-t:#FCE7F3;--pink-bg:#FDF2F8;
+ --purple:#8B5CF6;--purple-d:#6D28D9;--purple-t:#EDE9FE;--purple-bg:#F5F3FF;
+ --sun:#FBBF24;--sun-d:#92400E;--sun-t:#FEF3C7;--sun-bg:#FFFBEB;
+ --sky:#38BDF8;--sky-d:#0369A1;--sky-t:#E0F2FE;--sky-bg:#F0F9FF}
+[data-theme=calm]{--green:#34D399;--green-d:#047857;--green-t:#D1FAE5;--green-bg:#F0FDFA;--pink:#60A5FA;--pink-d:#1D4ED8;--pink-t:#DBEAFE;--pink-bg:#EFF6FF;--purple:#818CF8;--purple-d:#4338CA;--purple-t:#E0E7FF;--purple-bg:#EEF2FF;--sun:#5EEAD4;--sun-d:#115E59;--sun-t:#CCFBF1;--sun-bg:#F0FDFA}
+[data-theme=dark]{color-scheme:dark;--bg:#0E1512;--card:#18221D;--ink:#EEF6F1;--mut:#A9B5AE;--line:#26332C;--shadow:none;
+ --green-d:#86EFAC;--green-t:#163A27;--green-bg:#0E1512;--pink-d:#F9A8D4;--pink-t:#3D1A2E;--pink-bg:#0E1512;
+ --purple-d:#C4B5FD;--purple-t:#2A2143;--purple-bg:#0E1512;--sun-d:#FDE68A;--sun-t:#3A2E12;--sun-bg:#0E1512;--sky-d:#7DD3FC;--sky-t:#0F2E40;--sky-bg:#0E1512}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#E4EAE2}
-body{color:var(--ink);font:15px/1.45 Inter,Vazirmatn,system-ui,sans-serif;overflow:hidden}
-html[lang=fa] body{font-family:Vazirmatn,Inter,system-ui,sans-serif}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:none}
-button:focus-visible,input:focus-visible{outline:3px solid #3A7CA5;outline-offset:2px}
+html,body{margin:0;height:100%;background:#E7EFE9}
+body{color:var(--ink);font:500 15px/1.45 Nunito,Vazirmatn,system-ui,sans-serif;overflow:hidden}
+html[lang=fa] body{font-family:Vazirmatn,Nunito,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#app{position:relative;max-width:480px;height:100%;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-.scr{flex:1;overflow-y:auto;padding:24px 20px 20px;display:flex;flex-direction:column;gap:14px}
-.card{background:#fff;border-radius:20px;padding:18px}
-h1,h2{margin:0;line-height:1.1}
-h2{font-size:24px}
-.mut{color:var(--mut);font-size:13px}
-.big{font-size:24px;font-weight:700;line-height:1.1}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.btn{height:54px;border-radius:16px;background:var(--g);color:#fff;font-weight:600;font-size:16px;padding:0 18px}
-.btn.o{background:#fff;color:var(--g);border:2px solid var(--g)}
-.row{display:flex;align-items:center;gap:12px}
-.chip{flex:1;height:44px;border-radius:12px;background:#fff;font-weight:600;font-size:14px}
-.chip.on{background:var(--g);color:#fff}
-.seg{display:flex;background:var(--line);border-radius:14px;padding:4px;gap:4px}
-.seg button{flex:1;height:42px;border-radius:11px;font-weight:600;font-size:14px}
-.seg button.on{background:#fff}
-.pill{height:36px;padding:0 14px;border-radius:18px;border:1.5px solid #C5CEC8;background:#fff;font-weight:600;font-size:13px}
-.pill.on{background:var(--g);border-color:var(--g);color:#fff}
-.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;background:var(--g);border-radius:3px}
-.sw{width:52px;height:32px;border-radius:16px;padding:3px;background:#B9C3BD;display:flex;flex:none;justify-content:flex-start}
-.sw.on{background:var(--g);justify-content:flex-end}
-.sw i{width:26px;height:26px;border-radius:13px;background:#fff;display:block}
-nav{height:76px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;padding:0 6px}
-nav button{width:64px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;color:#5B6B62}
-nav button.on{color:var(--g)}
-nav .go{width:60px;height:60px;border-radius:30px;background:var(--g);color:#fff;margin-top:-18px;box-shadow:0 6px 16px rgba(31,107,79,.35)}
-.ov{position:absolute;inset:0;background:#12241B;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:32px;z-index:5}
-.orb{width:200px;height:200px;border-radius:50%;background:#2E8A66;display:flex;align-items:center;justify-content:center;transition:transform 4s ease-in-out}
-.orb i{width:120px;height:120px;border-radius:50%;background:#6CC29A;display:block}
-svg{flex:none}
 </style>
 </head>
 <body>
-<div id="app"><div class="scr"><h1 style="font-size:40px;text-align:center;margin-top:40vh">Breath</h1></div></div>
-<script>
-{
-const T={
-en:{appName:'Breath',tagline:'Move more. Breathe cleaner. Together.',chooseLang:'Choose your language',emailLabel:'University email',continue:'Continue',
-privacyNote:'We use your university email only to confirm your campus. Your routes stay on your phone.',
-hello:'Good morning, Sara',campus:'Your campus',facultyName:'Engineering',earthScore:'Earth Score',
-scoreHint:'Top 18% on campus this week. One more walk today keeps your streak.',steps:'Steps',km:'km',activeMin:'Active min',
-co2Week:'CO₂ saved this week',vsCar:'vs. the same trips by car',kg:'kg',breatheTitle:'1-minute breathing break',breatheSub:'Reset between classes',start:'Start',today:'Today',
-navHome:'Home',navRanks:'Ranks',navChallenge:'Challenge',navProfile:'Profile',navStart:'Start activity',
-walk:'Walk',run:'Run',bike:'Bike',tracking:'Tracking',paused:'Paused',ready:'Ready',
-distance:'Distance (km)',time:'Time',co2:'kg CO₂ saved',points:'Points',startBtn:'Start',pause:'Pause',resume:'Resume',finish:'Finish',
-ghostOn:'Ghost mode on: the start and end of your route are hidden from others.',
-summaryTitle:'Nice work!',summarySub:'Saved and counted for the campus challenge.',addedChallenge:'added to “10,000 km together”',share:'Share',done:'Done',
-ranksTitle:'Campus ranks',people:'People',faculties:'Faculties',week:'This week',month:'This month',yourRank:'Your rank',you:'You',
-challengeTitle:'Campus challenge',chName:'10,000 km together',chSub:'Every walk, run and ride on campus counts.',of:'of',
-participants:'Participants',daysLeft:'Days left',yourPart:'Your km',teamTitle:'Your faculty: Engineering',teamSub:'Leading by 182 km — keep it up',
-nextTitle:'Next: Bike-to-campus week',nextSub:'Starts Monday',join:'Join',joined:'Joined',
-totalKm:'Total km',totalCo2:'kg CO₂ saved',activities:'Activities',badges:'Badges',b1:'First 10 km',b2:'7-day streak',b3:'Early bird',b4:'Team player',
-settings:'Settings',language:'Language',showLb:'Show me on leaderboards',ghost:'Ghost mode',ghostSub:'Hide where routes start and end',
-localData:'Routes are stored on your phone. Only totals are shared with your campus.',export:'Export my data',del:'Delete account',
-breatheIn:'Breathe in',breatheOut:'Breathe out',close:'Close',secLeft:'s left',streak:'-day streak',userName:'Sara',initial:'S',
-a1:'Walk to campus',a2:'Bike to the library',demo:'Demo with sample data'},
-fa:{appName:'نفس',tagline:'بیشتر حرکت کن. پاک‌تر نفس بکش. با هم.',chooseLang:'زبان خود را انتخاب کنید',emailLabel:'ایمیل دانشگاهی',continue:'ادامه',
-privacyNote:'ایمیل دانشگاهی فقط برای تأیید دانشگاه شما استفاده می‌شود. مسیرهای شما روی گوشی خودتان می‌ماند.',
-hello:'صبح بخیر، سارا',campus:'دانشگاه شما',facultyName:'مهندسی',earthScore:'امتیاز زمین',
-scoreHint:'جزو ۱۸٪ برتر دانشگاه در این هفته. یک پیاده‌روی دیگر امروز، رکوردت را حفظ می‌کند.',steps:'قدم',km:'کیلومتر',activeMin:'دقیقه فعالیت',
-co2Week:'CO₂ صرفه‌جویی‌شده این هفته',vsCar:'در مقایسه با همین مسیرها با خودرو',kg:'کیلوگرم',breatheTitle:'یک دقیقه تمرین تنفس',breatheSub:'بین کلاس‌ها ذهنت را تازه کن',start:'شروع',today:'امروز',
-navHome:'خانه',navRanks:'رتبه‌ها',navChallenge:'چالش',navProfile:'پروفایل',navStart:'شروع فعالیت',
-walk:'پیاده‌روی',run:'دویدن',bike:'دوچرخه',tracking:'در حال ثبت',paused:'متوقف',ready:'آماده',
-distance:'مسافت (کیلومتر)',time:'زمان',co2:'کیلوگرم CO₂ کمتر',points:'امتیاز',startBtn:'شروع',pause:'توقف',resume:'ادامه',finish:'پایان',
-ghostOn:'حالت پنهان فعال است: ابتدا و انتهای مسیر شما برای دیگران مخفی است.',
-summaryTitle:'آفرین!',summarySub:'ذخیره شد و در چالش دانشگاه حساب شد.',addedChallenge:'به «۱۰٬۰۰۰ کیلومتر با هم» اضافه شد',share:'اشتراک‌گذاری',done:'تمام',
-ranksTitle:'رتبه‌بندی دانشگاه',people:'افراد',faculties:'دانشکده‌ها',week:'این هفته',month:'این ماه',yourRank:'رتبه شما',you:'شما',
-challengeTitle:'چالش دانشگاه',chName:'۱۰٬۰۰۰ کیلومتر با هم',chSub:'هر پیاده‌روی، دویدن و دوچرخه‌سواری در دانشگاه حساب می‌شود.',of:'از',
-participants:'شرکت‌کننده',daysLeft:'روز مانده',yourPart:'کیلومتر شما',teamTitle:'دانشکده شما: مهندسی',teamSub:'۱۸۲ کیلومتر جلوتر — ادامه بده',
-nextTitle:'بعدی: هفته دوچرخه تا دانشگاه',nextSub:'از دوشنبه',join:'عضویت',joined:'عضو شدی',
-totalKm:'کیلومتر کل',totalCo2:'کیلوگرم CO₂ کمتر',activities:'فعالیت',badges:'نشان‌ها',b1:'اولین ۱۰ کیلومتر',b2:'۷ روز پیاپی',b3:'سحرخیز',b4:'هم‌تیمی',
-settings:'تنظیمات',language:'زبان',showLb:'نمایش من در رتبه‌بندی',ghost:'حالت پنهان',ghostSub:'مخفی کردن ابتدا و انتهای مسیرها',
-localData:'مسیرها روی گوشی شما ذخیره می‌شوند. فقط مجموع‌ها با دانشگاه به اشتراک گذاشته می‌شوند.',export:'دریافت داده‌هایم',del:'حذف حساب',
-breatheIn:'دم',breatheOut:'بازدم',close:'بستن',secLeft:'ثانیه مانده',streak:' روز پیاپی',userName:'سارا',initial:'س',
-a1:'پیاده‌روی تا دانشگاه',a2:'دوچرخه تا کتابخانه',demo:'نسخه نمایشی با داده‌های نمونه'}};
-const SPEED={walk:5,run:10,bike:16};
-const PEOPLE={week:[['Neda K.','ندا ک.',48.2],['Luca B.','لوکا ب.',44.1],['Amir R.','امیر ر.',41.7],['Giulia M.','جولیا م.',39.5],['Omid S.','امید س.',38.6]],
-month:[['Amir R.','امیر ر.',182.4],['Neda K.','ندا ک.',176.0],['Luca B.','لوکا ب.',161.3],['Marco T.','مارکو ت.',149.8],['Giulia M.','جولیا م.',141.2]]};
-const YOU={week:[7,37.9],month:[9,128.6]};
-const FAC=[['Engineering','مهندسی',1284],['Architecture','معماری',1102],['Design','طراحی',876],['Management','مدیریت',731],['Sciences','علوم',655]];
-const MEDAL=['#F4D58A','#DCE1E4','#EBC6A5','#EEF2EC','#EEF2EC'];
-const I={
-home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
-ranks:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-leaf:'<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/>',flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 2 3 4"/>',
-wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>',check:'<path d="M5 12l5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
-lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',medal:'<circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/>'};
-const ic=(n,s=24,c='currentColor',w=2)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
-
-let lang='en';try{lang=localStorage.getItem('breath-lang')||'en'}catch(e){}
-const S={screen:'welcome',mode:'walk',secs:0,running:false,lbTab:'people',lbRange:'week',breathe:false,bt:0,showLb:true,ghost:true,joined:false};
-const app=document.getElementById('app');
-
-const num=(n,d=0)=>{let s=Number(n).toFixed(d);const p=s.split('.');s=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,',')+(p[1]?'.'+p[1]:'');
- if(lang==='fa')s=s.replace(/[0-9]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[+c]).replace(/,/g,'٬').replace(/\./g,'٫');return s};
-
-function live(t){const d=S.secs/3600*SPEED[S.mode],mm=Math.floor(S.secs/60),ss=S.secs%60;
- return{d,stats:[[num(d,2),t.distance],[num(mm)+':'+(ss<10?num(0):'')+num(ss),t.time],[num(d*.17,2),t.co2],[num(Math.round(d*10)),t.points]]}}
-const statGrid=st=>`<div class="card grid2">${st.map(s=>`<div><div class="big" style="font-size:26px">${s[0]}</div><div class="mut">${s[1]}</div></div>`).join('')}</div>`;
-
-function welcome(t){return `<div class="scr" style="padding:48px 28px 28px;gap:26px">
-<div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:16px">
-<div style="width:112px;height:112px;border-radius:56px;background:var(--g2);display:flex;align-items:center;justify-content:center"><div style="width:76px;height:76px;border-radius:38px;background:#A9D3B3;display:flex;align-items:center;justify-content:center"><div style="width:40px;height:40px;border-radius:20px;background:var(--g)"></div></div></div>
-<h1 style="font-size:40px">${t.appName}</h1><p style="margin:0;font-size:17px;color:#3E4F45;text-align:center">${t.tagline}</p></div>
-<div style="display:flex;flex-direction:column;gap:10px"><div style="font-size:14px;font-weight:600;color:#3E4F45">${t.chooseLang}</div>
-<div class="row" style="gap:10px"><button data-a="en" class="chip${lang==='en'?' on':''}" style="height:52px;font-family:Inter,sans-serif;font-size:16px">English</button><button data-a="fa" class="chip${lang==='fa'?' on':''}" style="height:52px;font-family:Vazirmatn,sans-serif;font-size:16px">فارسی</button></div></div>
-<div style="display:flex;flex-direction:column;gap:8px"><label for="em" style="font-size:14px;font-weight:600;color:#3E4F45">${t.emailLabel}</label>
-<input id="em" type="email" dir="ltr" placeholder="you@university.edu" style="height:52px;border-radius:14px;border:1.5px solid #C5CEC8;background:#fff;padding:0 16px;font-size:16px"></div>
-<div style="flex:1"></div><button class="btn" data-a="home">${t.continue}</button>
-<div class="row" style="align-items:flex-start;gap:10px">${ic('lock',18,'#1F6B4F')}<p class="mut" style="margin:0;line-height:1.55">${t.privacyNote}</p></div><div class="mut" style="text-align:center;font-size:12px">${t.demo}</div></div>`}
-
-function home(t){const C=2*Math.PI*52;return `<div class="scr">
-<div class="row" style="justify-content:space-between"><div><div style="font-size:22px;font-weight:700">${t.hello}</div><div class="mut" style="font-size:14px">${t.campus}</div></div>
-<div class="row" style="gap:6px;background:#FFF1E3;color:#8A4B12;padding:8px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;flex:none">${ic('flame',16)}${num(6)}${t.streak}</div></div>
-<div class="card row" style="gap:18px"><div style="position:relative;width:124px;height:124px;flex:none">
-<svg role="img" aria-label="${t.earthScore} 72/100" width="124" height="124" viewBox="0 0 124 124"><circle cx="62" cy="62" r="52" fill="none" stroke="#E3ECE3" stroke-width="12"/><circle cx="62" cy="62" r="52" fill="none" stroke="#1F6B4F" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(.72*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg>
-<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-size:32px;font-weight:700;line-height:1">${num(72)}</div><div class="mut" style="font-size:12px">/ ${num(100)}</div></div></div>
-<div><div class="row" style="gap:6px;font-size:13px;font-weight:600;color:var(--g)">${ic('leaf',16)}${t.earthScore}</div><div style="font-size:15px;margin-top:6px">${t.scoreHint}</div></div></div>
-<div class="grid3">${[[num(7842),t.steps],[num(5.6,1),t.km],[num(64),t.activeMin]].map(x=>`<div class="card" style="padding:14px 12px;border-radius:16px"><div class="big" style="font-size:22px">${x[0]}</div><div class="mut" style="font-size:12px">${x[1]}</div></div>`).join('')}</div>
-<div class="row" style="background:var(--g);color:#fff;border-radius:20px;padding:18px 20px;justify-content:space-between"><div><div style="font-size:14px">${t.co2Week}</div><div style="font-size:12px;opacity:.85">${t.vsCar}</div></div><div style="font-size:26px;font-weight:700;white-space:nowrap">${num(4.8,1)} ${t.kg}</div></div>
-<div class="card row" style="gap:14px;padding:16px 18px"><div style="width:48px;height:48px;border-radius:24px;background:#E3EEF6;color:#245C80;display:flex;align-items:center;justify-content:center;flex:none">${ic('wind')}</div>
-<div style="flex:1"><div style="font-weight:600">${t.breatheTitle}</div><div class="mut">${t.breatheSub}</div></div><button data-a="breathe" style="height:44px;padding:0 18px;border-radius:12px;background:#E3EEF6;color:#245C80;font-weight:600;font-size:14px">${t.start}</button></div>
-<div style="font-weight:700;margin-top:4px">${t.today}</div>
-<div class="card" style="padding:4px 16px">${[[t.a1,num(2.1,1),num(8)+':'+num(12),21],[t.a2,num(3.5,1),num(13)+':'+num(40),35]].map(a=>`<div class="row" style="padding:12px 0;border-bottom:1px solid #EEF2EC"><div style="width:40px;height:40px;border-radius:20px;background:var(--g2);color:var(--g);display:flex;align-items:center;justify-content:center;flex:none">${ic('leaf',20)}</div><div style="flex:1"><div style="font-weight:600;font-size:14px">${a[0]}</div><div class="mut" style="font-size:12px">${a[1]} ${t.km} · ${a[2]}</div></div><div style="font-weight:700;color:var(--g)">+${num(a[3])}</div></div>`).join('')}</div></div>`}
-
-function track(t){const L=live(t),sc=S.running?'#1F6B4F':'#8A4B12',st=S.running?t.tracking:(S.secs>0?t.paused:t.ready);return `<div class="scr" style="padding-bottom:24px">
-<div class="row" style="justify-content:space-between"><button data-a="home" aria-label="${t.close}" style="width:44px;height:44px;border-radius:22px;background:#fff;display:flex;align-items:center;justify-content:center">${ic('x',20,'currentColor',2.2)}</button>
-<div class="row" style="gap:8px;font-size:14px;font-weight:600;color:${sc}"><i style="width:10px;height:10px;border-radius:5px;background:${sc};display:block"></i>${st}</div><div style="width:44px"></div></div>
-<div class="row" style="gap:8px">${['walk','run','bike'].map(m=>`<button data-a="mode-${m}" class="chip${S.mode===m?' on':''}">${t[m]}</button>`).join('')}</div>
-<div style="position:relative;border-radius:20px;overflow:hidden;height:240px;flex:none;background:#E3ECE1"><svg aria-hidden="true" viewBox="0 0 350 250" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">
-<rect x="196" y="20" width="120" height="86" rx="10" fill="#CFE3CC"/><rect x="28" y="150" width="96" height="70" rx="10" fill="#CFE3CC"/><path d="M0 60H350M0 132H350M0 205H350M70 0V250M160 0V250M260 0V250" stroke="#fff" stroke-width="10"/><path d="M0 96 350 168" stroke="#fff" stroke-width="6"/>
-<path d="M70 205V132H160V60H260V100" fill="none" stroke="#1F6B4F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>${S.ghost?'<circle cx="70" cy="205" r="22" fill="#1F6B4F" fill-opacity=".12" stroke="#1F6B4F" stroke-dasharray="4 4"/>':'<circle cx="70" cy="205" r="7" fill="#1F6B4F"/>'}<circle cx="260" cy="100" r="11" fill="#fff"/><circle cx="260" cy="100" r="7" fill="#1F6B4F"/></svg>
-${S.ghost?`<div style="position:absolute;left:12px;right:12px;bottom:12px;background:rgba(255,255,255,.94);border-radius:12px;padding:8px 12px;font-size:12px;color:#3E4F45">${t.ghostOn}</div>`:''}</div>
-${statGrid(L.stats)}<div style="flex:1"></div>
-<div class="row"><button data-a="run" class="btn" style="flex:2;height:60px;font-size:18px;${S.running?'background:#FFF1E3;color:#8A4B12':''}">${S.running?t.pause:(S.secs>0?t.resume:t.startBtn)}</button><button data-a="finish" class="btn o" style="flex:1;height:60px">${t.finish}</button></div></div>`}
-
-function summary(t){const L=live(t);return `<div class="scr" style="padding:48px 24px 24px;gap:20px">
-<div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center"><div style="width:84px;height:84px;border-radius:42px;background:var(--g2);color:var(--g);display:flex;align-items:center;justify-content:center">${ic('check',40,'currentColor',2.4)}</div>
-<h2 style="font-size:28px">${t.summaryTitle}</h2><p style="margin:0;color:#3E4F45">${t.summarySub}</p></div>${statGrid(L.stats)}
-<div class="row" style="background:var(--g2);border-radius:16px;padding:14px 16px">${ic('flag',22,'#1F6B4F')}<div style="font-size:14px"><b>+${num(L.d,2)} ${t.km}</b> ${t.addedChallenge}</div></div>
-<div style="flex:1"></div><div class="row"><button class="btn o" style="flex:1">${t.share}</button><button data-a="home" class="btn" style="flex:2">${t.done}</button></div></div>`}
-
-function ranks(t){const r=S.lbRange;let rows,you='';
- if(S.lbTab==='people'){const L=PEOPLE[r];rows=L.map((x,i)=>[i,lang==='fa'?x[1]:x[0],num(x[2],1)+' '+t.km,x[2]/L[0][2]*100,false]);
-  if(S.showLb)you=`<div class="row" style="background:var(--g);color:#fff;border-radius:16px;padding:14px 16px"><div style="font-size:13px">${t.yourRank}</div><div style="font-size:20px;font-weight:700">#${num(YOU[r][0])}</div><div style="flex:1"></div><div style="font-weight:600">${num(YOU[r][1],1)} ${t.km}</div></div>`}
- else{const m=r==='week'?1:4.1;rows=FAC.map((x,i)=>[i,(lang==='fa'?x[1]:x[0])+(i===0?' · '+t.you:''),num(x[2]*m)+' '+t.km,x[2]/FAC[0][2]*100,i===0])}
- return `<div class="scr"><h2>${t.ranksTitle}</h2>
-<div class="seg"><button data-a="tab-people" class="${S.lbTab==='people'?'on':''}">${t.people}</button><button data-a="tab-faculty" class="${S.lbTab==='faculty'?'on':''}">${t.faculties}</button></div>
-<div class="row" style="gap:8px"><button data-a="range-week" class="pill${r==='week'?' on':''}">${t.week}</button><button data-a="range-month" class="pill${r==='month'?' on':''}">${t.month}</button></div>
-<div class="card" style="padding:6px 0">${rows.map(x=>`<div class="row" style="padding:12px 16px;${x[4]?'background:#EEF6EF':''}"><div style="width:30px;height:30px;border-radius:15px;background:${MEDAL[x[0]]};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none">${num(x[0]+1)}</div><div style="flex:1"><div style="font-weight:600">${x[1]}</div><div class="bar"><i style="width:${Math.round(x[3])}%"></i></div></div><div style="font-size:14px;font-weight:600;white-space:nowrap">${x[2]}</div></div>`).join('')}</div>${you}</div>`}
-
-function challenge(t){return `<div class="scr"><h2>${t.challengeTitle}</h2>
-<div class="card" style="display:flex;flex-direction:column;gap:14px"><div><div style="font-size:20px;font-weight:700">${t.chName}</div><div class="mut" style="font-size:14px;margin-top:4px">${t.chSub}</div></div>
-<div><div class="row" style="justify-content:space-between;align-items:baseline"><div style="font-size:28px;font-weight:700;color:var(--g)">${num(6420)}</div><div class="mut" style="font-size:14px">${t.of} ${num(10000)} ${t.km}</div></div><div class="bar" style="height:12px;border-radius:6px;margin-top:8px"><i style="width:64%"></i></div></div>
-<div class="grid3" style="gap:8px">${[[num(1212),t.participants],[num(9),t.daysLeft],[num(37.9,1),t.yourPart]].map(c=>`<div style="background:var(--bg);border-radius:12px;padding:10px"><div style="font-size:18px;font-weight:700">${c[0]}</div><div class="mut" style="font-size:12px">${c[1]}</div></div>`).join('')}</div></div>
-<div style="background:var(--g2);border-radius:20px;padding:16px 18px"><div style="font-weight:700;font-size:16px">${t.teamTitle}</div><div style="font-size:14px;color:#2F4A3B;margin-top:4px">${t.teamSub}</div></div>
-<div class="card row" style="padding:16px 18px"><div style="flex:1"><div style="font-weight:600">${t.nextTitle}</div><div class="mut">${t.nextSub}</div></div><button data-a="join" style="height:44px;padding:0 16px;border-radius:12px;font-weight:600;font-size:14px;white-space:nowrap;${S.joined?'background:var(--g2);color:var(--g)':'background:var(--g);color:#fff'}">${S.joined?t.joined:t.join}</button></div></div>`}
-
-function profile(t){const B=[[t.b1,'#DDEEDF','#1F6B4F'],[t.b2,'#FFF1E3','#8A4B12'],[t.b3,'#E3EEF6','#245C80'],[t.b4,'#ECEFEA','#7A867F']];
- return `<div class="scr"><div class="row" style="gap:14px"><div style="width:56px;height:56px;border-radius:28px;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700">${t.initial}</div><div><div style="font-size:20px;font-weight:700">${t.userName}</div><div class="mut">${t.campus} · ${t.facultyName}</div></div></div>
-<div class="grid3">${[[num(312),t.totalKm],[num(53),t.totalCo2],[num(86),t.activities]].map(p=>`<div class="card" style="padding:12px;border-radius:16px"><div style="font-size:20px;font-weight:700">${p[0]}</div><div class="mut" style="font-size:12px">${p[1]}</div></div>`).join('')}</div>
-<div style="font-weight:700;margin-top:4px">${t.badges}</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${B.map((b,i)=>`<div style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center"><div style="width:52px;height:52px;border-radius:26px;background:${b[1]};color:${b[2]};display:flex;align-items:center;justify-content:center">${ic('medal',22)}</div><div style="font-size:12px;color:${i===3?'#5B6B62':'var(--ink)'}">${b[0]}</div></div>`).join('')}</div>
-<div style="font-weight:700;margin-top:4px">${t.settings}</div>
-<div class="card" style="padding:4px 16px">
-<div class="row" style="justify-content:space-between;padding:12px 0;border-bottom:1px solid #E8EDE6"><div style="font-weight:500">${t.language}</div><div class="seg" style="padding:3px;gap:3px;border-radius:12px"><button data-a="en" class="${lang==='en'?'on':''}" style="height:36px;padding:0 12px;font-family:Inter,sans-serif;font-size:13px">English</button><button data-a="fa" class="${lang==='fa'?'on':''}" style="height:36px;padding:0 12px;font-family:Vazirmatn,sans-serif;font-size:13px">فارسی</button></div></div>
-<div class="row" style="justify-content:space-between;padding:12px 0;border-bottom:1px solid #E8EDE6"><div style="font-weight:500">${t.showLb}</div><button data-a="lb" role="switch" aria-checked="${S.showLb}" aria-label="${t.showLb}" class="sw${S.showLb?' on':''}"><i></i></button></div>
-<div class="row" style="justify-content:space-between;padding:12px 0"><div><div style="font-weight:500">${t.ghost}</div><div class="mut" style="font-size:12px">${t.ghostSub}</div></div><button data-a="ghost" role="switch" aria-checked="${S.ghost}" aria-label="${t.ghost}" class="sw${S.ghost?' on':''}"><i></i></button></div></div>
-<div class="row" style="align-items:flex-start;gap:10px;padding:0 4px">${ic('lock',18,'#1F6B4F')}<div class="mut" style="line-height:1.5">${t.localData}</div></div>
-<div class="row" style="gap:10px"><button style="flex:1;height:44px;border-radius:12px;border:1.5px solid #C5CEC8;background:#fff;font-weight:600;font-size:14px">${t.export}</button><button style="flex:1;height:44px;border-radius:12px;border:1.5px solid #E2B8B0;background:#fff;color:#A23A2A;font-weight:600;font-size:14px">${t.del}</button></div></div>`}
-
-function nav(t){const b=(k,n,l)=>`<button data-a="${k}" class="${S.screen===k?'on':''}">${ic(n)}${l}</button>`;
- return `<nav>${b('home','home',t.navHome)}${b('ranks','ranks',t.navRanks)}<button data-a="track" class="go" aria-label="${t.navStart}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>${b('challenge','flag',t.navChallenge)}${b('profile','user',t.navProfile)}</nav>`}
-
-function overlay(t){const ph=Math.floor(S.bt/4)%2;return `<div class="ov"><div style="opacity:.85">${t.breatheTitle}</div>
-<div style="width:240px;height:240px;display:flex;align-items:center;justify-content:center"><div class="orb" id="orb" style="transform:scale(${ph?.6:1})"><i></i></div></div>
-<div style="font-size:28px;font-weight:700" id="bl">${ph?t.breatheOut:t.breatheIn}</div><div style="opacity:.8" id="bs">${num(60-S.bt)} ${t.secLeft}</div>
-<button data-a="unbreathe" style="height:48px;padding:0 28px;border-radius:24px;border:1.5px solid rgba(255,255,255,.5);color:#fff;font-weight:600">${t.close}</button></div>`}
-
-const VIEWS={welcome,home,track,summary,ranks,challenge,profile};
-function render(){const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr';
- const scroll=app.querySelector('.scr')?.scrollTop||0;
- app.innerHTML=VIEWS[S.screen](t)+(['home','ranks','challenge','profile'].includes(S.screen)?nav(t):'')+(S.breathe?overlay(t):'');
- if(render.keep){const s=app.querySelector('.scr');if(s)s.scrollTop=scroll}render.keep=false}
-
-function setLang(l){lang=l;try{localStorage.setItem('breath-lang',l)}catch(e){}render.keep=true;render()}
-app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
- if(VIEWS[a]&&a!=='track'){S.screen=a;S.running=false}
- else if(a==='track'){S.screen='track';S.secs=0;S.running=false}
- else if(a==='en'||a==='fa'){setLang(a);return}
- else if(a.startsWith('mode-'))S.mode=a.slice(5);
- else if(a==='run')S.running=!S.running;
- else if(a==='finish'){S.screen='summary';S.running=false}
- else if(a.startsWith('tab-'))S.lbTab=a.slice(4);
- else if(a.startsWith('range-'))S.lbRange=a.slice(6);
- else if(a==='breathe'){S.breathe=true;S.bt=0}
- else if(a==='unbreathe')S.breathe=false;
- else if(a==='join')S.joined=!S.joined;
- else if(a==='lb'){S.showLb=!S.showLb;render.keep=true}
- else if(a==='ghost'){S.ghost=!S.ghost;render.keep=true}
- render()});
-
-const tick=setInterval(()=>{const t=T[lang];
- if(S.running&&S.screen==='track'){S.secs++;render()}
- if(S.breathe){S.bt++;if(S.bt>=60){S.breathe=false;render();return}
-  const ph=Math.floor(S.bt/4)%2,o=document.getElementById('orb');
-  if(o){o.style.transform=`scale(${ph?.6:1})`;document.getElementById('bl').textContent=ph?t.breatheOut:t.breatheIn;document.getElementById('bs').textContent=num(60-S.bt)+' '+t.secLeft}}},1000);
-render();
-}
-</script>
+<style>
+#app{position:relative;max-width:480px;height:100%;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.scr{flex:1;overflow-y:auto;padding:22px 18px 24px;display:flex;flex-direction:column;gap:14px}
+.s-green{--c:var(--green);--cd:var(--green-d);--ct:var(--green-t);background:var(--green-bg)}
+.s-pink{--c:var(--pink);--cd:var(--pink-d);--ct:var(--pink-t);background:var(--pink-bg)}
+.s-purple{--c:var(--purple);--cd:var(--purple-d);--ct:var(--purple-t);background:var(--purple-bg)}
+.s-sun{--c:var(--sun);--cd:var(--sun-d);--ct:var(--sun-t);background:var(--sun-bg)}
+.s-sky{--c:var(--sky);--cd:var(--sky-d);--ct:var(--sky-t);background:var(--sky-bg)}
+.c-green{--c:var(--green);--cd:var(--green-d);--ct:var(--green-t)}.c-pink{--c:var(--pink);--cd:var(--pink-d);--ct:var(--pink-t)}
+.c-purple{--c:var(--purple);--cd:var(--purple-d);--ct:var(--purple-t)}.c-sun{--c:var(--sun);--cd:var(--sun-d);--ct:var(--sun-t)}.c-sky{--c:var(--sky);--cd:var(--sky-d);--ct:var(--sky-t)}
+.card{background:var(--card);border-radius:28px;padding:18px;box-shadow:var(--shadow)}
+.tint{background:var(--ct);border-radius:28px;padding:16px 18px}
+h1,h2,h3{margin:0;line-height:1.15;font-weight:900}
+h2{font-size:26px}h3{font-size:17px;font-weight:800}
+.mut{color:var(--mut);font-size:13px}
+.big{font-size:26px;font-weight:900;line-height:1.1}
+.row{display:flex;align-items:center;gap:12px}.col{display:flex;flex-direction:column;gap:10px}
+.between{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.btn{min-height:52px;border-radius:999px;background:var(--cd);color:#fff;font-weight:800;font-size:16px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+[data-theme=dark] .btn{color:#0E1512}
+.btn.soft{background:var(--ct);color:var(--cd)}
+.btn.line{background:transparent;color:var(--cd);border:2.5px solid var(--cd)}
+.btn.sm{min-height:42px;font-size:14px;padding:0 16px}
+.btn[disabled]{opacity:.45}
+.chip{min-height:46px;border-radius:999px;background:var(--card);border:2px solid var(--line);font-weight:700;font-size:14px;padding:0 16px}
+.chip.on{background:var(--ct);border-color:var(--cd);color:var(--cd)}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:800;background:var(--ct);color:var(--cd);white-space:nowrap}
+.icon{width:48px;height:48px;border-radius:50%;background:var(--ct);color:var(--cd);display:flex;align-items:center;justify-content:center;flex:none}
+.seg{display:flex;background:var(--ct);border-radius:999px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:40px;border-radius:999px;font-weight:800;font-size:14px;color:var(--cd)}
+.seg button.on{background:var(--card);box-shadow:var(--shadow)}
+.bar{height:10px;border-radius:999px;background:var(--ct);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c);border-radius:999px}
+.sw{width:54px;height:32px;border-radius:999px;padding:3px;background:#C9CFD6;display:flex;flex:none;justify-content:flex-start;transition:background .2s}
+.sw.on{background:var(--cd);justify-content:flex-end}
+.sw i{width:26px;height:26px;border-radius:50%;background:#fff;display:block}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1.5px solid var(--line)}
+.set:last-child{border-bottom:0}
+input.txt,textarea.txt,select.txt{width:100%;min-height:52px;border-radius:20px;border:2px solid var(--line);background:var(--card);padding:12px 16px;font-size:16px}
+.bubble{position:relative;background:var(--card);border-radius:22px;padding:10px 14px;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
+nav{height:78px;flex:none;background:var(--card);display:flex;align-items:center;justify-content:space-around;padding:0 6px;border-radius:28px 28px 0 0;box-shadow:0 -4px 20px rgba(31,41,55,.06)}
+nav button{width:66px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:800;color:var(--mut);border-radius:20px}
+nav button.on{color:var(--cd);background:var(--ct)}
+nav .go{width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--sky));color:#fff;margin-top:-22px;box-shadow:0 8px 18px rgba(34,197,94,.4)}
+.ov{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;overflow-y:auto}
+.toast{position:absolute;left:18px;right:18px;bottom:96px;z-index:40;background:#1F2937;color:#fff;border-radius:20px;padding:14px 16px;font-weight:700;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.2);animation:pop .25s ease-out}
+@keyframes pop{from{transform:translateY(12px);opacity:0}}
+.orb{width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#BAE6FD,#38BDF8);display:flex;align-items:center;justify-content:center;transition:transform 4s ease-in-out}
+.conf{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.conf i{position:absolute;top:-20px;width:10px;height:14px;border-radius:4px;animation:fall 2.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.map{height:250px;border-radius:28px;overflow:hidden;background:var(--green-t);position:relative;z-index:0}
+.leaflet-container{font-family:inherit;background:var(--green-t)}
+.heat{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.heat i{aspect-ratio:1;border-radius:6px;display:block}
+.hist{display:flex;align-items:flex-end;gap:3px;height:90px}
+.hist i{flex:1;border-radius:6px 6px 3px 3px;background:var(--c);display:block;min-height:3px}
+.week{display:flex;align-items:flex-end;gap:8px;height:110px}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.week i{width:100%;border-radius:12px;background:var(--c);display:block;min-height:6px}
+.dots{display:flex;gap:6px;justify-content:center}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line);display:block}.dots i.on{width:22px;border-radius:999px;background:var(--cd)}
+.photo{width:100%;aspect-ratio:4/3;border-radius:24px;object-fit:cover;background:var(--ct);display:flex;align-items:center;justify-content:center}
+.steps{display:flex;gap:4px}.steps i{flex:1;height:8px;border-radius:999px;background:var(--line);display:block}.steps i.on{background:var(--cd)}
+svg{flex:none}
+.nafi{display:block}
+.playful .nafi-hero{transform:scale(1.15)}
+</style>
+<div id="app"><div class="scr s-green" style="align-items:center;justify-content:center"><h1 style="font-size:42px">Breath</h1></div></div>
+<input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+<script src="vendor/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="mascot.js"></script>
+<script src="cloud.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

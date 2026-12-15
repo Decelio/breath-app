@@ -1,47 +1,42 @@
-# Breath (نفس) v3 — Android demo
+# Breath (نفس)
 
-A bilingual (English / فارسی) campus activity app demo: log walks, runs and rides,
-see CO₂ saved (Earth Score), campus leaderboards, a campus challenge, a 1-minute
-breathing break and privacy settings. All data is sample data.
+Move more, breathe cleaner — together. Breath is a bilingual (English / فارسی) Android app that
+turns walking, running and cycling into a measurable benefit for you and the planet.
+Part of the Decelio ecosystem (decelio.com).
 
-## Get the APK without installing anything (GitHub builds it)
+Current version: **1.0.1** — see [CHANGELOG.md](CHANGELOG.md).
 
-1. Create a new **private** repository on github.com (e.g. `breath-app`).
-2. Upload everything in this folder: on the repository page choose
-   **Add file → Upload files**, drag in all the files and folders
-   (including the hidden `.github` folder), then **Commit changes**.
-   - Tip: GitHub's web uploader skips hidden folders on some systems. If the
-     build doesn't start, create the file `.github/workflows/build-apk.yml`
-     by hand (**Add file → Create new file**) and paste its contents.
-3. Open the **Actions** tab. The "Build Breath APK" run starts by itself
-   (or click **Run workflow**). It takes about 5–8 minutes.
-4. When it's green, open the run and download **Breath-APK** at the bottom.
-   It's a zip with `app-debug.apk` inside.
-5. Send the APK to your phone (Google Drive, email, USB), open it, and allow
-   "Install unknown apps" for the app you opened it from when Android asks.
+## What's inside
+- `www/` — the whole app (plain HTML/CSS/JS, no build step)
+  - `app.js` logic, `i18n.js` texts (EN + FA), `mascot.js` Nafi the mascot, `cloud.js` server sync, `config.js` server settings
+- `android/` — the Android shell (Capacitor 7) incl. a native step-counter plugin
+- `supabase/schema.sql` — the free backend: tables, security rules, functions
+- `.github/workflows/build-apk.yml` — GitHub builds the APK on every push (see the Actions tab)
 
-## Build it on your own computer instead
+## Install on a phone
+Download the APK from the latest GitHub Actions run (artifact **Breath-APK**) or from Releases,
+open it on the phone and allow "Install unknown apps". Requires Android 6+.
 
-Needs Node 20+, Java 21 and Android Studio (Android SDK 35).
+## Turn on the free cloud (real leaderboards, support circle, reports)
+1. Create a free project at https://supabase.com.
+2. SQL Editor → New query → paste `supabase/schema.sql` → Run.
+3. Authentication → Sign In / Providers → turn on **Allow anonymous sign-ins**.
+4. Project Settings → API: copy the **Project URL** and **anon public** key into `www/config.js`.
+5. Push to GitHub (or run the build) — the new APK is connected.
 
+City staff can update report status in Supabase → Table Editor → `reports` → `status`
+(`received`, `forwarded`, `progress`, `solved`). Photos are in Storage → `report-photos`.
+
+## Build locally
+Needs Node 20+, Java 21 and the Android SDK 35.
 ```
 npm install
 npx cap sync android
 cd android && ./gradlew assembleDebug
 ```
-The APK lands in `android/app/build/outputs/apk/debug/app-debug.apk`.
-Or open the `android` folder in Android Studio and press Run with your phone
-plugged in (USB debugging on).
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`
 
-## Changing the app
-
-The whole app is `www/index.html` (texts for both languages are in the `T`
-object at the top of the script). Edit it, then run `npx cap sync android`
-(or just push to GitHub and the APK is rebuilt).
-
-## Notes
-- This is a **debug** APK for testing on your own phone, not for the Play Store.
-  A store release needs a signing key and `./gradlew bundleRelease`.
-- Tracking is simulated (no real GPS yet). Real GPS, step counting and a backend
-  are the next build step.
-- CO₂ saved assumes about 0.17 kg per km for an average car.
+## Known limits (1.0.1)
+- GPS tracking needs the app open (screen can dim). Background tracking needs a foreground service — planned.
+- Steps are counted from the first time you turn the sensor on each day.
+- This is a debug build for testing, not a Play Store release (needs a signing key).
