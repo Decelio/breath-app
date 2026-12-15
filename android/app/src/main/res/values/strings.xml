@@ -4,4 +4,7 @@
     <string name="title_activity_main">Breath</string>
     <string name="package_name">app.breath.demo</string>
     <string name="custom_url_scheme">app.breath.demo</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Activity tracking</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
+    <string name="capacitor_background_geolocation_notification_color">#10B981</string>
 </resources>

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.2 — 2026-12-15
+**Tracking that works in your pocket**
+- Background GPS service: tracking continues with the screen locked ("Breath is tracking" notification).
+- Kalman-filtered GPS positions with noise-aware distance (tested on simulated noisy tracks: about 1.5% distance error vs. up to +270% for raw GPS).
+- Steps during each activity from the phone's step sensor; distance falls back to steps when GPS is weak.
+- Average and current pace (walk/run/hike) or speed (bike/mountain bike/wheelchair); elevation gain.
+- Steps shown first as "your help to Earth", with CO₂ saved.
+
+**More activities & maps**
+- New types: hike, mountain bike, wheelchair (plus walk, run, bike), each with its own anti-cheat speed limit and points.
+- Insights → Map: all your routes on one map, colored and filterable by type. Tap any activity for its own map and details.
+
+**Look & motivation**
+- Vivid redesign: gradient headers per section, stronger colors, mascot only in playful mode.
+- New professional "breath waves" app icon.
+- Impact & rewards story after onboarding and from Home: CO₂ saved, kindness to yourself and others, Bronze/Silver/Gold tiers for future partner offers.
+- Together works without a server: send your weekly update to your Guardian, ask for cheers, offer support, join the monthly challenge.
+
+**Fixes**
+- Headers no longer squeezed; impact pages advance correctly; all Together buttons respond.
+
 ## 1.0.1 — 2026-12-15
 **New look**
 - Happy colors for each part of the app: green (Home), purple (Insights), pink (Together), sunny yellow (Me), sky blue (breathing).

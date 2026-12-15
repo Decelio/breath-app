@@ -66,7 +66,7 @@ window.Cloud = (() => {
   }
 
   function queue(a) {
-    D.cloud.queue.push({ kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), started_at: new Date(a.ts).toISOString() });
+    D.cloud.queue.push({ kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), elevation_gain_m: a.gain || 0, started_at: new Date(a.ts).toISOString() });
     save();
   }
 

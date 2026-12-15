@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decelio | Decide Brilliantly</title>
+<meta name="description" content="Decelio builds privacy-first apps that turn everyday data into better choices. Meet Breath: walk, ride and help the planet — now in Android beta.">
+<link rel="canonical" href="https://decelio.com/">
+<meta name="theme-color" content="#0B1120">
+<link rel="icon" type="image/png" href="img/breath-favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://decelio.com/">
+<meta property="og:title" content="Decelio — Breath: move more, breathe cleaner">
+<meta property="og:description" content="A privacy-first app that turns your steps into a cleaner city. Android beta now open.">
+<meta property="og:image" content="https://decelio.com/img/og-breath.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--bg:#0B1120;--bg2:#0F172A;--card:#1E293B;--text:#E2E8F0;--muted:#94A3B8;--accent:#F59E0B;--accent2:#FBBF24;--green:#10B981;--line:rgba(255,255,255,.08);--glow:rgba(245,158,11,.35)}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{background:var(--bg);color:var(--text);font:16px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
+a{color:inherit}
+img{max-width:100%;display:block}
+.wrap{max-width:1200px;margin:0 auto;padding:0 5%}
+.reveal{opacity:1;transform:none}
+.js .reveal{opacity:0;transform:translateY(28px);transition:opacity .7s ease-out,transform .7s ease-out}
+.js .reveal.active{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .reveal{opacity:1;transform:none;transition:none}*{animation:none!important}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+
+/* nav */
+nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(11,17,32,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;justify-content:space-between;align-items:center;padding:1rem 5%;max-width:1300px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.35rem;color:#fff;text-decoration:none}
+.logo svg{width:36px;height:36px}
+.links{display:flex;gap:2rem;align-items:center}
+.links a{color:var(--muted);text-decoration:none;font-size:.95rem;transition:color .2s}
+.links a:hover{color:var(--accent)}
+.pill-btn{padding:9px 20px;border:1px solid rgba(255,255,255,.2);border-radius:999px;color:#fff;text-decoration:none;font-size:.9rem;background:rgba(255,255,255,.08);transition:.2s}
+.pill-btn:hover{background:var(--accent);border-color:var(--accent);color:#0B1120}
+.menu{display:none;background:none;border:0;color:#fff;width:44px;height:44px;border-radius:12px;cursor:pointer}
+
+/* hero */
+.hero{min-height:92vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:120px 20px 60px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;width:640px;height:640px;background:radial-gradient(circle,var(--glow) 0%,transparent 70%);top:50%;left:50%;transform:translate(-50%,-50%);opacity:.35;z-index:-1;animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translate(-50%,-53%)}}
+h1{font-size:4rem;line-height:1.08;font-weight:800;letter-spacing:-1px;margin-bottom:1.4rem;background:linear-gradient(135deg,#fff 0%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.tagline{font-size:1.45rem;color:var(--muted);font-weight:300;margin-bottom:1.6rem}
+.story{font-size:1.1rem;color:#CBD5E1;max-width:660px;margin-bottom:2.6rem}
+.btns{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 30px;border-radius:999px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-size:1rem;transition:transform .2s,box-shadow .2s,background .2s}
+.btn-primary{background:var(--accent);color:#0B1120}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(245,158,11,.3)}
+.btn-ghost{border:1px solid rgba(255,255,255,.22);color:#fff;background:transparent}
+.btn-ghost:hover{background:rgba(255,255,255,.06)}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;padding:6px 14px;border-radius:999px;background:rgba(16,185,129,.12);color:#6EE7B7;margin-bottom:1.6rem;border:1px solid rgba(16,185,129,.3)}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--green);display:block}
+
+/* sections */
+section{padding:6rem 0}
+.sec-title{text-align:center;font-size:2.4rem;color:#fff;margin-bottom:1rem;line-height:1.2}
+.sec-sub{text-align:center;color:var(--muted);max-width:640px;margin:0 auto 3.5rem;font-size:1.08rem}
+.features{background:var(--bg2)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2.4rem}
+.ico{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,.12);color:var(--accent);margin-bottom:1rem}
+.ico svg{width:26px;height:26px}
+.feat h3{color:#fff;margin-bottom:.6rem;font-size:1.2rem}
+.feat p{color:var(--muted);font-size:.97rem}
+
+/* products */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:2rem}
+.card{background:var(--card);padding:2.6rem 2rem;border-radius:22px;border:1px solid var(--line);position:relative;overflow:hidden;transition:transform .35s,border-color .35s,box-shadow .35s;display:flex;flex-direction:column}
+.card:hover{transform:translateY(-8px);border-color:rgba(245,158,11,.4);box-shadow:0 20px 40px -12px rgba(0,0,0,.5)}
+.card h3{font-size:1.7rem;color:#fff;margin:1rem 0 .6rem}
+.card p{color:var(--muted);margin-bottom:1.6rem;flex:1}
+.status{display:inline-flex;align-items:center;gap:8px;font-size:.82rem;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);align-self:flex-start}
+.status i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.status.live{background:rgba(16,185,129,.14);color:#6EE7B7}.status.live i{background:var(--green)}
+.card .more{margin-top:1.2rem;color:var(--accent);font-weight:600;text-decoration:none}
+.card-breath{background:linear-gradient(160deg,#0F3D2E 0%,#1E293B 60%);border-color:rgba(16,185,129,.35)}
+.card-breath img{width:64px;height:64px;border-radius:16px}
+
+/* breath */
+.breath{background:linear-gradient(180deg,var(--bg) 0%,#06281F 100%)}
+.breath-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:4rem;align-items:center}
+.phones{display:flex;gap:18px;justify-content:center;align-items:flex-end}
+.phone{flex:none;width:200px;border-radius:34px;padding:8px;background:#0b0f19;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 60px -20px rgba(0,0,0,.7)}
+.phone img{border-radius:27px;width:100%;height:auto}
+.phone.big{width:236px;transform:translateY(-18px)}
+.blist{list-style:none;display:grid;gap:1.2rem;margin:2rem 0 2.4rem}
+.blist li{display:flex;gap:14px;align-items:flex-start}
+.blist .ico{width:42px;height:42px;border-radius:12px;margin:0;flex:none;background:rgba(16,185,129,.14);color:#6EE7B7}
+.blist .ico svg{width:22px;height:22px}
+.blist b{color:#fff;display:block}
+.blist span{color:var(--muted);font-size:.95rem}
+.kicker{color:#6EE7B7;font-weight:600;letter-spacing:.02em;margin-bottom:.8rem}
+.breath h2{font-size:2.6rem;line-height:1.15;color:#fff}
+.breath .lead{color:#CBD5E1;font-size:1.1rem;margin-top:1rem}
+
+/* rewards */
+.rewards{background:var(--bg2)}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.4rem;max-width:900px;margin:0 auto}
+.tier{border-radius:22px;padding:2rem 1.6rem;text-align:center;border:1px solid var(--line);background:var(--card)}
+.tier .pts{font-size:2.2rem;font-weight:800;color:#fff}
+.tier .name{font-weight:700;margin-bottom:.4rem}
+.tier p{color:var(--muted);font-size:.93rem}
+.t-b .name{color:#FDBA74}.t-s .name{color:#E2E8F0}.t-g .name{color:var(--accent2)}
+.note{text-align:center;color:var(--muted);font-size:.88rem;margin-top:1.6rem}
+
+/* cities */
+.cities-box{background:linear-gradient(135deg,#1E293B,#172036);border:1px solid var(--line);border-radius:28px;padding:3.2rem;display:grid;grid-template-columns:1.2fr 1fr;gap:3rem;align-items:center}
+.steps{display:grid;gap:1rem}
+.step{display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.step .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#0B1120;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.cities-box h2{font-size:2.2rem;color:#fff;line-height:1.2;margin-bottom:1rem}
+.cities-box p{color:var(--muted);margin-bottom:1.6rem}
+
+/* contact */
+.contact{text-align:center;background:linear-gradient(180deg,var(--bg) 0%,#151e32 100%)}
+.contact h2{font-size:2.2rem;color:#fff}
+.form{max-width:560px;margin:2rem auto 0;display:grid;gap:12px}
+.form .row{display:flex;gap:10px}
+.form input,.form select{flex:1;min-height:52px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;font:inherit;outline:none}
+.form select option{color:#0B1120}
+.form input:focus,.form select:focus{border-color:var(--accent)}
+.form-msg{color:#6EE7B7;min-height:1.4em;font-size:.95rem}
+.direct{margin-top:2rem;color:var(--muted);font-size:.95rem}
+.direct a{color:var(--accent);font-weight:600;text-decoration:none;font-size:1.08rem}
+
+/* footer */
+footer{border-top:1px solid var(--line);padding:4rem 0 2rem;font-size:.92rem;background:#080C17}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2.4rem;margin-bottom:2.6rem}
+.fcol h4{color:#fff;margin-bottom:1rem}
+.fcol a{display:block;color:var(--muted);text-decoration:none;margin-bottom:.7rem}
+.fcol a:hover{color:var(--accent)}
+.copy{text-align:center;color:#64748B;padding-top:2rem;border-top:1px solid var(--line)}
+
+@media (max-width:1100px){.phone{width:160px}.phone.big{width:190px}}
+@media (max-width:900px){.breath-grid,.cities-box{grid-template-columns:1fr}.cities-box{padding:2rem}}
+@media (max-width:768px){
+ h1{font-size:2.6rem}.tagline{font-size:1.2rem}.sec-title,.breath h2{font-size:2rem}
+ .menu{display:flex;align-items:center;justify-content:center}
+ .links{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:#0B1120;border-bottom:1px solid var(--line);padding:.5rem 5% 1rem}
+ .links.open{display:flex}.links a{padding:.8rem 0;width:100%;font-size:1.05rem}
+ .nav-in>.pill-btn{display:none}
+ .btns{flex-direction:column;width:100%}.btn{justify-content:center}
+ .form .row{flex-direction:column}
+ .phone{width:42%;max-width:170px;border-radius:24px;padding:5px}.phone img{border-radius:20px}.phone.big{width:48%;max-width:190px}.phone.p3{display:none}
+ .phones{gap:12px}
+}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+
+<nav aria-label="Main">
+ <div class="nav-in">
+  <a href="#" class="logo" aria-label="Decelio home">
+   <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="url(#lg)"/><path d="M22 18H34C41.7 18 48 24.3 48 32C48 39.7 41.7 46 34 46H22V18Z" stroke="#fff" stroke-width="4"/><path d="M28 28L42 42" stroke="#0B1120" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="35" r="3" fill="#0B1120"/><defs><linearGradient id="lg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#F59E0B"/><stop offset="1" stop-color="#D97706"/></linearGradient></defs></svg>
+   <span>Decelio</span>
+  </a>
+  <div class="links" id="links">
+   <a href="#vision">Vision</a><a href="#products">Products</a><a href="#breath">Breath</a><a href="#cities">For cities</a><a href="#contact">Contact</a>
+  </div>
+  <a href="#contact" class="pill-btn">Join the beta</a>
+  <button class="menu" id="menu" aria-label="Open menu" aria-expanded="false" aria-controls="links"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+ </div>
+</nav>
+
+<header class="hero">
+ <div class="badge reveal"><i></i>Breath for Android — beta testing in Turin</div>
+ <h1 class="reveal">Decide Brilliantly.</h1>
+ <p class="tagline reveal">Illuminating the hidden value in your daily choices.</p>
+ <p class="story reveal">Decelio builds privacy-first apps that turn everyday data into clear, better decisions — for your health, your city and your wallet. Our first app, Breath, turns every step you take into cleaner air.</p>
+ <div class="btns reveal">
+  <a href="#breath" class="btn btn-primary">Meet Breath</a>
+  <a href="#vision" class="btn btn-ghost">Our philosophy</a>
+ </div>
+</header>
+
+<section id="vision" class="features">
+ <div class="wrap">
+  <h2 class="sec-title reveal">The Decelio Standard</h2>
+  <p class="sec-sub reveal">Three promises behind every app we build.</p>
+  <div class="grid3">
+   <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></div><h3>Data clarity</h3><p>We filter out the noise and show only the numbers that change what you do next — like how much CO₂ your walk just saved.</p></div>
+   <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Real-time intelligence</h3><p>Decisions happen now. Live tracking, instant feedback and timely nudges when they actually help.</p></div>
+   <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Privacy first</h3><p>European by design. Your routes stay on your phone, city insights are anonymised, and you can export or delete everything anytime.</p></div>
+  </div>
+ </div>
+</section>
+
+<section id="products">
+ <div class="wrap">
+  <h2 class="sec-title reveal">Our Ecosystem</h2>
+  <p class="sec-sub reveal">One philosophy, three everyday decisions.</p>
+  <div class="cards">
+   <article class="card card-breath reveal">
+    <img src="img/breath-icon.png" alt="Breath app icon" width="64" height="64">
+    <h3>Breath</h3>
+    <p>Walk, run, hike or ride — and see your real impact. Steps for the Earth, an Earth Score, Guardians who cheer you on, and photo reports that help your city fix what's broken.</p>
+    <span class="status live"><i></i>Android beta</span>
+    <a class="more" href="#breath">Discover Breath →</a>
+   </article>
+   <article class="card reveal">
+    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3l3 18 3-18"/></svg></div>
+    <h3>Offerio</h3>
+    <p>The smart shopping companion. Offerio calculates the "True Value" of products over time, so you buy at the right moment.</p>
+    <span class="status"><i></i>In development</span>
+   </article>
+   <article class="card reveal">
+    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-8-7 13-3-6z"/><path d="M12 15l3-3"/></svg></div>
+    <h3>TravelBest</h3>
+    <p>Journey intelligence. AI-curated itineraries and dining based on your taste — without the endless tabs.</p>
+    <span class="status"><i></i>Coming soon</span>
+   </article>
+  </div>
+ </div>
+</section>
+
+<section id="breath" class="breath">
+ <div class="wrap breath-grid">
+  <div>
+   <div class="kicker reveal">Breath · Android beta</div>
+   <h2 class="reveal">Every step is your help to the Earth.</h2>
+   <p class="lead reveal">Breath counts your steps and tracks your walks, runs, hikes and rides — then shows the CO₂ you saved compared with driving. Kind to the planet, kind to yourself.</p>
+   <ul class="blist">
+    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10 22l2-6 3 3v3M8 12l3-4 4 2 2 3M11 8l-1 6"/></svg></div><div><b>Accurate tracking, even in your pocket</b><span>GPS smoothed with a Kalman filter, plus your phone's step sensor — walk, run, hike, bike, mountain bike and wheelchair.</span></div></li>
+    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div><div><b>Earth Score & Green Points</b><span>Distance, CO₂ saved, active days and community — one score that shows your weekly impact.</span></div></li>
+    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></div><div><b>Guardians</b><span>Share your weekly progress with someone you trust, or become someone's Guardian. Only with your consent.</span></div></li>
+    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div><div><b>Fix your city</b><span>Snap a photo of broken equipment or an unsafe crossing — follow it from "received" to "fixed".</span></div></li>
+   </ul>
+   <div class="btns reveal" style="justify-content:flex-start"><a href="#contact" class="btn btn-primary">Join the beta</a><a href="privacy.html" class="btn btn-ghost">How we protect your data</a></div>
+  </div>
+  <div class="phones reveal" aria-label="Breath app screens">
+   <div class="phone"><img src="img/app-tracking.webp" alt="Breath tracking a hike: steps for the Earth, live map, distance, pace and CO2 saved" width="390" height="844"></div>
+   <div class="phone big"><img src="img/app-home.webp" alt="Breath home screen: steps for the Earth today, Earth Score and daily missions" width="390" height="844"></div>
+   <div class="phone p3"><img src="img/app-rewards.webp" alt="Breath rewards: Bronze, Silver and Gold tiers for Green Points" width="390" height="844"></div>
+  </div>
+ </div>
+</section>
+
+<section class="rewards">
+ <div class="wrap">
+  <h2 class="sec-title reveal">Move more. Earn more.</h2>
+  <p class="sec-sub reveal">Green Points add up with every kilometre. Reach a tier and you'll be first in line for partner offers.</p>
+  <div class="tiers">
+   <div class="tier t-b reveal"><div class="name">Bronze</div><div class="pts">500</div><p>Green Points</p></div>
+   <div class="tier t-s reveal"><div class="name">Silver</div><div class="pts">1,500</div><p>Green Points</p></div>
+   <div class="tier t-g reveal"><div class="name">Gold</div><div class="pts">3,000</div><p>Green Points</p></div>
+  </div>
+  <p class="note reveal">Planned offers include public transport tickets, sports gear and local shops. Offers are not available yet and will be announced in the app.</p>
+ </div>
+</section>
+
+<section id="cities">
+ <div class="wrap">
+  <div class="cities-box reveal">
+   <div>
+    <h2>For cities: see what people need, fix what matters.</h2>
+    <p>Breath turns citizens into a live sensor network for walkable, cleaner neighbourhoods — with photo reports of broken equipment and paths, and anonymised maps of where people walk and ride.</p>
+    <a class="btn btn-primary" href="mailto:contact@decelio.com?subject=Breath%20city%20pilot">Start a pilot</a>
+   </div>
+   <div class="steps">
+    <div class="step"><span class="n">1</span><div><b>Pick an area</b><br><span style="color:var(--muted)">A neighbourhood or campus of 10–50 km²</span></div></div>
+    <div class="step"><span class="n">2</span><div><b>Run a 3–6 month pilot</b><br><span style="color:var(--muted)">Clear goals agreed up front</span></div></div>
+    <div class="step"><span class="n">3</span><div><b>Measure the impact</b><br><span style="color:var(--muted)">Reports fixed, time to fix, km walked, CO₂ avoided</span></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="contact" class="contact">
+ <div class="wrap">
+  <h2 class="reveal">Be part of the first wave</h2>
+  <p class="reveal" style="color:var(--muted);margin-top:10px">Test Breath on your phone, pilot it in your city, or partner with us.</p>
+  <form class="form reveal" id="form" novalidate>
+   <div class="row">
+    <label class="sr" for="email" style="position:absolute;left:-9999px">Email</label>
+    <input type="email" id="email" placeholder="Your email address" required autocomplete="email">
+    <label for="topic" style="position:absolute;left:-9999px">I'm interested in</label>
+    <select id="topic"><option value="Breath beta tester">I want to test Breath</option><option value="City pilot">City pilot</option><option value="Partnership">Partnership</option><option value="Other">Something else</option></select>
+   </div>
+   <button type="submit" class="btn btn-primary" style="justify-content:center">Get in touch</button>
+   <div class="form-msg" id="formMsg" role="status"></div>
+  </form>
+  <div class="direct reveal">Or write to us directly:<br><a href="mailto:contact@decelio.com">contact@decelio.com</a></div>
+ </div>
+</section>
+
+<footer>
+ <div class="wrap">
+  <div class="fgrid">
+   <div class="fcol"><div class="logo" style="margin-bottom:.8rem;font-size:1.2rem"><span style="color:var(--accent)">Decelio</span></div><p style="color:#64748B">Making the invisible, visible.</p></div>
+   <div class="fcol"><h4>Products</h4><a href="#breath">Breath</a><a href="#products">Offerio</a><a href="#products">TravelBest</a></div>
+   <div class="fcol"><h4>Legal</h4><a href="privacy.html">Privacy Policy</a><a href="privacy.html#cookies">Cookies</a></div>
+   <div class="fcol"><h4>Contact</h4><a href="mailto:contact@decelio.com">contact@decelio.com</a><a href="#cities">City pilots</a></div>
+  </div>
+  <div class="copy">&copy; 2026 Decelio Group. All rights reserved.</div>
+ </div>
+</footer>
+
+<script>
+{
+  const els = document.querySelectorAll('.reveal');
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('active'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -80px 0px' }) : null;
+  els.forEach((el) => io ? io.observe(el) : el.classList.add('active'));
+  const menu = document.getElementById('menu'), links = document.getElementById('links');
+  menu.addEventListener('click', () => { const open = links.classList.toggle('open'); menu.setAttribute('aria-expanded', open); });
+  links.addEventListener('click', (e) => { if (e.target.tagName === 'A') { links.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); } });
+  document.getElementById('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email'), topic = document.getElementById('topic').value, msg = document.getElementById('formMsg');
+    if (!email.value || !email.checkValidity()) { msg.style.color = '#FCA5A5'; msg.textContent = 'Please enter a valid email address.'; email.focus(); return; }
+    const body = encodeURIComponent('Hi Decelio team,\n\nI am interested in: ' + topic + '\nMy email: ' + email.value + '\n');
+    window.location.href = 'mailto:contact@decelio.com?subject=' + encodeURIComponent(topic) + '&body=' + body;
+    msg.style.color = '#6EE7B7'; msg.textContent = 'Your email app is opening — just press send. Thank you!';
+  });
+}
+</script>
+</body>
+</html>

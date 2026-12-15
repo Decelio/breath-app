@@ -1,4 +1,4 @@
--- Breath 1.0.1 — free Supabase backend.
+-- Breath 1.0.2 — free Supabase backend.
 -- How to use: Supabase dashboard -> SQL Editor -> New query -> paste this whole file -> Run.
 -- Then: Authentication -> Sign In / Providers -> turn ON "Allow anonymous sign-ins".
 -- Every table uses row-level security: people only ever read their own rows,
@@ -39,12 +39,17 @@ create trigger profiles_guard before insert or update on public.profiles for eac
 create table if not exists public.activities (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  kind text not null check (kind in ('walk','run','bike')),
+  kind text not null check (kind in ('walk','run','hike','bike','mtb','wheel')),
   km numeric(7,3) not null check (km >= 0 and km < 300),
   seconds int not null check (seconds >= 0 and seconds < 86400),
   co2_kg numeric(7,3),
+  elevation_gain_m int check (elevation_gain_m between 0 and 9000),
   started_at timestamptz not null default now()
 );
+-- upgrading from 1.0.1:
+alter table public.activities drop constraint if exists activities_kind_check;
+alter table public.activities add constraint activities_kind_check check (kind in ('walk','run','hike','bike','mtb','wheel'));
+alter table public.activities add column if not exists elevation_gain_m int;
 create index if not exists activities_user_time on public.activities(user_id, started_at desc);
 alter table public.activities enable row level security;
 drop policy if exists "activities: own" on public.activities;
@@ -55,7 +60,8 @@ declare kmh numeric;
 begin
   if new.seconds > 0 then
     kmh := new.km / (new.seconds / 3600.0);
-    if (new.kind = 'walk' and kmh > 12) or (new.kind = 'run' and kmh > 25) or (new.kind = 'bike' and kmh > 45) then
+    if (new.kind = 'walk' and kmh > 12) or (new.kind = 'run' and kmh > 25) or (new.kind = 'hike' and kmh > 10)
+       or (new.kind = 'bike' and kmh > 45) or (new.kind = 'mtb' and kmh > 40) or (new.kind = 'wheel' and kmh > 20) then
       raise exception 'speed_not_plausible';
     end if;
   end if;
