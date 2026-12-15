@@ -1,0 +1,9 @@
+{
+  "appId": "app.breath.demo",
+  "appName": "Breath",
+  "webDir": "www",
+  "backgroundColor": "#F3F6F1",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

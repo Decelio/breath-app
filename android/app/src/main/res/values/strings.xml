@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Breath</string>
+    <string name="title_activity_main">Breath</string>
+    <string name="package_name">app.breath.demo</string>
+    <string name="custom_url_scheme">app.breath.demo</string>
+</resources>

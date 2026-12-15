@@ -1,0 +1,17 @@
+{
+  "name": "breath",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Breath (نفس) — campus activity and Earth Score app, v3 demo",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  }
+}
