@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.3 — 2026-12-15
+**Automatic**
+- Automatic activity detection (Android Activity Recognition): walks, runs and rides are noticed even when Breath is closed; "Detected for you" inbox on Home, optional auto-save, and a notification after 10+ minute activities.
+- Live activity-type suggestion while tracking ("Looks like cycling — switch?") from speed, step cadence and climbing.
+- Moving time, plus auto-pause for runs and rides (off for walks, following common practice).
+
+**Voice**
+- Voice assistant in 5 languages: start/pause/finish activities, ask steps, week or Earth Score, start breathing, send your Guardian update, open the map.
+- Spoken updates every km (every 2 km on a bike).
+
+**Guardians, rebuilt**
+- My Guardians with photo, relationship and how to reach them (WhatsApp, SMS, email or any app); one-tap weekly update.
+- Weekly check-in reminder, "if I go quiet" nudge, milestone sharing, people I support with ready-made cheer messages, live circle consent controls.
+
+**Profile & look**
+- Multiple profile photos with a main photo.
+- Me page simplified into a clean list with sub-pages (Profile & photos, Badges, Rewards, Reports, Settings, Voice commands, Your data).
+- Six distinct themes: Rainbow, Fresh, Ocean, Blossom (pink), Lavender, Dark.
+- Languages: English, فارسی, Italiano, Deutsch, Nederlands (drop-down), with local number formats.
+
+**Motivation (from research)**
+- Streak shields: earn one per 7-day streak; it protects a missed day instead of resetting your streak.
+- Adaptive step goal suggestions after a week of data; gentle "welcome back" messages; "Start your first walk" for new users.
+
+**Maps**
+- Map reliability: size refresh after layout, second tile source, and a drawn route when the map can't load.
+
 ## 1.0.2 — 2026-12-15
 **Tracking that works in your pocket**
 - Background GPS service: tracking continues with the screen locked ("Breath is tracking" notification).

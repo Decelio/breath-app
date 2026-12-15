@@ -6,7 +6,8 @@ const Cap = window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const plug = (n) => { if (!native) return null; try { return Cap.Plugins[n] || Cap.registerPlugin(n); } catch (e) { return null; } };
 const Geo = plug('Geolocation'), Notif = plug('LocalNotifications'), Hap = plug('Haptics'),
-  Share = plug('Share'), FS = plug('Filesystem'), AppP = plug('App'), Steps = plug('StepCounter');
+  Share = plug('Share'), FS = plug('Filesystem'), AppP = plug('App'), Steps = plug('StepCounter'),
+  AutoDet = plug('AutoDetect'), Speech = plug('SpeechRecognition'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher');
 const CO2_PER_KM = 0.17;                       // kg CO2 avoided vs an average car
 // Activity types: color, max plausible km/h (anti-cheat), Green Points per km, demo speed, icon
 const KINDS = {
@@ -25,10 +26,10 @@ const KEY = 'breath.v1';
 // ---------- data ----------
 function defaults() {
   return {
-    lang: (navigator.language || '').startsWith('fa') ? 'fa' : 'en',
+    lang: (['fa', 'it', 'de', 'nl'].find((l) => (navigator.language || '').startsWith(l))) || 'en',
     profile: { name: '', sex: '', age: '', goalSteps: 6000, focus: '', offer: null, want: null, onboarded: false },
-    settings: { theme: 'happy', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
-    acts: [], stepHist: {}, steps: { date: '', base: 0, last: 0, today: 0 },
+    settings: { auto: true, autoSave: false, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
+    acts: [], stepHist: {}, guardians: [], supported: [], photos: [], avatar: 0, inbox: [], autoSeen: 0, shields: 0, shielded: {}, goalHint: '', checkins: [], steps: { date: '', base: 0, last: 0, today: 0 },
     points: 0, breaths: [], missionsDone: {}, goalDays: {}, cheersSent: [], reports: [], badges: {},
     cloud: { token: '', refresh: '', exp: 0, uid: '', code: '', queue: [] }
   };
@@ -37,6 +38,7 @@ const D = (() => {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   const b = defaults(); if (!d) return b;
   for (const k of Object.keys(b)) if (d[k] === undefined) d[k] = b[k];
+  if (d.settings) { if (d.settings.theme === 'happy') d.settings.theme = 'rainbow'; if (d.settings.theme === 'calm') d.settings.theme = 'ocean'; }
   d.profile = Object.assign(b.profile, d.profile); d.settings = Object.assign(b.settings, d.settings); d.cloud = Object.assign(b.cloud, d.cloud);
   return d;
 })();
@@ -54,8 +56,11 @@ let map = null, mapLayer = null, toastTimer = null;
 const t = (k) => (I18N[D.lang] && I18N[D.lang][k] !== undefined ? I18N[D.lang][k] : (I18N.en[k] !== undefined ? I18N.en[k] : k));
 const tf = (k, o) => t(k).replace(/\{(\w+)\}/g, (m, x) => (o[x] !== undefined ? o[x] : m));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = (n, d) => { let s = Number(n || 0).toFixed(d || 0); const p = s.split('.'); s = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (p[1] ? '.' + p[1] : '');
-  if (D.lang === 'fa') s = s.replace(/[0-9]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[+c]).replace(/,/g, '٬').replace(/\./g, '٫'); return s; };
+const LOCALE = { en: 'en-GB', fa: 'fa-IR', it: 'it-IT', de: 'de-DE', nl: 'nl-NL' };
+const LANGS = [['en', 'English'], ['fa', 'فارسی'], ['it', 'Italiano'], ['de', 'Deutsch'], ['nl', 'Nederlands']];
+const LOC = () => LOCALE[D.lang] || 'en-GB';
+const num = (n, d) => { d = d || 0; try { return new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(Number(n || 0)); }
+  catch (e) { return Number(n || 0).toFixed(d); } };
 const dk = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const today = () => dk(Date.now());
 const daysAgo = (n) => dk(Date.now() - n * 864e5);
@@ -94,7 +99,9 @@ const ICON = {
   mtb: '<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-7h5l3 7M10 10l2 7M2 7l3-3 3 3 2-2"/>',
   wheel: '<circle cx="10" cy="4" r="2"/><path d="M10 7v6h5l3 6M10 10h5"/><circle cx="10" cy="17" r="4"/>',
   map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-  sparkle: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', mountainUp: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M17 3v6M14 6l3-3 3 3"/>'
+  sparkle: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', inbox: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', mountainUp: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M17 3v6M14 6l3-3 3 3"/>'
 };
 const ic = (n, s) => `<svg aria-hidden="true" width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 
@@ -103,7 +110,7 @@ function actsSince(days) { const from = Date.now() - days * 864e5; return D.acts
 const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
 function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : 3240; }
 function dayKm(key) { return sum(D.acts.filter((a) => dk(a.ts) === key), (a) => a.km); }
-function activeDay(key) { return D.acts.some((a) => dk(a.ts) === key) || !!D.goalDays[key]; }
+function activeDay(key) { return D.acts.some((a) => dk(a.ts) === key) || !!D.goalDays[key] || !!D.shielded[key]; }
 function streak() { let n = 0, i = activeDay(today()) ? 0 : 1; while (activeDay(daysAgo(i))) { n++; i++; } return n; }
 function level() { let l = 0; LEVELS.forEach((v, i) => { if (D.points >= v) l = i; }); return l; }
 function earth() {
@@ -172,10 +179,13 @@ async function startSteps() {
 async function scheduleReminders(ask) {
   if (!Notif) return false;
   try {
-    await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205].map((id) => ({ id })) }).catch(() => {});
+    await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303].map((id) => ({ id })) }).catch(() => {});
     const list = [];
     if (D.settings.remind) { const [h, m] = D.settings.remindAt.split(':').map(Number); list.push({ id: 101, title: t('nMoveTitle'), body: t('nMoveBody'), schedule: { on: { hour: h, minute: m } } }); }
     if (D.settings.water) [10, 12, 14, 16, 18].forEach((h, i) => list.push({ id: 201 + i, title: t('nWaterTitle'), body: t('nWaterBody'), schedule: { on: { hour: h, minute: 0 } } }));
+    const ck = D.settings.checkin; if (ck.on) { const [h, m] = ck.time.split(':').map(Number); list.push({ id: 302, title: t('nCheckTitle'), body: D.guardians[0] ? tf('nCheckBody', { n: D.guardians[0].name }) : t('nCheckBody0'), schedule: { on: { weekday: ck.day + 1, hour: h, minute: m } } }); }
+    if (D.settings.quiet) { const last = D.acts.length ? D.acts[D.acts.length - 1].ts : Date.now(); const at = new Date(last + D.settings.quiet * 864e5); at.setHours(18, 0, 0, 0);
+      if (at.getTime() > Date.now()) list.push({ id: 303, title: t('nQuietTitle'), body: D.guardians[0] ? tf('nQuietBody', { n: D.guardians[0].name }) : t('nQuietBody0'), schedule: { at } }); }
     if (!list.length) return true;
     let p = await Notif.checkPermissions();
     if (p.display !== 'granted') { if (!ask) return false; p = await Notif.requestPermissions(); if (p.display !== 'granted') return false; }
@@ -261,6 +271,7 @@ function onPos(pos, err) {
   if (!T.kf) T.kf = new Kalman(Q[T.kind] || 3);
   T.kf.step(c.latitude, c.longitude, c.accuracy, t0);
   const p = { la: T.kf.la, lo: T.kf.lo, t: t0 };
+  if (T.state === 'auto') { const lp = T.pts[T.pts.length - 1]; if (lp && hav(lp, p) > 12) { T.state = 'run'; T.since = Date.now(); T.brk = true; T.lastMove = Date.now(); speak(t('autoResumed')); } }
   if (T.state !== 'run') { drawHere(p); updateTrack(); return; }
   if (c.accuracy <= 30) T.lastGood = Date.now();
   if (c.altitude != null) { if (T.alt == null) T.alt = c.altitude; else if (c.altitude - T.alt > 4) { T.gain += c.altitude - T.alt; T.alt = c.altitude; } else if (T.alt - c.altitude > 4) T.alt = c.altitude; }
@@ -270,6 +281,7 @@ function onPos(pos, err) {
   if (d < Math.max(8, 3 * Math.sqrt(T.kf.v))) { drawHere(p); updateTrack(); return; }   // still within the noise: don't add distance
   const v = d / dt;
   if (v > KMH_CAP[T.kind] / 3.6) { T.skipped += d; p.gap = 1; T.pts.push(p); drawHere(p); updateTrack(); return; }
+  if (v > 0.6) T.lastMove = Date.now();
   T.m += d; p.v = v; T.pts.push(p); drawSeg(prev, p, v); drawHere(p); updateTrack();
 }
 function trkTick() { // once a second while running: GPS gap time, pace history, demo movement
@@ -279,10 +291,28 @@ function trkTick() { // once a second while running: GPS gap time, pace history,
     const base = { la: 45.0625, lo: 7.6625 }, p = { la: base.la + Math.sin(T.simA) * 0.004 + T.simA * 0.0004, lo: base.lo + Math.cos(T.simA * 1.3) * 0.005, t: now, v };
     const prev = T.pts[T.pts.length - 1]; T.pts.push(p); if (prev) drawSeg(prev, p, v); drawHere(p); }
   T.hist.push([now, trkMeters()]); while (T.hist.length && now - T.hist[0][0] > 60000) T.hist.shift();
+  if (!native || now - (T.lastMove || T.since) < 10000) T.moving = (T.moving || 0) + 1;
+  if (native && D.settings.autopause && (T.kind === 'run' || isRide(T.kind)) && trkSecs() > 30 && now - (T.lastMove || T.since) > 12000) {
+    T.acc += now - T.since; T.state = 'auto'; speak(t('autoPaused')); updateTrack(); return; }
+  spokenUpdate(T); suggestKind(T);
+}
+function spokenUpdate(T) {
+  if (!D.settings.voiceUpdates || !TTS) return; const step = isRide(T.kind) ? 2000 : 1000, m = trkMeters(), n = Math.floor(m / step);
+  if (n > (T.spoken || 0)) { T.spoken = n; const secs = trkSecs();
+    speak(isRide(T.kind) ? tf('spokenRide', { km: num(n * step / 1000), v: num(m / 1000 / (secs / 3600), 1) }) : tf('spokenFoot', { km: num(n), pace: paceTxt(secs, m) })); }
+}
+function suggestKind(T) {
+  const secs = trkSecs(); if (secs < 90 || T.sugDone || T.sug || Math.floor(secs) % 15) return;
+  const kmh = trkMeters() / 1000 / (secs / 3600), spm = FOOT[T.kind] && native && T.stepBase != null ? trkSteps() / (secs / 60) : null; let k = null;
+  if (kmh > 11 && (spm === null || spm < 50)) k = T.kind === 'mtb' ? null : 'bike';
+  else if (kmh > 7.5 && kmh < 20 && (spm === null || spm > 135)) k = 'run';
+  else if (kmh > 1.5 && kmh < 6.5 && (T.kind === 'run' || isRide(T.kind)) && T.kind !== 'wheel') k = 'walk';
+  if ((k === 'walk' || T.kind === 'walk') && T.gain / (secs / 3600) > 250) k = 'hike';
+  if (k && k !== T.kind) { T.sug = k; const el = document.getElementById('tSug'); if (el) { el.style.display = ''; el.querySelector('b').textContent = tf('sugText', { k: t(k) }); } }
 }
 function paceTxt(secs, m) { if (m < 30) return '–'; const p = secs / 60 / (m / 1000); if (p > 60) return '–'; const mm = Math.floor(p), ss = Math.round((p - mm) * 60);
   return num(mm) + ':' + (ss < 10 ? num(0) : '') + num(ss === 60 ? 59 : ss); }
-function trkStart() { const T = S.trk; if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; T.brk = true; }
+function trkStart() { const T = S.trk; if (T.state === 'auto') { T.state = 'pause'; } if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; T.brk = true; }
   else { if (!T.start) { T.start = Date.now(); T.stepBase = D.steps.last || null; } else if (T.stepBase != null && D.steps.last) { T.steps = trkSteps(); T.stepBase = D.steps.last - T.steps; }
     T.since = Date.now(); T.lastTick = 0; T.lastGood = T.lastGood || Date.now(); T.state = 'run'; T.brk = true; haptic(); } updateTrack(); }
 async function stopWatch(T) { if (!T) return; if (T.bgWatch && BG) { try { await BG.removeWatcher({ id: T.bgWatch }); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
@@ -292,13 +322,13 @@ async function trkFinish() {
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
-  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, co2: km * CO2_PER_KM, ts: T.start || Date.now(), skippedKm: T.skipped / 1000, sim: !native || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
+  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: km * CO2_PER_KM, ts: T.start || Date.now(), skippedKm: T.skipped / 1000, sim: !native || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
     pts: T.pts.filter((p, i) => i % Math.max(1, Math.ceil(T.pts.length / 300)) === 0).map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0]) };
   const pts = Math.round(km * PTS_PER_KM[T.kind]);
   D.acts.push(a); addPoints(pts); save(); Cloud.enabled && Cloud.queue(a);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
-  go('summary'); confetti(); haptic('success'); cloudSync();
+  go('summary'); confetti(); haptic('success'); cloudSync(); updateShields(); scheduleReminders(false);
 }
 function trkClose() { stopWatch(S.trk); S.trk = null; go('home'); }
 function updateTrack() {
@@ -311,7 +341,7 @@ function updateTrack() {
   else { set('tPace', paceTxt(secs, m)); set('tNow', ds > 10 && dm > 10 ? paceTxt(ds, dm) : '–'); }
   set('tSrc', T.src === 'steps' ? t('srcSteps') : t('srcGps'));
   const g = T.gps === 'ok' ? tf('gpsOk', { m: num(T.accM || 0) }) : t('gps_' + T.gps);
-  set('tGps', g); set('tBtn', T.state === 'run' ? t('pause') : T.state === 'pause' ? t('resume') : t('start'));
+  set('tGps', T.state === 'auto' ? t('autoPausedShort') : g); set('tBtn', T.state === 'run' ? t('pause') : T.state === 'pause' || T.state === 'auto' ? t('resume') : t('start'));
   const b = document.getElementById('tBtn'); if (b) b.className = 'btn grow ' + (T.state === 'run' ? 'soft' : '');
   const f = document.getElementById('tFin'); if (f) f.disabled = !T.start;
   const ch = document.getElementById('tKinds'); if (ch) ch.style.display = T.start ? 'none' : '';
@@ -319,23 +349,42 @@ function updateTrack() {
 }
 
 // ---------- maps ----------
+const TILES = [
+  ['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO', maxZoom: 19 }],
+  ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }]
+];
+// Try each tile source; if none loads (offline, blocked), fall back to drawing the route without a background map.
+function addTiles(m, el, pts) {
+  let i = 0, ok = false, errs = 0, layer = null;
+  const fail = () => { killMap(); el.innerHTML = routeSvg(pts) + `<div class="pill" style="position:absolute;bottom:10px;inset-inline-start:10px;background:var(--card)">${t('mapOffline')}</div>`; el.style.position = 'relative'; };
+  const use = () => {
+    if (layer) { try { m.removeLayer(layer); } catch (e) {} }
+    if (i >= TILES.length) { fail(); return; }
+    layer = L.tileLayer(TILES[i][0], TILES[i][1]); errs = 0;
+    layer.on('tileload', () => { ok = true; });
+    layer.on('tileerror', () => { if (!ok && ++errs >= 4) { i++; use(); } });
+    layer.addTo(m);
+  };
+  if (navigator.onLine === false) { setTimeout(fail, 0); return; }
+  use();
+  [60, 300, 900, 1800].forEach((ms) => setTimeout(() => { try { if (map === m) m.invalidateSize(); } catch (e) {} }, ms));
+  setTimeout(() => { if (!ok && map === m) { i = Math.max(i, 1); if (i < TILES.length) use(); else fail(); } }, 7000);
+}
 function killMap() { if (map) { try { map.remove(); } catch (e) {} map = null; mapLayer = null; } }
 function makeMap(id, pts, live) {
   killMap(); const el = document.getElementById(id); if (!el) return;
   if (!native || !window.L) { el.innerHTML = routeSvg(pts); return; } // the web demo can't load map tiles
   map = L.map(el, { zoomControl: false, attributionControl: true }).setView(pts.length ? [pts[pts.length - 1][0], pts[pts.length - 1][1]] : [45.0703, 7.6869], 16);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(map);
-  mapLayer = L.layerGroup().addTo(map);
+  mapLayer = L.layerGroup().addTo(map); addTiles(map, el, pts);
   for (let i = 1; i < pts.length; i++) L.polyline([[pts[i - 1][0], pts[i - 1][1]], [pts[i][0], pts[i][1]]], { color: speedColor(pts[i][2] || 1.4), weight: 7, lineCap: 'round' }).addTo(mapLayer);
   if (pts.length > 1) map.fitBounds(pts.map((p) => [p[0], p[1]]), { padding: [30, 30] });
   map.userMoved = false; map.on('dragstart', () => { map.userMoved = true; });
 }
 function makeMultiMap(id, acts) {
   killMap(); const el = document.getElementById(id); if (!el) return;
-  if (!native || !window.L) { el.innerHTML = routesSvg(acts); return; }
+  if (!native || !window.L || !acts.length) { el.innerHTML = routesSvg(acts); return; }
   map = L.map(el, { zoomControl: true, attributionControl: true }).setView([45.0703, 7.6869], 13);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(map);
-  mapLayer = L.layerGroup().addTo(map); const all = [];
+  mapLayer = L.layerGroup().addTo(map); const all = []; addTiles(map, el, acts.flatMap((a) => a.pts));
   acts.forEach((a) => { const ll = a.pts.map((p) => [p[0], p[1]]); all.push(...ll); L.polyline(ll, { color: KIND_HEX[a.kind] || '#10B981', weight: 6, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(mapLayer); });
   if (all.length) map.fitBounds(all, { padding: [24, 24] });
 }
@@ -419,8 +468,116 @@ function sendReport() {
   addPoints(10); save(); checkMissions(); checkBadges(); S.report = null; toast(t('reportSent')); haptic('success'); render(); syncReports().then(() => { D.reports.forEach((r) => { if (r.cloudId) delete r.photo; }); save(); });
 }
 
+
+// ---------- automatic detection ----------
+const AUTO_SPEED = { walk: 4.8, run: 9.5, bike: 15 };   // km/h used to estimate distance of detected activities
+async function startAuto() { if (!AutoDet || !D.settings.auto) return false; try { await AutoDet.start(); S.autoOn = true; return true; } catch (e) { S.autoOn = false; return false; } }
+async function pullAuto() {
+  if (!AutoDet) return; let ev = []; try { ev = (await AutoDet.getEvents()).events || []; } catch (e) { return; }
+  ev = ev.filter((e) => e.t > D.autoSeen).sort((a, b) => a.t - b.t);
+  const open = {}; let last = D.autoSeen; const found = [];
+  for (const e of ev) {
+    if (!AUTO_SPEED[e.k]) continue;
+    if (e.e === 1) open[e.k] = e.t;
+    else if (open[e.k]) { const st = open[e.k], en = e.t; delete open[e.k]; last = Math.max(last, en);
+      const mins = (en - st) / 60000; if (mins < 5 || mins > 600) continue;
+      if (D.acts.some((a) => a.ts < en && a.ts + a.secs * 1000 > st)) continue;     // you already recorded it
+      found.push({ id: 'a' + st, kind: e.k, ts: st, secs: (en - st) / 1000 }); }
+  }
+  D.autoSeen = last; found.forEach((f) => { if (!D.inbox.some((x) => x.id === f.id)) D.inbox.push(f); });
+  if (D.settings.autoSave && D.inbox.length) { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); }
+  save(); if (last) AutoDet.clearBefore({ t: last - 864e5 }).catch(() => {});
+  if (found.length && S.screen === 'home') render(true);
+}
+function saveDetected(f) {
+  const km = AUTO_SPEED[f.kind] * f.secs / 3600;
+  const a = { id: f.id, kind: f.kind, km, secs: f.secs, co2: km * CO2_PER_KM, ts: f.ts, auto: true, est: true, gain: 0, steps: f.kind === 'bike' ? 0 : Math.round(km * 1000 / (STRIDE[f.kind] || 0.76)), pts: [] };
+  D.acts.push(a); addPoints(Math.round(km * PTS_PER_KM[f.kind])); if (Cloud.enabled) Cloud.queue(a); save();
+}
+
+// ---------- voice ----------
+const VW = {
+  kinds: [['mtb', ['mountain bike', 'mtb', 'دوچرخه کوهستان', 'mountainbike']], ['wheel', ['wheelchair', 'ویلچر', 'sedia a rotelle', 'carrozzina', 'rollstuhl', 'rolstoel']],
+    ['hike', ['hike', 'hiking', 'کوهپیمایی', 'کوه', 'escursione', 'trekking', 'wandern', 'wanderung', 'hiken', 'bergwandeling']],
+    ['run', ['run', 'running', 'jog', 'دویدن', 'بدو', 'corsa', 'correre', 'corri', 'laufen', 'joggen', 'rennen', 'hardlopen']],
+    ['bike', ['bike', 'cycling', 'cycle', 'ride', 'دوچرخه', 'bici', 'bicicletta', 'pedalare', 'rad', 'fahrrad', 'radfahren', 'fiets', 'fietsen']],
+    ['walk', ['walk', 'walking', 'پیاده', 'camminata', 'camminare', 'cammina', 'passeggiata', 'spaziergang', 'gehen', 'spazieren', 'wandelen', 'wandeling', 'lopen']]],
+  finish: ['finish', 'stop', 'end', 'done', 'پایان', 'تمام', 'fine', 'termina', 'ferma', 'beenden', 'stopp', 'ende', 'fertig', 'stoppen', 'klaar', 'beëindig'],
+  pause: ['pause', 'توقف', 'pausa', 'pausiere', 'pauze'], resume: ['resume', 'continue', 'ادامه', 'riprendi', 'continua', 'weiter', 'fortsetzen', 'hervat', 'verder'],
+  steps: ['step', 'قدم', 'passi', 'schritte', 'stappen'], week: ['week', 'هفته', 'settimana', 'woche'], score: ['score', 'earth', 'امتیاز', 'punteggio', 'punktzahl', 'punten'],
+  breathe: ['breath', 'breathe', 'breathing', 'تنفس', 'respira', 'respiro', 'atme', 'atmen', 'atem', 'adem'], update: ['guardian', 'update', 'نگهبان', 'گزارش', 'aggiornamento', 'guardiano', 'betreuer', 'begleiter', 'bericht', 'bewaker'],
+  map: ['map', 'نقشه', 'mappa', 'karte', 'kaart'], help: ['help', 'what can', 'کمک', 'aiuto', 'hilfe', 'hulp']
+};
+const hasAny = (txt, words) => words.some((w) => txt.includes(w));
+async function speak(text) { if (!text) return; if (TTS && D.settings.voiceUpdates !== false) { try { await TTS.speak({ text, lang: LOC(), rate: 1.0 }); } catch (e) {} } }
+function answer(text) { toast(text); speak(text); }
+async function listen() {
+  if (!Speech) { S.voiceText = true; render(true); return; }
+  try {
+    const av = await Speech.available(); if (!av.available) { toast(t('voiceNA')); return; }
+    let p = await Speech.checkPermissions(); if (p.speechRecognition !== 'granted') p = await Speech.requestPermissions();
+    if (p.speechRecognition !== 'granted') { toast(t('voiceDenied')); return; }
+    const r = await Speech.start({ language: LOC(), maxResults: 3, prompt: t('voicePrompt'), partialResults: false, popup: true });
+    handleVoice(((r && r.matches) || []).join(' | '));
+  } catch (e) { /* cancelled */ }
+}
+function handleVoice(raw) {
+  const txt = (raw || '').toLowerCase().trim(); if (!txt) return;
+  const T = S.trk, kind = (VW.kinds.find(([, w]) => hasAny(txt, w)) || [])[0];
+  if (T && hasAny(txt, VW.finish)) { answer(t('vFinish')); trkFinish(); return; }
+  if (T && T.state === 'run' && hasAny(txt, VW.pause)) { trkStart(); answer(t('vPause')); return; }
+  if (T && T.state !== 'run' && T.start && (hasAny(txt, VW.resume) || hasAny(txt, ['start', 'شروع', 'inizia', 'starte', 'start']))) { trkStart(); answer(t('vResume')); return; }
+  if (kind && !T) { answer(tf('vStart', { k: t(kind) })); openTrack(kind).then(() => setTimeout(() => { if (S.trk && S.trk.state === 'idle') trkStart(); }, 1500)); return; }
+  if (T && !T.start && hasAny(txt, ['start', 'go', 'شروع', 'inizia', 'avvia', 'starte', 'los', 'begin'])) { trkStart(); answer(t('vResume')); return; }
+  if (hasAny(txt, VW.steps)) { const n = stepsToday(); answer(tf('vSteps', { n: num(n), g: num(n * 0.00075 * CO2_PER_KM * 1000) })); return; }
+  if (hasAny(txt, VW.score)) { answer(tf('vScore', { n: num(earth().score) })); return; }
+  if (hasAny(txt, VW.week)) { const E = earth(); answer(tf('vWeek', { km: num(E.km, 1), days: num(E.days) })); return; }
+  if (hasAny(txt, VW.breathe)) { S.breathe = true; S.bt = 0; render(true); answer(t('vBreathe')); return; }
+  if (hasAny(txt, VW.update)) { const g = D.guardians[0]; if (g) { sendTo(g, weekSummary()); answer(tf('vUpdate', { n: g.name })); } else answer(t('vNoGuardian')); return; }
+  if (hasAny(txt, VW.map)) { S.insTab = 'mapTab'; go('insights'); answer(t('vMap')); return; }
+  if (hasAny(txt, VW.help)) { S.meSub = 'voice'; go('me'); answer(t('vHelp')); return; }
+  answer(tf('vUnknown', { q: raw.split(' | ')[0] }));
+}
+
+// ---------- guardians ----------
+async function openLink(url) { try { if (Launcher) { await Launcher.openUrl({ url }); return true; } window.open(url, '_blank'); return true; } catch (e) { return false; } }
+async function sendTo(g, text) {
+  const ph = (g.phone || '').replace(/[^\d+]/g, ''); let url = null;
+  if (g.via === 'whatsapp' && ph) url = 'https://wa.me/' + ph.replace(/^\+/, '').replace(/^00/, '') + '?text=' + encodeURIComponent(text);
+  else if (g.via === 'sms' && ph) url = 'sms:' + ph + '?body=' + encodeURIComponent(text);
+  else if (g.via === 'email' && g.email) url = 'mailto:' + g.email + '?subject=' + encodeURIComponent('Breath') + '&body=' + encodeURIComponent(text);
+  if (!url || !(await openLink(url))) await shareText(text);
+  D.checkins.push(Date.now()); save();
+}
+function avatarOf(p, cls) { return p && p.photo ? `<img class="av ${cls || ''}" src="${p.photo}" alt="">` : `<div class="av ${cls || ''}" style="background:${['#10B981', '#EC4899', '#8B5CF6', '#F59E0B', '#0EA5E9'][((p && p.name) || 'x').length % 5]}">${esc(((p && p.name) || '?')[0].toUpperCase())}</div>`; }
+function myAvatar(cls) { const ph = D.photos[D.avatar] || D.photos[0]; return ph ? `<img class="av ${cls || ''}" src="${ph}" alt="">` : `<div class="av ${cls || ''}">${esc((D.profile.name || 'B')[0].toUpperCase())}</div>`; }
+function compress(file, max, q) { return new Promise((res) => { const img = new Image(); img.onload = () => { const sc = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+  c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', q)); };
+  img.onerror = () => res(null); img.src = URL.createObjectURL(file); }); }
+const multiIn = document.createElement('input'); multiIn.type = 'file'; multiIn.accept = 'image/*'; multiIn.multiple = true; multiIn.hidden = true; document.body.appendChild(multiIn);
+const oneIn = document.createElement('input'); oneIn.type = 'file'; oneIn.accept = 'image/*'; oneIn.hidden = true; document.body.appendChild(oneIn);
+multiIn.addEventListener('change', async () => { const files = [...(multiIn.files || [])].slice(0, 9 - D.photos.length); multiIn.value = '';
+  for (const f of files) { const d = await compress(f, 420, 0.78); if (d) D.photos.push(d); } save(); render(true); if (files.length) toast(tf('photosAdded', { n: num(files.length) })); });
+oneIn.addEventListener('change', async () => { const f = oneIn.files && oneIn.files[0]; oneIn.value = ''; if (!f || !S.gForm) return; S.gForm.photo = await compress(f, 240, 0.78); render(true); });
+
+// ---------- streak shields & adaptive goal ----------
+function updateShields() {
+  const y = daysAgo(1), y2 = daysAgo(2);
+  if (!activeDay(y) && activeDay(y2) && D.shields > 0 && !D.shielded[y]) { D.shielded[y] = 1; D.shields--; S.shieldMsg = true; }
+  const sk = streak(); if (sk > 0 && sk % 7 === 0 && D.shieldAt !== today() && activeDay(today())) { D.shieldAt = today(); if (D.shields < 2) { D.shields++; toast(t('shieldEarned')); } }
+  save();
+}
+function goalAdvice() {
+  if (!native) return null; const days = [1, 2, 3, 4, 5, 6, 7].map((i) => D.stepHist[daysAgo(i)]).filter((v) => v != null); if (days.length < 5) return null;
+  const avg = sum(days, (v) => v) / days.length, wk = daysAgo(0).slice(0, 8) + Math.floor(new Date().getDate() / 7);
+  if (D.goalHint === wk) return null; const g = D.profile.goalSteps;
+  if (avg < g * 0.5) return { down: true, n: Math.max(2000, Math.round(avg * 1.1 / 500) * 500), wk };
+  if (avg > g * 1.25) return { down: false, n: Math.round(avg / 500) * 500, wk };
+  return null;
+}
+
 // ---------- navigation & render ----------
-function go(screen) { if (S.screen === 'track' && screen !== 'track') killMap(); S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
+function go(screen) { if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'insights' && Cloud.enabled) loadBoard();
@@ -434,6 +591,7 @@ function render(keepScroll) {
   killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() : '');
+  if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.shareImg) html += vShareImg();
   app.innerHTML = html; paintToast();
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
@@ -454,7 +612,7 @@ function vOb() {
   const P = D.profile, opt = (field, val, label) => `<button class="chip${P[field] === val ? ' on' : ''}" data-a="ob-set" data-f="${field}" data-v="${val}">${label}</button>`;
   let body = '', mood = 'happy', hero = '';
   if (step === 'hello') { hero = `<div class="col" style="align-items:center;gap:14px;padding:18px 0 6px"><img src="logo.png" alt="" width="132" height="132" style="border-radius:34px;box-shadow:0 16px 34px rgba(4,38,29,.35)"><h1 style="font-size:46px;letter-spacing:-.5px">${t('appName')}</h1><p class="mut" style="margin:0;font-weight:800;font-size:15px">${t('tagShort')}</p></div>`; body = `<p style="text-align:center;font-size:17px;margin:0;font-weight:700">${t('obHello')}</p>`; }
-  if (step === 'lang') body = `<h2>${t('chooseLang')}</h2><div class="col"><button class="chip${D.lang === 'en' ? ' on' : ''}" data-a="lang" data-v="en" style="min-height:58px;font-family:Nunito">English</button><button class="chip${D.lang === 'fa' ? ' on' : ''}" data-a="lang" data-v="fa" style="min-height:58px;font-family:Vazirmatn">فارسی</button></div>`;
+  if (step === 'lang') body = `<h2>${t('chooseLang')}</h2><div class="col">${LANGS.map(([c, n]) => `<button class="chip${D.lang === c ? ' on' : ''}" data-a="lang" data-v="${c}" style="min-height:54px;font-family:${c === 'fa' ? 'Vazirmatn' : 'Nunito'}">${n}</button>`).join('')}</div>`;
   if (step === 'name') body = `<h2>${t('qName')}</h2><label class="mut" for="obName">${t('qNameHint')}</label><input id="obName" class="txt" maxlength="24" autocomplete="given-name" value="${esc(P.name)}" placeholder="${t('namePh')}">`;
   if (step === 'sex') body = `<h2>${t('qSex')}</h2><div class="col">${opt('sex', 'f', t('sexF'))}${opt('sex', 'm', t('sexM'))}${opt('sex', 'o', t('sexO'))}${opt('sex', 'x', t('sexX'))}</div><p class="mut">${t('qSexWhy')}</p>`;
   if (step === 'age') body = `<h2>${t('qAge')}</h2><div class="g2">${['u13', '13-17', '18-24', '25-34', '35-49', '50+'].map((v) => opt('age', v, t('age_' + v))).join('')}</div><p class="mut">${t('qAgeWhy')}</p>`;
@@ -478,14 +636,15 @@ function nextTier() { for (const [id, v] of TIERS) if (D.points < v) return { id
 function vHome() {
   const P = D.profile, st = stepsToday(), goal = P.goalSteps, pct = Math.min(1, st / goal), C = 2 * Math.PI * 54, E = earth(), lv = level(), sk = streak();
   const mood = pct >= 1 ? 'cheer' : pct >= 0.5 ? 'walk' : new Date().getHours() < 9 ? 'sleepy' : 'wave';
-  const msg = pct >= 1 ? t('msgGoal') : pct >= 0.5 ? t('msgHalf') : sk >= 2 ? tf('msgStreak', { n: num(sk) }) : t('msgStart');
+  const lastAct = D.acts.length ? D.acts[D.acts.length - 1].ts : 0, away = lastAct && Date.now() - lastAct > 3 * 864e5;
+  const msg = pct >= 1 ? t('msgGoal') : pct >= 0.5 ? t('msgHalf') : sk >= 2 ? tf('msgStreak', { n: num(sk) }) : away ? t('msgComeback') : t('msgStart');
   const ms = missionsToday(), wk = [...Array(7)].map((_, i) => { const k = daysAgo(6 - i); return { k, km: dayKm(k), d: new Date(Date.now() - (6 - i) * 864e5) }; });
   const mx = Math.max(1, ...wk.map((w) => w.km)), recent = D.acts.slice(-3).reverse(), h = new Date().getHours(), nt = nextTier();
   const stepsBtn = native && S.stepsState !== 'on' ? `<button class="wpill" data-a="perm-steps" style="border:0">${ic('walk', 16)}${t('turnOnSteps')}</button>` : '';
   return `<div class="scr">
   <div class="band b-green">
    <div class="row between"><div><div class="mut" style="font-weight:800">${t(h < 12 ? 'helloM' : h < 18 ? 'helloA' : 'helloE')}</div><h2>${P.name ? esc(P.name) : t('friendCap')}</h2></div>
-    <div class="row" style="gap:6px"><span class="wpill">${ic('flame', 16)}${num(sk)}</span><span class="wpill">${ic('star', 16)}${num(D.points)}</span></div></div>
+    <div class="row" style="gap:6px"><span class="wpill" title="${t('streakTip')}">${ic('flame', 16)}${num(sk)}${D.shields ? ` · ${ic('shield', 14)}${num(D.shields)}` : ''}</span><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 22)}</button></div></div>
    <div class="row" style="margin-top:16px;gap:16px">
     <div style="position:relative;width:118px;height:118px;flex:none"><svg width="118" height="118" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg>
      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b id="stepsNow" style="font-size:24px;font-weight:900">${num(st)}</b><span class="mut" style="font-size:12px">/ ${num(goal)}</span></div></div>
@@ -496,6 +655,12 @@ function vHome() {
     <div class="bar" style="width:100%;background:rgba(255,255,255,.25)"><i style="width:${E.score}%;background:#fff"></i></div>
     ${S.scoreOpen ? `<div class="col" style="width:100%;gap:4px">${[['dist', 40], ['co2', 25], ['freq', 20], ['comm', 15]].map(([k, m]) => `<div class="row between" style="font-weight:700;font-size:13px"><span>${t('ep_' + k)}</span><span>${num(E.parts[k])} / ${num(m)}</span></div>`).join('')}</div>` : ''}</button>
   </div>
+  ${S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : ''}
+  ${D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')}</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
+   ${D.inbox.slice(-4).map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ≈ ${num(AUTO_SPEED[f.kind] * f.secs / 3600, 1)} ${t('km')}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}
+   <div class="mut">${t('detectedHint')}</div></div>` : ''}
+  ${!D.acts.length ? `<button class="banner b-green" data-a="start" data-v="walk"><div class="icon" style="width:56px;height:56px;background:rgba(255,255,255,.22);color:#fff">${ic('play', 26)}</div><div class="grow"><b style="font-size:18px">${t('firstWalk')}</b><div style="font-size:14px;opacity:.95">${t('firstWalkHint')}</div></div></button>` : ''}
+  ${(() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })()}
   <div class="card c-sun col"><div class="row between"><h3>${t('missions')}</h3><span class="pill">${num(ms.filter((m) => m.done).length)}/${num(3)}</span></div>
    ${ms.map((m) => `<div class="row"><div class="icon" style="width:36px;height:36px;${m.done ? 'background:var(--green);color:#fff' : ''}">${m.done ? ic('check', 18) : ic('target', 18)}</div><div class="grow" style="font-weight:700;${m.done ? 'text-decoration:line-through;opacity:.6' : ''}">${t('m_' + m.id)}</div><span class="mut">+${num(5)}</span></div>`).join('')}</div>
   <h3>${t('startMoving')}</h3>
@@ -504,7 +669,7 @@ function vHome() {
    <span style="font-size:13px;opacity:.92">${nt ? tf('toTier', { n: num(nt.v - D.points), tier: t('tier_' + nt.id) }) : t('allTiers')}</span>
    <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${nt ? Math.min(100, D.points / nt.v * 100) : 100}%;background:#fff"></i></div></div></button>
   <div class="card c-green col"><div class="row between"><h3>${t('thisWeek')}</h3><span class="pill">${num(E.km, 1)} ${t('km')} · ${num(E.co2, 1)} kg CO₂</span></div>
-   <div class="week">${wk.map((w, i) => `<div><i style="height:${Math.max(6, w.km / mx * 100)}%;background:linear-gradient(180deg,#34D399,#0E7490);${i === 6 ? '' : 'opacity:.6'}"></i><span class="mut" style="font-size:11px">${w.d.toLocaleDateString(D.lang === 'fa' ? 'fa-IR' : 'en', { weekday: 'narrow' })}</span></div>`).join('')}</div></div>
+   <div class="week">${wk.map((w, i) => `<div><i style="height:${Math.max(6, w.km / mx * 100)}%;background:linear-gradient(180deg,#34D399,#0E7490);${i === 6 ? '' : 'opacity:.6'}"></i><span class="mut" style="font-size:11px">${w.d.toLocaleDateString(LOC(), { weekday: 'narrow' })}</span></div>`).join('')}</div></div>
   <div class="g2">
    <button class="card col c-sky" data-a="breathe" style="gap:8px;text-align:start"><div class="icon" style="background:linear-gradient(140deg,#0EA5E9,#1D4ED8);color:#fff">${ic('wind')}</div><b>${t('breatheTitle')}</b><span class="mut">${t('breatheSub')}</span></button>
    <button class="card col c-sun" data-a="report" style="gap:8px;text-align:start"><div class="icon" style="background:linear-gradient(140deg,#F59E0B,#C2410C);color:#fff">${ic('wrench')}</div><b>${t('reportTitle')}</b><span class="mut">${t('reportSub')}</span></button></div>
@@ -513,18 +678,19 @@ function vHome() {
   </div>`;
 }
 function actRow(a) { const K = KINDS[a.kind] || KINDS.walk;
-  return `<div class="row c-${K.c}" data-a="detail" data-v="${a.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1.5px solid var(--line);cursor:pointer"><div class="icon k-${a.kind}" style="width:42px;height:42px;color:#fff">${ic(K.ic, 20)}</div><div class="grow"><b>${t(a.kind)} · ${num(a.km, 2)} ${t('km')}</b><div class="mut">${new Date(a.ts).toLocaleString(D.lang === 'fa' ? 'fa-IR' : 'en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${clock(a.secs)}${a.gain ? ' · ↑' + num(a.gain) + ' m' : ''}${a.sim ? ' · ' + t('demoTag') : ''}</div></div><b style="color:var(--cd)">+${num(Math.round(a.km * PTS_PER_KM[a.kind]))}</b></div>`; }
+  return `<div class="row c-${K.c}" data-a="detail" data-v="${a.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1.5px solid var(--line);cursor:pointer"><div class="icon k-${a.kind}" style="width:42px;height:42px;color:#fff">${ic(K.ic, 20)}</div><div class="grow"><b>${t(a.kind)} · ${num(a.km, 2)} ${t('km')}</b><div class="mut">${new Date(a.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${clock(a.secs)}${a.gain ? ' · ↑' + num(a.gain) + ' m' : ''}${a.sim ? ' · ' + t('demoTag') : ''}</div></div><b style="color:var(--cd)">+${num(Math.round(a.km * PTS_PER_KM[a.kind]))}</b></div>`; }
 
 function vTrack() {
   const T = S.trk || newTrack('walk'), K = KINDS[T.kind], climb = T.kind === 'hike' || T.kind === 'mtb';
   return `<div class="scr s-${K.c}" style="padding-bottom:20px">
-  <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}" style="background:var(--card)">${ic(K.ic, 16)}${t(T.kind)}</span><span class="pill" id="tGps">${t('gps_wait')}</span></div>
+  <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}" style="background:var(--card)">${ic(K.ic, 16)}${t(T.kind)}</span><span class="pill" id="tGps">${t('gps_wait')}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div>
   <div class="row wrap" id="tKinds" style="gap:8px">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:1 1 30%">${t(k)}</button>`).join('')}</div>
   ${FOOT[T.kind] ? `<div class="card row" style="background:linear-gradient(140deg,#059669,#0E7490);color:#fff;gap:14px"><div class="icon" style="width:56px;height:56px;background:rgba(255,255,255,.2);color:#fff">${ic('walk', 28)}</div><div class="grow"><div style="font-size:40px;font-weight:900;line-height:1" id="tSteps">0</div><div style="font-weight:700;opacity:.95">${t('stepsForEarth')}</div></div></div>` : ''}
   <div class="map" id="tMap" style="height:${FOOT[T.kind] ? 210 : 250}px"></div>
   <div class="card g2"><div><div class="big" id="tDist">0.00</div><div class="mut">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div><div><div class="big" id="tTime">0:00</div><div class="mut">${t('time')}</div></div>
    <div><div class="big" id="tPace">–</div><div class="mut">${isRide(T.kind) ? t('avgSpeed') : t('avgPace')}</div></div><div><div class="big" id="tNow">–</div><div class="mut">${isRide(T.kind) ? t('nowSpeed') : t('nowPace')}</div></div>
    <div><div class="big" id="tCo2">0.00</div><div class="mut">${t('co2Saved')}</div></div>${climb ? `<div><div class="big" id="tGain">0 m</div><div class="mut">${t('elevation')}</div></div>` : ''}</div>
+  <div class="card row c-sun" id="tSug" style="display:none;gap:10px"><div class="icon">${ic('sparkle')}</div><b class="grow"></b><button class="btn sm" data-a="sug-yes">${t('switch')}</button><button class="btn sm soft" data-a="sug-no">${t('no')}</button></div>
   <div class="mut" id="tSkip" style="font-weight:700;color:var(--pink-d)"></div>
   <p class="mut" style="margin:0;text-align:center">${t('keepOpen')}</p>
   <div class="grow"></div>
@@ -542,6 +708,8 @@ function vSummary() {
   ${a.src === 'steps' ? `<div class="tint c-sky" style="font-weight:700">${t('usedSteps')}</div>` : ''}
   ${a.skippedKm > 0.03 ? `<div class="tint c-pink" style="font-weight:700">${tf('skipped', { km: num(a.skippedKm, 2) })}</div>` : ''}
   ${s.levelUp ? `<div class="tint c-purple row">${Nafi('cheer', 56, s.levelUp)}<b>${tf('levelUp', { l: t('lv' + s.levelUp) })}</b></div>` : ''}
+  ${a.moving && a.moving < a.secs - 30 ? `<div class="mut" style="font-weight:700">${tf('movingTime', { t: clock(a.moving) })}</div>` : ''}
+  ${(s.fresh.length || s.levelUp) && D.guardians.length && D.settings.milestoneShare ? `<div class="card row c-pink">${avatarOf(D.guardians[0], 'sm')}<b class="grow">${tf('shareMilestone', { n: esc(D.guardians[0].name) })}</b><button class="btn sm" data-a="milestone">${ic('send', 16)}</button></div>` : ''}
   ${s.fresh.length ? `<div class="tint c-sun col"><b>${t('newBadges')}</b><div class="row wrap" style="gap:8px">${s.fresh.map((b) => `<span class="pill" style="background:var(--card)">${ic('star', 16)}${t('b_' + b)}</span>`).join('')}</div></div>` : ''}
   <div class="grow"></div>
   <div class="row"><button class="btn line grow c-purple" data-a="share-act">${ic('share', 20)}${t('shareCard')}</button><button class="btn grow c-green" data-a="nav" data-v="home">${t('done')}</button></div></div>`;
@@ -590,66 +758,137 @@ function vPatterns() {
 }
 
 function weekSummary() { const E = earth(); return tf('updateText', { km: num(E.km, 1), days: num(E.days), streak: num(streak()), score: num(E.score), name: D.profile.name ? ' (' + D.profile.name + ')' : '' }); }
+function personRow(p, kind) {
+  return `<div class="row" style="padding:10px 0;border-bottom:1.5px solid var(--line)">${avatarOf(p, 'sm')}<div class="grow"><b>${esc(p.name)}</b><div class="mut">${t('rel_' + (p.rel || 'other'))} · ${t('via_' + (p.via || 'share'))}</div></div>
+   <button class="btn sm" data-a="${kind === 'g' ? 'g-send' : 's-cheer'}" data-v="${p.id}" aria-label="${kind === 'g' ? t('sendUpdate') : t('sendCheer')}">${ic(kind === 'g' ? 'send' : 'heart', 18)}</button>
+   <button class="icon" data-a="g-edit" data-k="${kind}" data-v="${p.id}" aria-label="${t('edit')}" style="width:40px;height:40px;background:var(--line);color:var(--ink)">${ic('edit', 16)}</button></div>`;
+}
 function vTogether() {
-  const P = D.profile, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
+  const P = D.profile, SE = D.settings, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
+  const lastCheck = D.checkins.length ? lastSeen(D.checkins[D.checkins.length - 1]) : t('never');
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }));
+  const sw = (a, on, label) => `<button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button>`;
   let live = '';
   if (Cloud.enabled) {
     const people = S.circle;
-    live = `<div class="card col c-pink"><h3>${t('yourCode')}</h3>
-     ${D.settings.shareGuardian ? `<div class="row between"><b style="font-size:28px;letter-spacing:4px;color:var(--pink-d)">${esc(D.cloud.code || '······')}</b><button class="btn sm c-pink" data-a="share-code">${ic('share', 18)}${t('share')}</button></div><p class="mut" style="margin:0">${t('codeHint')}</p>`
-       : `<p style="margin:0">${t('consentText')}</p><button class="btn c-pink" data-a="consent">${t('consentBtn')}</button>`}
-     ${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t(P.age === 'u13' ? 'youngU13' : 'youngTeen')}</div>` : ''}</div>
-    <div class="card col c-pink"><h3>${t('addByCode')}</h3><div class="row"><input id="joinCode" class="txt grow" maxlength="8" autocapitalize="characters" placeholder="ABC123" aria-label="${t('addByCode')}"><button class="btn c-pink" data-a="join">${t('add')}</button></div>${S.joinMsg ? `<div class="mut" style="font-weight:700">${esc(S.joinMsg)}</div>` : ''}</div>
-    <h3>${t('myPeople')}</h3>
-    ${people === null ? `<div class="card mut">${t('loading')}</div>` : people.length ? `<div class="card col" style="padding:6px 16px;gap:0">${people.map((p) => `<div class="row c-pink" style="padding:12px 0;border-bottom:1.5px solid var(--line)"><div class="icon" style="font-weight:900">${esc((p.name || '?')[0])}</div><div class="grow"><b>${esc(p.name)}</b><div class="mut">${t(p.role === 'member' ? 'roleYouSupport' : 'roleGuardian')} · ${num(p.week_km, 1)} ${t('km')} · ${lastSeen(p.last_active)}</div></div><button class="btn sm soft" data-a="cheer-open" data-v="${esc(p.user_id)}" data-n="${esc(p.name)}" aria-label="${t('cheerTo').replace('{n}', esc(p.name))}">${ic('heart', 18)}</button></div>`).join('')}</div>` : `<div class="card row">${Nafi('happy', 56, level())}<div class="mut grow">${t('noPeople')}</div></div>`}
-    ${S.cheersIn && S.cheersIn.length ? `<h3>${t('cheersIn')}</h3><div class="card col c-pink">${S.cheersIn.slice(0, 5).map((c) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('heart', 18)}</span><div class="grow"><b>${esc(c.from_name)}</b><div class="mut">${t('cheer' + c.kind)}</div></div><span class="mut">${lastSeen(c.created_at)}</span></div>`).join('')}</div>` : ''}`;
+    live = `<div class="card col c-pink"><h3>${t('liveCircle')}</h3>
+     ${SE.shareGuardian ? `<div class="row between"><b style="font-size:26px;letter-spacing:4px;color:var(--pink-d)">${esc(D.cloud.code || '······')}</b><button class="btn sm" data-a="share-code">${ic('share', 18)}${t('share')}</button></div><p class="mut" style="margin:0">${t('codeHint')}</p>`
+       : `<p style="margin:0">${t('consentText')}</p><button class="btn" data-a="consent">${t('consentBtn')}</button>`}
+     <div class="row"><input id="joinCode" class="txt grow" maxlength="8" autocapitalize="characters" placeholder="ABC123" aria-label="${t('addByCode')}"><button class="btn" data-a="join">${t('add')}</button></div>${S.joinMsg ? `<div class="mut" style="font-weight:700">${esc(S.joinMsg)}</div>` : ''}
+     ${people && people.length ? people.map((x) => `<div class="row" style="padding:8px 0"><div class="av sm" style="background:var(--pink)">${esc((x.name || '?')[0])}</div><div class="grow"><b>${esc(x.name)}</b><div class="mut">${t(x.role === 'member' ? 'roleYouSupport' : 'roleGuardian')} · ${num(x.week_km, 1)} ${t('km')} · ${lastSeen(x.last_active)}</div></div><button class="btn sm soft" data-a="cheer-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}">${ic('heart', 18)}</button></div>`).join('') : ''}
+     ${S.cheersIn && S.cheersIn.length ? `<b>${t('cheersIn')}</b>${S.cheersIn.slice(0, 3).map((c) => `<div class="mut">${esc(c.from_name)}: ${t('cheer' + c.kind)} · ${lastSeen(c.created_at)}</div>`).join('')}` : ''}
+     <div class="col" style="gap:0"><b style="margin-top:6px">${t('guardSees')}</b>${['km', 'streak', 'score', 'last'].map((k) => `<div class="set"><span>${t('sees_' + k)}</span>${sw('sees-' + k, SE.sees[k], t('sees_' + k))}</div>`).join('')}</div></div>`;
   }
   return `<div class="scr s-pink c-pink">
-  <div class="band b-pink"><div class="row between"><div><h2>${t('together')}</h2><p class="mut" style="margin:6px 0 0">${t('circleHint')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div></div>
-  <div class="card col c-pink"><div class="row"><div class="icon" style="background:linear-gradient(140deg,#EC4899,#BE185D);color:#fff">${ic('heart')}</div><div class="grow"><h3>${t('guardianTitle')}</h3><div class="mut">${t('guardianHint')}</div></div></div>
-   <button class="btn c-pink" data-a="send-update">${ic('send', 18)}${t('sendUpdate')}</button>
-   <button class="btn soft c-pink" data-a="ask-cheer">${t('askCheer')}</button></div>
-  <div class="card col c-purple"><div class="row"><div class="icon" style="background:linear-gradient(140deg,#8B5CF6,#4F46E5);color:#fff">${ic('users')}</div><div class="grow"><h3>${t('beGuardian')}</h3><div class="mut">${t('beGuardianHint')}</div></div></div>
-   <button class="btn soft c-purple" data-a="be-guardian">${t('beGuardianBtn')}</button></div>
+  <div class="band b-pink"><div class="row between"><div class="grow"><h2>${t('together')}</h2><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
+   <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length), t('statGuardians')], [num(D.supported.length), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
+
+  <div class="card col"><div class="row between"><h3>${t('myGuardians')}</h3><button class="btn sm soft" data-a="g-add" data-k="g">${ic('plus', 16)}${t('add')}</button></div>
+   ${D.guardians.length ? `<div class="col" style="gap:0">${D.guardians.map((g) => personRow(g, 'g')).join('')}</div><button class="btn" data-a="send-all">${ic('send', 18)}${t('sendUpdateAll')}</button>`
+     : `<div class="row">${Nafi('wave', 60, level())}<div class="grow mut" style="color:var(--ink)">${t('noGuardians')}</div></div><button class="btn" data-a="g-add" data-k="g">${ic('plus', 18)}${t('addFirstGuardian')}</button>`}
+   ${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}</div>
+
+  <div class="card col c-purple"><h3>${t('keepOnTrack')}</h3>
+   <div class="set"><div class="grow"><b>${t('checkin')}</b><div class="mut">${tf('lastUpdate', { t: lastCheck })}</div></div>${sw('ck-on', SE.checkin.on, t('checkin'))}</div>
+   ${SE.checkin.on ? `<div class="row"><select class="txt grow" data-a="ck-day" aria-label="${t('day')}">${days.map((d, i) => `<option value="${i}" ${SE.checkin.day === i ? 'selected' : ''}>${d}</option>`).join('')}</select><select class="txt" style="width:auto" data-a="ck-time" aria-label="${t('time')}">${['08:00', '12:30', '18:00', '19:00', '20:30'].map((x) => `<option ${SE.checkin.time === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
+   <div class="set"><div class="grow"><b>${t('quietTitle')}</b><div class="mut">${t('quietHint')}</div></div><select class="txt" style="width:auto;min-height:44px" data-a="quiet" aria-label="${t('quietTitle')}">${[0, 2, 3, 5].map((n) => `<option value="${n}" ${SE.quiet === n ? 'selected' : ''}>${n ? tf('nDays', { n: num(n) }) : t('off')}</option>`).join('')}</select></div>
+   <div class="set"><div class="grow"><b>${t('milestones')}</b><div class="mut">${t('milestonesHint')}</div></div>${sw('ms-on', SE.milestoneShare, t('milestones'))}</div></div>
+
+  <div class="card col"><div class="row between"><h3>${t('iSupport')}</h3><button class="btn sm soft" data-a="g-add" data-k="s">${ic('plus', 16)}${t('add')}</button></div>
+   ${D.supported.length ? `<div class="col" style="gap:0">${D.supported.map((x) => personRow(x, 's')).join('')}</div>` : `<p class="mut" style="margin:0">${t('noSupported')}</p>`}
+   <button class="btn soft" data-a="be-guardian">${t('beGuardianBtn')}</button></div>
+
   ${live || `<div class="tint c-sky row"><div class="icon" style="background:var(--card)">${ic('sparkle')}</div><div class="mut grow" style="color:var(--ink);font-weight:700">${t('liveSoon')}</div></div>`}
   <div class="card col c-sun"><div class="row between"><h3>${t('monthChallenge')}</h3><span class="pill">${num(Math.min(100, monthKm / goal * 100))}%</span></div><div class="bar"><i style="width:${Math.min(100, monthKm / goal * 100)}%;background:linear-gradient(90deg,#F59E0B,#EA580C)"></i></div><div class="mut">${tf('monthProgress', { a: num(monthKm, 1), b: num(goal) })}</div>
-   <button class="btn ${joined ? 'soft' : ''} c-sun" data-a="ch-join">${joined ? ic('check', 18) + t('joinedCh') : t('joinCh')}</button></div>
+   <button class="btn ${joined ? 'soft' : ''}" data-a="ch-join">${joined ? ic('check', 18) + t('joinedCh') : t('joinCh')}</button></div>
   <button class="banner b-green" data-a="invite"><div class="icon" style="background:rgba(255,255,255,.2);color:#fff">${ic('gift')}</div><div class="grow"><b style="font-size:16px">${t('inviteTitle')}</b><div style="font-size:13px;opacity:.92">${t('inviteHint')}</div></div>${ic('share', 22)}</button></div>`;
 }
+function vGForm() { const F = S.gForm;
+  return `<div class="ov" style="background:var(--bg)"><div class="scr c-pink" style="background:transparent">
+  <div class="row between"><h2>${F.id ? t('edit') : F.k === 'g' ? t('addGuardian') : t('addSupported')}</h2><button class="icon" data-a="gf-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button></div>
+  <div class="row"><button data-a="gf-photo" style="flex:none" aria-label="${t('addPhoto')}">${F.photo ? `<img class="av" src="${F.photo}" alt="">` : `<div class="av" style="background:var(--pink-t);color:var(--pink-d)">${ic('camera', 28)}</div>`}</button><p class="mut grow" style="margin:0">${t('gPhotoHint')}</p></div>
+  <label for="gfName"><b>${t('gName')}</b></label><input id="gfName" class="txt" maxlength="30" value="${esc(F.name || '')}" placeholder="${t('gNamePh')}">
+  <b>${t('gRel')}</b><div class="row wrap" style="gap:8px">${['parent', 'partner', 'friend', 'sibling', 'child', 'coach', 'other'].map((r) => `<button class="chip${F.rel === r ? ' on' : ''}" data-a="gf-rel" data-v="${r}">${t('rel_' + r)}</button>`).join('')}</div>
+  <b>${t('gVia')}</b><div class="row wrap" style="gap:8px">${['whatsapp', 'sms', 'email', 'share'].map((r) => `<button class="chip${F.via === r ? ' on' : ''}" data-a="gf-via" data-v="${r}">${t('via_' + r)}</button>`).join('')}</div>
+  ${F.via === 'whatsapp' || F.via === 'sms' ? `<label for="gfPhone"><b>${t('gPhone')}</b></label><input id="gfPhone" class="txt" type="tel" dir="ltr" value="${esc(F.phone || '')}" placeholder="+39 351 000 0000">` : ''}
+  ${F.via === 'email' ? `<label for="gfEmail"><b>${t('gEmail')}</b></label><input id="gfEmail" class="txt" type="email" dir="ltr" value="${esc(F.email || '')}" placeholder="name@example.com">` : ''}
+  <p class="mut" style="margin:0">${t('gPrivacy')}</p>
+  <button class="btn" data-a="gf-save">${t('save')}</button>${F.id ? `<button class="btn line c-pink" data-a="gf-del">${t('remove')}</button>` : ''}</div></div>`; }
+function vCheerPick() { const x = S.cheerPick; return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-pink" style="border-radius:32px 32px 0 0;padding:24px">
+  <h3>${tf('cheerTo', { n: esc(x.name) })}</h3>${[1, 2, 3, 4].map((k) => `<button class="chip" data-a="cheer-pick" data-v="${k}" style="text-align:start">${t('cheer' + k)}</button>`).join('')}<button class="btn line" data-a="cheerpick-close">${t('close')}</button></div></div>`; }
+function vVoiceText() { return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-sky" style="border-radius:32px 32px 0 0;padding:24px">
+  <h3>${ic('mic', 20)} ${t('voiceTitle')}</h3><p class="mut" style="margin:0">${t('voiceDemo')}</p>
+  <div class="row"><input id="vtIn" class="txt grow" placeholder="${t('voiceEx1')}" aria-label="${t('voiceTitle')}"><button class="btn" data-a="vt-go">${ic('send', 18)}</button></div>
+  <div class="row wrap" style="gap:8px">${['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4'].map((k) => `<button class="chip" data-a="vt-ex" data-v="${esc(t(k))}">${t(k)}</button>`).join('')}</div>
+  <button class="btn line" data-a="vt-close">${t('close')}</button></div></div>`; }
+
 function lastSeen(ts) { if (!ts) return t('never'); const d = Math.floor((Date.now() - new Date(ts).getTime()) / 864e5); return d <= 0 ? t('todayW') : d === 1 ? t('yesterday') : tf('daysAgo', { n: num(d) }); }
 
+const THEMES = [['rainbow', 'linear-gradient(135deg,#10B981,#8B5CF6,#EC4899,#3B82F6)'], ['fresh', 'linear-gradient(135deg,#22C55E,#047857)'], ['ocean', 'linear-gradient(135deg,#0EA5E9,#1E40AF)'],
+  ['blossom', 'linear-gradient(135deg,#F472B6,#BE185D)'], ['lavender', 'linear-gradient(135deg,#A78BFA,#5B21B6)'], ['dark', 'linear-gradient(135deg,#1F2937,#0B1220)']];
+function subHead(title) { return `<div class="row" style="gap:10px"><button class="icon" data-a="me-back" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 style="font-size:24px">${title}</h2></div>`; }
 function vMe() {
-  const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, SE = D.settings;
-  const sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
-  const st = { received: 0, forwarded: 1, progress: 2, solved: 3 };
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice })[sub]()}</div>`;
+  const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
+  const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
-  <div class="band b-blue"><div class="row">${playful() ? Nafi(lv >= 3 ? 'cheer' : 'happy', 92, lv, true) : `<div class="icon" style="width:72px;height:72px;font-size:30px;font-weight:900;background:rgba(255,255,255,.22);color:#fff">${esc((P.name || 'B')[0].toUpperCase())}</div>`}
+  <div class="band b-blue"><div class="row">${playful() && !D.photos.length ? Nafi(lv >= 3 ? 'cheer' : 'happy', 84, lv, true) : `<button data-a="me-sub" data-v="photos" aria-label="${t('profilePhotos')}">${myAvatar()}</button>`}
    <div class="grow col" style="gap:6px"><h2 style="font-size:24px">${P.name ? esc(P.name) : t('friendCap')}</h2><span class="wpill" style="align-self:flex-start">${ic('sparkle', 14)}${t('lv' + lv)}</span>
-   <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${prog * 100}%;background:#fff"></i></div><div class="mut" style="font-size:13px">${next ? tf('toNext', { n: num(next - D.points) }) : t('maxLevel')}</div></div></div></div>
-  <div class="row"><button class="btn soft grow" data-a="edit-ob">${t('editAnswers')}</button><button class="btn grow b-purple" data-a="impact" style="color:#fff">${ic('trophy', 18)}${t('rewards')}</button></div>
-  <div class="g3">${[[num(sum(D.acts, (a) => a.km), 1), t('totalKm'), 'green'], [num(sum(D.acts, (a) => a.co2), 1), t('kgCo2'), 'sky'], [num(D.points), t('greenPoints'), 'purple']].map(([v, l, c]) => `<div class="card c-${c}" style="padding:14px 12px"><div class="big" style="font-size:22px;color:var(--cd)">${v}</div><div class="mut" style="font-size:12px">${l}</div></div>`).join('')}</div>
-  <h3>${t('badges')}</h3><div class="g3" style="grid-template-columns:repeat(4,minmax(0,1fr))">${BADGES.map(([id, c]) => { const on = !!D.badges[id]; return `<div class="col c-${c}" style="align-items:center;gap:4px;text-align:center"><div class="icon" style="width:54px;height:54px;${on ? `background:${KIND_HEX[{ green: 'walk', sky: 'mtb', purple: 'bike', sun: 'hike', pink: 'run' }[c]]};color:#fff;box-shadow:0 6px 14px rgba(17,24,39,.15)` : 'background:var(--line);color:var(--mut)'}">${ic(on ? 'star' : 'lock', 22)}</div><span style="font-size:11px;font-weight:700;${on ? '' : 'color:var(--mut)'}">${t('b_' + id)}</span></div>`; }).join('')}</div>
-  ${D.reports.length ? `<h3>${t('myReports')}</h3><div class="card col c-sun">${D.reports.slice(-5).reverse().map((r) => `<div class="row">${r.thumb ? `<img src="${r.thumb}" alt="" style="width:56px;height:56px;border-radius:16px;object-fit:cover">` : `<div class="icon">${ic('wrench')}</div>`}<div class="grow col" style="gap:6px"><b>${t('cat_' + r.cat)}</b><div class="steps">${[0, 1, 2, 3].map((i) => `<i class="${i <= st[r.status || 'received'] ? 'on' : ''}"></i>`).join('')}</div><div class="mut">${t('rs_' + (r.status || 'received'))}${r.cloudId || !Cloud.enabled ? '' : ' · ' + t('waitingSync')}</div></div></div>`).join('')}${!Cloud.enabled ? `<p class="mut" style="margin:0">${t('reportsLocal')}</p>` : ''}</div>` : ''}
-  <h3>${t('settings')}</h3>
+   <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${prog * 100}%;background:#fff"></i></div><div class="mut" style="font-size:13px">${next ? tf('toNext', { n: num(next - D.points) }) : t('maxLevel')}</div></div></div>
+   <div class="g3" style="margin-top:14px;gap:8px">${[[num(sum(D.acts, (a) => a.km), 1), t('totalKm')], [num(sum(D.acts, (a) => a.co2), 1), t('kgCo2')], [num(D.points), t('greenPoints')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:20px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
   <div class="card" style="padding:4px 18px">
-   <div class="set"><b>${t('language')}</b><div class="seg" style="flex:none"><button class="${D.lang === 'en' ? 'on' : ''}" data-a="lang" data-v="en" style="padding:0 12px;font-family:Nunito">English</button><button class="${D.lang === 'fa' ? 'on' : ''}" data-a="lang" data-v="fa" style="padding:0 12px;font-family:Vazirmatn">فارسی</button></div></div>
-   <div class="set"><b>${t('theme')}</b><div class="seg" style="flex:none">${['happy', 'calm', 'dark'].map((th) => `<button class="${SE.theme === th ? 'on' : ''}" data-a="theme" data-v="${th}" style="padding:0 10px">${t('th_' + th)}</button>`).join('')}</div></div>
-   ${sw('playful', playful(), t('playful'), t('playfulHint'))}
-   ${sw('remind', SE.remind, t('remind'), t('remindHint'))}
-   ${SE.remind ? `<div class="set"><b>${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
-   ${sw('water', SE.water, t('water'), t('waterHint'))}
-   ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
-   ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
-   ${sw('ghost', SE.ghost, t('ghost'), t('ghostHint'))}
-   ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}
-   <div class="set"><div class="grow"><b>${t('cloud')}</b><div class="mut">${Cloud.enabled ? t('cloudOn') : t('cloudOff')}</div></div><span class="pill ${Cloud.enabled ? 'c-green' : 'c-sun'}">${Cloud.enabled ? ic('check', 16) : ic('lock', 16)}</span></div>
+   ${row('photos', '#10B981', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
+   ${row('badges', '#8B5CF6', t('badges'), num(nb) + '/' + num(BADGES.length))}
+   <button class="lrow" data-a="impact"><i class="dot" style="background:#EC4899"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
+   ${row('reports', '#F59E0B', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
   </div>
-  <h3>${t('yourData')}</h3>
-  <div class="card col"><p class="mut" style="margin:0">${t('dataHint')}</p><div class="row"><button class="btn soft grow" data-a="export">${t('export')}</button>
-   ${S.confirmDel ? `<button class="btn grow c-pink" data-a="delete-yes">${t('deleteSure')}</button>` : `<button class="btn line grow c-pink" data-a="delete">${t('delete')}</button>`}</div></div>
+  <div class="card" style="padding:4px 18px">
+   ${row('settings', '#0EA5E9', t('settings'))}
+   ${row('voice', '#14B8A6', t('voiceCommands'))}
+   ${row('data', '#64748B', t('yourData'))}
+  </div>
   <p class="mut" style="text-align:center;margin:0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
 }
-
+function vMePhotos() { const P = D.profile;
+  return `${subHead(t('profilePhotos'))}
+  <div class="card col"><div class="row">${myAvatar()}<div class="grow"><b style="font-size:18px">${P.name ? esc(P.name) : t('friendCap')}</b><div class="mut">${t('photoHint')}</div></div></div>
+   ${D.photos.length ? `<div class="pgrid">${D.photos.map((ph, i) => `<div class="ph"><img src="${ph}" alt="">${i === D.avatar ? `<span class="pill main c-green" style="background:#fff">${ic('check', 14)}${t('main')}</span>` : ''}
+     <div class="row" style="position:absolute;bottom:6px;inset-inline-end:6px;gap:6px">${i !== D.avatar ? `<button class="icon" data-a="ph-main" data-v="${i}" aria-label="${t('setMain')}" style="width:34px;height:34px;background:#fff;color:#047857">${ic('star', 16)}</button>` : ''}<button class="icon" data-a="ph-del" data-v="${i}" aria-label="${t('remove')}" style="width:34px;height:34px;background:#fff;color:#BE185D">${ic('x', 16)}</button></div></div>`).join('')}</div>` : ''}
+   ${D.photos.length < 9 ? `<button class="btn" data-a="ph-add">${ic('camera', 18)}${t('addPhotos')}</button>` : ''}<p class="mut" style="margin:0">${t('photoPrivacy')}</p></div>
+  <button class="btn soft" data-a="edit-ob">${t('editAnswers')}</button>`; }
+function vMeBadges() {
+  return `${subHead(t('badges'))}<div class="card"><div class="g3">${BADGES.map(([id, c]) => { const on = !!D.badges[id]; return `<div class="col c-${c}" style="align-items:center;gap:6px;text-align:center;padding:6px 0"><div class="icon" style="width:58px;height:58px;${on ? `background:var(--cd);color:#fff` : 'background:var(--line);color:var(--mut)'}">${ic(on ? 'star' : 'lock', 24)}</div><b style="font-size:13px;${on ? '' : 'color:var(--mut)'}">${t('b_' + id)}</b></div>`; }).join('')}</div></div>`; }
+function vMeReports() { const st = { received: 0, forwarded: 1, progress: 2, solved: 3 };
+  return `${subHead(t('myReports'))}${D.reports.length ? `<div class="card col c-sun">${D.reports.slice().reverse().map((r) => `<div class="row">${r.thumb ? `<img src="${r.thumb}" alt="" style="width:60px;height:60px;border-radius:16px;object-fit:cover">` : `<div class="icon">${ic('wrench')}</div>`}<div class="grow col" style="gap:6px"><b>${t('cat_' + r.cat)}</b><div class="steps">${[0, 1, 2, 3].map((i) => `<i class="${i <= st[r.status || 'received'] ? 'on' : ''}"></i>`).join('')}</div><div class="mut">${t('rs_' + (r.status || 'received'))}</div></div></div>`).join('')}${!Cloud.enabled ? `<p class="mut" style="margin:0">${t('reportsLocal')}</p>` : ''}</div>` : `<div class="card mut">${t('noReports')}</div>`}
+  <button class="btn" data-a="report">${ic('camera', 18)}${t('reportTitle')}</button>`; }
+function vMeData() { return `${subHead(t('yourData'))}<div class="card col"><p style="margin:0">${t('dataHint')}</p><button class="btn soft" data-a="export">${t('export')}</button>
+  ${S.confirmDel ? `<button class="btn c-pink" data-a="delete-yes">${t('deleteSure')}</button>` : `<button class="btn line c-pink" data-a="delete">${t('delete')}</button>`}</div>
+  <div class="card col"><b>${t('cloud')}</b><div class="mut">${Cloud.enabled ? t('cloudOn') : t('cloudOff')}</div></div>`; }
+function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col"><p style="margin:0">${t('voiceIntro')}</p>
+  ${['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4', 'voiceEx5', 'voiceEx6', 'voiceEx7'].map((k) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('mic', 16)}</span><b>“${t(k)}”</b></div>`).join('')}
+  <button class="btn" data-a="voice">${ic('mic', 18)}${t('voiceTry')}</button></div>`; }
+function vSettings() {
+  const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
+  return `${subHead(t('settings'))}
+  <h3>${t('setGeneral')}</h3><div class="card" style="padding:4px 18px">
+   <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
+   ${sw('playful', playful(), t('playful'), t('playfulHint'))}</div>
+  <h3>${t('setTracking')}</h3><div class="card" style="padding:4px 18px">
+   ${sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}
+   ${SE.auto ? sw('autosave', SE.autoSave, t('autoSave'), t('autoSaveHint')) : ''}
+   ${sw('autopause', SE.autopause, t('autopause'), t('autopauseHint'))}
+   ${sw('voiceupd', SE.voiceUpdates, t('voiceUpdates'), t('voiceUpdatesHint'))}
+   ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
+   ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}</div>
+  <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
+   ${sw('remind', SE.remind, t('remind'), t('remindHint'))}
+   ${SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
+   ${sw('water', SE.water, t('water'), t('waterHint'))}</div>
+  <h3>${t('setPrivacy')}</h3><div class="card" style="padding:4px 18px">
+   ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
+   ${sw('ghost', SE.ghost, t('ghost'), t('ghostHint'))}</div>`;
+}
 function vImpact() {
   const E = earth(), co2 = sum(D.acts, (a) => a.co2), treeDays = co2 / (21 / 365), km = sum(D.acts, (a) => a.km), i = S.slide || 0, last = 3;
   const tierRow = ([id, v]) => `<div class="tier"><div class="icon" style="background:rgba(255,255,255,.22);color:#fff">${ic(D.points >= v ? 'check' : 'trophy', 20)}</div><div class="grow col" style="gap:6px"><div class="row between"><b>${t('tier_' + id)}</b><span style="font-weight:800">${num(Math.min(D.points, v))}/${num(v)}</span></div><div class="bar"><i style="width:${Math.min(100, D.points / v * 100)}%"></i></div></div></div>`;
@@ -667,7 +906,7 @@ function vImpact() {
 function vDetail() { const a = D.acts.find((x) => x.id === S.detail); if (!a) return ''; const K = KINDS[a.kind] || KINDS.walk;
   return `<div class="ov" style="background:var(--bg)"><div class="scr" style="background:transparent">
   <div class="row between"><button class="icon" data-a="detail-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}">${ic(K.ic, 16)}${t(a.kind)}</span><span style="width:48px"></span></div>
-  <h2>${new Date(a.ts).toLocaleDateString(D.lang === 'fa' ? 'fa-IR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+  <h2>${new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
   <div class="map" id="dMap" style="height:300px"></div>
   <div class="card g2"><div><div class="big">${num(a.km, 2)}</div><div class="mut">${t('distanceKm')}</div></div><div><div class="big">${clock(a.secs)}</div><div class="mut">${t('time')}</div></div>
    <div><div class="big">${num(a.co2, 2)}</div><div class="mut">${t('co2Saved')}</div></div><div><div class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</div><div class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</div></div>
@@ -730,6 +969,46 @@ const A = {
   'cheer-close': () => { S.cheerFor = null; render(true); },
   'cheer-send': async (el) => { const f = S.cheerFor; S.cheerFor = null; try { await Cloud.cheer(f.id, +el.dataset.v); D.cheersSent.push(Date.now()); addPoints(2); save(); checkMissions(); checkBadges(); toast(tf('cheerSent', { n: f.name })); haptic('success'); } catch (e) { toast(t('cloudErr')); } render(true); },
   'edit-ob': () => { S.obEdit = true; S.ob = 2; go('ob'); },
+  voice: () => listen(),
+  'vt-go': () => { const v = (document.getElementById('vtIn') || {}).value || ''; S.voiceText = false; render(true); handleVoice(v); },
+  'vt-ex': (el) => { S.voiceText = false; render(true); handleVoice(el.dataset.v); },
+  'vt-close': () => { S.voiceText = false; render(true); },
+  'shield-ok': () => { S.shieldMsg = false; render(true); },
+  'in-save': (el) => { const f = D.inbox.find((x) => x.id === el.dataset.v); if (!f) return; D.inbox = D.inbox.filter((x) => x !== f); saveDetected(f); checkMissions(); checkBadges(); toast(t('detectedSaved')); haptic('success'); render(true); },
+  'in-drop': (el) => { D.inbox = D.inbox.filter((x) => x.id !== el.dataset.v); save(); render(true); },
+  'in-all': () => { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); save(); toast(t('detectedSaved')); render(true); },
+  'goal-set': (el) => { D.profile.goalSteps = +el.dataset.v; D.goalHint = el.dataset.w; save(); toast(t('goalUpdated')); render(true); },
+  'goal-keep': (el) => { D.goalHint = el.dataset.w; save(); render(true); },
+  milestone: () => { const s2 = S.sum; sendTo(D.guardians[0], tf('milestoneText', { what: s2.levelUp ? t('lv' + s2.levelUp) : s2.fresh.map((b) => t('b_' + b)).join(', ') })); },
+  'g-add': (el) => { S.gForm = { k: el.dataset.k || 'g', name: '', rel: 'friend', via: 'whatsapp', phone: '', email: '', photo: null }; render(true); },
+  'g-edit': (el) => { const list = el.dataset.k === 's' ? D.supported : D.guardians, g = list.find((x) => x.id === el.dataset.v); if (g) { S.gForm = Object.assign({ k: el.dataset.k }, g); render(true); } },
+  'g-send': (el) => { const g = D.guardians.find((x) => x.id === el.dataset.v); if (g) sendTo(g, weekSummary()); },
+  'send-all': () => { const g = D.guardians[0]; if (D.guardians.length === 1) sendTo(g, weekSummary()); else shareText(weekSummary()); },
+  's-cheer': (el) => { const x = D.supported.find((q) => q.id === el.dataset.v); if (x) { S.cheerPick = x; render(true); } },
+  'cheer-pick': (el) => { const x = S.cheerPick; S.cheerPick = null; render(true); sendTo(x, tf('cheerMsg' + el.dataset.v, { n: x.name })); D.cheersSent.push(Date.now()); addPoints(2); checkMissions(); checkBadges(); },
+  'cheerpick-close': () => { S.cheerPick = null; render(true); },
+  'gf-close': () => { S.gForm = null; render(true); },
+  'gf-photo': () => { gfStore(); oneIn.click(); },
+  'gf-rel': (el) => { gfStore(); S.gForm.rel = el.dataset.v; render(true); },
+  'gf-via': (el) => { gfStore(); S.gForm.via = el.dataset.v; render(true); },
+  'gf-save': () => { gfStore(); const F = S.gForm; if (!F.name.trim()) { toast(t('gNameNeeded')); return; } const list = F.k === 's' ? D.supported : D.guardians;
+    const rec = { id: F.id || Date.now().toString(36), name: F.name.trim().slice(0, 30), rel: F.rel, via: F.via, phone: F.phone, email: F.email, photo: F.photo };
+    const i = list.findIndex((x) => x.id === rec.id); if (i >= 0) list[i] = rec; else list.push(rec); if (F.k !== 's') D.profile.want = true; else D.profile.offer = true;
+    S.gForm = null; save(); scheduleReminders(false); toast(t('saved')); haptic('success'); render(true); },
+  'gf-del': () => { const F = S.gForm; if (F.k === 's') D.supported = D.supported.filter((x) => x.id !== F.id); else D.guardians = D.guardians.filter((x) => x.id !== F.id); S.gForm = null; save(); render(true); },
+  'ck-on': async () => { D.settings.checkin.on = !D.settings.checkin.on; save(); const ok = await scheduleReminders(true); if (D.settings.checkin.on && !ok && native) toast(t('notifDenied')); render(true); },
+  'ms-on': () => { D.settings.milestoneShare = !D.settings.milestoneShare; save(); render(true); },
+  'me-sub': (el) => { S.meSub = el.dataset.v; S.confirmDel = false; render(); const sc = app.querySelector('.scr'); if (sc) sc.scrollTop = 0; },
+  'me-back': () => { S.meSub = null; render(); },
+  'ph-add': () => multiIn.click(),
+  'ph-main': (el) => { D.avatar = +el.dataset.v; save(); render(true); },
+  'ph-del': (el) => { const i = +el.dataset.v; D.photos.splice(i, 1); if (D.avatar >= D.photos.length) D.avatar = 0; else if (i < D.avatar) D.avatar--; save(); render(true); },
+  auto: async () => { D.settings.auto = !D.settings.auto; save(); if (D.settings.auto) { const ok = await startAuto(); if (!ok && native) toast(t('autoDenied')); } else if (AutoDet) { AutoDet.stop().catch(() => {}); S.autoOn = false; } render(true); },
+  autosave: () => { D.settings.autoSave = !D.settings.autoSave; save(); render(true); },
+  autopause: () => { D.settings.autopause = !D.settings.autopause; save(); render(true); },
+  voiceupd: () => { D.settings.voiceUpdates = !D.settings.voiceUpdates; save(); render(true); },
+  'sug-yes': () => { const T = S.trk; if (T && T.sug) { T.kind = T.sug; T.sug = null; T.sugDone = true; if (T.kf) T.kf.q = Q[T.kind]; render(); toast(tf('switched', { k: t(T.kind) })); } },
+  'sug-no': () => { const T = S.trk; if (T) { T.sug = null; T.sugDone = true; } const el = document.getElementById('tSug'); if (el) el.style.display = 'none'; },
   impact: () => { S.slide = 0; S.impactFirst = false; go('impact'); },
   'impact-next': () => { if (S.slide < 3) { S.slide++; render(); } else { S.impactFirst = false; go('home'); } },
   'impact-close': () => { S.impactFirst = false; go('home'); },
@@ -755,9 +1034,19 @@ const A = {
   'delete-yes': async () => { if (Cloud.enabled && D.cloud.token) { try { await Cloud.deleteMe(); } catch (e) {} } try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
 function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); } }
-async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync(); }
-app.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return; const f = A[el.dataset.a]; if (f) f(el); });
-app.addEventListener('change', (e) => { const el = e.target; if (el.dataset.a === 'remind-at') { D.settings.remindAt = el.value; save(); scheduleReminders(true); } });
+async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); startAuto(); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync(); }
+app.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
+  if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); return; }
+  const f = A[el.dataset.a]; if (f) f(el); });
+app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
+function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
+  if (g('gfName') !== undefined) F.name = g('gfName'); if (g('gfPhone') !== undefined) F.phone = g('gfPhone'); if (g('gfEmail') !== undefined) F.email = g('gfEmail'); }
+app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
+  if (a === 'remind-at') { D.settings.remindAt = el.value; save(); scheduleReminders(true); }
+  if (a === 'lang-sel') { D.lang = el.value; save(); render(true); scheduleReminders(false); }
+  if (a === 'ck-day') { D.settings.checkin.day = +el.value; save(); scheduleReminders(true); }
+  if (a === 'ck-time') { D.settings.checkin.time = el.value; save(); scheduleReminders(true); }
+  if (a === 'quiet') { D.settings.quiet = +el.value; save(); scheduleReminders(true); } });
 
 // ---------- timers & lifecycle ----------
 setInterval(() => {
@@ -767,14 +1056,14 @@ setInterval(() => {
 }, 1000);
 if (AppP) {
   AppP.addListener('backButton', () => {
-    if (S.shareImg) { S.shareImg = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
+    if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.shareImg) { S.shareImg = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });
-  AppP.addListener('resume', () => { if (S.screen === 'home') render(true); cloudSync(); });
+  AppP.addListener('resume', () => { pullAuto(); updateShields(); if (S.screen === 'home') render(true); cloudSync(); });
 }
 render();
 if (D.settings.stepsOn) startSteps();
-if (D.profile.onboarded) { checkMissions(); checkBadges(); }
+if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto().then(pullAuto); scheduleReminders(false); }
 cloudSync();
 }
