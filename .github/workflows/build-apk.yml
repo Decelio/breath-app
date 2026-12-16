@@ -1,37 +1,54 @@
-name: Build Breath APK
+name: Breath CI
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
 
 jobs:
-  build:
+  test:
+    name: Tests (static + end-to-end)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - uses: android-actions/setup-android@v3
-
-      - name: Install and copy the web app into Android
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Static checks (syntax, translations, buttons, GPS accuracy)
+        run: node tests/static.test.js
+      - name: Install Playwright
         run: |
-          npm install
-          npx cap sync android
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+      - name: End-to-end UI checks (5 languages, 6 themes)
+        run: python tests/e2e.py
 
-      - name: Build the APK
+  android:
+    name: Android (unit tests, lint, APK)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - run: npm ci || npm install
+      - run: npx cap sync android
+      - name: Unit tests, lint and build
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
+          ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
       - uses: actions/upload-artifact@v4
         with:
           name: Breath-APK

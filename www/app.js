@@ -184,21 +184,31 @@ const BADGES = [
 function checkBadges() { const fresh = []; BADGES.forEach(([id, , ok]) => { if (!D.badges[id] && ok()) { D.badges[id] = Date.now(); fresh.push(id); addPoints(10); } }); save(); return fresh; }
 
 // ---------- steps (real sensor) ----------
-function onSteps(v) {
-  const st = D.steps, k = today();
-  if (st.date !== k) { st.date = k; st.base = v; }
-  else if (v < st.last) { st.base = v - (st.last - st.base); }
-  st.last = v; st.today = Math.max(0, Math.round(v - st.base)); D.stepHist[k] = st.today;
-  if (st.today >= D.profile.goalSteps && !D.goalDays[k]) { D.goalDays[k] = 1; addPoints(20); save(); confetti(); haptic('success'); toast(t('goalReached')); checkMissions(); }
+// Steps: the native log (updated every ~15 min in the background, and on every live reading)
+// is the single source of truth, so steps taken while Breath is closed are counted too.
+function applyDaily(today, key, days) {
+  const st = D.steps; if (days) for (const k of Object.keys(days)) { const v = Math.round(+days[k] || 0); if (v > (D.stepHist[k] || 0) || k !== key) D.stepHist[k] = v; }
+  if (key) { st.date = key; st.today = Math.max(0, Math.round(today || 0)); D.stepHist[key] = st.today; }
+  const k = st.date;
+  if (st.today >= D.profile.goalSteps && !D.goalDays[k] && D.profile.onboarded) { D.goalDays[k] = 1; addPoints(20); save(); confetti(); haptic('success'); toast(t('goalReached')); checkMissions(); }
   save(); refreshLive(); if (S.screen === 'track') updateTrack();
 }
+function onSteps(v, today, key) {
+  D.steps.last = v;
+  if (today != null) { applyDaily(today, key); return; }
+  // fallback for an old native build without the log
+  const st = D.steps, k = dk(Date.now());
+  if (st.date !== k) { st.date = k; st.base = v; } else if (v < (st.lastRaw || 0)) { st.base = v - ((st.lastRaw || 0) - st.base); }
+  st.lastRaw = v; applyDaily(Math.max(0, v - st.base), k);
+}
+async function syncDaily() { if (!Steps || !Steps.getDaily) return; try { const r = await Steps.getDaily(); if (r) applyDaily(r.today, r.key, r.days); } catch (e) {} }
 let stepsListening = false;
 async function startSteps() {
   if (!Steps) return false;
   try {
     const a = await Steps.isAvailable(); if (!a.available) { S.stepsState = 'none'; return false; }
-    if (!stepsListening) { Steps.addListener('step', (e) => onSteps(e.steps)); stepsListening = true; }
-    await Steps.start(); S.stepsState = 'on'; D.settings.stepsOn = true; save(); return true;
+    if (!stepsListening) { Steps.addListener('step', (e) => onSteps(e.steps, e.today, e.key)); stepsListening = true; }
+    await Steps.start(); S.stepsState = 'on'; D.settings.stepsOn = true; save(); syncDaily(); return true;
   } catch (e) { S.stepsState = 'denied'; return false; }
 }
 
@@ -736,7 +746,8 @@ function actRow(a) { const K = KINDS[a.kind] || KINDS.walk;
 function vTrack() {
   const T = S.trk || newTrack('walk'), K = KINDS[T.kind], climb = T.kind === 'hike' || T.kind === 'mtb';
   return `<div class="scr s-${K.c}" style="padding-bottom:20px">
-  <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}" style="background:var(--card)">${ic(K.ic, 16)}${t(T.kind)}</span><span class="pill" id="tGps">${t('gps_wait')}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div>
+  <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}" style="background:var(--card);font-size:15px">${ic(K.ic, 18)}${t(T.kind)}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div>
+  <div style="text-align:center"><span class="pill" id="tGps" style="white-space:normal">${t('gps_wait')}</span></div>
   <div class="row wrap" id="tKinds" style="gap:8px">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:1 1 30%">${t(k)}</button>`).join('')}</div>
   ${FOOT[T.kind] ? `<div class="card row" style="background:var(--b1);color:#fff;gap:16px">
    <div style="position:relative;width:104px;height:104px;flex:none"><svg width="104" height="104" viewBox="0 0 124 124" role="img" aria-label="${t('stepsToday')}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="0 340" transform="rotate(-90 62 62)"/></svg>
@@ -878,7 +889,7 @@ function vCheerPick() { const x = S.cheerPick; return `<div class="ov" style="ba
   <h3>${tf('cheerTo', { n: esc(x.name) })}</h3>${[1, 2, 3, 4].map((k) => `<button class="chip" data-a="cheer-pick" data-v="${k}" style="text-align:start">${t('cheer' + k)}</button>`).join('')}<button class="btn line" data-a="cheerpick-close">${t('close')}</button></div></div>`; }
 function vVoiceText() { return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-sky" style="border-radius:32px 32px 0 0;padding:24px">
   <h3>${ic('mic', 20)} ${t('voiceTitle')}</h3><p class="mut" style="margin:0">${t('voiceDemo')}</p>
-  <div class="row"><input id="vtIn" class="txt grow" placeholder="${t('voiceEx1')}" aria-label="${t('voiceTitle')}"><button class="btn" data-a="vt-go">${ic('send', 18)}</button></div>
+  <div class="row"><input id="vtIn" class="txt grow" placeholder="${t('voiceEx1')}" aria-label="${t('voiceTitle')}"><button class="btn" data-a="vt-go" aria-label="${t('voiceTitle')}">${ic('send', 18)}</button></div>
   <div class="row wrap" style="gap:8px">${['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4'].map((k) => `<button class="chip" data-a="vt-ex" data-v="${esc(t(k))}">${t(k)}</button>`).join('')}</div>
   <button class="btn line" data-a="vt-close">${t('close')}</button></div></div>`; }
 
@@ -1177,7 +1188,7 @@ if (AppP) {
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });
-  AppP.addListener('resume', () => { pullAuto(); updateShields(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
+  AppP.addListener('resume', () => { syncDaily(); pullAuto(); updateShields(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshLive(); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();

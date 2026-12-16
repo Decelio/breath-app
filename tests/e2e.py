@@ -1,0 +1,94 @@
+"""End-to-end UI checks for Breath. Run: python3 tests/e2e.py  (needs playwright + chromium)."""
+import sys, json, pathlib
+from playwright.sync_api import sync_playwright
+ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
+PROBLEMS = []
+CHECK_JS = r"""
+() => {
+  const out = [], vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const app = document.getElementById('app');
+  if (app.scrollWidth > app.clientWidth + 1) out.push('page wider than screen');
+  document.querySelectorAll('#app .scr, #app .ov').forEach((s) => { if (s.scrollWidth > s.clientWidth + 2) out.push('horizontal overflow in ' + (s.className || s.tagName)); });
+  const keys = new Set(Object.keys(window.I18N.en));
+  for (const el of document.querySelectorAll('#app *')) {
+    if (!vis(el)) continue;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(' ').trim();
+    if (own) {
+      if (/\bundefined\b|\bNaN\b|\[object Object\]/.test(own)) out.push('bad value: "' + own.slice(0, 60) + '"');
+      if (keys.has(own) && !/^[A-Z]/.test(own) && own.length > 3) out.push('untranslated key shown: ' + own);
+      if (/\{\w+\}/.test(own)) out.push('unfilled placeholder: "' + own.slice(0, 60) + '"');
+      const s = getComputedStyle(el);
+      if (s.overflow === 'visible' && s.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0) out.push('text cut: "' + own.slice(0, 40) + '"');
+    }
+    if ((el.tagName === 'BUTTON' || el.tagName === 'A') && !el.closest('.leaflet-container')) {
+      const r = el.getBoundingClientRect(); if (r.height < 34 || r.width < 34) out.push('small tap target (' + Math.round(r.width) + 'x' + Math.round(r.height) + '): ' + (el.getAttribute('aria-label') || el.textContent.trim()).slice(0, 30));
+      if (!el.textContent.trim() && !el.getAttribute('aria-label') && !el.querySelector('img[alt]:not([alt=""])')) out.push('button without label: ' + (el.dataset.a || el.outerHTML.slice(0, 60)));
+    }
+  }
+  return [...new Set(out)];
+}
+"""
+def run(lang, theme, full):
+    with sync_playwright() as p:
+        b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 360, 'height': 740}, permissions=['clipboard-read', 'clipboard-write'])
+        pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append('JS error: ' + str(e)))
+        pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
+        pg.goto(ROOT.as_uri()); pg.wait_for_timeout(500)
+        tag = f'[{lang}/{theme}]'
+        def check(where):
+            pg.wait_for_timeout(250)
+            for x in pg.evaluate(CHECK_JS): PROBLEMS.append(f'{tag} {where}: {x}')
+        def click(sel, nth=0):
+            loc = pg.locator(sel)
+            if loc.count() <= nth: PROBLEMS.append(f'{tag} missing control {sel}'); return False
+            loc.nth(nth).click(); pg.wait_for_timeout(120); return True
+        check('welcome')
+        click('[data-a=ob-next]'); click(f'[data-a=lang][data-v={lang}]'); check('language step'); click('[data-a=ob-next]')
+        pg.fill('#obName', 'Alessandra-Maria')  # long name on purpose
+        for step in range(8):
+            check(f'onboarding {step + 3}')
+            if step == 2: click('[data-a=ob-set][data-v=u13]') if full and lang == 'fa' else click('[data-a=ob-set][data-v="25-34"]')
+            click('[data-a=ob-next]')
+        check('impact 1')
+        for i in range(3): click('[data-a=impact-next]'); check(f'impact {i + 2}')
+        click('[data-a=impact-next]'); pg.wait_for_timeout(2600)
+        pg.evaluate(f"document.documentElement.dataset.theme='{theme}'")
+        click('[data-a=nav][data-v=me]'); click('[data-a=me-sub][data-v=settings]'); click(f'[data-a=theme][data-v={theme}]'); check('settings'); click('[data-a=me-back]')
+        click('[data-a=nav][data-v=home]'); check('home')
+        if full:
+            for kind in ['hike', 'bike']:
+                click(f'[data-a=start][data-v={kind}]'); check(f'track {kind} idle'); click('#tBtn'); pg.wait_for_timeout(6500); check(f'track {kind} running')
+                click('#tBtn'); check(f'track {kind} paused'); click('#tFin'); pg.wait_for_timeout(2700); check(f'summary {kind}'); click('[data-a=nav][data-v=home]')
+            check('home with activities'); pg.mouse.wheel(0, 3000); check('home bottom')
+            click('[data-a=detail]'); check('activity detail'); click('[data-a=detail-del]'); check('detail delete confirm'); click('[data-a=detail-close]')
+            click('[data-a=breathe]'); check('breathing'); click('[data-a=breathe-close]')
+            click('[data-a=report]'); click('[data-a=report-cat][data-v=path]'); check('report'); click('[data-a=report-send]'); check('home after report')
+            click('[data-a=voice]'); check('voice'); pg.fill('#vtIn', 'xyz'); click('[data-a=vt-go]'); check('voice unknown')
+            click('[data-a=impact]'); check('impact from home'); click('[data-a=impact-close]')
+            for tab in ['ranks', 'patterns', 'mapTab']:
+                click('[data-a=nav][data-v=insights]'); click(f'[data-a=ins][data-v={tab}]'); check('insights ' + tab)
+            click('[data-a=map-kind][data-v=hike]'); check('map filtered')
+            click('[data-a=nav][data-v=together]'); check('together empty')
+            click('[data-a=g-add]'); check('guardian form'); click('[data-a=gf-via][data-v=email]'); check('guardian form email')
+            pg.fill('#gfName', 'Mum'); pg.fill('#gfEmail', 'mum@example.com'); click('[data-a=gf-save]'); check('together with guardian')
+            click('[data-a=g-add][data-k=s]'); pg.fill('#gfName', 'Luca'); click('[data-a=gf-save]')
+            click('[data-a=s-cheer]'); check('cheer picker'); click('[data-a=cheerpick-close]')
+            click('[data-a=ck-on]'); check('check-in on'); click('[data-a=g-rm]'); check('remove confirm'); click('[data-a=g-rm-yes]'); check('after remove')
+            click('[data-a=ch-join]'); check('challenge joined')
+            click('[data-a=nav][data-v=me]'); check('me')
+            for sub in ['photos', 'badges', 'reports', 'settings', 'voice', 'data', 'support', 'about']:
+                click(f'[data-a=me-sub][data-v={sub}]'); check('me/' + sub); click('[data-a=me-back]')
+            click('[data-a=me-sub][data-v=settings]')
+            for a in ['playful', 'notif', 'notif', 'autonotify', 'water', 'autosave', 'fusion', 'ghost', 'showlb']: click(f'[data-a={a}]')
+            check('settings toggled'); click('[data-a=me-back]')
+            click('[data-a=me-sub][data-v=data]'); click('[data-a=delete]'); check('delete confirm')
+        for e in sorted(set(errs)): PROBLEMS.append(f'{tag} {e}')
+        b.close()
+combos = [('en', 'rainbow', True), ('fa', 'rainbow', True), ('it', 'blossom', True), ('de', 'dark', True), ('nl', 'ocean', True),
+          ('en', 'fresh', False), ('en', 'lavender', False), ('fa', 'dark', False)]
+if len(sys.argv) > 1: combos = [c for c in combos if c[0] == sys.argv[1]]
+for c in combos: run(*c)
+for x in PROBLEMS: print(x)
+print(f'{len(PROBLEMS)} UI problem(s)' if PROBLEMS else 'e2e checks passed')
+sys.exit(1 if PROBLEMS else 0)

@@ -1,0 +1,33 @@
+// Static checks: syntax, translations, button handlers, filter accuracy. Run: node tests/static.test.js
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const W = path.join(__dirname, '..', 'www');
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+global.window = {}; global.navigator = { language: 'en' };
+for (const f of ['i18n.js', 'i18n-it.js', 'i18n-de.js', 'i18n-nl.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
+const I = window.I18N, app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
+for (const f of ['app.js', 'cloud.js', 'mascot.js', 'config.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
+// 1. every language has every key, with the same {placeholders}
+const ph = (v) => (String(v).match(/\{\w+\}/g) || []).sort().join();
+for (const L of ['fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en)) {
+  if (/^th_(happy|calm|dark)$/.test(k) && !(k in I[L])) continue;
+  ok(k in I[L], `missing ${L}.${k}`); if (k in I[L]) ok(ph(I.en[k]) === ph(I[L][k]), `placeholders ${L}.${k}`);
+}
+// 2. every literal key used in t()/tf() exists
+for (const m of app.matchAll(/\bt[f]?\('([A-Za-z0-9_\-]+)'[,)]/g)) ok(m[1] in I.en, 'unknown text key ' + m[1]);
+// 3. every literal data-a has a handler
+const handlers = new Set([...app.slice(app.indexOf('const A = {')).matchAll(/(?:^|[,{])\s*'?([a-z][\w-]*)'?\s*:\s*(?:async\s*)?\(/gm)].map((m) => m[1]));
+const dynamic = /^(sees-|lang$)/;
+for (const m of app.matchAll(/data-a="([a-z][\w-]*)"/g)) ok(handlers.has(m[1]) || dynamic.test(m[1]) || ['lang-sel', 'remind-at', 'ck-day', 'ck-time', 'quiet'].includes(m[1]), 'no handler for data-a=' + m[1]);
+// 4. GPS filter accuracy on simulated noisy tracks (must stay within 5%)
+function hav(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.la - a.la) * r, dLo = (b.lo - a.lo) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+const kfSrc = app.slice(app.indexOf('function Kalman(q)'), app.indexOf('function stride()')); const Kalman = new Function(kfSrc + '; return Kalman;')();
+const Q = new Function(app.match(/const Q = \{[^}]+\};/)[0] + ' return Q;')();
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+function sim(kind, meters, speed, acc) { const mLa = 111320, la0 = 45.07, lo0 = 7.68, mLo = mLa * Math.cos(la0 * Math.PI / 180), N = Math.round(meters / speed / 2);
+  const kf = new Kalman(Q[kind]); let prev = null, m = 0, tl = 0, pv = null;
+  for (let i = 0; i <= N; i++) { const al = i * 2 * speed, tu = Math.sin(al / 150) * 40, q = { la: la0 + al * 0.7 / mLa, lo: lo0 + (al * 0.7 + tu) / mLo }; if (pv) tl += hav(pv, q); pv = q;
+    kf.step(q.la + gauss() * acc / 1.4 / mLa, q.lo + gauss() * acc / 1.4 / mLo, acc, i * 2000); const p = { la: kf.la, lo: kf.lo };
+    if (!prev) { prev = p; continue; } const d = hav(prev, p); if (d < Math.max(8, 3 * Math.sqrt(kf.v))) continue; m += d; prev = p; }
+  return (m - tl) / tl * 100; }
+for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['run', 3000, 3, 8], ['bike', 5000, 5.5, 10]]) { const e = sim(k, d, v, a); ok(Math.abs(e) < 5, `distance error ${k} ±${a}m = ${e.toFixed(1)}%`); }
+console.log(fails ? `${fails} static check(s) failed` : 'static checks passed'); process.exit(fails ? 1 : 0);

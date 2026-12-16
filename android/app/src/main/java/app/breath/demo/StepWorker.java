@@ -1,0 +1,56 @@
+package app.breath.demo;
+
+import android.content.Context;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+
+import androidx.annotation.NonNull;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/** Every ~15 minutes, even when Breath is closed: read the step counter once and log it. */
+public class StepWorker extends Worker {
+    public StepWorker(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }
+
+    public static void schedule(Context ctx) {
+        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(StepWorker.class, 15, TimeUnit.MINUTES).build();
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("breath_steps", ExistingPeriodicWorkPolicy.KEEP, req);
+    }
+
+    /** Read the counter once (blocks up to 8 s). Returns -1 if unavailable. */
+    static float readOnce(Context ctx) {
+        SensorManager sm = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) return -1f;
+        Sensor s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+        if (s == null) return -1f;
+        final float[] v = { -1f };
+        final CountDownLatch latch = new CountDownLatch(1);
+        SensorEventListener l = new SensorEventListener() {
+            @Override public void onSensorChanged(SensorEvent e) { v[0] = e.values[0]; latch.countDown(); }
+            @Override public void onAccuracyChanged(Sensor sensor, int a) { }
+        };
+        try {
+            sm.registerListener(l, s, SensorManager.SENSOR_DELAY_NORMAL);
+            latch.await(8, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+        } finally { sm.unregisterListener(l); }
+        return v[0];
+    }
+
+    @NonNull @Override
+    public Result doWork() {
+        try {
+            float v = readOnce(getApplicationContext());
+            if (v >= 0) StepStore.record(getApplicationContext(), v, System.currentTimeMillis());
+        } catch (SecurityException ignored) { }
+        return Result.success();
+    }
+}

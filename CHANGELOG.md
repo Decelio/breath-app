@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.5 — 2026-12-16
+**Step counting fixed (missing steps when Breath was closed)**
+- Cause: each day's step count started from the first time Breath was opened that day, and a phone restart reset the sensor. Steps walked before opening the app were lost (e.g. 682 counted vs 1,488 on a watch).
+- Fix: steps are now logged natively every ~15 minutes in the background (WorkManager), even when Breath is closed, split correctly across midnight, and kept through phone restarts (boot receiver). The app reads its daily totals from this log.
+- Fixed: on phones set to Persian or other locales, step dates could be written in local digits and not match the app's days.
+
+**CI/CD**
+- New automated test suite run on every push (GitHub Actions) and locally with `npm run ci`:
+  static checks (syntax, all 5 translations complete with matching placeholders, every button has a handler, GPS distance error under 5% on simulated noisy tracks);
+  end-to-end checks of every screen in 5 languages and 6 themes (no JS errors, no overflow, no cut text, no "undefined"/"NaN", no untranslated keys, 44px tap targets, labelled buttons);
+  native unit tests for the step log; Android lint; signed APK as a build artifact.
+
+**Bugs found by the tests and fixed**
+- Switches and "Skip"/"Close" pills were smaller than the 44px minimum tap size.
+- Tracking header was too crowded on small phones: activity name and GPS status were cut off.
+- Voice "send" button had no label for screen readers.
+- German bottom-bar label "Gemeinsam" was clipped.
+
 ## 1.0.4 — 2026-12-15
 **Fixes you reported**
 - **Map:** the old tile provider (CARTO) started returning an "API KEY REQUIRED" image. Breath now uses keyless OpenStreetMap tiles, with two further fallbacks, a check that rejects blank/placeholder tiles, and a drawn route if no tiles load at all.

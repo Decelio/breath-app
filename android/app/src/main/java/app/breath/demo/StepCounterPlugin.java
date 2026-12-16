@@ -68,11 +68,30 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
     }
 
     private void register(PluginCall call) {
+        try { StepWorker.schedule(getContext()); } catch (Exception ignored) { }
         sensorManager.unregisterListener(this);
         sensorManager.registerListener(this, stepSensor, SensorManager.SENSOR_DELAY_NORMAL);
         JSObject r = new JSObject();
         r.put("started", true);
         call.resolve(r);
+    }
+
+    /** Daily totals logged natively (also while Breath was closed). Reads the counter first so "today" is fresh. */
+    @PluginMethod
+    public void getDaily(PluginCall call) {
+        getBridge().execute(() -> {
+            JSObject r = new JSObject();
+            try {
+                float v = lastValue >= 0 ? lastValue : StepWorker.readOnce(getContext());
+                StepLog l = v >= 0 ? StepStore.record(getContext(), v, System.currentTimeMillis()) : StepStore.load(getContext());
+                long now = System.currentTimeMillis();
+                r.put("today", l.today(now));
+                r.put("key", StepLog.dayKey(now, java.util.TimeZone.getDefault()));
+                r.put("days", new JSObject(l.days.toString()));
+                r.put("available", stepSensor != null);
+            } catch (Exception e) { r.put("today", 0); r.put("days", new JSObject()); }
+            call.resolve(r);
+        });
     }
 
     @PluginMethod
@@ -85,8 +104,12 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
     @Override
     public void onSensorChanged(SensorEvent event) {
         lastValue = event.values[0];
+        long now = System.currentTimeMillis();
+        StepLog l = StepStore.record(getContext(), lastValue, now);
         JSObject d = new JSObject();
         d.put("steps", lastValue);
+        d.put("today", l.today(now));
+        d.put("key", StepLog.dayKey(now, java.util.TimeZone.getDefault()));
         notifyListeners("step", d);
     }
 
