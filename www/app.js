@@ -1,6 +1,6 @@
-// Breath 1.0.7 — app logic. Plain JS, no build step. Texts live in i18n.js.
+// Breath 1.0.8 — app logic. Plain JS, no build step. Texts live in i18n.js.
 {
-const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.7';
+const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.8';
 const app = document.getElementById('app');
 const Cap = window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());

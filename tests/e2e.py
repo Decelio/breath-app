@@ -32,6 +32,7 @@ def run(lang, theme, full):
     with sync_playwright() as p:
         b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 360, 'height': 740}, permissions=['clipboard-read', 'clipboard-write'])
         pg = ctx.new_page(); errs = []
+        pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'',supabaseAnonKey:''}),writable:true})},get(){return undefined}});")   # offline mode even when config.js has real server keys
         pg.on('pageerror', lambda e: errs.append('JS error: ' + str(e)))
         pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
         pg.goto(ROOT.as_uri()); pg.wait_for_timeout(500)

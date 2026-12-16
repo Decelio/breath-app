@@ -28,6 +28,7 @@ def new_page(p, errs, cloud=None):
     pg.add_init_script("try { Object.defineProperty(navigator, 'canShare', { value: undefined }); } catch (e) {}")   # use the download path
     pg.add_init_script("window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied.push(t); return Promise.resolve(); } } }); } catch (e) {}")
     pg.route('https://**/*.png', lambda r: r.fulfill(status=404, body=''))                                            # never reach real tile servers
+    if not cloud: pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'',supabaseAnonKey:''}),writable:true})},get(){return undefined}});")   # offline mode even when config.js has real keys
     if cloud:
         pg.route('https://mock.test/**', cloud)
         pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'https://mock.test',supabaseAnonKey:'k'}),writable:true})},get(){return undefined}});")

@@ -1,4 +1,4 @@
-# Breath on Google Play: listing pack (1.0.7)
+# Breath on Google Play: listing pack (1.0.8)
 
 Package: `com.decelio.breath` · Developer: Decelio · Website: https://decelio.com · Privacy: https://decelio.com/privacy.html · Contact: contact@decelio.com
 Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (no user-generated free text is public; cheers are preset messages)
@@ -129,7 +129,7 @@ Data is encrypted in transit (HTTPS). Users can request deletion in-app (Me → 
 Only **personal** Play accounts created after 13 Nov 2023 need this. If you register Decelio as an **organization** account (needs a D-U-N-S number for the company), there is no 14-day test: you can go straight to production after review.
 
 1. Play Console → Create app → name "Breath", app, free.
-2. Testing → Closed testing → Create track → upload `Breath-1.0.7.aab`.
+2. Testing → Closed testing → Create track → upload `Breath-1.0.8.aab`.
 3. Testers: create an email list with **at least 12 testers** (Google's current rule; 20+ is safer because some never opt in). Share the opt-in link.
 4. Testers must stay opted in for **14 consecutive days**. Ask them to open the app on most days and send feedback via Me → Support.
 5. After 14 days: Dashboard → "Apply for production access", answer the questions about the test, then publish to production.

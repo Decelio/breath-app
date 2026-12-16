@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.8 — 2026-12-16 (Tiny Tree, invite links, gentle guidance)
+**Meet Tiny Tree**
+- The mascot is now Tiny Tree (fa: درختک, it: Alberello, de: Bäumchen, nl: Boompje): a little sapling whose crown grows with your level — new leaves, then flowers, then fruit, and at the top level a ladybug and a blue butterfly come to visit.
+
+**Invite and support links**
+- "Offer my support" now sends a link: when your friend taps it, Breath opens and asks "Someone wants to be your Guardian — accept?". Accepting adds you to their circle (server: new `accept_support`, only works if you offered support; same limits as codes).
+- Sharing your circle code also sends a tap-to-join link (decelio.com/join.html). The page opens Breath if installed, otherwise offers the download, and always shows the code.
+- "Invite friends" and the support texts include the download link (GitHub for now; one setting in config.js switches it to Google Play).
+- Every release now also has a fixed-name `Breath.apk`, so `…/releases/latest/download/Breath.apk` is always the newest version.
+
+**Health Connect is optional**
+- No more Health Connect step in the first-run questions and no more jumping to Google Play: the phone's own step counter works without any other app.
+- Settings → Health Connect has a "How it works" guide, including how to share Galaxy Watch steps through Samsung Health. Installing Health Connect is offered only as an optional extra.
+
+**Gentle guidance everywhere**
+- A small "i" next to every section (steps, missions, start moving, this week, recent, report a problem, breathing, insights, weekly race, rewards, Guardians, reminders, people you support, live circle, monthly challenge, badges, settings, sharing) opens a short, warm explanation in all 5 languages. The Earth Score explains itself when you open it.
+
+**Server**
+- Supabase project connected (URL in config.js); run the latest `supabase/schema.sql` once.
+
 ## 1.0.7 — 2026-12-16 (route sharing, safer circles, reliable auto-detect)
 **Share your route (Strava-like)**
 - New share sheet with a live preview: three styles — **Map** (route coloured by speed on OpenStreetMap), **Clean** (glowing route on a dark card) and **Story** (9:16, optional transparent background to put on your own photo).

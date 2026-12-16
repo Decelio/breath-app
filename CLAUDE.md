@@ -10,7 +10,7 @@ Social: free comments with report/block; strong safety (privacy zones, hide star
 ## Stack
 Capacitor 7 web app in `www/` (app.js, cloud.js, i18n*.js — en, fa, it, de, nl) + Android shell `android/` (package com.decelio.breath, minSdk 26).
 Native Java: StepLog/StepStore/StepWorker/BootReceiver (background steps), StepsWidget, AutoDetect, Motion, Health Connect via @capgo/capacitor-health.
-Server: Supabase (`supabase/schema.sql`, RLS tests in `supabase/test/`). Credentials go in `www/config.js` (not yet provided).
+Server: Supabase (`supabase/schema.sql`, RLS tests in `supabase/test/`). Credentials in `www/config.js` (URL + publishable/anon key; never the secret key). Download link and join page URL are also there.
 
 ## Checks (run all before delivering)
 node tests/static.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · python3 tests/e2e_social.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
@@ -18,6 +18,7 @@ Store assets: `python3 tests/store_shots.py`, texts in `store/listing.md`.
 Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
 
 ## Status
+1.0.8: mascot is Tiny Tree (mascot.js, function still named Nafi), invite/support deep links (breath://join, website/join.html, accept_support RPC), Health Connect optional (no forced install), info (i) sheets (texts info_<key>). Supabase project: kcvobqnjzsuxlgthzsxq (EU, Stockholm).
 1.0.7 built (route share images with privacy trimming/zones, safer circles enforced in Supabase, auto-detect fixes). 1.0.6: Health Connect, widget, weekly race, partner rewards. Not on Play yet: owner tests first, then Play internal testing, then closed test (12 testers × 14 days).
 Next (approved order pending): Guardians flow → groups → feed with comments + reporting.
 Tests added in 1.0.7: `python3 tests/e2e_social.py`, and `psql -f supabase/test/social.sql` after stub.sql + schema.sql (prints SOCIAL_RULES_OK). Web-demo test hook: `window.BreathTest` (never present in the Android app).
