@@ -26,6 +26,7 @@ def new_page(p, errs, cloud=None):
     pg.on('pageerror', lambda e: errs.append('JS error: ' + str(e)))
     pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
     pg.add_init_script("try { Object.defineProperty(navigator, 'canShare', { value: undefined }); } catch (e) {}")   # use the download path
+    pg.add_init_script("window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied.push(t); return Promise.resolve(); } } }); } catch (e) {}")
     pg.route('https://**/*.png', lambda r: r.fulfill(status=404, body=''))                                            # never reach real tile servers
     if cloud:
         pg.route('https://mock.test/**', cloud)
@@ -76,6 +77,15 @@ def unit_checks(p):
     for k in ['merge', 'shortDropped', 'openKept', 'bikeLater', 'overlap', 'leisure']:
         if not r[k]: fail(f'auto-detect: {k} failed')
     if r['km'] != '2.28' or r['kmEst'] != '2.40': fail(f'auto-detect: distance estimate {r["km"]} / {r["kmEst"]}')
+    # the website page that invite links open
+    jp = pathlib.Path(__file__).resolve().parent.parent / 'website' / 'join.html'
+    for lang, ua, want in [('fa', 'Mozilla/5.0 (Linux; Android 14)', 'intent://join?c=ABCD2345&t=g'), ('it', 'Mozilla/5.0 (X11; Linux x86_64)', 'breath://join?c=ABCD2345&t=g')]:
+        ctx = b.new_context(user_agent=ua, locale=lang); q = ctx.new_page(); q.goto(jp.as_uri() + '?c=abcd2345&t=g&l=en'); q.wait_for_timeout(200)
+        href = q.get_attribute('#open', 'href'); title = q.inner_text('#title')
+        if not href.startswith(want): fail(f'[join page {lang}] open link {href[:60]}')
+        if lang == 'fa' and (q.get_attribute('html', 'dir') != 'rtl' or 'نگهبان' not in title): fail('[join page fa] not in Persian / not RTL')
+        if 'ABCD2345' not in q.inner_text('#code'): fail(f'[join page {lang}] code not shown')
+        ctx.close()
     PROBLEMS.extend('[unit] ' + e for e in errs); b.close()
 
 # ---------------------------------------------------------------- 2. share sheet, every language
@@ -155,6 +165,17 @@ def guardians_flow(p, lang):
     if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} "No" still removed a Guardian')
     pg.locator('[data-a=g-rm]').nth(1).click(); pg.click('[data-a=g-rm-yes]')
     if pg.evaluate("window.BreathTest.D.guardians.length") != 1: fail(f'{tag} removing a Guardian failed')
+    pg.click('[data-a=invite]'); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(300)
+    copied = pg.evaluate('window.__copied')
+    if not copied or not all('releases/latest/download/Breath.apk' in c for c in copied[-2:]): fail(f'{tag} invite texts must contain the download link: {copied[-2:]}')
+    n = pg.locator('.ibtn').count()
+    if n < 6: fail(f'{tag} expected info buttons on every Together section, found {n}')
+    for i in range(n):
+        pg.locator('.ibtn').nth(i).click(); pg.wait_for_timeout(120)
+        if i == 0: check(pg, tag + ' info sheet')
+        body = pg.locator('.ov p').last.inner_text()
+        if len(body) < 40 or 'info_' in body: fail(f'{tag} info text {i} missing: {body!r}')
+        pg.locator('button[data-a=info-close]').click(); pg.wait_for_timeout(80)
     pg.click('[data-a=ch-join]'); pg.click('[data-a=ch-join]')
     if any(pg.evaluate("Object.values(window.BreathTest.D.chJoined || {})")): fail(f'{tag} leaving the monthly challenge failed')
     check(pg, tag + ' end')
@@ -179,6 +200,7 @@ def cloud_flow(p, lang):
             elif c == 'FULLFULL': status, body = 400, {'message': 'circle_full'}
             elif c == 'GOODCODE': body = 'Nonna'
             else: body = None
+        elif path.endswith('/rpc/accept_support'): body = 'Coach' if json.loads(body_in)['code'] == 'GOODCODE' else None
         elif path.endswith('/rpc/leave_circle'): state['circle'] = [x for x in state['circle'] if x['user_id'] != json.loads(body_in)['other']]; body = None
         elif path.endswith('/rpc/rotate_invite_code'): state['code'] = 'NEWC0DE9'; body = state['code']
         elif path.endswith('/rest/v1/cheers'): status, body = 400, {'message': 'cheer_limit'}
@@ -214,6 +236,18 @@ def cloud_flow(p, lang):
     pg.click(f'[data-a=cheer-open][data-v="{MEM}"]'); pg.click('[data-a=cheer-send][data-v="1"]'); pg.wait_for_timeout(500)
     lim = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'cheerLimit')
     if lim not in pg.inner_text('body'): fail(f'{tag} cheer limit message not shown')
+    # links: my code link, "offer support" link, and opening links from others
+    pg.click('[data-a=share-code]'); pg.wait_for_timeout(200); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(800)
+    copied = pg.evaluate('window.__copied')
+    if not any('join.html?c=NEWC0DE9&t=s' in c for c in copied): fail(f'{tag} code link missing in shared text: {copied}')
+    if not any('join.html?c=NEWC0DE9&t=g' in c for c in copied): fail(f'{tag} offer-support link missing in shared text: {copied}')
+    pg.evaluate("window.BreathTest.onLink('breath://join?c=goodcode&t=g'); window.BreathTest.render(true)"); check(pg, tag + ' join ask (guardian)')
+    pg.click('[data-a=join-yes]'); pg.wait_for_timeout(900)
+    if not any(c[1].endswith('/rpc/accept_support') and 'GOODCODE' in (c[2] or '') for c in calls): fail(f'{tag} accepting a Guardian did not call accept_support')
+    pg.evaluate("window.BreathTest.onLink('https://decelio.com/join.html?c=ZZZZ1111&t=s'); window.BreathTest.render(true)"); pg.click('[data-a=join-yes]'); pg.wait_for_timeout(700)
+    bad = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'linkInvalid')
+    if bad not in pg.inner_text('body'): fail(f'{tag} invalid link message not shown')
+    pg.click('[data-a=join-no]')
     check(pg, tag + ' end')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 400' not in e); b.close()   # 400s are the mocked refusals
 

@@ -8,7 +8,7 @@ Current version: **1.0.1** — see [CHANGELOG.md](CHANGELOG.md).
 
 ## What's inside
 - `www/` — the whole app (plain HTML/CSS/JS, no build step)
-  - `app.js` logic, `i18n.js` texts (EN + FA), `mascot.js` Nafi the mascot, `cloud.js` server sync, `config.js` server settings
+  - `app.js` logic, `i18n.js` texts (EN + FA), `mascot.js` Tiny Tree, the mascot, `cloud.js` server sync, `config.js` server settings
 - `android/` — the Android shell (Capacitor 7) incl. a native step-counter plugin
 - `supabase/schema.sql` — the free backend: tables, security rules, functions
 - `.github/workflows/build-apk.yml` — GitHub builds the APK on every push (see the Actions tab)

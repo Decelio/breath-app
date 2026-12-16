@@ -4,6 +4,9 @@
 // values from Project Settings -> API below. Leave them empty to stay offline.
 window.BREATH_CONFIG = {
   version: '1.0.7',
-  supabaseUrl: '',      // e.g. 'https://abcdefgh.supabase.co'
-  supabaseAnonKey: ''   // the "anon public" key (safe to ship: data is protected by row-level security)
+  supabaseUrl: 'https://kcvobqnjzsuxlgthzsxq.supabase.co',
+  supabaseAnonKey: '',  // the "anon public" key (safe to ship: data is protected by row-level security)
+  // Where people get the app (change to the Google Play link after launch) and the page invite links open.
+  downloadUrl: 'https://github.com/HadiGhavi/breath-app/releases/latest/download/Breath.apk',
+  joinUrl: 'https://decelio.com/join.html'
 };

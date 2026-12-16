@@ -97,6 +97,7 @@ window.Cloud = (() => {
     circle: () => rpc('my_circle'),
     join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
     leave: (other) => rpc('leave_circle', { other }),
+    accept: async (code) => { const n = await rpc('accept_support', { code }); if (!n) throw new Error('code_not_found'); return n; },
     newCode: async () => { const c = await rpc('rotate_invite_code'); if (c) { D.cloud.code = c; save(); } return c; },
     cheers: () => rpc('my_cheers'),
     deleteMe: () => rpc('delete_my_data'),

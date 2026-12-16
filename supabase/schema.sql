@@ -1,4 +1,4 @@
--- Breath 1.0.7 — free Supabase backend.
+-- Breath 1.0.8 — free Supabase backend.
 -- How to use: Supabase dashboard -> SQL Editor -> New query -> paste this whole file -> Run.
 -- Then: Authentication -> Sign In / Providers -> turn ON "Allow anonymous sign-ins".
 -- Every table uses row-level security: people only ever read their own rows,
@@ -419,3 +419,31 @@ revoke execute on function public.leave_circle(uuid), public.rotate_invite_code(
 grant execute on function public.leave_circle(uuid), public.rotate_invite_code() to authenticated;
 revoke execute on function public.join_circle(text), public.my_circle(), public.circle_week(), public.delete_my_data() from public, anon;
 grant execute on function public.join_circle(text), public.my_circle(), public.circle_week(), public.delete_my_data() to authenticated;
+
+-- =====================================================================
+-- 1.0.8: "Offer my support" links
+--  accept_support(code): the code's owner (who offered to support) becomes MY supporter.
+--  Works only if the owner turned "I'd like to support others" on; same 10-tries-an-hour limit;
+--  an under-18 accepting is still limited to 3 supporters.
+-- =====================================================================
+create or replace function public.accept_support(code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare t profiles; me profiles; n int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  delete from join_attempts where user_id = auth.uid() and at < now() - interval '1 day';
+  select count(*) into n from join_attempts where user_id = auth.uid() and at > now() - interval '1 hour';
+  if n >= 10 then raise exception 'too_many_tries'; end if;
+  insert into join_attempts(user_id) values (auth.uid());
+  select * into t from profiles where invite_code = upper(regexp_replace(coalesce(code, ''), '\s', '', 'g'));
+  if t.id is null or not t.offers_support then return null; end if;
+  if t.id = auth.uid() then raise exception 'own_code'; end if;
+  select * into me from profiles where id = auth.uid();
+  if me.age_band in ('u13','13-17')
+     and not exists (select 1 from circle_links where member = auth.uid() and supporter = t.id)
+     and (select count(*) from circle_links where member = auth.uid()) >= 3 then raise exception 'circle_full'; end if;
+  insert into circle_links(supporter, member) values (t.id, auth.uid()) on conflict do nothing;
+  return coalesce(t.display_name, 'Friend');
+end $$;
+revoke execute on function public.accept_support(text) from public, anon;
+grant execute on function public.accept_support(text) to authenticated;
