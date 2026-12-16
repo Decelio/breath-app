@@ -49,6 +49,14 @@ jobs:
       - name: Support-circle safety rules (consent, sharing choices, code guessing, under-18s, cheers)
         run: psql -v ON_ERROR_STOP=1 -f supabase/test/social.sql | tee social.txt && grep -q SOCIAL_RULES_OK social.txt
 
+  server:
+    name: Live server check (Supabase in config.js)
+    if: startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/cloud_smoke.py
+
   android:
     name: Android (unit tests, lint, APK)
     needs: [test, database]

@@ -5,7 +5,7 @@
 window.BREATH_CONFIG = {
   version: '1.0.8',
   supabaseUrl: 'https://kcvobqnjzsuxlgthzsxq.supabase.co',
-  supabaseAnonKey: '',  // the "anon public" key (safe to ship: data is protected by row-level security)
+  supabaseAnonKey: 'sb_publishable_US9aXEF4Lyx5RhIhZAzfMw_Ul-ZhIDC',  // the publishable ("anon public") key (safe to ship: data is protected by row-level security)
   // Where people get the app (change to the Google Play link after launch) and the page invite links open.
   downloadUrl: 'https://github.com/HadiGhavi/breath-app/releases/latest/download/Breath.apk',
   joinUrl: 'https://decelio.com/join.html'
