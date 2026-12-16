@@ -42,7 +42,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/test/stub.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
-          psql -q -f supabase/test/rules.sql | tee out.txt
+          psql -q -f supabase/test/rules.sql 2>&1 | tee out.txt
           grep -q "BREATH10" out.txt && grep -q "not_enough_km" out.txt && grep -q "permission denied for table offers" out.txt
 
   android:

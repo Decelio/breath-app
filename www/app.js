@@ -1116,7 +1116,7 @@ const A = {
   'ob-next': () => { obStore(); if (S.ob < OB.length - 1) { S.ob++; render(); } else obFinish(); },
   'ob-back': () => { obStore(); S.ob = Math.max(0, S.ob - 1); render(); },
   'ob-skip': () => { obStore(); if (S.ob === 0) obFinish(); else if (S.ob < OB.length - 1) { S.ob++; render(); } },
-  'ob-set': (el) => { D.profile[el.dataset.f] = el.dataset.n ? +el.dataset.v : el.dataset.v; if (el.dataset.f === 'offer' || el.dataset.f === 'want') D.profile[el.dataset.f] = el.dataset.v === 'y'; save(); render(); },
+  'ob-set': (el) => { D.profile[el.dataset.f] = el.dataset.n ? +el.dataset.v : el.dataset.v; if (el.dataset.f === 'offer' || el.dataset.f === 'want') D.profile[el.dataset.f] = el.dataset.v === 'y' || el.dataset.v === 'true'; save(); render(); },
   lang: (el) => { D.lang = el.dataset.v; save(); render(true); scheduleReminders(false); },
   'perm-loc': async () => { if (!Geo) return; try { const p = await Geo.requestPermissions({ permissions: ['location'] }); S.permLoc = p.location === 'granted'; } catch (e) {} render(); },
   'perm-steps': async () => { const ok = await startSteps(); if (!ok && native) toast(t('steps_' + S.stepsState)); render(true); },

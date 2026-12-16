@@ -49,6 +49,10 @@ def run(lang, theme, full):
         for step in range(8):
             check(f'onboarding {step + 3}')
             if step == 2: click('[data-a=ob-set][data-v=u13]') if full and lang == 'fa' else click('[data-a=ob-set][data-v="25-34"]')
+            yes = pg.locator('[data-a=ob-set][data-v=true]')
+            if yes.count():
+                yes.first.click(); pg.wait_for_timeout(150)
+                if 'on' not in (pg.locator('[data-a=ob-set][data-v=true]').first.get_attribute('class') or ''): PROBLEMS.append(f'{tag} onboarding {step + 3}: "yes" option cannot be selected')
             click('[data-a=ob-next]')
         check('impact 1')
         for i in range(3): click('[data-a=impact-next]'); check(f'impact {i + 2}')
