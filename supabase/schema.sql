@@ -449,3 +449,20 @@ begin
 end $$;
 revoke execute on function public.accept_support(text) from public, anon;
 grant execute on function public.accept_support(text) to authenticated;
+
+-- =====================================================================
+-- Table permissions. New Supabase projects no longer grant these automatically,
+-- so they are listed here explicitly (and kept minimal). Row-level security above
+-- still decides WHICH rows each person may touch.
+-- =====================================================================
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert on public.activities to authenticated;
+grant select, delete on public.circle_links to authenticated;          -- links are only created by join_circle / accept_support
+grant select, insert on public.cheers to authenticated;
+grant select, insert on public.reports to authenticated;
+grant select, insert, update on public.daily_steps to authenticated;
+grant select on public.redemptions to authenticated;
+revoke all on public.offers from anon, authenticated;
+grant select (id, partner, title, details, lang, city, min_km_30d, url, ends_at) on public.offers to authenticated;
+revoke all on public.join_attempts from anon, authenticated;

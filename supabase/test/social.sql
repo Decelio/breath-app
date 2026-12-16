@@ -3,7 +3,6 @@
 \set ON_ERROR_STOP 1
 \set QUIET 1
 \pset tuples_only on
-grant all on all tables in schema public to authenticated;
 create schema if not exists t; grant usage on schema t to authenticated, anon;
 create or replace function t.ok(cond boolean, what text) returns void language plpgsql as $$
 begin if cond is not true then raise exception 'FAILED: %', what; end if; end $$;
@@ -69,14 +68,14 @@ select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-
 select t.as_user('00000000-0000-0000-0000-0000000000c1');
 insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000c1', 'Stranger');
 select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000a1', 1)$$, 'row-level security');
-select t.fails($$insert into circle_links (supporter, member) values (auth.uid(), '00000000-0000-0000-0000-0000000000a1')$$, 'row-level security');
+select t.fails($$insert into circle_links (supporter, member) values (auth.uid(), '00000000-0000-0000-0000-0000000000a1')$$, 'permission denied');
 select t.fails($$insert into cheers (from_user, to_user, kind) values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', 1)$$, 'row-level security');
 
 -- 5. guessing codes: 10 tries an hour, then blocked even for a right code
 select t.ok(join_circle('WRONG' || g) is null, 'wrong code ' || g) from generate_series(1, 10) g;
 select t.fails($$select join_circle((select c from codes))$$, 'too_many_tries');
-select t.ok((select count(*) from join_attempts) = 0, 'attempt log is not readable');
-delete from join_attempts;
+select t.fails($$select count(*) from join_attempts$$, 'permission denied');   -- attempt log is not readable
+select t.fails($$delete from join_attempts$$, 'permission denied');
 select t.fails($$select join_circle((select c from codes))$$, 'too_many_tries');   -- clearing the log yourself doesn't reset the limit
 
 -- 6. under-18s: at most 3 supporters; an existing supporter can re-join

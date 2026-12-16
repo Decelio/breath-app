@@ -1,6 +1,5 @@
 -- Row-level security tests for the weekly race and rewards. Expected errors are part of the test.
 \set ON_ERROR_STOP 1
-grant all on all tables in schema public to authenticated;
 revoke select on public.offers from authenticated;
 grant select (id, partner, title, details, lang, city, min_km_30d, url, ends_at) on public.offers to authenticated;
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-00000000000b'),('00000000-0000-0000-0000-00000000000c');
