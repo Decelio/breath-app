@@ -15,7 +15,7 @@ create table if not exists public.profiles (
   show_on_board boolean not null default true,
   offers_support boolean not null default false,
   wants_support boolean not null default false,
-  invite_code text unique not null default upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 6)),
+  invite_code text unique not null default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6)),
   updated_at timestamptz not null default now()
 );
 alter table public.profiles enable row level security;
@@ -298,8 +298,10 @@ alter table public.profiles add column if not exists share_km boolean not null d
 alter table public.profiles add column if not exists share_last boolean not null default true;
 
 create or replace function public.new_invite_code() returns text language sql volatile set search_path = public as $$
-  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(r.b, i) % 32), 1), '' order by i)
-  from (select gen_random_bytes(8) as b) r, generate_series(0, 7) i;
+  -- gen_random_uuid() is built into Postgres 13+ (no extension or search_path needed); bytes 0-5 and 10-11 are fully random.
+  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(r.b, i) % 32), 1), '' order by k)
+  from (select decode(replace(gen_random_uuid()::text, '-', ''), 'hex') as b) r,
+       unnest(array[0, 1, 2, 3, 4, 5, 10, 11]) with ordinality as x(i, k);
 $$;
 alter table public.profiles alter column invite_code set default public.new_invite_code();
 
