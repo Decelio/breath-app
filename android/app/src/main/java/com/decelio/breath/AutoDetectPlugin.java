@@ -1,11 +1,15 @@
 package com.decelio.breath;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Build;
+
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -20,6 +24,7 @@ import com.google.android.gms.location.ActivityRecognition;
 import com.google.android.gms.location.ActivityTransition;
 import com.google.android.gms.location.ActivityTransitionRequest;
 import com.google.android.gms.location.DetectedActivity;
+import com.google.android.gms.tasks.Tasks;
 
 import org.json.JSONArray;
 
@@ -69,7 +74,11 @@ public class AutoDetectPlugin extends Plugin {
     static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(AutoDetectReceiver.PREFS, Context.MODE_PRIVATE); }
 
     /** Android forgets transition requests after a reboot or an app update, so BootReceiver calls this again. */
+    @SuppressLint("MissingPermission")   // checked just below for Android 10+; older versions grant it at install
     static com.google.android.gms.tasks.Task<Void> requestUpdates(Context ctx) {
+        if (Build.VERSION.SDK_INT >= 29 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+            return Tasks.forException(new SecurityException("not_granted"));
+        }
         List<ActivityTransition> list = new ArrayList<>();
         int[] types = { DetectedActivity.WALKING, DetectedActivity.RUNNING, DetectedActivity.ON_BICYCLE, DetectedActivity.IN_VEHICLE };
         for (int t : types) {
