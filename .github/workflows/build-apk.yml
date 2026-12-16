@@ -53,6 +53,7 @@ jobs:
     name: Android (unit tests, lint, APK)
     needs: [test, database]
     runs-on: ubuntu-latest
+    permissions: { contents: write }   # needed to publish the APK as a GitHub release
     env:
       KS: ${{ secrets.BREATH_KEYSTORE_BASE64 }}
       BREATH_KEY_PASSWORD: ${{ secrets.BREATH_KEY_PASSWORD }}
@@ -91,3 +92,13 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/bundle/release/*.aab
+      # A direct .apk link that opens on the phone (artifacts above always download as .zip).
+      - name: Publish the APK as a GitHub release (release/* branches)
+        if: startsWith(github.ref, 'refs/heads/release/')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=$(node -p "require('./package.json').version")
+          cp android/app/build/outputs/apk/debug/app-debug.apk "Breath-$V.apk"
+          NOTES="Test build for Android 8.0+. On the phone, tap Breath-$V.apk below to download and install it. Changes: see CHANGELOG.md."
+          gh release create "v$V" "Breath-$V.apk" --target "$GITHUB_SHA" --title "Breath $V" --notes "$NOTES" --prerelease \
+            || gh release upload "v$V" "Breath-$V.apk" --clobber
