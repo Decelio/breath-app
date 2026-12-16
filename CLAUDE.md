@@ -13,10 +13,11 @@ Native Java: StepLog/StepStore/StepWorker/BootReceiver (background steps), Steps
 Server: Supabase (`supabase/schema.sql`, RLS tests in `supabase/test/`). Credentials go in `www/config.js` (not yet provided).
 
 ## Checks (run all before delivering)
-node tests/static.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
+node tests/static.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · python3 tests/e2e_social.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
 Store assets: `python3 tests/store_shots.py`, texts in `store/listing.md`.
 Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
 
 ## Status
-1.0.6 built (Health Connect, widget, weekly race, partner rewards). Not on Play yet: owner tests first, then Play internal testing, then closed test (12 testers × 14 days).
-Next (approved order pending): share route images (Strava-like) → Guardians flow → groups → feed with comments + reporting.
+1.0.7 built (route share images with privacy trimming/zones, safer circles enforced in Supabase, auto-detect fixes). 1.0.6: Health Connect, widget, weekly race, partner rewards. Not on Play yet: owner tests first, then Play internal testing, then closed test (12 testers × 14 days).
+Next (approved order pending): Guardians flow → groups → feed with comments + reporting.
+Tests added in 1.0.7: `python3 tests/e2e_social.py`, and `psql -f supabase/test/social.sql` after stub.sql + schema.sql (prints SOCIAL_RULES_OK). Web-demo test hook: `window.BreathTest` (never present in the Android app).

@@ -1,4 +1,4 @@
--- Breath 1.0.2 — free Supabase backend.
+-- Breath 1.0.7 — free Supabase backend.
 -- How to use: Supabase dashboard -> SQL Editor -> New query -> paste this whole file -> Run.
 -- Then: Authentication -> Sign In / Providers -> turn ON "Allow anonymous sign-ins".
 -- Every table uses row-level security: people only ever read their own rows,
@@ -284,3 +284,138 @@ language sql security definer set search_path = public as $$
   delete from reports where user_id = auth.uid();
   delete from profiles where id = auth.uid();
 $$;
+
+-- =====================================================================
+-- 1.0.7: safer support circles
+--  * a code only works after its owner agreed to share (shares_circle)
+--  * "what my Guardians see" is enforced here, not only in the app
+--  * 8-character codes without look-alike letters, can be replaced at any time
+--  * 10 code tries per hour, at most 3 supporters for under-18s
+--  * anyone can remove someone from their circle; max 5 cheers a day to the same person
+-- =====================================================================
+alter table public.profiles add column if not exists shares_circle boolean not null default false;
+alter table public.profiles add column if not exists share_km boolean not null default true;
+alter table public.profiles add column if not exists share_last boolean not null default true;
+
+create or replace function public.new_invite_code() returns text language sql volatile set search_path = public as $$
+  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(r.b, i) % 32), 1), '' order by i)
+  from (select gen_random_bytes(8) as b) r, generate_series(0, 7) i;
+$$;
+alter table public.profiles alter column invite_code set default public.new_invite_code();
+
+-- The client can't pick its own code; it only changes through rotate_invite_code().
+create or replace function public.profiles_guard() returns trigger language plpgsql as $$
+begin
+  if new.age_band in ('u13','13-17') then new.show_on_board := false; end if;
+  if tg_op = 'INSERT' then new.invite_code := public.new_invite_code();
+  elsif new.invite_code is distinct from old.invite_code and coalesce(current_setting('breath.rotate', true), '') <> 'on' then new.invite_code := old.invite_code;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+
+create table if not exists public.join_attempts (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index if not exists join_attempts_user on public.join_attempts(user_id, at desc);
+alter table public.join_attempts enable row level security;   -- no policies: only the functions below touch it
+
+-- Returns the person's name, or null when the code is wrong (a raised error would also undo the attempt count).
+create or replace function public.join_circle(code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare t profiles; n int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  delete from join_attempts where user_id = auth.uid() and at < now() - interval '1 day';   -- kept one day only
+  select count(*) into n from join_attempts where user_id = auth.uid() and at > now() - interval '1 hour';
+  if n >= 10 then raise exception 'too_many_tries'; end if;
+  insert into join_attempts(user_id) values (auth.uid());
+  select * into t from profiles where invite_code = upper(regexp_replace(coalesce(code, ''), '\s', '', 'g'));
+  if t.id is null or not t.shares_circle then return null; end if;
+  if t.id = auth.uid() then raise exception 'own_code'; end if;
+  if t.age_band in ('u13','13-17')
+     and not exists (select 1 from circle_links where member = t.id and supporter = auth.uid())
+     and (select count(*) from circle_links where member = t.id) >= 3 then raise exception 'circle_full'; end if;
+  insert into circle_links(supporter, member) values (auth.uid(), t.id) on conflict do nothing;
+  return coalesce(t.display_name, 'Friend');
+end $$;
+
+-- People I support (role 'member') show only what they chose to share; people who support me (role 'supporter') show no numbers.
+create or replace function public.my_circle()
+returns table(user_id uuid, name text, week_km numeric, last_active timestamptz, role text)
+language sql security definer set search_path = public stable as $$
+  with l as (
+    select member as uid, 'member'::text as role from circle_links where supporter = auth.uid()
+    union all
+    select supporter, 'supporter' from circle_links where member = auth.uid()
+  ), u as (select uid, min(role) as role from l group by uid)
+  select u.uid, coalesce(p.display_name, 'Friend'),
+    case when u.role = 'member' and coalesce(p.share_km, true)
+      then coalesce((select round(sum(a.km), 1) from activities a where a.user_id = u.uid and a.started_at > now() - interval '7 days'), 0) end,
+    case when u.role = 'member' and coalesce(p.share_last, true)
+      then (select max(a.started_at) from activities a where a.user_id = u.uid) end,
+    u.role
+  from u left join profiles p on p.id = u.uid;
+$$;
+
+-- Weekly race: people who turned "km" sharing off are left out.
+create or replace function public.circle_week()
+returns table (user_id uuid, name text, steps bigint, is_me boolean)
+language sql security definer set search_path = public as $$
+  with people as (
+    select auth.uid() as uid
+    union select member from circle_links where supporter = auth.uid()
+    union select supporter from circle_links where member = auth.uid()
+  )
+  select p.uid, coalesce(pr.display_name, '?'),
+         coalesce((select sum(s.steps) from daily_steps s where s.user_id = p.uid and s.day >= date_trunc('week', current_date)::date), 0),
+         p.uid = auth.uid()
+  from people p left join profiles pr on pr.id = p.uid
+  where p.uid = auth.uid() or coalesce(pr.share_km, true)
+  order by 3 desc limit 50;
+$$;
+
+create or replace function public.leave_circle(other uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from circle_links where (supporter = auth.uid() and member = other) or (member = auth.uid() and supporter = other);
+$$;
+
+create or replace function public.rotate_invite_code() returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  perform set_config('breath.rotate', 'on', true);
+  update profiles set invite_code = new_invite_code() where id = auth.uid() returning invite_code into c;
+  perform set_config('breath.rotate', '', true);
+  if c is null then raise exception 'no_profile'; end if;
+  return c;
+end $$;
+
+create or replace function public.cheers_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.created_at := now();
+  if (select count(*) from cheers where from_user = new.from_user and to_user = new.to_user and created_at > now() - interval '1 day') >= 5 then
+    raise exception 'cheer_limit';
+  end if;
+  return new;
+end $$;
+drop trigger if exists cheers_guard on public.cheers;
+create trigger cheers_guard before insert on public.cheers for each row execute function public.cheers_guard();
+
+create or replace function public.delete_my_data() returns void
+language sql security definer set search_path = public as $$
+  delete from join_attempts where user_id = auth.uid();
+  delete from redemptions where user_id = auth.uid();
+  delete from daily_steps where user_id = auth.uid();
+  delete from cheers where from_user = auth.uid() or to_user = auth.uid();
+  delete from circle_links where supporter = auth.uid() or member = auth.uid();
+  delete from activities where user_id = auth.uid();
+  delete from reports where user_id = auth.uid();
+  delete from profiles where id = auth.uid();
+$$;
+
+revoke execute on function public.leave_circle(uuid), public.rotate_invite_code() from public, anon;
+grant execute on function public.leave_circle(uuid), public.rotate_invite_code() to authenticated;
+revoke execute on function public.join_circle(text), public.my_circle(), public.circle_week(), public.delete_my_data() from public, anon;
+grant execute on function public.join_circle(text), public.my_circle(), public.circle_week(), public.delete_my_data() to authenticated;

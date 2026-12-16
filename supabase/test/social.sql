@@ -1,0 +1,124 @@
+-- Support-circle safety tests (1.0.7). Every check raises an error if it fails; the last line prints SOCIAL_RULES_OK.
+-- Run after stub.sql + schema.sql:  psql -v ON_ERROR_STOP=1 -f supabase/test/social.sql
+\set ON_ERROR_STOP 1
+\set QUIET 1
+\pset tuples_only on
+grant all on all tables in schema public to authenticated;
+create schema if not exists t; grant usage on schema t to authenticated, anon;
+create or replace function t.ok(cond boolean, what text) returns void language plpgsql as $$
+begin if cond is not true then raise exception 'FAILED: %', what; end if; end $$;
+-- runs a statement that must fail with an error containing "want"
+create or replace function t.fails(stmt text, want text) returns void language plpgsql as $$
+begin
+  begin execute stmt; exception when others then
+    if position(want in sqlerrm) = 0 then raise exception 'FAILED: % gave "%" instead of "%"', stmt, sqlerrm, want; end if; return; end;
+  raise exception 'FAILED: % should have failed with "%"', stmt, want;
+end $$;
+create or replace function t.as_user(u text) returns void language sql as $$ select set_config('request.uid', u, false) $$;
+grant execute on all functions in schema t to authenticated, anon;
+
+insert into auth.users values ('00000000-0000-0000-0000-0000000000a1'),('00000000-0000-0000-0000-0000000000b1'),('00000000-0000-0000-0000-0000000000c1'),
+  ('00000000-0000-0000-0000-0000000000d1'),('00000000-0000-0000-0000-0000000000e1'),('00000000-0000-0000-0000-0000000000f1'),('00000000-0000-0000-0000-0000000000a9');
+set role authenticated;
+
+-- 1. profiles get an 8-character code the client cannot choose or change
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+insert into profiles (id, display_name, invite_code) values ('00000000-0000-0000-0000-0000000000a1', 'Hadi', 'AAAAAA');
+select t.ok((select invite_code ~ '^[A-HJ-NP-Z2-9]{8}$' from profiles), 'code is 8 safe characters and ignores the client value');
+create temp table codes as select invite_code as c from profiles;
+update profiles set invite_code = 'HACKED12';
+select t.ok((select invite_code from profiles) = (select c from codes), 'client cannot overwrite its code');
+-- the app's upsert (on_conflict merge) keeps the code too
+insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a1', 'Hadi R') on conflict (id) do update set display_name = excluded.display_name;
+select t.ok((select invite_code from profiles) = (select c from codes), 'profile upsert keeps the code');
+
+-- 2. a code works only after its owner agreed to share
+select t.as_user('00000000-0000-0000-0000-0000000000b1');
+insert into profiles (id, display_name, shares_circle) values ('00000000-0000-0000-0000-0000000000b1', 'Sara', true);
+select t.ok(join_circle((select c from codes)) is null, 'code is not usable before consent');
+select t.ok((select count(*) from my_circle()) = 0, 'no link was made before consent');
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+update profiles set shares_circle = true;
+select t.as_user('00000000-0000-0000-0000-0000000000b1');
+select t.ok(join_circle(lower(' ' || (select c from codes) || ' ')) = 'Hadi R', 'code works after consent (any case, spaces)');
+select t.fails($$select join_circle((select invite_code from profiles where id = auth.uid()))$$, 'own_code');
+
+-- 3. what supporters see follows the owner's choices; owners see no numbers about their supporters
+insert into daily_steps (day, steps) values (current_date, 4000);
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+insert into activities (kind, km, seconds, started_at) values ('walk', 3, 2400, now() - interval '1 hour');
+insert into daily_steps (day, steps) values (current_date, 7000);
+select t.ok((select week_km is null and last_active is null and role = 'supporter' from my_circle()), 'owner sees no numbers about a supporter');
+select t.as_user('00000000-0000-0000-0000-0000000000b1');
+select t.ok((select week_km = 3 and last_active is not null and role = 'member' from my_circle()), 'supporter sees km and last active by default');
+select t.ok((select count(*) from circle_week()) = 2, 'weekly race shows both people');
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+update profiles set share_km = false, share_last = false;
+select t.as_user('00000000-0000-0000-0000-0000000000b1');
+select t.ok((select week_km is null and last_active is null from my_circle()), 'switched-off km and last-active are hidden by the server');
+select t.ok((select count(*) from circle_week() where not is_me) = 0, 'weekly race leaves out someone who hides km');
+select t.ok((select count(*) from activities) = 0, 'supporter cannot read the activities table directly');
+select t.ok((select count(*) from daily_steps where user_id <> auth.uid()) = 0, 'supporter cannot read others'' steps directly');
+select t.ok((select count(*) from profiles) = 1, 'supporter cannot read other profiles');
+
+-- 4. cheers: only inside a circle, at most 5 a day to the same person, dates can't be faked
+select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000a1', 9)$$, 'cheers_kind_check');
+insert into cheers (to_user, kind) select '00000000-0000-0000-0000-0000000000a1', 1 from generate_series(1, 4);
+insert into cheers (to_user, kind, created_at) values ('00000000-0000-0000-0000-0000000000a1', 2, now() - interval '3 days');
+select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000a1', 3)$$, 'cheer_limit');
+select t.as_user('00000000-0000-0000-0000-0000000000c1');
+insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000c1', 'Stranger');
+select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000a1', 1)$$, 'row-level security');
+select t.fails($$insert into circle_links (supporter, member) values (auth.uid(), '00000000-0000-0000-0000-0000000000a1')$$, 'row-level security');
+select t.fails($$insert into cheers (from_user, to_user, kind) values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', 1)$$, 'row-level security');
+
+-- 5. guessing codes: 10 tries an hour, then blocked even for a right code
+select t.ok(join_circle('WRONG' || g) is null, 'wrong code ' || g) from generate_series(1, 10) g;
+select t.fails($$select join_circle((select c from codes))$$, 'too_many_tries');
+select t.ok((select count(*) from join_attempts) = 0, 'attempt log is not readable');
+delete from join_attempts;
+select t.fails($$select join_circle((select c from codes))$$, 'too_many_tries');   -- clearing the log yourself doesn't reset the limit
+
+-- 6. under-18s: at most 3 supporters; an existing supporter can re-join
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+insert into profiles (id, display_name, age_band, shares_circle, show_on_board) values ('00000000-0000-0000-0000-0000000000d1', 'M.', '13-17', true, true);
+select t.ok((select not show_on_board from profiles), 'under-18 is never on public boards');
+create temp table kid as select invite_code as c from profiles;
+grant select on kid to authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000b1'); select t.ok(join_circle((select c from kid)) is not null, 'kid supporter 1');
+select t.as_user('00000000-0000-0000-0000-0000000000e1'); select t.ok(join_circle((select c from kid)) is not null, 'kid supporter 2');
+select t.as_user('00000000-0000-0000-0000-0000000000f1'); select t.ok(join_circle((select c from kid)) is not null, 'kid supporter 3');
+select t.as_user('00000000-0000-0000-0000-0000000000a9'); select t.fails($$select join_circle((select c from kid))$$, 'circle_full');
+select t.as_user('00000000-0000-0000-0000-0000000000f1'); select t.ok(join_circle((select c from kid)) is not null, 'existing supporter can re-join');
+
+-- 7. removing someone and replacing the code
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+select leave_circle('00000000-0000-0000-0000-0000000000b1');
+select t.ok((select count(*) from my_circle()) = 0, 'owner removed the supporter');
+select t.as_user('00000000-0000-0000-0000-0000000000b1');
+select t.ok((select count(*) from my_circle() where user_id = '00000000-0000-0000-0000-0000000000a1') = 0, 'removed supporter no longer sees the owner');
+select t.as_user('00000000-0000-0000-0000-0000000000e1');
+insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000d1', 1);   -- allowed while in the circle
+select t.as_user('00000000-0000-0000-0000-0000000000d1');
+select leave_circle('00000000-0000-0000-0000-0000000000e1');                             -- the teen removes a supporter
+select t.ok((select count(*) from my_circle()) = 2, 'teen now has 2 supporters');
+select t.as_user('00000000-0000-0000-0000-0000000000e1');
+select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000d1', 1)$$, 'row-level security');
+select t.ok((select count(*) from my_circle()) = 0, 'removed supporter sees nothing');
+select t.as_user('00000000-0000-0000-0000-0000000000a1');
+select t.ok(rotate_invite_code() <> (select c from codes), 'new code is different');
+select t.ok((select invite_code ~ '^[A-HJ-NP-Z2-9]{8}$' from profiles), 'new code has the safe format');
+select t.as_user('00000000-0000-0000-0000-0000000000b1');
+select t.ok(join_circle((select c from codes)) is null, 'old code stops working');
+
+-- 8. delete my data also clears the attempt log; anonymous visitors can't call the functions
+select t.as_user('00000000-0000-0000-0000-0000000000c1');
+select delete_my_data();
+reset role;
+select t.ok((select count(*) from join_attempts where user_id = '00000000-0000-0000-0000-0000000000c1') = 0, 'delete_my_data clears join attempts');
+set role anon;
+select t.fails($$select join_circle('ABC')$$, 'permission denied');
+select t.fails($$select leave_circle('00000000-0000-0000-0000-0000000000a1')$$, 'permission denied');
+select t.fails($$select rotate_invite_code()$$, 'permission denied');
+reset role;
+select 'SOCIAL_RULES_OK' as result;

@@ -42,14 +42,16 @@ th{color:#fff}
 <h2>2. What the Breath app processes</h2>
 <div class="scroll"><table>
 <tr><th>Data</th><th>Where it stays</th><th>Why</th></tr>
-<tr><td>Location (GPS) during an activity, and your routes</td><td>Only on your phone</td><td>To measure distance, pace and elevation and to draw your route</td></tr>
+<tr><td>Location (GPS) during an activity, and your routes</td><td>Only on your phone. Routes are never uploaded</td><td>To measure distance, pace and elevation and to draw your route</td></tr>
+<tr><td>Route images you choose to share</td><td>Made on your phone and handed to the app you pick (for example WhatsApp or Instagram). Breath does not keep a copy</td><td>Sharing an activity. The first and last 200 m (at least 400 m for under-18s) and your private zones are always cut out, and only the weekday is shown, never the date or time</td></tr>
 <tr><td>Step count (phone step sensor, counted in the background, also when the app is closed)</td><td>On your phone. Daily totals for the last 7 days also go to the cloud if you use the live circle</td><td>Steps for the Earth, daily goal, weekly step race with friends</td></tr>
 <tr><td>Steps from Health Connect (only if you turn it on)</td><td>Only on your phone. At most the daily total is shared, as in the row above</td><td>So steps from your watch or band count too</td></tr>
 <tr><td>Partner reward codes you unlock</td><td>In the cloud (which offer you unlocked and when)</td><td>Giving you the code and stopping misuse of limited offers</td></tr>
 <tr><td>Answers to the optional first-run questions (name, how you describe yourself, age group, goals)</td><td>On your phone. Only the first name (or initial for under-18s), age group, goals and leaderboard choice go to the cloud if you use it</td><td>Personalising the app and protecting younger users</td></tr>
 <tr><td>Activity summaries (type, distance, duration, elevation gain, start time)</td><td>On your phone. Also in the cloud if cloud features are on</td><td>Earth Score, leaderboards, your Guardian circle</td></tr>
 <tr><td>Problem reports (photo, category, note, location of the problem)</td><td>On your phone. Also in the cloud and shared with the responsible city if cloud features are on</td><td>Getting broken equipment and unsafe places fixed</td></tr>
-<tr><td>Guardian links and cheers</td><td>In the cloud</td><td>Letting people you choose support you</td></tr>
+<tr><td>Guardian links, cheers and your sharing choices (whether your code works, whether supporters see your weekly km and last active day)</td><td>In the cloud</td><td>Letting people you choose support you, and showing them only what you allow</td></tr>
+<tr><td>Invite-code attempts (who tried a code and when)</td><td>In the cloud, deleted after one day</td><td>Stopping people from guessing codes (10 tries per hour)</td></tr>
 </table></div>
 <p>We do not collect your email, phone number or contacts in the app. Cloud accounts are anonymous.</p>
 <h3 id="health-connect">Health Connect</h3>
@@ -65,13 +67,13 @@ th{color:#fff}
 <h2>4. Who receives data</h2>
 <ul>
 <li>Our cloud provider Supabase, Inc. acts as our data processor. Data is stored in [EU region selected for the project].</li>
-<li>The map is shown with tiles from CARTO, based on OpenStreetMap. Your phone requests map images for the area on screen, so these providers see your IP address and that area.</li>
+<li>Maps are shown with tiles from OpenStreetMap (tile.openstreetmap.org, with openstreetmap.de and OpenTopoMap as backups). Your phone requests map images for the area on screen, or for the area of a route when you make a map image to share, so these providers see your IP address and that area.</li>
 <li>Cities and partners in a pilot receive only problem reports and <b>anonymised, aggregated</b> statistics, never your identity or your routes.</li>
 <li>We do not use advertising trackers.</li>
 </ul>
 
 <h2>5. Children</h2>
-<p>Breath can be used by young people with extra protection. Under-18s are never shown on public leaderboards and only their initial is used. If you are under 14 (the age of digital consent in Italy; it may differ in your country), a parent or guardian must agree before you turn on cloud features.</p>
+<p>Breath can be used by young people with extra protection. Under-18s are never shown on public leaderboards and only their initial is used. Their shared images never have a map background, always hide at least 400 m at the start and end of a route, and at most 3 supporters can join their circle. Anyone can remove a supporter or make a new invite code at any time. If you are under 14 (the age of digital consent in Italy; it may differ in your country), a parent or guardian must agree before you turn on cloud features.</p>
 
 <h2>6. How long we keep data</h2>
 <p>Data on your phone stays until you delete it or uninstall the app. Cloud data is kept while you use cloud features and deleted when you tap <i>Me → Delete all</i>, or [12] months after your last activity.</p>

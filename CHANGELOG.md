@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.0.7 — 2026-12-16 (route sharing, safer circles, reliable auto-detect)
+**Share your route (Strava-like)**
+- New share sheet with a live preview: three styles — **Map** (route coloured by speed on OpenStreetMap), **Clean** (glowing route on a dark card) and **Story** (9:16, optional transparent background to put on your own photo).
+- Choose what the image shows: distance, time, pace/speed, CO₂, Green Points, steps. Choices are remembered.
+- "Part of my commute": the image says "X km of my trip without a car" — Breath's Earth-first idea, made shareable. Auto-detected walks right before or after a bus, tram or car ride are marked as commute automatically.
+- Works in all 5 languages; Persian images are laid out right-to-left. Only the weekday is shown, never the date or time. First share of the day gives +3 Green Points.
+- Falls back to the Clean style with a note when map tiles can't load.
+
+**Route privacy**
+- The first and last 200 m of every shared route are cut off (choose 200 / 400 / 800 m). This replaces the old "8 % of points" rule, which hid only ~80 m of a 1 km walk.
+- Private zones (home, school, work): add your current location in Settings, or "hide this start area" from the share sheet; the route is cut wherever it passes through one. Routes that are too short to share safely are hidden completely.
+- Under-18s: hiding is always on (at least 400 m) and the Map style is off.
+
+**Safer support circles (server + app)**
+- An invite code only works after its owner agreed to share; 8-character codes without look-alike letters; at most 10 code tries per hour (attempt log kept one day).
+- "What your Guardians see" is now enforced on the server: weekly km and last active day are only sent if allowed, and people who support you never get numbers about each other. The Streak and Earth Score switches were removed because those were never shared.
+- Remove anyone from your live circle, and make a new code (the old one stops working) at any time.
+- Under-18s can have at most 3 supporters. Cheers: at most 5 a day to the same person (dates can't be faked); cheer points capped at 5 cheers a day.
+
+**Auto-detection fixes**
+- Detection now survives phone restarts and app updates (it silently stopped until the app was opened).
+- A walk split by short stops (traffic lights, a shop) is merged instead of being thrown away as several pieces under 5 minutes.
+- An activity still in progress when you open the app is no longer lost.
+- Distance of detected walks/runs uses Health Connect steps for that time when connected, instead of a fixed speed.
+- The "activity detected" notification is in your language; the permission is asked only when you turn the feature on, not at every app start.
+
+**Tests**
+- New `tests/e2e_social.py` (share sheet in 5 languages, privacy maths, Guardians, live circle with a mocked server, auto-detect logic) and `supabase/test/social.sql` (~45 server rule checks), both in CI. New Java unit test for the notification text.
+
 ## 1.0.6 — 2026-12-16 (first Play Store build)
 **Steps that match your watch**
 - Health Connect: Breath can read steps from Health Connect (watch, band, Samsung Health, Google Fit). Each day uses the higher of the phone's own count and Health Connect, with sources de-duplicated per hour, so the same steps are never counted twice. Only READ_STEPS is requested.

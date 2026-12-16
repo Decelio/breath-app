@@ -25,6 +25,8 @@ jobs:
         run: python tests/e2e.py
       - name: Cloud-mode UI checks (mocked server, weekly race, rewards)
         run: python tests/e2e_cloud.py
+      - name: Social, route sharing and auto-detection checks (privacy, Guardians, live circle, 5 languages)
+        run: python tests/e2e_social.py
 
   database:
     name: Database rules (Postgres 16)
@@ -44,6 +46,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
           psql -q -f supabase/test/rules.sql 2>&1 | tee out.txt
           grep -q "BREATH10" out.txt && grep -q "not_enough_km" out.txt && grep -q "permission denied for table offers" out.txt
+      - name: Support-circle safety rules (consent, sharing choices, code guessing, under-18s, cheers)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/test/social.sql | tee social.txt && grep -q SOCIAL_RULES_OK social.txt
 
   android:
     name: Android (unit tests, lint, APK)

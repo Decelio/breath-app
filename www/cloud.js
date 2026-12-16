@@ -42,7 +42,8 @@ window.Cloud = (() => {
     const rows = await call('/rest/v1/profiles?on_conflict=id', {
       method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
       body: [{ id: D.cloud.uid, display_name: p.display_name, age_band: p.age_band || null, goal_steps: p.goal_steps,
-        show_on_board: p.show_on_board, offers_support: p.offers_support, wants_support: p.wants_support }]
+        show_on_board: p.show_on_board, offers_support: p.offers_support, wants_support: p.wants_support,
+        shares_circle: !!p.shares_circle, share_km: p.share_km !== false, share_last: p.share_last !== false }]
     });
     if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; save(); }
     return D.cloud.code;
@@ -94,7 +95,9 @@ window.Cloud = (() => {
     enabled, init, syncProfile, flush, queue, report, reportStatus,
     board: (days) => rpc('board', { days }),
     circle: () => rpc('my_circle'),
-    join: (code) => rpc('join_circle', { code }),
+    join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
+    leave: (other) => rpc('leave_circle', { other }),
+    newCode: async () => { const c = await rpc('rotate_invite_code'); if (c) { D.cloud.code = c; save(); } return c; },
     cheers: () => rpc('my_cheers'),
     deleteMe: () => rpc('delete_my_data'),
     // Last 7 days of steps, so the weekly friend challenge uses the same numbers as the phone.

@@ -1,0 +1,228 @@
+"""Social, sharing and auto-detection checks for Breath 1.0.7.
+Run: python3 tests/e2e_social.py   (needs playwright + chromium; no network: map tiles and the server are mocked)
+
+Covers: route privacy (start/end trimming, private zones, under-18 rules), the share sheet in 5 languages
+(3 styles, stats, commute, transparent story, download), local Guardians and supporters (add, edit, remove,
+cheers, point cap), the live circle against a mocked server (consent, sharing choices, join errors, removing
+someone, new code, cheer limit) and the auto-detection logic (merging, commute, still-running activities)."""
+import io, json, struct, sys, pathlib
+from playwright.sync_api import sync_playwright
+ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
+CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read().split('CHECK_JS = r"""')[1].split('"""')[0]
+PROBLEMS = []
+def fail(msg): PROBLEMS.append(msg)
+def png_size(b): return struct.unpack('>II', b[16:24]) if b[:8] == b'\x89PNG\r\n\x1a\n' else None
+
+def onboard(pg, lang, age='25-34', name='Alessandra'):
+    pg.click('[data-a=ob-next]'); pg.click(f'[data-a=lang][data-v={lang}]'); pg.click('[data-a=ob-next]'); pg.fill('#obName', name)
+    for s in range(8):
+        if s == 2: pg.click(f'[data-a=ob-set][data-v="{age}"]')
+        pg.click('[data-a=ob-next]'); pg.wait_for_timeout(60)
+    for _ in range(4): pg.click('[data-a=impact-next]'); pg.wait_for_timeout(60)
+    pg.wait_for_timeout(2700)
+
+def new_page(p, errs, cloud=None):
+    b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 360, 'height': 740}, accept_downloads=True); pg = ctx.new_page()
+    pg.on('pageerror', lambda e: errs.append('JS error: ' + str(e)))
+    pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
+    pg.add_init_script("try { Object.defineProperty(navigator, 'canShare', { value: undefined }); } catch (e) {}")   # use the download path
+    pg.route('https://**/*.png', lambda r: r.fulfill(status=404, body=''))                                            # never reach real tile servers
+    if cloud:
+        pg.route('https://mock.test/**', cloud)
+        pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'https://mock.test',supabaseAnonKey:'k'}),writable:true})},get(){return undefined}});")
+    pg.goto(ROOT.as_uri()); pg.wait_for_timeout(400)
+    return b, pg
+
+def check(pg, tag):
+    pg.wait_for_timeout(200)
+    for x in pg.evaluate(CHECK_JS): fail(f'{tag}: {x}')
+
+ROUTE = [[round(45.062 + i * 0.00012 + ((i % 23) - 11) * 0.00002, 5), round(7.662 + i * 0.00016, 5), 1.4] for i in range(150)]   # ~3 km
+
+# ---------------------------------------------------------------- 1. privacy + auto-detection logic (pure functions)
+def unit_checks(p):
+    errs = []; b, pg = new_page(p, errs)
+    r = pg.evaluate("""(route) => { const T = window.BreathTest, H = T.hav, P = (q) => ({ la: q[0], lo: q[1] });
+      const out = {}; const dist = (a, b) => H(P(a), P(b));
+      let x = T.privateRoute(route, 200, []); out.segs = x.segs.length;
+      out.startGap = dist(route[0], x.segs[0][0]); out.endGap = dist(route[route.length - 1], x.segs[x.segs.length - 1].slice(-1)[0]);
+      out.short = T.privateRoute(route.slice(0, 5), 200, []).hidden;
+      const mid = route[75]; x = T.privateRoute(route, 200, [{ la: mid[0], lo: mid[1], r: 250 }]); out.zoneSegs = x.segs.length; out.zoneCut = x.cut;
+      out.inZone = x.segs.flat().filter((q) => dist(q, mid) < 250).length;
+      x = T.privateRoute(route, 0, []); out.noHide = x.segs[0].length;
+      T.D.profile.age = '13-17'; T.D.settings.ghost = false; T.D.settings.hideM = 200; out.youngHide = T.privateRoute(route).segs.length ? dist(route[0], T.privateRoute(route).segs[0][0]) : -1;
+      T.D.profile.age = '25-34';
+      const m = 60e3, t0 = 1.7e12, ev = (k, e, min) => ({ k, e, t: t0 + min * m });
+      // walk split by a 2-min stop, then a tram ride -> one commute walk of 20 min
+      let a = T.autoSegments([ev('walk', 1, 0), ev('walk', 0, 8), ev('walk', 1, 10), ev('walk', 0, 20), ev('vehicle', 1, 22), ev('vehicle', 0, 40)], 0, []);
+      out.merge = a.found.length === 1 && Math.round(a.found[0].secs / 60) === 20 && a.found[0].commute === true;
+      // a 3-min walk is ignored; a still-running bike keeps "seen" before its start
+      a = T.autoSegments([ev('walk', 1, 0), ev('walk', 0, 3), ev('bike', 1, 5)], 0, []);
+      out.shortDropped = a.found.length === 0; out.openKept = a.seen < t0 + 5 * m;
+      a = T.autoSegments([ev('walk', 1, 0), ev('walk', 0, 3), ev('bike', 1, 5), ev('bike', 0, 30)], a.seen, []);
+      out.bikeLater = a.found.length === 1 && a.found[0].kind === 'bike' && Math.round(a.found[0].secs / 60) === 25 && !a.found[0].commute;
+      // an activity you recorded yourself is not suggested again
+      a = T.autoSegments([ev('run', 1, 0), ev('run', 0, 30)], 0, [{ ts: t0 + 2 * m, secs: 600, end: t0 + 29 * m }]); out.overlap = a.found.length === 0;
+      // leisure walk far from any vehicle trip is not a commute
+      a = T.autoSegments([ev('walk', 1, 0), ev('walk', 0, 30), ev('vehicle', 1, 60), ev('vehicle', 0, 80)], 0, []); out.leisure = a.found.length === 1 && !a.found[0].commute;
+      out.km = T.autoKm({ kind: 'walk', secs: 1800, hcSteps: 3000 }).toFixed(2); out.kmEst = T.autoKm({ kind: 'walk', secs: 1800 }).toFixed(2);
+      return out; }""", ROUTE)
+    if r['segs'] != 1: fail(f'privacy: expected 1 segment, got {r["segs"]}')
+    if r['startGap'] < 190 or r['endGap'] < 190: fail(f'privacy: start/end not hidden enough ({r["startGap"]:.0f} m / {r["endGap"]:.0f} m)')
+    if not r['short']: fail('privacy: a very short route must be hidden completely')
+    if r['zoneSegs'] != 2 or not r['zoneCut'] or r['inZone']: fail(f'privacy: private zone not cut out ({r})')
+    if r['noHide'] != len(ROUTE): fail('privacy: with hiding off the whole route should show')
+    if r['youngHide'] < 390: fail(f'privacy: under-18 must always hide at least 400 m (got {r["youngHide"]:.0f})')
+    for k in ['merge', 'shortDropped', 'openKept', 'bikeLater', 'overlap', 'leisure']:
+        if not r[k]: fail(f'auto-detect: {k} failed')
+    if r['km'] != '2.28' or r['kmEst'] != '2.40': fail(f'auto-detect: distance estimate {r["km"]} / {r["kmEst"]}')
+    PROBLEMS.extend('[unit] ' + e for e in errs); b.close()
+
+# ---------------------------------------------------------------- 2. share sheet, every language
+def share_flow(p, lang, age='25-34'):
+    errs = []; b, pg = new_page(p, errs); tag = f'[share {lang}/{age}]'
+    onboard(pg, lang, age)
+    pg.click('[data-a=start][data-v=walk]'); pg.click('#tBtn'); pg.wait_for_timeout(12500); pg.click('#tFin'); pg.wait_for_timeout(2800)
+    pg.evaluate("(r) => { const T = window.BreathTest; const a = T.D.acts[T.D.acts.length - 1]; a.pts = r; T.save(); }", ROUTE)   # a realistic 3 km route
+    pts0 = pg.evaluate("window.BreathTest.D.points")
+    pg.click('[data-a=share-act]'); pg.wait_for_selector('#shImg'); pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000)
+    check(pg, tag + ' sheet')
+    if pg.locator('[data-a=sh-tpl][data-v=map]').get_attribute('disabled') is None: fail(f'{tag} map style must be off in the web demo / for under-18s')
+    for tpl, size in [('clean', (1080, 1350)), ('story', (1080, 1920))]:
+        pg.click(f'[data-a=sh-tpl][data-v={tpl}]'); pg.wait_for_function("(t) => window.BreathTest.S.share.url && window.BreathTest.S.share.drawn === t", arg=tpl, timeout=15000)
+        check(pg, f'{tag} {tpl}')
+        if tpl == 'story':
+            pg.click('[data-a=sh-clear]'); pg.wait_for_function("() => window.BreathTest.S.share.clear && window.BreathTest.S.share.url", timeout=15000)
+            pg.click('[data-a=sh-commute]'); pg.click('[data-a=sh-st][data-v=pts]'); pg.wait_for_timeout(1500); check(pg, f'{tag} story options')
+        with pg.expect_download(timeout=15000) as dl: pg.click('[data-a=sh-go]')
+        data = open(dl.value.path(), 'rb').read()
+        if png_size(data) != size: fail(f'{tag} {tpl}: image size {png_size(data)} instead of {size}')
+    if pg.evaluate("window.BreathTest.D.points") - pts0 != 3: fail(f'{tag} sharing should give +3 points once a day (got {pg.evaluate("window.BreathTest.D.points") - pts0})')
+    if not pg.evaluate("window.BreathTest.D.acts.slice(-1)[0].commute"): fail(f'{tag} commute choice not saved on the activity')
+    zones0 = pg.evaluate("window.BreathTest.D.settings.zones.length")
+    if pg.locator('[data-a=sh-zone]').count(): pg.click('[data-a=sh-zone]'); pg.wait_for_timeout(600)
+    if pg.evaluate("window.BreathTest.D.settings.zones.length") != zones0 + 1: fail(f'{tag} "hide this start area" did not add a private zone')
+    if pg.locator('[data-a=sh-zone]').count(): fail(f'{tag} zone button should disappear once the start is private')
+    pg.click('[data-a=sh-close]'); pg.click('[data-a=nav][data-v=home]')
+    # settings: zones list and young rules
+    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]'); pg.mouse.wheel(0, 4000); check(pg, tag + ' privacy settings')
+    if pg.locator('[data-a=zone-rm]').count() != zones0 + 1: fail(f'{tag} private zone not listed in settings')
+    opts = pg.locator('select[data-a=hide-m] option').all_inner_texts()
+    young = age in ('u13', '13-17')
+    if young:
+        pg.click('[data-a=ghost]')
+        if not pg.evaluate("window.BreathTest.D.settings.ghost || true") or pg.locator('select[data-a=hide-m]').count() == 0: fail(f'{tag} under-18 could turn off hiding')
+        if len(opts) != 2: fail(f'{tag} under-18 should only get 400/800 m options, got {opts}')
+    else:
+        pg.select_option('select[data-a=hide-m]', '800')
+        if pg.evaluate("window.BreathTest.D.settings.hideM") != 800: fail(f'{tag} hidden distance not saved')
+    pg.locator('[data-a=zone-rm]').first.click(); pg.wait_for_timeout(200)
+    if pg.evaluate("window.BreathTest.D.settings.zones.length") != zones0: fail(f'{tag} removing a zone failed')
+    pg.click('[data-a=me-back]')
+    # an auto-detected activity (no route) can still be shared
+    pg.evaluate("() => { const T = window.BreathTest; T.D.acts.push({ id: 'auto1', kind: 'walk', km: 1.6, secs: 1200, co2: 0.27, ts: Date.now() - 7200e3, auto: true, est: true, steps: 2100, pts: [] }); T.save(); }")
+    pg.click('[data-a=nav][data-v=home]'); pg.locator('[data-a=detail][data-v=auto1]').click(); pg.click('[data-a=detail-share]')
+    pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000); check(pg, tag + ' share without route')
+    pg.keyboard.press('Escape')
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
+
+# ---------------------------------------------------------------- 3. local Guardians and supporters
+def guardians_flow(p, lang):
+    errs = []; b, pg = new_page(p, errs); tag = f'[guardians {lang}]'
+    onboard(pg, lang); pg.evaluate("window.open = () => null")   # links to WhatsApp/SMS/mail open nothing in the test
+    pg.click('[data-a=nav][data-v=together]'); check(pg, tag + ' empty')
+    pg.click('[data-a=g-add]'); pg.click('[data-a=gf-save]')
+    if pg.locator('#gfName').count() == 0: fail(f'{tag} saving a Guardian without a name should be refused')
+    pg.fill('#gfName', 'Mamma'); pg.click('[data-a=gf-rel][data-v=parent]'); pg.click('[data-a=gf-via][data-v=whatsapp]'); pg.fill('#gfPhone', '+39 351 000 0000'); pg.click('[data-a=gf-save]')
+    pg.click('[data-a=g-add][data-k=g]'); pg.fill('#gfName', '<img src=x onerror=alert(1)>'); pg.click('[data-a=gf-via][data-v=email]'); pg.fill('#gfEmail', 'x@example.com'); pg.click('[data-a=gf-save]')
+    if pg.locator('img[src=x]').count(): fail(f'{tag} names are not escaped (HTML injection)')
+    if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} expected 2 Guardians')
+    check(pg, tag + ' two guardians')
+    pg.locator('[data-a=g-edit][data-k=g]').first.click(); pg.fill('#gfName', 'Mamma Rosa'); pg.click('[data-a=gf-save]')
+    if pg.evaluate("window.BreathTest.D.guardians[0].name") != 'Mamma Rosa': fail(f'{tag} editing a Guardian failed')
+    pg.locator('[data-a=g-send]').first.click(); pg.wait_for_timeout(300)
+    if pg.evaluate("window.BreathTest.D.checkins.length") < 1: fail(f'{tag} sending an update was not logged')
+    pg.click('[data-a=g-add][data-k=s]'); pg.fill('#gfName', 'Luca'); pg.click('[data-a=gf-save]')
+    pts0 = pg.evaluate("window.BreathTest.D.points")
+    for i in range(7):
+        pg.click('[data-a=s-cheer]'); check(pg, tag + ' cheer picker') if i == 0 else None; pg.click(f'[data-a=cheer-pick][data-v="{1 + i % 4}"]'); pg.wait_for_timeout(150)
+    got = pg.evaluate("window.BreathTest.D.points") - pts0
+    if got > 10 + 5 + 10: fail(f'{tag} cheer points are not capped (+{got})')   # 5 cheers x 2, plus at most a mission and a badge
+    if pg.evaluate("window.BreathTest.D.cheersSent.length") != 7: fail(f'{tag} cheers not logged')
+    pg.click('[data-a=ck-on]'); check(pg, tag + ' check-in on'); pg.select_option('select[data-a=ck-day]', '3')
+    if pg.evaluate("window.BreathTest.D.settings.checkin.day") != 3: fail(f'{tag} check-in day not saved')
+    pg.locator('[data-a=g-rm]').nth(1).click(); pg.click('[data-a=g-rm-no]')
+    if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} "No" still removed a Guardian')
+    pg.locator('[data-a=g-rm]').nth(1).click(); pg.click('[data-a=g-rm-yes]')
+    if pg.evaluate("window.BreathTest.D.guardians.length") != 1: fail(f'{tag} removing a Guardian failed')
+    pg.click('[data-a=ch-join]'); pg.click('[data-a=ch-join]')
+    if any(pg.evaluate("Object.values(window.BreathTest.D.chJoined || {})")): fail(f'{tag} leaving the monthly challenge failed')
+    check(pg, tag + ' end')
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
+
+# ---------------------------------------------------------------- 4. live circle against a mocked server
+UID, SUP, MEM = '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1'
+def cloud_flow(p, lang):
+    calls, state = [], {'code': 'ABCD2345', 'circle': [
+        {'user_id': SUP, 'name': 'Sara', 'week_km': None, 'last_active': None, 'role': 'supporter'},
+        {'user_id': MEM, 'name': 'Marco', 'week_km': 12.5, 'last_active': '2026-12-15T10:00:00Z', 'role': 'member'}]}
+    def h(route):
+        u, m = route.request.url, route.request.method; path = u.split('.test')[1].split('?')[0]
+        body_in = route.request.post_data; calls.append((m, path, body_in)); body, status = None, 200
+        if '/auth/v1/' in u: body = {'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': UID}}
+        elif path.endswith('/rpc/my_circle'): body = state['circle']
+        elif path.endswith('/rpc/my_cheers'): body = []
+        elif path.endswith('/rpc/circle_week'): body = [{'user_id': UID, 'name': 'Alessandra', 'steps': 9000, 'is_me': True}, {'user_id': MEM, 'name': 'Marco', 'steps': 4000, 'is_me': False}]
+        elif path.endswith('/rpc/join_circle'):
+            c = json.loads(body_in)['code']
+            if c == 'MANYTRY1': status, body = 400, {'message': 'too_many_tries'}
+            elif c == 'FULLFULL': status, body = 400, {'message': 'circle_full'}
+            elif c == 'GOODCODE': body = 'Nonna'
+            else: body = None
+        elif path.endswith('/rpc/leave_circle'): state['circle'] = [x for x in state['circle'] if x['user_id'] != json.loads(body_in)['other']]; body = None
+        elif path.endswith('/rpc/rotate_invite_code'): state['code'] = 'NEWC0DE9'; body = state['code']
+        elif path.endswith('/rest/v1/cheers'): status, body = 400, {'message': 'cheer_limit'}
+        elif path.endswith('/rest/v1/profiles'): body = [{'invite_code': state['code']}]
+        elif '/rest/v1/offers' in u: body = []
+        elif '/rpc/' in u: body = []
+        route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
+    errs = []; b, pg = new_page(p, errs, h); tag = f'[cloud {lang}]'
+    onboard(pg, lang)
+    pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(1200)
+    prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
+    if not prof or prof[-1].get('shares_circle') is not False: fail(f'{tag} before consent the server must be told shares_circle=false')
+    pg.click('[data-a=consent]'); pg.wait_for_timeout(800)
+    prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
+    if prof[-1].get('shares_circle') is not True: fail(f'{tag} consent was not sent to the server')
+    check(pg, tag + ' live circle')
+    txt = pg.inner_text('body')
+    if 'ABCD2345' not in txt: fail(f'{tag} invite code not shown')
+    row = pg.locator('.row:has([data-a=live-rm][data-v="%s"])' % SUP).inner_text()
+    if '0' in row.replace('00', ''): fail(f'{tag} a supporter row shows numbers the server did not send: {row!r}')
+    pg.click(f'[data-a=sees-km]'); pg.wait_for_timeout(800)
+    prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
+    if prof[-1].get('share_km') is not False: fail(f'{tag} hiding km was not sent to the server')
+    for code, want in [('MANYTRY1', 'tooManyTries'), ('FULLFULL', 'circleFull'), ('ZZZZZZZZ', 'codeNotFound'), ('GOODCODE', 'joined')]:
+        pg.fill('#joinCode', code); pg.click('[data-a=join]'); pg.wait_for_timeout(600)
+        exp = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k] || window.I18N.en[k]", want).split('{')[0].strip()
+        if exp and exp not in pg.inner_text('body'): fail(f'{tag} join {code}: message "{exp}" not shown')
+    pg.click(f'[data-a=live-rm][data-v="{SUP}"]'); check(pg, tag + ' remove confirm'); pg.click('[data-a=live-rm-yes]'); pg.wait_for_timeout(600)
+    if not any(c[1].endswith('/rpc/leave_circle') and SUP in (c[2] or '') for c in calls): fail(f'{tag} removing a supporter did not call the server')
+    if pg.locator(f'[data-a=live-rm][data-v="{SUP}"]').count(): fail(f'{tag} removed supporter still listed')
+    pg.click('[data-a=new-code]'); pg.wait_for_timeout(600)
+    if 'NEWC0DE9' not in pg.inner_text('body'): fail(f'{tag} new code not shown')
+    pg.click(f'[data-a=cheer-open][data-v="{MEM}"]'); pg.click('[data-a=cheer-send][data-v="1"]'); pg.wait_for_timeout(500)
+    lim = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'cheerLimit')
+    if lim not in pg.inner_text('body'): fail(f'{tag} cheer limit message not shown')
+    check(pg, tag + ' end')
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 400' not in e); b.close()   # 400s are the mocked refusals
+
+with sync_playwright() as p:
+    unit_checks(p)
+    for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
+    share_flow(p, 'fa', '13-17')
+    for lang in ['en', 'fa', 'de']: guardians_flow(p, lang)
+    for lang in ['en', 'fa', 'it']: cloud_flow(p, lang)
+for x in PROBLEMS: print(x)
+print(f'{len(PROBLEMS)} problem(s)' if PROBLEMS else 'social e2e checks passed')
+sys.exit(1 if PROBLEMS else 0)

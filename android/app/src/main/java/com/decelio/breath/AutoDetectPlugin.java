@@ -31,17 +31,21 @@ import java.util.List;
     permissions = { @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION }) })
 public class AutoDetectPlugin extends Plugin {
 
-    private PendingIntent pendingIntent() {
-        Intent i = new Intent(getContext(), AutoDetectReceiver.class);
+    private PendingIntent pendingIntent() { return pendingIntent(getContext()); }
+
+    static PendingIntent pendingIntent(Context ctx) {
+        Intent i = new Intent(ctx, AutoDetectReceiver.class);
         i.setAction("com.decelio.breath.TRANSITIONS");
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
-        return PendingIntent.getBroadcast(getContext(), 42, i, flags);
+        return PendingIntent.getBroadcast(ctx, 42, i, flags);
     }
 
     @PluginMethod
     public void start(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 29 && getPermissionState("activity") != PermissionState.GRANTED) {
+            // On app start we only re-register; the permission is asked when the user turns the feature on.
+            if (!Boolean.TRUE.equals(call.getBoolean("ask", Boolean.TRUE))) { call.reject("not_granted"); return; }
             requestPermissionForAlias("activity", call, "permCb");
             return;
         }
@@ -55,22 +59,29 @@ public class AutoDetectPlugin extends Plugin {
     }
 
     private void register(PluginCall call) {
+        try {
+            requestUpdates(getContext())
+                .addOnSuccessListener(v -> { prefs(getContext()).edit().putBoolean("enabled", true).apply(); JSObject r = new JSObject(); r.put("started", true); call.resolve(r); })
+                .addOnFailureListener(e -> call.reject(e.getMessage()));
+        } catch (SecurityException e) { call.reject("Permission denied"); }
+    }
+
+    static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(AutoDetectReceiver.PREFS, Context.MODE_PRIVATE); }
+
+    /** Android forgets transition requests after a reboot or an app update, so BootReceiver calls this again. */
+    static com.google.android.gms.tasks.Task<Void> requestUpdates(Context ctx) {
         List<ActivityTransition> list = new ArrayList<>();
         int[] types = { DetectedActivity.WALKING, DetectedActivity.RUNNING, DetectedActivity.ON_BICYCLE, DetectedActivity.IN_VEHICLE };
         for (int t : types) {
             list.add(new ActivityTransition.Builder().setActivityType(t).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
             list.add(new ActivityTransition.Builder().setActivityType(t).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build());
         }
-        try {
-            ActivityRecognition.getClient(getContext())
-                .requestActivityTransitionUpdates(new ActivityTransitionRequest(list), pendingIntent())
-                .addOnSuccessListener(v -> { JSObject r = new JSObject(); r.put("started", true); call.resolve(r); })
-                .addOnFailureListener(e -> call.reject(e.getMessage()));
-        } catch (SecurityException e) { call.reject("Permission denied"); }
+        return ActivityRecognition.getClient(ctx).requestActivityTransitionUpdates(new ActivityTransitionRequest(list), pendingIntent(ctx));
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
+        prefs(getContext()).edit().putBoolean("enabled", false).apply();
         try { ActivityRecognition.getClient(getContext()).removeActivityTransitionUpdates(pendingIntent()); } catch (SecurityException ignored) { }
         call.resolve();
     }
@@ -79,7 +90,10 @@ public class AutoDetectPlugin extends Plugin {
     @PluginMethod
     public void setNotify(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", Boolean.FALSE));
-        getContext().getSharedPreferences(AutoDetectReceiver.PREFS, Context.MODE_PRIVATE).edit().putBoolean("notify", on).apply();
+        SharedPreferences.Editor e = prefs(getContext()).edit().putBoolean("notify", on);
+        // Notification texts in the user's language (the receiver runs while the app is closed).
+        for (String k : new String[] { "title", "body", "walk", "run", "bike", "lang" }) { String v = call.getString(k); if (v != null) e.putString("t_" + k, v); }
+        e.apply();
         call.resolve();
     }
 

@@ -85,11 +85,12 @@ public class AutoDetectReceiver extends BroadcastReceiver {
             }
             Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
             PendingIntent pi = PendingIntent.getActivity(ctx, 7, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            String what = k.equals("walk") ? "walk" : k.equals("run") ? "run" : "ride";
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String name = sp.getString("t_" + k, k.equals("walk") ? "walk" : k.equals("run") ? "run" : "ride");
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_tracking)
-                .setContentTitle("Nice " + what + "! " + minutes + " min detected")
-                .setContentText("Tap to save it to Breath and see your impact.")
+                .setContentTitle(AutoText.title(sp.getString("t_title", "Nice {k}! {m} min detected"), name, minutes, sp.getString("t_lang", "en")))
+                .setContentText(sp.getString("t_body", "Tap to save it to Breath and see your impact."))
                 .setContentIntent(pi).setAutoCancel(true);
             NotificationManagerCompat.from(ctx).notify((int) (System.currentTimeMillis() % 100000), b.build());
         } catch (SecurityException ignored) { }

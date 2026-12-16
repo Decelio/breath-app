@@ -1,6 +1,6 @@
-// Breath 1.0.1 — app logic. Plain JS, no build step. Texts live in i18n.js.
+// Breath 1.0.7 — app logic. Plain JS, no build step. Texts live in i18n.js.
 {
-const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.1';
+const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.7';
 const app = document.getElementById('app');
 const Cap = window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
@@ -58,7 +58,7 @@ Cloud.init(D, save);
 // ---------- ui state ----------
 const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'ranks', range: 'week', scoreOpen: false,
   breathe: false, bt: 0, toast: '', trk: null, sum: null, report: null, cheerFor: null, board: null, circle: null, cheersIn: null,
-  confirmDel: false, stepsState: native ? 'off' : 'demo', busy: false, joinMsg: '', shareImg: null, mapKind: 'all', slide: 0, impactFirst: false, detail: null, confirmDelAct: false };
+  confirmDel: false, stepsState: native ? 'off' : 'demo', busy: false, joinMsg: '', share: null, mapKind: 'all', slide: 0, impactFirst: false, detail: null, confirmDelAct: false };
 let map = null, mapLayer = null, toastTimer = null;
 
 // ---------- helpers ----------
@@ -252,7 +252,7 @@ async function startSteps() {
 
 // ---------- reminders ----------
 async function scheduleReminders(ask) {
-  if (AutoDet) AutoDet.setNotify({ on: !!(D.settings.notif && D.settings.autoNotify) }).catch(() => {});
+  if (AutoDet) AutoDet.setNotify({ on: !!(D.settings.notif && D.settings.autoNotify), title: t('nAutoTitle'), body: t('nAutoBody'), walk: t('walk'), run: t('run'), bike: t('bike'), lang: D.lang }).catch(() => {});
   if (!Notif) return false;
   try {
     await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303].map((id) => ({ id })) }).catch(() => {});
@@ -275,7 +275,8 @@ function cloudName() { const n = (D.profile.name || '').trim(); if (!n) return i
 async function cloudSync() {
   if (!Cloud.enabled || !D.profile.onboarded) return;
   try {
-    await Cloud.syncProfile({ display_name: cloudName(), age_band: D.profile.age || null, goal_steps: D.profile.goalSteps, show_on_board: showLb(), offers_support: !!D.profile.offer, wants_support: !!D.profile.want });
+    await Cloud.syncProfile({ display_name: cloudName(), age_band: D.profile.age || null, goal_steps: D.profile.goalSteps, show_on_board: showLb(), offers_support: !!D.profile.offer, wants_support: !!D.profile.want,
+      shares_circle: !!D.settings.shareGuardian, share_km: D.settings.sees.km !== false, share_last: D.settings.sees.last !== false });
     await Cloud.flush(); await syncReports();
     const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {});
   } catch (e) { /* stays queued, retried next time */ }
@@ -415,7 +416,7 @@ async function trkFinish() {
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
-  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: km * CO2_PER_KM, ts: T.start || Date.now(), skippedKm: T.skipped / 1000, sim: !native || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
+  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: km * CO2_PER_KM, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !native || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
     pts: T.pts.filter((p, i) => i % Math.max(1, Math.ceil(T.pts.length / 300)) === 0).map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0]) };
   const pts = Math.round(km * PTS_PER_KM[T.kind]);
   D.acts.push(a); addPoints(pts); save(); Cloud.enabled && Cloud.queue(a);
@@ -516,31 +517,176 @@ function routeSvg(pts) {
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${w}" height="${h}" fill="var(--green-t)"/><path d="M0 70H340M0 150H340M90 0V230M230 0V230" stroke="#fff" stroke-width="9" opacity=".7"/>${segs}<circle cx="${X(e[1])}" cy="${Y(e[0])}" r="9" fill="#22C55E" stroke="#fff" stroke-width="4"/></svg>`;
 }
 
-// ---------- share card ----------
-async function shareCard(a) {
-  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, '#22C55E'); g.addColorStop(0.55, '#38BDF8'); g.addColorStop(1, '#8B5CF6');
-  x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
-  x.fillStyle = 'rgba(255,255,255,.18)'; rr(x, 70, 300, 940, 620, 60); x.fill();
-  let pts = (a.pts || []); if (D.settings.ghost && pts.length > 12) pts = pts.slice(Math.ceil(pts.length * 0.08), Math.floor(pts.length * 0.92));
-  if (pts.length > 1) { const la = pts.map((p) => p[0]), lo = pts.map((p) => p[1]), mnA = Math.min(...la), mxA = Math.max(...la), mnO = Math.min(...lo), mxO = Math.max(...lo);
-    const s = Math.min(800 / Math.max(1e-6, mxO - mnO), 500 / Math.max(1e-6, mxA - mnA)), ox = 140 + (800 - (mxO - mnO) * s) / 2, oy = 360 + (500 - (mxA - mnA) * s) / 2;
-    x.strokeStyle = '#fff'; x.lineWidth = 18; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath();
-    pts.forEach((p, i) => { const X = ox + (p[1] - mnO) * s, Y = oy + 500 - (p[0] - mnA) * s - (500 - (mxA - mnA) * s); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); }
-  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi('cheer', 260, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
-  await new Promise((r) => { img.onload = r; img.onerror = r; }); try { x.drawImage(img, 760, 40, 260, 260); } catch (e) {}
-  x.fillStyle = '#fff'; x.font = '900 92px Nunito, Vazirmatn, sans-serif'; x.fillText(num(a.km, 2) + ' ' + t('km'), 80, 170);
-  x.font = '800 46px Nunito, Vazirmatn, sans-serif'; x.fillText(t(a.kind) + ' · ' + clock(a.secs), 80, 245);
-  x.font = '800 54px Nunito, Vazirmatn, sans-serif'; x.fillText(num(a.co2, 2) + ' kg CO₂ ' + t('savedShort'), 80, 1040);
-  x.font = '700 40px Nunito, Vazirmatn, sans-serif'; x.fillText(tf('ptsEarned', { n: num(Math.round(a.km * PTS_PER_KM[a.kind])) }), 80, 1110);
-  x.fillStyle = 'rgba(255,255,255,.92)'; rr(x, 80, 1190, 920, 100, 50); x.fill();
-  x.fillStyle = '#15803D'; x.font = '900 48px Nunito, sans-serif'; x.fillText('Breath', 130, 1257); x.font = '700 34px Nunito, sans-serif'; x.fillStyle = '#374151'; x.fillText('· ' + t('tagShort'), 300, 1255);
-  const url = c.toDataURL('image/png');
-  if (native && FS && Share) {
-    try { const w = await FS.writeFile({ path: 'breath-share.png', data: url.split(',')[1], directory: 'CACHE' });
-      await Share.share({ title: 'Breath', text: tf('shareText', { km: num(a.km, 2) }), files: [w.uri] }); return; } catch (e) { if (String(e).includes('cancel')) return; }
+// ---------- route privacy ----------
+// Shared images never show where a route starts or ends, nor anything inside a private zone
+// (home, work, school). Under-18s always get at least 400 m hidden and no map background.
+const ZONE_R = 250;   // metres
+function hideM() { return Math.max(isYoung() ? 400 : 0, D.settings.ghost || isYoung() ? (D.settings.hideM || 200) : 0); }
+function zones() { return D.settings.zones || (D.settings.zones = []); }
+function privateRoute(pts, hm, zs) {
+  hm = hm == null ? hideM() : hm; zs = zs || zones();
+  if (!pts || pts.length < 2) return { segs: [], hidden: false };
+  const P = pts.map((p) => ({ la: p[0], lo: p[1] })), cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + hav(P[i - 1], P[i]));
+  const total = cum[cum.length - 1];
+  if (hm > 0 && total < 2 * hm + 100) return { segs: [], hidden: true };          // too short to show safely
+  const segs = []; let cur = [], cut = false;
+  for (let i = 0; i < P.length; i++) {
+    const out = cum[i] < hm || cum[i] > total - hm || zs.some((z) => hav(z, P[i]) < (z.r || ZONE_R));
+    if (out) { if (zs.length && cum[i] >= hm && cum[i] <= total - hm) cut = true; if (cur.length > 1) segs.push(cur); cur = []; } else cur.push(pts[i]);
   }
-  S.shareImg = url; render();
+  if (cur.length > 1) segs.push(cur);
+  return { segs, hidden: !segs.length, cut };
+}
+
+// ---------- share image ----------
+const SHARE_ST = ['km', 'time', 'pace', 'co2', 'pts', 'steps'];
+const SHARE_SIZE = { map: [1080, 1350], clean: [1080, 1350], story: [1080, 1920] };
+function shareOpts() { const o = D.settings.share || {}, st = Object.assign({ km: true, time: true, pace: true, co2: true, pts: false, steps: false }, o.st);
+  let tpl = o.tpl || 'map'; if (tpl === 'map' && (isYoung() || !native)) tpl = 'clean'; return { tpl, st, clear: !!o.clear }; }
+function shareStats(a, st) {
+  const ride = isRide(a.kind), out = [];
+  if (st.km) out.push([num(a.km, 2), t('distanceKm')]);
+  if (st.time) out.push([clock(a.secs), t('time')]);
+  if (st.pace && a.km > 0.05) out.push(ride ? [num(a.km / Math.max(1, a.secs) * 3600, 1), t('avgSpeed')] : [paceTxt(a.secs, a.km * 1000), t('avgPace')]);
+  if (st.co2) out.push([num(a.co2, 2), t('co2Saved')]);
+  if (st.pts) out.push(['+' + num(Math.round(a.km * PTS_PER_KM[a.kind])), t('greenPoints')]);
+  if (st.steps && a.steps) out.push([num(a.steps), t('shareSteps')]);
+  return out;
+}
+const merc = (la, lo) => { const s = Math.sin(la * Math.PI / 180); return [(lo + 180) / 360 * 256, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256]; };
+// Fit route segments into a box; k = canvas pixels per zoom-0 world pixel.
+function fitBox(segs, box, pad) {
+  const all = segs.flat().map((p) => merc(p[0], p[1])), xs = all.map((q) => q[0]), ys = all.map((q) => q[1]);
+  const mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys);
+  const k = Math.min(2 ** 17.4, (box.w - 2 * pad) / Math.max(1e-9, mxx - mnx), (box.h - 2 * pad) / Math.max(1e-9, mxy - mny));
+  const cx = (mnx + mxx) / 2, cy = (mny + mxy) / 2;
+  const ox = box.x + box.w / 2, oy = box.y + box.h / 2;
+  return { k, cx, cy, ox, oy, P: (la, lo) => { const q = merc(la, lo); return [ox + (q[0] - cx) * k, oy + (q[1] - cy) * k]; } };
+}
+// An image that would block saving the canvas (e.g. local files in the web demo) is skipped.
+function canRead(im) { try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 1, 1); x.getImageData(0, 0, 1, 1); return true; } catch (e) { return false; } }
+function loadImg(src, ms, local) { return new Promise((res) => { const im = new Image(); if (!local) im.crossOrigin = 'anonymous'; let done = false;
+  const end = (ok) => { if (!done) { done = true; res(ok && canRead(im) ? im : null); } }; im.onload = () => end(true); im.onerror = () => end(false); setTimeout(() => end(false), ms || 6000); im.src = src; }); }
+// Draw OpenStreetMap tiles under the route. Returns false when the map can't be drawn (offline, blocked).
+async function drawTiles(x, box, f) {
+  if (navigator.onLine === false) return false;
+  const z = Math.max(3, Math.min(17, Math.floor(Math.log2(f.k)))), sc = f.k / 2 ** z, ts = 256 * sc, n = 2 ** z;
+  const wx0 = f.cx + (box.x - f.ox) / f.k, wy0 = f.cy + (box.y - f.oy) / f.k, wx1 = f.cx + (box.x + box.w - f.ox) / f.k, wy1 = f.cy + (box.y + box.h - f.oy) / f.k;
+  const tx0 = Math.floor(wx0 * n / 256), ty0 = Math.floor(wy0 * n / 256), tx1 = Math.floor(wx1 * n / 256), ty1 = Math.floor(wy1 * n / 256);
+  if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 48) return false;
+  for (const [url] of TILES.slice(0, 2)) {
+    const jobs = [];
+    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+      if (ty < 0 || ty >= n) continue; const wrap = ((tx % n) + n) % n;
+      jobs.push(loadImg(url.replace('{s}', 'a').replace('{z}', z).replace('{x}', wrap).replace('{y}', ty)).then((im) => ({ im, tx, ty })));
+    }
+    const got = await Promise.all(jobs), bad = got.filter((g) => !g.im).length;
+    if (bad > got.length * 0.25) continue;
+    x.save(); x.beginPath(); x.rect(box.x, box.y, box.w, box.h); x.clip(); x.fillStyle = '#E5E7EB'; x.fillRect(box.x, box.y, box.w, box.h);
+    for (const g of got) if (g.im) x.drawImage(g.im, f.ox + (g.tx * 256 / n - f.cx) * f.k, f.oy + (g.ty * 256 / n - f.cy) * f.k, ts + 0.5, ts + 0.5);
+    x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(box.x, box.y, box.w, box.h); x.restore();
+    try { x.getImageData(box.x, box.y, 1, 1); } catch (e) { return 'tainted'; }   // tiles without CORS would block saving the image
+    return true;
+  }
+  return false;
+}
+function drawRoute(x, segs, f, o) {
+  x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const s of segs) {
+    const pp = s.map((p) => f.P(p[0], p[1]));
+    if (o.casing) { x.strokeStyle = o.casing; x.lineWidth = o.w + 12; x.beginPath(); pp.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); }
+    if (o.glow) { x.shadowColor = o.glow; x.shadowBlur = 28; }
+    x.lineWidth = o.w;
+    if (o.color) { x.strokeStyle = o.color; x.beginPath(); pp.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); }
+    else for (let i = 1; i < pp.length; i++) { x.strokeStyle = speedColor(s[i][2] || 1.4); x.beginPath(); x.moveTo(pp[i - 1][0], pp[i - 1][1]); x.lineTo(pp[i][0], pp[i][1]); x.stroke(); }
+    x.shadowBlur = 0;
+  }
+  x.restore();
+}
+const cFont = (w, px) => `${w} ${px}px ${D.lang === 'fa' ? 'Vazirmatn, Nunito' : 'Nunito, Vazirmatn'}, sans-serif`;
+// Text that mirrors for Persian: X is measured from the reading start edge.
+function cText(x, s, X, Y, w, px, color, align, maxW) {
+  const rtl = D.lang === 'fa'; x.font = cFont(w, px); x.fillStyle = color; x.direction = rtl ? 'rtl' : 'ltr';
+  x.textAlign = align || 'start'; const W = x.canvas.width;
+  let txt = String(s); if (maxW) while (txt.length > 3 && x.measureText(txt).width > maxW) txt = txt.slice(0, -2) + '…';
+  x.fillText(txt, rtl ? W - X : X, Y);
+}
+function statGrid(x, stats, y, W, valPx, color, sub) {
+  if (!stats.length) return; const cols = stats.length === 4 ? 2 : Math.min(3, stats.length), rows = Math.ceil(stats.length / cols), cw = (W - 160) / cols;
+  stats.forEach(([v, l], i) => { const c = i % cols, r = Math.floor(i / cols), X = 80 + c * cw, Y = y + r * (valPx + 78);
+    cText(x, v, X, Y + valPx, 900, valPx, color, 'start', cw - 16); cText(x, l, X, Y + valPx + 44, 700, 30, sub, 'start', cw - 16); });
+  return rows * (valPx + 78);
+}
+function headerLine(a, commute) { const day = new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long' });
+  return [t(a.kind) + ' · ' + day, commute ? tf('shareCommute', { km: num(a.km, 1) }) : t('tagShort')]; }
+async function brandBar(x, y, W, dark) {
+  const logo = await loadImg('logo.png', 3000, true);
+  x.fillStyle = dark ? 'rgba(255,255,255,.12)' : '#F0FDF4'; rr(x, 60, y, W - 120, 104, 52); x.fill();
+  const rtl = D.lang === 'fa', lx = rtl ? W - 76 - 72 : 76;
+  if (logo) { x.save(); rr(x, lx, y + 16, 72, 72, 20); x.clip(); x.drawImage(logo, lx, y + 16, 72, 72); x.restore(); }
+  cText(x, 'Breath', logo ? 170 : 100, y + 66, 900, 44, dark ? '#fff' : '#15803D', 'start');
+  cText(x, 'decelio.com', W - 90, y + 64, 700, 30, dark ? 'rgba(255,255,255,.8)' : '#4B5563', 'end');
+}
+async function drawShare(a, o) {
+  const [W, H] = SHARE_SIZE[o.tpl], c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f))); } catch (e) {}
+  const pr = privateRoute(a.pts || []), segs = pr.segs, stats = shareStats(a, o.st), [h1, h2] = headerLine(a, o.commute); let note = '';
+  const noRoute = (box, color) => { cText(x, pr.hidden && (a.pts || []).length > 1 ? t('routeHidden') : t('noRouteImg'), box.x + box.w / 2, box.y + box.h / 2, 800, 38, color, 'center', box.w - 60); };
+  if (o.tpl === 'map') {
+    const box = { x: 0, y: 0, w: W, h: 880 }; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    let ok = false;
+    if (segs.length) { const f = fitBox(segs, { x: 0, y: 190, w: W, h: 660 }, 90); ok = await drawTiles(x, box, f);
+      if (ok === true) { drawRoute(x, segs, f, { w: 14, casing: '#fff' });
+        x.fillStyle = 'rgba(255,255,255,.85)'; rr(x, W - 410, 836, 400, 36, 18); x.fill(); x.font = '600 22px sans-serif'; x.fillStyle = '#374151'; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText('© OpenStreetMap contributors', W - 210, 862); } }
+    if (ok !== true) return drawShare(a, Object.assign({}, o, { tpl: 'clean', note: segs.length ? 'mapFallback' : '' }));
+    const g = x.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(4,38,29,.72)'); g.addColorStop(1, 'rgba(4,38,29,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 260);
+    cText(x, h1, 70, 96, 900, 50, '#fff', 'start', W - 140); cText(x, h2, 70, 150, 700, 32, 'rgba(255,255,255,.92)', 'start', W - 140);
+    statGrid(x, stats, 930, W, 66, '#111827', '#6B7280');
+    await brandBar(x, H - 150, W, false);
+  } else {
+    const story = o.tpl === 'story', box = story ? { x: 90, y: 400, w: 900, h: 900 } : { x: 70, y: 230, w: 940, h: 640 };
+    if (!(story && o.clear)) { const g = x.createLinearGradient(0, 0, W, H);
+      if (story) { g.addColorStop(0, '#16A34A'); g.addColorStop(0.55, '#0EA5E9'); g.addColorStop(1, '#7C3AED'); } else { g.addColorStop(0, '#0B1220'); g.addColorStop(1, '#064E3B'); }
+      x.fillStyle = g; x.fillRect(0, 0, W, H); }
+    if (!story) { x.fillStyle = 'rgba(255,255,255,.05)'; rr(x, box.x, box.y, box.w, box.h, 48); x.fill(); }
+    if (story && o.clear) { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 18; }
+    cText(x, h1, 80, story ? 170 : 110, 900, story ? 60 : 50, '#fff', 'start', W - 160 - (playful() && !story ? 170 : 0));
+    cText(x, h2, 80, story ? 232 : 164, 700, story ? 38 : 32, 'rgba(255,255,255,.9)', 'start', W - 160 - (playful() && !story ? 170 : 0)); x.shadowBlur = 0;
+    if (segs.length) drawRoute(x, segs, fitBox(segs, box, 60), story ? { w: 16, color: '#fff', glow: o.clear ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.55)' } : { w: 13, glow: 'rgba(52,211,153,.55)' });
+    else noRoute(box, 'rgba(255,255,255,.85)');
+    if (playful() && !story) { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi('cheer', 150, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true);
+      if (im) x.drawImage(im, D.lang === 'fa' ? 40 : W - 190, 40, 150, 150); }
+    if (story && o.clear) { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 16; }
+    statGrid(x, stats, story ? 1380 : 920, W, story ? 84 : 66, '#fff', 'rgba(255,255,255,.78)'); x.shadowBlur = 0;
+    if (story && o.clear) { cText(x, 'Breath · decelio.com', W / 2, H - 90, 900, 40, '#fff', 'center'); }
+    else await brandBar(x, H - 150, W, true);
+  }
+  return { url: c.toDataURL('image/png'), note: o.note || note, tpl: o.tpl, cut: pr.cut, hidden: pr.hidden };
+}
+let shareSeq = 0;
+function openShare(id) { const a = D.acts.find((q) => q.id === id); if (!a) return; const o = shareOpts();
+  S.share = Object.assign(o, { id, commute: !!a.commute, url: null, note: '', busy: true }); render(true); paintShare(); }
+async function paintShare() {
+  const s = S.share; if (!s) return; const a = D.acts.find((q) => q.id === s.id); if (!a) return; const seq = ++shareSeq; s.busy = true;
+  let r; try { r = await drawShare(a, s); } catch (e) { r = { url: null, note: 'shareErr' }; }
+  if (seq !== shareSeq || !S.share) return; Object.assign(s, { url: r.url, note: r.note, busy: false, drawn: r.tpl });
+  const im = document.getElementById('shImg'), nt = document.getElementById('shNote'), bt = document.getElementById('shGo');
+  if (im && r.url) { im.src = r.url; im.style.opacity = 1; } if (nt) nt.textContent = r.note ? t(r.note) : ''; if (bt) bt.disabled = !r.url;
+}
+function saveShareOpts() { const s = S.share; D.settings.share = { tpl: s.tpl, st: s.st, clear: s.clear }; save(); }
+async function sendShare() {
+  const s = S.share; if (!s || !s.url) return; const a = D.acts.find((q) => q.id === s.id); if (!a) return;
+  const text = (s.commute ? tf('shareTextCommute', { km: num(a.km, 1) }) : tf('shareText', { km: num(a.km, 2) })) + ' decelio.com';
+  const done = () => { const k = today(); D.shareDays = D.shareDays || {}; if (!D.shareDays[k]) { D.shareDays[k] = 1; addPoints(3); toast(tf('sharedPts', { n: num(3) })); } save(); };
+  if (native && FS && Share) {
+    try { const w = await FS.writeFile({ path: 'breath-share.png', data: s.url.split(',')[1], directory: 'CACHE' });
+      await Share.share({ title: 'Breath', text, files: [w.uri], dialogTitle: t('shareTitle') }); done(); } catch (e) { /* cancelled */ }
+    return;
+  }
+  try { const blob = await (await fetch(s.url)).blob(), f = new File([blob], 'breath.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text }); done(); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const l = document.createElement('a'); l.href = s.url; l.download = 'breath-' + a.kind + '.png'; document.body.appendChild(l); l.click(); l.remove(); toast(t('imgSaved')); done();
 }
 function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
 async function shareText(text) { if (native && Share) { try { await Share.share({ text }); return; } catch (e) { return; } }
@@ -572,28 +718,61 @@ function sendReport() {
 
 
 // ---------- automatic detection ----------
-const AUTO_SPEED = { walk: 4.8, run: 9.5, bike: 15 };   // km/h used to estimate distance of detected activities
-async function startAuto() { if (!AutoDet || !D.settings.auto) return false; try { await AutoDet.start(); S.autoOn = true; return true; } catch (e) { S.autoOn = false; return false; } }
+const AUTO_SPEED = { walk: 4.8, run: 9.5, bike: 15 };   // km/h used to estimate distance when no step data exists
+const AUTO_GAP = 3 * 60e3, AUTO_NEAR = 6 * 60e3;       // merge pieces split by a short stop; "near" a bus/tram/car ride
+// Turn Android's start/stop events into activities. Pure function so it can be tested.
+// - pieces of the same activity split by a short stop (traffic light, shop) are merged
+// - a walk or ride right before/after a vehicle trip is marked as part of a commute
+// - "seen" never moves past an activity that is still going, so its end isn't lost
+function autoSegments(events, seen, acts) {
+  const ev = (events || []).filter((e) => e.t > seen).sort((a, b) => a.t - b.t), open = {}, segs = [];
+  for (const e of ev) {
+    if (!AUTO_SPEED[e.k] && e.k !== 'vehicle') continue;
+    if (e.e === 1) { if (!open[e.k]) open[e.k] = e.t; }
+    else if (open[e.k]) { segs.push({ k: e.k, st: open[e.k], en: e.t }); delete open[e.k]; }
+  }
+  const merged = [];
+  for (const g of segs) { const p = merged.filter((m) => m.k === g.k).pop();
+    if (p && g.st - p.en < AUTO_GAP && g.st >= p.st) p.en = Math.max(p.en, g.en); else merged.push(Object.assign({}, g)); }
+  const veh = merged.filter((g) => g.k === 'vehicle');
+  let last = seen; merged.forEach((g) => { last = Math.max(last, g.en); });
+  const openAt = Object.values(open); if (openAt.length) last = Math.min(last, Math.min(...openAt) - 1);
+  const found = [];
+  for (const g of merged) {
+    if (g.k === 'vehicle') continue;
+    const mins = (g.en - g.st) / 60000; if (mins < 5 || mins > 600) continue;
+    if ((acts || []).some((a) => a.ts < g.en && (a.end || a.ts + a.secs * 1000) > g.st)) continue;   // you already recorded it
+    const commute = veh.some((v) => (v.st >= g.en - 60e3 && v.st - g.en < AUTO_NEAR) || (g.st >= v.en - 60e3 && g.st - v.en < AUTO_NEAR));
+    found.push({ id: 'a' + g.st, kind: g.k, ts: g.st, secs: (g.en - g.st) / 1000, commute });
+  }
+  return { found, seen: Math.max(seen, last) };
+}
+function autoKm(f) { return f.hcSteps > 0 && STRIDE[f.kind] ? f.hcSteps * (STRIDE[f.kind] * (D.profile.sex === 'f' ? 0.93 : 1)) / 1000 : AUTO_SPEED[f.kind] * f.secs / 3600; }
+// Steps in a time window from Health Connect (watch or phone), to estimate distance better than a fixed speed.
+async function autoSteps(st, en) {
+  if (!Health || !D.settings.health) return 0;
+  try { const r = await Health.readSamples({ dataType: 'steps', startDate: new Date(st).toISOString(), endDate: new Date(en).toISOString(), limit: 2000, ascending: true });
+    const d = dedupHourly(r.samples); return Math.round(sum(Object.values(d), (v) => v)); } catch (e) { return 0; }
+}
+async function startAuto(ask) { if (!AutoDet || !D.settings.auto) return false; try { await AutoDet.start({ ask: !!ask }); S.autoOn = true; return true; } catch (e) { S.autoOn = false; return false; } }
 async function pullAuto() {
   if (!AutoDet) return; let ev = []; try { ev = (await AutoDet.getEvents()).events || []; } catch (e) { return; }
-  ev = ev.filter((e) => e.t > D.autoSeen).sort((a, b) => a.t - b.t);
-  const open = {}; let last = D.autoSeen; const found = [];
-  for (const e of ev) {
-    if (!AUTO_SPEED[e.k]) continue;
-    if (e.e === 1) open[e.k] = e.t;
-    else if (open[e.k]) { const st = open[e.k], en = e.t; delete open[e.k]; last = Math.max(last, en);
-      const mins = (en - st) / 60000; if (mins < 5 || mins > 600) continue;
-      if (D.acts.some((a) => a.ts < en && a.ts + a.secs * 1000 > st)) continue;     // you already recorded it
-      found.push({ id: 'a' + st, kind: e.k, ts: st, secs: (en - st) / 1000 }); }
+  const r = autoSegments(ev, D.autoSeen, D.acts);
+  for (const f of r.found) {
+    if (f.kind !== 'bike') { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
+    const prev = D.inbox.find((x) => x.kind === f.kind && f.ts - (x.ts + x.secs * 1000) < AUTO_GAP && f.ts >= x.ts);   // continues one already waiting
+    if (prev) { prev.secs = (f.ts + f.secs * 1000 - prev.ts) / 1000; prev.commute = prev.commute || f.commute; if (f.hcSteps) prev.hcSteps = (prev.hcSteps || 0) + f.hcSteps; }
+    else if (!D.inbox.some((x) => x.id === f.id)) D.inbox.push(f);
   }
-  D.autoSeen = last; found.forEach((f) => { if (!D.inbox.some((x) => x.id === f.id)) D.inbox.push(f); });
+  D.autoSeen = r.seen;
   if (D.settings.autoSave && D.inbox.length) { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); }
-  save(); if (last) AutoDet.clearBefore({ t: last - 864e5 }).catch(() => {});
-  if (found.length && S.screen === 'home') render(true);
+  save(); if (r.seen) AutoDet.clearBefore({ t: r.seen - 864e5 }).catch(() => {});
+  if (r.found.length && S.screen === 'home') render(true);
 }
 function saveDetected(f) {
-  const km = AUTO_SPEED[f.kind] * f.secs / 3600;
-  const a = { id: f.id, kind: f.kind, km, secs: f.secs, co2: km * CO2_PER_KM, ts: f.ts, auto: true, est: true, gain: 0, steps: f.kind === 'bike' ? 0 : Math.round(km * 1000 / (STRIDE[f.kind] || 0.76)), pts: [] };
+  const km = autoKm(f);
+  const a = { id: f.id, kind: f.kind, km, secs: f.secs, co2: km * CO2_PER_KM, ts: f.ts, end: f.ts + f.secs * 1000, auto: true, est: !f.hcSteps, commute: !!f.commute, gain: 0,
+    steps: f.kind === 'bike' ? 0 : (f.hcSteps || Math.round(km * 1000 / (STRIDE[f.kind] || 0.76))), pts: [] };
   D.acts.push(a); addPoints(Math.round(km * PTS_PER_KM[f.kind])); if (Cloud.enabled) Cloud.queue(a); save();
 }
 
@@ -694,7 +873,7 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.shareImg) html += vShareImg();
+  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare();
   app.innerHTML = html; paintToast(); refreshLive();
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.screen === 'track' && S.trk) { makeMap('tMap', S.trk.pts.map((p) => [p.la, p.lo, p.v]), true); updateTrack(); }
@@ -760,7 +939,7 @@ function vHome() {
   ${native && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : ''}
   ${S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : ''}
   ${D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')}</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
-   ${D.inbox.slice(-4).map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ≈ ${num(AUTO_SPEED[f.kind] * f.secs / 3600, 1)} ${t('km')}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}
+   ${D.inbox.slice(-4).map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ≈ ${num(autoKm(f), 1)} ${t('km')}${f.commute ? ` · <span class="pill c-sky" style="padding:2px 8px">${t('commuteTag')}</span>` : ''}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}
    <div class="mut">${t('detectedHint')}</div></div>` : ''}
   ${!D.acts.length ? `<button class="banner b-green" data-a="start" data-v="walk"><div class="icon" style="width:56px;height:56px;background:rgba(255,255,255,.22);color:#fff">${ic('play', 26)}</div><div class="grow"><b style="font-size:18px">${t('firstWalk')}</b><div style="font-size:14px;opacity:.95">${t('firstWalkHint')}</div></div></button>` : ''}
   ${(() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })()}
@@ -811,7 +990,7 @@ function vSummary() {
   <div class="map" id="sMap" style="height:210px"></div>
   <div class="card g2"><div><div class="big">${num(a.km, 2)}</div><div class="mut">${t('distanceKm')}</div></div><div><div class="big">${clock(a.secs)}</div><div class="mut">${t('time')}</div></div>
    <div><div class="big">${num(a.co2, 2)}</div><div class="mut">${t('co2Saved')}</div></div><div><div class="big" style="color:var(--purple-d)">+${num(s.pts)}</div><div class="mut">${t('greenPoints')}</div></div>
-   ${a.steps ? `<div><div class="big">${num(a.steps)}</div><div class="mut">${t('steps')}</div></div>` : ''}<div><div class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</div><div class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</div></div>
+   ${a.steps ? `<div><div class="big">${num(a.steps)}</div><div class="mut">${t('shareSteps')}</div></div>` : ''}<div><div class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</div><div class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</div></div>
    ${a.gain ? `<div><div class="big">${num(a.gain)} m</div><div class="mut">${t('elevation')}</div></div>` : ''}</div>
   ${a.src === 'steps' ? `<div class="tint c-sky" style="font-weight:700">${t('usedSteps')}</div>` : ''}
   ${a.skippedKm > 0.03 ? `<div class="tint c-pink" style="font-weight:700">${tf('skipped', { km: num(a.skippedKm, 2) })}</div>` : ''}
@@ -865,6 +1044,8 @@ function vPatterns() {
   <div class="card row c-sky"><div class="icon">${ic('globe')}</div><div><b>${tf('totalImpact', { co2: num(sum(D.acts, (a) => a.co2), 1) })}</b><div class="mut">${t('co2Note')}</div></div></div>`;
 }
 
+// Cheering is rewarded, but only the first 5 cheers a day earn points (no farming).
+function cheered() { D.cheersSent.push(Date.now()); if (D.cheersSent.filter((x) => dk(x) === today()).length <= 5) addPoints(2); save(); checkMissions(); checkBadges(); }
 function weekSummary() { const E = earth(); return tf('updateText', { km: num(E.km, 1), days: num(E.days), streak: num(streak()), score: num(E.score), name: D.profile.name ? ' (' + D.profile.name + ')' : '' }); }
 function personRow(p, kind) {
   const rm = S.rmAsk === p.id;
@@ -906,12 +1087,15 @@ function vTogether() {
   if (Cloud.enabled) {
     const people = S.circle;
     live = `<div class="card col c-pink"><h3>${t('liveCircle')}</h3>
-     ${SE.shareGuardian ? `<div class="row between"><b style="font-size:26px;letter-spacing:4px;color:var(--pink-d)">${esc(D.cloud.code || '······')}</b><button class="btn sm" data-a="share-code">${ic('share', 18)}${t('share')}</button></div><p class="mut" style="margin:0">${t('codeHint')}</p>`
+     ${SE.shareGuardian ? `<div class="row between" style="flex-wrap:wrap;gap:8px"><b style="font-size:24px;letter-spacing:3px;color:var(--pink-d)" dir="ltr">${esc(D.cloud.code || '········')}</b><div class="row" style="gap:6px"><button class="btn sm" data-a="share-code">${ic('share', 18)}${t('share')}</button><button class="btn sm soft" data-a="new-code">${t('newCode')}</button></div></div><p class="mut" style="margin:0">${t('codeHint')} ${t('newCodeHint')}</p>`
        : `<p style="margin:0">${t('consentText')}</p><button class="btn" data-a="consent">${t('consentBtn')}</button>`}
-     <div class="row"><input id="joinCode" class="txt grow" maxlength="8" autocapitalize="characters" placeholder="ABC123" aria-label="${t('addByCode')}"><button class="btn" data-a="join">${t('add')}</button></div>${S.joinMsg ? `<div class="mut" style="font-weight:700">${esc(S.joinMsg)}</div>` : ''}
-     ${people && people.length ? people.map((x) => `<div class="row" style="padding:8px 0"><div class="av sm" style="background:var(--pink)">${esc((x.name || '?')[0])}</div><div class="grow"><b>${esc(x.name)}</b><div class="mut">${t(x.role === 'member' ? 'roleYouSupport' : 'roleGuardian')} · ${num(x.week_km, 1)} ${t('km')} · ${lastSeen(x.last_active)}</div></div><button class="btn sm soft" data-a="cheer-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}">${ic('heart', 18)}</button></div>`).join('') : ''}
+     <div class="row"><input id="joinCode" class="txt grow" maxlength="8" autocapitalize="characters" placeholder="ABCD2345" dir="ltr" aria-label="${t('addByCode')}"><button class="btn" data-a="join">${t('add')}</button></div>${S.joinMsg ? `<div class="mut" style="font-weight:700">${esc(S.joinMsg)}</div>` : ''}
+     ${people && people.length ? people.map((x) => { const info = [t(x.role === 'member' ? 'roleYouSupport' : 'roleGuardian')].concat(x.week_km != null ? [num(x.week_km, 1) + ' ' + t('km')] : [], x.last_active ? [lastSeen(x.last_active)] : []).join(' · ');
+       return `<div class="row" style="padding:8px 0"><div class="av sm" style="background:var(--pink)">${esc((x.name || '?')[0])}</div><div class="grow"><b>${esc(x.name)}</b><div class="mut">${info}</div></div>
+       ${S.rmLive === x.user_id ? `<button class="btn sm c-pink" data-a="live-rm-yes" data-v="${esc(x.user_id)}">${t('removeSure')}</button><button class="btn sm soft" data-a="live-rm-no">${t('no')}</button>`
+       : `<button class="btn sm soft" data-a="cheer-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}" aria-label="${t('sendCheer')}">${ic('heart', 18)}</button><button class="icon" data-a="live-rm" data-v="${esc(x.user_id)}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button>`}</div>`; }).join('') : ''}
      ${S.cheersIn && S.cheersIn.length ? `<b>${t('cheersIn')}</b>${S.cheersIn.slice(0, 3).map((c) => `<div class="mut">${esc(c.from_name)}: ${t('cheer' + c.kind)} · ${lastSeen(c.created_at)}</div>`).join('')}` : ''}
-     <div class="col" style="gap:0"><b style="margin-top:6px">${t('guardSees')}</b>${['km', 'streak', 'score', 'last'].map((k) => `<div class="set"><span>${t('sees_' + k)}</span>${sw('sees-' + k, SE.sees[k], t('sees_' + k))}</div>`).join('')}</div></div>`;
+     <div class="col" style="gap:0"><b style="margin-top:6px">${t('guardSees')}</b>${['km', 'last'].map((k) => `<div class="set"><span>${t('sees_' + k)}</span>${sw('sees-' + k, SE.sees[k], t('sees_' + k))}</div>`).join('')}</div></div>`;
   }
   return `<div class="scr s-pink c-pink">
   <div class="band b-pink"><div class="row between"><div class="grow"><h2>${t('together')}</h2><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
@@ -1063,7 +1247,11 @@ function vSettings() {
    <p class="mut" style="padding:8px 0">${t('notifNote')}</p></div>
   <h3>${t('setPrivacy')}</h3><div class="card" style="padding:4px 18px">
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
-   ${sw('ghost', SE.ghost, t('ghost'), t('ghostHint'))}</div>`;
+   ${sw('ghost', SE.ghost || isYoung(), t('ghost'), isYoung() ? t('ghostYoung') : t('ghostHint'))}
+   ${SE.ghost || isYoung() ? `<div class="set"><b class="grow">${t('hideDist')}</b><select class="txt" data-a="hide-m" style="width:auto;min-height:44px" aria-label="${t('hideDist')}">${[200, 400, 800].filter((m) => !isYoung() || m >= 400).map((m) => `<option value="${m}" ${hideM() === m ? 'selected' : ''}>${num(m)} m</option>`).join('')}</select></div>` : ''}
+   <div class="col" style="padding:12px 0;gap:8px"><b>${t('zonesTitle')}</b><div class="mut">${t('zonesHint')}</div>
+    ${zones().map((z, i) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('pin', 16)}</span><b class="grow">${tf('zoneN', { n: num(i + 1) })} · ${num(z.r || ZONE_R)} m</b><button class="icon" data-a="zone-rm" data-v="${i}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button></div>`).join('')}
+    ${native ? `<button class="btn sm soft" data-a="zone-here">${ic('pin', 16)}${t('zoneHere')}</button>` : ''}</div></div>`;
 }
 function vImpact() {
   const E = earth(), co2 = sum(D.acts, (a) => a.co2), treeDays = co2 / (21 / 365), km = sum(D.acts, (a) => a.km), i = S.slide || 0, last = 3;
@@ -1086,7 +1274,7 @@ function vDetail() { const a = D.acts.find((x) => x.id === S.detail); if (!a) re
   <div class="map" id="dMap" style="height:300px"></div>
   <div class="card g2"><div><div class="big">${num(a.km, 2)}</div><div class="mut">${t('distanceKm')}</div></div><div><div class="big">${clock(a.secs)}</div><div class="mut">${t('time')}</div></div>
    <div><div class="big">${num(a.co2, 2)}</div><div class="mut">${t('co2Saved')}</div></div><div><div class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</div><div class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</div></div>
-   ${a.steps ? `<div><div class="big">${num(a.steps)}</div><div class="mut">${t('steps')}</div></div>` : ''}${a.gain ? `<div><div class="big">${num(a.gain)} m</div><div class="mut">${t('elevation')}</div></div>` : ''}</div>
+   ${a.steps ? `<div><div class="big">${num(a.steps)}</div><div class="mut">${t('shareSteps')}</div></div>` : ''}${a.gain ? `<div><div class="big">${num(a.gain)} m</div><div class="mut">${t('elevation')}</div></div>` : ''}</div>
   <div class="row"><button class="btn grow c-purple" data-a="detail-share">${ic('share', 18)}${t('shareCard')}</button>${S.confirmDelAct ? `<button class="btn grow c-pink" data-a="detail-del">${t('deleteSure')}</button>` : `<button class="btn line grow c-pink" data-a="detail-del">${t('deleteAct')}</button>`}</div></div></div>`; }
 
 function vNav() {
@@ -1109,7 +1297,22 @@ function vReport() { const R = S.report;
   <button class="btn" data-a="report-send" ${R.cat ? '' : 'disabled'}>${t('sendReport')}</button><p class="mut" style="margin:0;text-align:center">${t('reportPrivacy')}</p></div></div>`; }
 function vCheer() { return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-pink" style="border-radius:32px 32px 0 0;padding:24px">
   <h3>${tf('cheerTo', { n: esc(S.cheerFor.name) })}</h3>${[1, 2, 3, 4].map((k) => `<button class="chip" data-a="cheer-send" data-v="${k}" style="text-align:start">${t('cheer' + k)}</button>`).join('')}<button class="btn line" data-a="cheer-close">${t('close')}</button></div></div>`; }
-function vShareImg() { return `<div class="ov" style="background:rgba(17,24,39,.85);align-items:center;justify-content:center;gap:14px;padding:20px"><img src="${S.shareImg}" alt="${t('shareCard')}" style="width:100%;max-width:360px;border-radius:24px"><p style="color:#fff;margin:0;text-align:center">${t('longPress')}</p><button class="btn" data-a="shareimg-close">${t('close')}</button></div>`; }
+function vShare() { const s = S.share, a = D.acts.find((q) => q.id === s.id); if (!a) return '';
+  const chip = (act, v, on, label, dis) => `<button class="chip${on ? ' on' : ''}" data-a="${act}" data-v="${v}"${dis ? ' disabled aria-disabled="true"' : ''} style="min-height:44px">${label}</button>`;
+  const stl = { km: t('distanceKm'), time: t('time'), pace: isRide(a.kind) ? t('avgSpeed') : t('avgPace'), co2: t('co2Saved'), pts: t('greenPoints'), steps: t('shareSteps') };
+  const sw = (act, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${act}"><i></i></button></div>`;
+  const start = (a.pts || [])[0], inZone = start && zones().some((z) => hav(z, { la: start[0], lo: start[1] }) < (z.r || ZONE_R)), mapOff = isYoung() || !native;
+  return `<div class="ov" style="background:var(--bg)"><div class="scr c-purple" style="background:transparent">
+  <div class="row between"><button class="icon" data-a="sh-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><h2 style="font-size:22px">${t('shareTitle')}</h2><span style="width:48px"></span></div>
+  <div class="shprev${s.tpl === 'story' ? ' tall' : ''}${s.tpl === 'story' && s.clear ? ' clear' : ''}"><img id="shImg" alt="${t('shareTitle')}" src="${s.url || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" style="opacity:${s.url ? 1 : 0.3}"></div>
+  <div class="mut" id="shNote" style="font-weight:700;text-align:center;min-height:20px">${s.note ? t(s.note) : ''}</div>
+  <b>${t('shareStyle')}</b><div class="row" style="gap:8px">${['map', 'clean', 'story'].map((k) => chip('sh-tpl', k, s.tpl === k, t('tpl_' + k), k === 'map' && mapOff)).join('')}</div>
+  ${isYoung() ? `<div class="mut">${t('mapYoung')}</div>` : !native ? `<div class="mut">${t('mapAppOnly')}</div>` : ''}
+  <b>${t('shareShow')}</b><div class="row wrap" style="gap:8px">${SHARE_ST.filter((k) => k !== 'steps' || a.steps).map((k) => chip('sh-st', k, s.st[k], stl[k])).join('')}</div>
+  <div class="card" style="padding:4px 18px">${sw('sh-commute', s.commute, t('shareCommuteSw'), t('shareCommuteHint'))}${s.tpl === 'story' ? sw('sh-clear', s.clear, t('clearBg'), t('clearBgHint')) : ''}</div>
+  <div class="tint c-sky col" style="gap:8px"><div class="row" style="gap:8px">${ic('shield', 20)}<b class="grow">${tf('sharePrivacy', { m: num(hideM()) })}${zones().length ? ' ' + tf('shareZones', { n: num(zones().length) }) : ''}</b></div>
+   ${start && !inZone ? `<button class="btn sm soft" data-a="sh-zone">${ic('pin', 16)}${t('zoneAddStart')}</button>` : ''}</div>
+  <button class="btn" id="shGo" data-a="sh-go" style="position:sticky;bottom:10px;box-shadow:0 10px 24px rgba(0,0,0,.2)" ${s.url ? '' : 'disabled'}>${ic('share', 20)}${t('share')}</button></div></div>`; }
 
 // ---------- actions ----------
 const A = {
@@ -1125,7 +1328,14 @@ const A = {
   start: (el) => openTrack(el.dataset.v),
   'trk-kind': (el) => { if (S.trk && !S.trk.start) { S.trk.kind = el.dataset.v; render(); } },
   'trk-go': () => trkStart(), 'trk-fin': () => trkFinish(), 'trk-close': () => trkClose(),
-  'share-act': () => shareCard(S.sum.a), 'shareimg-close': () => { S.shareImg = null; render(true); },
+  'share-act': () => openShare(S.sum.a.id),
+  'sh-close': () => { S.share = null; shareSeq++; render(true); },
+  'sh-tpl': (el) => { const s = S.share; if (el.dataset.v === 'map' && (isYoung() || !native)) return; s.tpl = el.dataset.v; saveShareOpts(); s.url = null; render(true); paintShare(); },
+  'sh-st': (el) => { const s = S.share; s.st[el.dataset.v] = !s.st[el.dataset.v]; saveShareOpts(); render(true); paintShare(); },
+  'sh-commute': () => { const s = S.share; s.commute = !s.commute; const a = D.acts.find((q) => q.id === s.id); if (a) { a.commute = s.commute; save(); } render(true); paintShare(); },
+  'sh-clear': () => { const s = S.share; s.clear = !s.clear; saveShareOpts(); render(true); paintShare(); },
+  'sh-zone': () => { const a = D.acts.find((q) => q.id === S.share.id); if (!a || !a.pts || !a.pts.length) return; zones().push({ la: a.pts[0][0], lo: a.pts[0][1], r: ZONE_R }); save(); toast(t('zoneAdded')); render(true); paintShare(); },
+  'sh-go': () => sendShare(),
   score: () => { S.scoreOpen = !S.scoreOpen; render(true); },
   breathe: () => { S.breathe = true; S.bt = 0; render(true); },
   'breathe-close': () => { S.breathe = false; render(true); },
@@ -1143,10 +1353,14 @@ const A = {
   invite: () => shareText(D.cloud.code && D.settings.shareGuardian ? tf('codeShare', { code: D.cloud.code }) : t('inviteText')),
   join: async () => { const c = (document.getElementById('joinCode') || {}).value || ''; if (c.trim().length < 4) return;
     try { const name = await Cloud.join(c.trim()); S.joinMsg = tf('joined', { n: name }); haptic('success'); S.circle = await Cloud.circle(); }
-    catch (e) { S.joinMsg = String(e.message).includes('own_code') ? t('ownCode') : String(e.message).includes('not_found') ? t('codeNotFound') : t('cloudErr'); } render(true); },
+    catch (e) { const m = String(e.message); S.joinMsg = m.includes('own_code') ? t('ownCode') : m.includes('not_found') ? t('codeNotFound') : m.includes('too_many') ? t('tooManyTries') : m.includes('circle_full') ? t('circleFull') : t('cloudErr'); } render(true); },
+  'live-rm': (el) => { S.rmLive = el.dataset.v; render(true); },
+  'live-rm-no': () => { S.rmLive = null; render(true); },
+  'live-rm-yes': async (el) => { const id = el.dataset.v; S.rmLive = null; try { await Cloud.leave(id); S.circle = (S.circle || []).filter((x) => x.user_id !== id); S.week = (S.week || []).filter((x) => x.user_id !== id); toast(t('followerRemoved')); } catch (e) { toast(t('cloudErr')); } render(true); },
+  'new-code': async () => { try { await Cloud.newCode(); toast(t('codeRotated')); haptic('success'); } catch (e) { toast(t('cloudErr')); } render(true); },
   'cheer-open': (el) => { S.cheerFor = { id: el.dataset.v, name: el.dataset.n }; render(true); },
   'cheer-close': () => { S.cheerFor = null; render(true); },
-  'cheer-send': async (el) => { const f = S.cheerFor; S.cheerFor = null; try { await Cloud.cheer(f.id, +el.dataset.v); D.cheersSent.push(Date.now()); addPoints(2); save(); checkMissions(); checkBadges(); toast(tf('cheerSent', { n: f.name })); haptic('success'); } catch (e) { toast(t('cloudErr')); } render(true); },
+  'cheer-send': async (el) => { const f = S.cheerFor; S.cheerFor = null; try { await Cloud.cheer(f.id, +el.dataset.v); cheered(); toast(tf('cheerSent', { n: f.name })); haptic('success'); } catch (e) { toast(t(String(e.message).includes('cheer_limit') ? 'cheerLimit' : 'cloudErr')); } render(true); },
   'edit-ob': () => { S.obEdit = true; S.ob = 2; go('ob'); },
   voice: () => listen(),
   'vt-go': () => { const v = (document.getElementById('vtIn') || {}).value || ''; S.voiceText = false; render(true); handleVoice(v); },
@@ -1164,7 +1378,7 @@ const A = {
   'g-send': (el) => { const g = D.guardians.find((x) => x.id === el.dataset.v); if (g) sendTo(g, weekSummary()); },
   'send-all': () => { const g = D.guardians[0]; if (D.guardians.length === 1) sendTo(g, weekSummary()); else shareText(weekSummary()); },
   's-cheer': (el) => { const x = D.supported.find((q) => q.id === el.dataset.v); if (x) { S.cheerPick = x; render(true); } },
-  'cheer-pick': (el) => { const x = S.cheerPick; S.cheerPick = null; render(true); sendTo(x, tf('cheerMsg' + el.dataset.v, { n: x.name })); D.cheersSent.push(Date.now()); addPoints(2); checkMissions(); checkBadges(); },
+  'cheer-pick': (el) => { const x = S.cheerPick; S.cheerPick = null; render(true); sendTo(x, tf('cheerMsg' + el.dataset.v, { n: x.name })); cheered(); },
   'cheerpick-close': () => { S.cheerPick = null; render(true); },
   'gf-close': () => { S.gForm = null; render(true); },
   'gf-photo': () => { gfStore(); oneIn.click(); },
@@ -1199,7 +1413,7 @@ const A = {
   'ph-add': () => multiIn.click(),
   'ph-main': (el) => { D.avatar = +el.dataset.v; save(); render(true); },
   'ph-del': (el) => { const i = +el.dataset.v; D.photos.splice(i, 1); if (D.avatar >= D.photos.length) D.avatar = 0; else if (i < D.avatar) D.avatar--; save(); render(true); },
-  auto: async () => { D.settings.auto = !D.settings.auto; save(); if (D.settings.auto) { const ok = await startAuto(); if (!ok && native) toast(t('autoDenied')); } else if (AutoDet) { AutoDet.stop().catch(() => {}); S.autoOn = false; } render(true); },
+  auto: async () => { D.settings.auto = !D.settings.auto; save(); if (D.settings.auto) { const ok = await startAuto(true); if (!ok && native) toast(t('autoDenied')); } else if (AutoDet) { AutoDet.stop().catch(() => {}); S.autoOn = false; } render(true); },
   autosave: () => { D.settings.autoSave = !D.settings.autoSave; save(); render(true); },
   autopause: () => { D.settings.autopause = !D.settings.autopause; save(); render(true); },
   voiceupd: () => { D.settings.voiceUpdates = !D.settings.voiceUpdates; save(); render(true); },
@@ -1210,10 +1424,9 @@ const A = {
   'impact-close': () => { S.impactFirst = false; go('home'); },
   detail: (el) => { S.detail = el.dataset.v; S.confirmDelAct = false; render(true); },
   'detail-close': () => { S.detail = null; render(true); },
-  'detail-share': () => { const a = D.acts.find((x) => x.id === S.detail); if (a) shareCard(a); },
+  'detail-share': () => openShare(S.detail),
   'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } D.acts = D.acts.filter((x) => x.id !== S.detail); S.detail = null; save(); toast(t('actDeleted')); render(true); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; render(true); },
-  'send-update': () => { shareText(weekSummary()); D.cheersSent.push(Date.now()); save(); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': () => { D.profile.offer = true; save(); shareText(t('beGuardianText')); },
   'ch-join': () => { const n = new Date(), ym = n.getFullYear() + '-' + n.getMonth(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
@@ -1223,16 +1436,21 @@ const A = {
   water: async () => { D.settings.water = !D.settings.water; save(); const ok = await scheduleReminders(true); if (D.settings.water && !ok && native) toast(t('notifDenied')); render(true); },
   saver: () => { D.settings.saver = !D.settings.saver; save(); render(true); },
   showlb: () => { D.settings.showLb = !showLb(); save(); cloudSync(); render(true); },
-  ghost: () => { D.settings.ghost = !D.settings.ghost; save(); render(true); },
+  ghost: () => { if (isYoung()) { toast(t('ghostYoung')); return; } D.settings.ghost = !D.settings.ghost; save(); render(true); },
+  'zone-here': async () => { if (!Geo) { toast(t('zoneLocFail')); return; }
+    try { let p = await Geo.checkPermissions(); if (p.location !== 'granted') p = await Geo.requestPermissions({ permissions: ['location'] }); if (p.location !== 'granted') throw new Error('perm');
+      const pos = await Geo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 }); zones().push({ la: +pos.coords.latitude.toFixed(5), lo: +pos.coords.longitude.toFixed(5), r: ZONE_R }); save(); toast(t('zoneAdded')); }
+    catch (e) { toast(t('zoneLocFail')); } render(true); },
+  'zone-rm': (el) => { zones().splice(+el.dataset.v, 1); save(); render(true); },
   export: () => { const copy = JSON.parse(JSON.stringify(D)); delete copy.cloud.token; delete copy.cloud.refresh; copy.reports.forEach((r) => { delete r.photo; delete r.thumb; }); copy.acts.forEach((a) => delete a.pts);
     shareText(JSON.stringify(copy, null, 1)); },
   delete: () => { S.confirmDel = true; render(true); },
   'delete-yes': async () => { if (Cloud.enabled && D.cloud.token) { try { await Cloud.deleteMe(); } catch (e) {} } try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
 function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); } }
-async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); startAuto(); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync(); }
+async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); startAuto(true); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync(); }
 app.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
-  if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); return; }
+  if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); cloudSync(); return; }
   const f = A[el.dataset.a]; if (f) f(el); });
 app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
 function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
@@ -1242,7 +1460,8 @@ app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'lang-sel') { D.lang = el.value; save(); render(true); scheduleReminders(false); pushWidget(); }
   if (a === 'ck-day') { D.settings.checkin.day = +el.value; save(); scheduleReminders(true); }
   if (a === 'ck-time') { D.settings.checkin.time = el.value; save(); scheduleReminders(true); }
-  if (a === 'quiet') { D.settings.quiet = +el.value; save(); scheduleReminders(true); } });
+  if (a === 'quiet') { D.settings.quiet = +el.value; save(); scheduleReminders(true); }
+  if (a === 'hide-m') { D.settings.hideM = +el.value; save(); } });
 
 // ---------- timers & lifecycle ----------
 let tickN = 0;
@@ -1257,15 +1476,17 @@ setInterval(() => {
 }, 1000);
 if (AppP) {
   AppP.addListener('backButton', () => {
-    if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.shareImg) { S.shareImg = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
+    if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });
   AppP.addListener('resume', () => { syncDaily(); pullAuto(); updateShields(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
 }
+// Hooks for the automated tests (web demo only; never present in the Android app).
+if (!native) window.BreathTest = { D, S, privateRoute, hav, drawShare, render, save, autoSegments, autoKm };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshLive(); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
 if (D.settings.stepsOn) startSteps(); else syncDaily();
-if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto().then(pullAuto); scheduleReminders(false); }
+if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto(false).then(pullAuto); scheduleReminders(false); }
 cloudSync();
 }

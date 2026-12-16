@@ -14,7 +14,7 @@ def handler(route):
     elif '/rpc/circle_week' in u: body = [{'user_id': 'b', 'name': 'Sara', 'steps': 21000, 'is_me': False}, {'user_id': UID, 'name': 'Alessandra', 'steps': 9000, 'is_me': True}, {'user_id': 'c', 'name': 'Marco Bianchi-Rossi', 'steps': 4000, 'is_me': False}]
     elif '/rpc/redeem_offer' in u: body = 'BREATH10' if json.loads(route.request.post_data)['offer'] == 1 else None
     elif '/rest/v1/offers' in u: body = [{'id': 1, 'partner': 'Caffè Verde', 'title': '10% off any drink', 'details': 'Show the code at the till.', 'lang': None, 'city': 'Torino', 'min_km_30d': 0, 'url': None}, {'id': 2, 'partner': 'Bici Torino', 'title': 'Free bike check-up', 'details': None, 'lang': None, 'city': None, 'min_km_30d': 40, 'url': None}]
-    elif '/rest/v1/profiles' in u: body = [{'invite_code': 'ABC123'}]
+    elif '/rest/v1/profiles' in u: body = [{'invite_code': 'ABCD2345'}]
     elif '/rpc/' in u: body = []
     route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
 for lang in ['en', 'fa', 'it', 'de', 'nl']:
