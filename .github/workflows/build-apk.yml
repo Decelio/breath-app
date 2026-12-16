@@ -9,6 +9,7 @@ jobs:
   test:
     name: Tests (static + end-to-end)
     runs-on: ubuntu-latest
+    timeout-minutes: 25   # a stuck browser fails fast instead of blocking the build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
