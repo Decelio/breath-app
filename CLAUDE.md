@@ -1,0 +1,22 @@
+# Breath (نفس) — handoff for new sessions
+Owner: Hadi (Decelio, decelio.com, Turin). Answers in Persian or English, wants outlines approved before big builds.
+
+## Product philosophy (agreed 2026-12-16)
+1. **Earth first**: replace short trips with walking/cycling — e.g. walk part of the commute ("get off two stops early", "walk to the next tram stop"). Goal: less pollution; indirectly supports cities and public transport.
+2. **Personal rewards**: discounts, free coffee, health-insurance cashback for staying active.
+3. **Data value, privacy-safe**: only aggregated, anonymised mobility insights (opt-in) for cities/businesses; never sell personal or Health Connect data (Play + GDPR rules).
+Social: free comments with report/block; strong safety (privacy zones, hide start/end, no exact live location to strangers, minors protected).
+
+## Stack
+Capacitor 7 web app in `www/` (app.js, cloud.js, i18n*.js — en, fa, it, de, nl) + Android shell `android/` (package com.decelio.breath, minSdk 26).
+Native Java: StepLog/StepStore/StepWorker/BootReceiver (background steps), StepsWidget, AutoDetect, Motion, Health Connect via @capgo/capacitor-health.
+Server: Supabase (`supabase/schema.sql`, RLS tests in `supabase/test/`). Credentials go in `www/config.js` (not yet provided).
+
+## Checks (run all before delivering)
+node tests/static.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
+Store assets: `python3 tests/store_shots.py`, texts in `store/listing.md`.
+Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
+
+## Status
+1.0.6 built (Health Connect, widget, weekly race, partner rewards). Not on Play yet: owner tests first, then Play internal testing, then closed test (12 testers × 14 days).
+Next (approved order pending): share route images (Strava-like) → Guardians flow → groups → feed with comments + reporting.
