@@ -7,7 +7,7 @@ const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const plug = (n) => { if (!native) return null; try { return Cap.Plugins[n] || Cap.registerPlugin(n); } catch (e) { return null; } };
 const Geo = plug('Geolocation'), Notif = plug('LocalNotifications'), Hap = plug('Haptics'),
   Share = plug('Share'), FS = plug('Filesystem'), AppP = plug('App'), Steps = plug('StepCounter'),
-  AutoDet = plug('AutoDetect'), Speech = plug('SpeechRecognition'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher'), MotionP = plug('Motion');
+  AutoDet = plug('AutoDetect'), Speech = plug('SpeechRecognition'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher'), MotionP = plug('Motion'), Health = plug('Health');
 const CO2_PER_KM = 0.17;                       // kg CO2 avoided vs an average car
 // Activity types: color, max plausible km/h (anti-cheat), Green Points per km, demo speed, icon
 const KINDS = {
@@ -37,7 +37,7 @@ function defaults() {
   return {
     lang: (['fa', 'it', 'de', 'nl'].find((l) => (navigator.language || '').startsWith(l))) || 'en',
     profile: { name: '', sex: '', age: '', goalSteps: 6000, focus: '', offer: null, want: null, onboarded: false },
-    settings: { notif: true, autoNotify: false, fusion: true, auto: true, autoSave: false, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
+    settings: { health: false, notif: true, autoNotify: false, fusion: true, auto: true, autoSave: false, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
     acts: [], stepHist: {}, guardians: [], supported: [], photos: [], avatar: 0, inbox: [], autoSeen: 0, shields: 0, shielded: {}, goalHint: '', checkins: [], steps: { date: '', base: 0, last: 0, today: 0 },
     points: 0, breaths: [], missionsDone: {}, goalDays: {}, cheersSent: [], reports: [], badges: {},
     cloud: { token: '', refresh: '', exp: 0, uid: '', code: '', queue: [] }
@@ -195,13 +195,51 @@ function applyDaily(today, key, days) {
 }
 function onSteps(v, today, key) {
   D.steps.last = v;
-  if (today != null) { applyDaily(today, key); return; }
+  if (today != null) { applyDaily(Math.max(today, key === D.steps.date ? (S.hcToday || 0) : 0), key); return; }
   // fallback for an old native build without the log
   const st = D.steps, k = dk(Date.now());
   if (st.date !== k) { st.date = k; st.base = v; } else if (v < (st.lastRaw || 0)) { st.base = v - ((st.lastRaw || 0) - st.base); }
   st.lastRaw = v; applyDaily(Math.max(0, v - st.base), k);
 }
-async function syncDaily() { if (!Steps || !Steps.getDaily) return; try { const r = await Steps.getDaily(); if (r) applyDaily(r.today, r.key, r.days); } catch (e) {} }
+// Health Connect: steps from every source (watch, phone, other apps). Several apps may record the same
+// steps, so we take, for each hour, the largest count among sources instead of adding them up.
+function dedupHourly(samples) {
+  const byHour = {};   // "YYYY-MM-DD|H" -> { source: steps }
+  for (const x of samples || []) {
+    const a = new Date(x.startDate).getTime(), b = Math.max(a + 1, new Date(x.endDate).getTime()), v = +x.value || 0, src = x.sourceId || 'x';
+    if (!v || !isFinite(a)) continue;
+    for (let t = a; t < b;) { const h = new Date(t); h.setMinutes(0, 0, 0); const end = Math.min(b, h.getTime() + 3600e3);
+      const key = dk(t) + '|' + h.getHours(), part = v * (end - t) / (b - a);
+      byHour[key] = byHour[key] || {}; byHour[key][src] = (byHour[key][src] || 0) + part; t = end; }
+  }
+  const days = {}; for (const [key, srcs] of Object.entries(byHour)) { const d = key.split('|')[0]; days[d] = (days[d] || 0) + Math.max(...Object.values(srcs)); }
+  return days;
+}
+async function healthAvailable() { if (!Health) return false; try { const a = await Health.isAvailable(); return !!(a && a.available); } catch (e) { return false; } }
+async function connectHealth() {
+  if (!(await healthAvailable())) { toast(t('hcMissing')); openLink('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'); return false; }
+  try { const r = await Health.requestAuthorization({ read: ['steps'] }); const ok = (r.readAuthorized || []).includes('steps');
+    D.settings.health = ok; save(); if (ok) { toast(t('hcConnected')); await syncDaily(); } else toast(t('hcDenied')); return ok; }
+  catch (e) { toast(t('hcDenied')); return false; }
+}
+async function healthDays() {
+  if (!Health || !D.settings.health) return null;
+  try { const from = new Date(Date.now() - 6 * 864e5); from.setHours(0, 0, 0, 0);
+    const r = await Health.readSamples({ dataType: 'steps', startDate: from.toISOString(), endDate: new Date().toISOString(), limit: 10000, ascending: true });
+    return dedupHourly(r.samples); } catch (e) { return null; }
+}
+function pushWidget() { if (!Steps || !Steps.setWidget) return; Steps.setWidget({ goal: D.profile.goalSteps || 6000, title: t('stepsForEarthToday'), sub: t('wSub'), hcToday: S.hcToday || 0 }).catch(() => {}); }
+// Final daily steps = the larger of Breath's own sensor log and Health Connect (never both added).
+async function syncDaily() {
+  let own = null, hc = null;
+  if (Steps && Steps.getDaily) { try { own = await Steps.getDaily(); } catch (e) {} }
+  hc = await healthDays();
+  const key = (own && own.key) || today(), days = Object.assign({}, (own && own.days) || {});
+  if (hc) for (const [d, v] of Object.entries(hc)) days[d] = Math.max(days[d] || 0, v);
+  if (hc) S.hcToday = Math.round(hc[key] || 0);
+  pushWidget();
+  if (own || hc) { S.stepSrc = hc && (hc[key] || 0) > ((own && own.today) || 0) ? 'hc' : 'phone'; applyDaily(Math.max((own && own.today) || 0, (hc && hc[key]) || 0), key, days); }
+}
 let stepsListening = false;
 async function startSteps() {
   if (!Steps) return false;
@@ -239,6 +277,7 @@ async function cloudSync() {
   try {
     await Cloud.syncProfile({ display_name: cloudName(), age_band: D.profile.age || null, goal_steps: D.profile.goalSteps, show_on_board: showLb(), offers_support: !!D.profile.offer, wants_support: !!D.profile.want });
     await Cloud.flush(); await syncReports();
+    const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {});
   } catch (e) { /* stays queued, retried next time */ }
 }
 async function syncReports() {
@@ -642,7 +681,7 @@ function goalAdvice() {
 // ---------- navigation & render ----------
 function go(screen) { if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
-  if (screen === 'together' && Cloud.enabled) { try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
+  if (screen === 'together' && Cloud.enabled) { try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'insights' && Cloud.enabled) loadBoard();
 }
 async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30); } catch (e) { S.board = 'error'; } if (S.screen === 'insights') render(true); }
@@ -684,7 +723,7 @@ function vOb() {
   if (step === 'offer') { mood = 'cheer'; body = `<h2>${t('qOffer')}</h2><p style="margin:0">${t('qOfferHint')}</p><div class="col">${opt('offer', true, t('yesHappy'))}${opt('offer', false, t('maybeLater'))}</div>`; }
   if (step === 'want') { body = `<h2>${t('qWant')}</h2><p style="margin:0">${t('qWantHint')}</p><div class="col">${opt('want', true, t('yesPlease'))}${opt('want', false, t('notNow'))}</div>${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}`; }
   if (step === 'perms') { const r = (id, icon, c, title, hint, ok) => `<div class="card row c-${c}"><div class="icon">${ic(icon)}</div><div class="grow"><b>${title}</b><div class="mut">${hint}</div></div>${ok ? `<span class="pill">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="${id}">${t('turnOn')}</button>`}</div>`;
-    body = `<h2>${t('qPerms')}</h2><p class="mut" style="margin:0">${native ? t('qPermsHint') : t('webPerms')}</p>${r('perm-loc', 'pin', 'green', t('permLoc'), t('permLocHint'), S.permLoc)}${r('perm-steps', 'walk', 'purple', t('permSteps'), t('permStepsHint'), S.stepsState === 'on')}${r('perm-notif', 'bell', 'pink', t('permNotif'), t('permNotifHint'), S.permNotif)}`; }
+    body = `<h2>${t('qPerms')}</h2><p class="mut" style="margin:0">${native ? t('qPermsHint') : t('webPerms')}</p>${r('perm-loc', 'pin', 'green', t('permLoc'), t('permLocHint'), S.permLoc)}${r('perm-steps', 'walk', 'purple', t('permSteps'), t('permStepsHint'), S.stepsState === 'on')}${r('perm-notif', 'bell', 'pink', t('permNotif'), t('permNotifHint'), S.permNotif)}${native ? r('hc', 'heart', 'sky', 'Health Connect', t('hcHint'), D.settings.health) : ''}`; }
   if (step === 'done') { mood = 'cheer'; body = `<h1 style="font-size:34px;text-align:center">${P.name ? tf('allSetName', { n: esc(P.name) }) : t('allSet')}</h1><p style="text-align:center;margin:0">${t('allSetHint')}</p>`; }
   const first = S.ob === 0, last = step === 'done';
   return `<div class="scr s-${col}" style="padding:22px 22px 22px">
@@ -718,6 +757,7 @@ function vHome() {
     <div class="bar" style="width:100%;background:rgba(255,255,255,.25)"><i style="width:${E.score}%;background:#fff"></i></div>
     ${S.scoreOpen ? `<div class="col" style="width:100%;gap:4px">${[['dist', 40], ['co2', 25], ['freq', 20], ['comm', 15]].map(([k, m]) => `<div class="row between" style="font-weight:700;font-size:13px"><span>${t('ep_' + k)}</span><span>${num(E.parts[k])} / ${num(m)}</span></div>`).join('')}</div>` : ''}</button>
   </div>
+  ${native && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : ''}
   ${S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : ''}
   ${D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')}</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
    ${D.inbox.slice(-4).map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ≈ ${num(AUTO_SPEED[f.kind] * f.secs / 3600, 1)} ${t('km')}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}
@@ -834,6 +874,29 @@ function personRow(p, kind) {
    <button class="icon" data-a="g-edit" data-k="${kind}" data-v="${p.id}" aria-label="${t('edit')}" style="width:40px;height:40px;background:var(--line);color:var(--ink)">${ic('edit', 16)}</button>
    <button class="icon" data-a="g-rm" data-v="${p.id}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button>`}</div>`;
 }
+function weekStart() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+function myWeekSteps() { if (!native) return stepsToday() + 18400; let n = 0; const s = weekStart(); for (let d = new Date(s); d <= new Date(); d.setDate(d.getDate() + 1)) { const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); n += k === D.steps.date ? D.steps.today : (D.stepHist[k] || 0); } return n; }
+function km30() { return sum(D.acts.filter((a) => a.ts > Date.now() - 30 * 864e5), (a) => a.km); }
+function vWeekRace() {
+  const me = myWeekSteps(), left = 7 - ((new Date().getDay() + 6) % 7);
+  let rows = Cloud.enabled && S.week && S.week.length ? S.week.map((x) => ({ name: x.is_me ? t('you') : x.name, steps: x.is_me ? Math.max(me, +x.steps) : +x.steps, me: x.is_me })) : [{ name: t('you'), steps: me, me: true }];
+  rows.sort((a, b) => b.steps - a.steps); const mx = Math.max(1, ...rows.map((r) => r.steps));
+  const medal = ['var(--sun)', 'var(--sky)', 'var(--pink)'];
+  return `<div class="card col c-green"><div class="row between" style="flex-wrap:wrap;gap:6px"><h3>${t('weekRace')}</h3><span class="pill" style="white-space:nowrap;flex-shrink:0">${tf('daysLeft', { n: num(left) })}</span></div>
+   <div class="col" style="gap:10px">${rows.slice(0, 8).map((r, i) => `<div class="row" style="gap:10px"><div class="av sm" style="background:${medal[i] || 'var(--green)'}">${num(i + 1)}</div><div class="grow"><div class="row between"><b>${esc(r.name)}</b><span class="mut" style="font-weight:700">${num(r.steps)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3, r.steps / mx * 100)}%;background:${r.me ? 'linear-gradient(90deg,var(--green),var(--green-d))' : 'linear-gradient(90deg,var(--sky),var(--sky-d))'}"></i></div></div></div>`).join('')}</div>
+   ${rows.length < 2 ? `<p class="mut" style="margin:0">${t(Cloud.enabled ? 'weekRaceAdd' : 'weekRaceSoon')}</p><button class="btn" data-a="invite">${ic('share', 18)}${t('challengeFriend')}</button>` : `<button class="btn soft" data-a="race-share">${ic('share', 18)}${t('shareRace')}</button>`}</div>`;
+}
+function vRewards() {
+  const k = km30(), L = D.lang;
+  const list = (S.offers || []).filter((o) => !o.lang || o.lang === L);
+  if (!Cloud.enabled || !list.length) return `<div class="card col c-purple"><div class="row"><div class="icon" style="background:var(--purple);color:#fff">${ic('gift')}</div><div class="grow"><h3>${t('rewards')}</h3><div class="mut">${t('rewardsSoon')}</div></div></div><a class="btn soft" href="mailto:contact@decelio.com?subject=Breath%20partner">${t('becomePartner')}</a></div>`;
+  return `<div class="card col c-purple"><h3>${t('rewards')}</h3><div class="mut">${tf('rewardsKm', { k: num(k, 1) })}</div>
+   ${list.map((o) => { const need = +o.min_km_30d, ok = k >= need, code = (D.codes || {})[o.id];
+     return `<div class="tint col" style="gap:6px"><div class="row between" style="flex-wrap:wrap;gap:6px"><b>${esc(o.title)}</b><span class="pill" style="white-space:nowrap">${esc(o.partner)}</span></div>${o.details ? `<div class="mut">${esc(o.details)}</div>` : ''}${o.city ? `<div class="mut">${ic('pin', 14)} ${esc(o.city)}</div>` : ''}
+      ${code ? `<div class="row between"><b style="font-size:22px;letter-spacing:3px;color:var(--purple-d)">${esc(code)}</b>${o.url ? `<a class="btn sm soft" href="${esc(o.url)}" target="_blank" rel="noopener">${t('open')}</a>` : ''}</div>`
+        : ok ? `<button class="btn" data-a="redeem" data-v="${esc(String(o.id))}">${t('getCode')}</button>`
+        : `<div class="bar"><i style="width:${Math.min(100, k / Math.max(need, 0.1) * 100)}%;background:var(--purple)"></i></div><div class="mut">${tf('rewardNeed', { a: num(Math.max(0, need - k), 1) })}</div>`}</div>`; }).join('')}</div>`;
+}
 function vTogether() {
   const P = D.profile, SE = D.settings, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
   const lastCheck = D.checkins.length ? lastSeen(D.checkins[D.checkins.length - 1]) : t('never');
@@ -853,6 +916,9 @@ function vTogether() {
   return `<div class="scr s-pink c-pink">
   <div class="band b-pink"><div class="row between"><div class="grow"><h2>${t('together')}</h2><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length), t('statGuardians')], [num(D.supported.length), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
+
+  ${vWeekRace()}
+  ${vRewards()}
 
   <div class="card col"><div class="row between"><h3>${t('myGuardians')}</h3><!-- people who follow my progress --><button class="btn sm soft" data-a="g-add" data-k="g">${ic('plus', 16)}${t('add')}</button></div>
    ${D.guardians.length ? `<div class="col" style="gap:0">${D.guardians.map((g) => personRow(g, 'g')).join('')}</div><button class="btn" data-a="send-all">${ic('send', 18)}${t('sendUpdateAll')}</button>`
@@ -986,7 +1052,8 @@ function vSettings() {
    ${sw('voiceupd', SE.voiceUpdates, t('voiceUpdates'), t('voiceUpdatesHint'))}
    ${sw('fusion', SE.fusion, t('fusion'), t('fusionHint'))}
    ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
-   ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}</div>
+   ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}
+   <div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcHint')}</div></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div></div>
   <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
    ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
@@ -1070,6 +1137,9 @@ const A = {
   range: (el) => { S.range = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   consent: async () => { D.settings.shareGuardian = true; save(); try { await cloudSync(); } catch (e) {} render(true); },
   'share-code': () => shareText(tf('codeShare', { code: D.cloud.code })),
+  'race-share': () => { const r = (S.week || []).slice().sort((a, b) => b.steps - a.steps), i = r.findIndex((x) => x.is_me); shareText(tf('raceShareText', { n: num(myWeekSteps()), p: num(i >= 0 ? i + 1 : 1) })); },
+  redeem: async (el) => { const id = +el.dataset.v; try { const code = await Cloud.redeem(id); D.codes = D.codes || {}; D.codes[id] = code; save(); haptic('success'); confetti(); }
+    catch (e) { toast(t(String(e.message).includes('not_enough_km') ? 'rewardNotYet' : String(e.message).includes('used_up') ? 'rewardGone' : 'netError')); } render(true); },
   invite: () => shareText(D.cloud.code && D.settings.shareGuardian ? tf('codeShare', { code: D.cloud.code }) : t('inviteText')),
   join: async () => { const c = (document.getElementById('joinCode') || {}).value || ''; if (c.trim().length < 4) return;
     try { const name = await Cloud.join(c.trim()); S.joinMsg = tf('joined', { n: name }); haptic('success'); S.circle = await Cloud.circle(); }
@@ -1086,7 +1156,7 @@ const A = {
   'in-save': (el) => { const f = D.inbox.find((x) => x.id === el.dataset.v); if (!f) return; D.inbox = D.inbox.filter((x) => x !== f); saveDetected(f); checkMissions(); checkBadges(); toast(t('detectedSaved')); haptic('success'); render(true); },
   'in-drop': (el) => { D.inbox = D.inbox.filter((x) => x.id !== el.dataset.v); save(); render(true); },
   'in-all': () => { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); save(); toast(t('detectedSaved')); render(true); },
-  'goal-set': (el) => { D.profile.goalSteps = +el.dataset.v; D.goalHint = el.dataset.w; save(); toast(t('goalUpdated')); render(true); },
+  'goal-set': (el) => { D.profile.goalSteps = +el.dataset.v; setTimeout(pushWidget, 0); D.goalHint = el.dataset.w; save(); toast(t('goalUpdated')); render(true); },
   'goal-keep': (el) => { D.goalHint = el.dataset.w; save(); render(true); },
   milestone: () => { const s2 = S.sum; sendTo(D.guardians[0], tf('milestoneText', { what: s2.levelUp ? t('lv' + s2.levelUp) : s2.fresh.map((b) => t('b_' + b)).join(', ') })); },
   'g-add': (el) => { S.gForm = { k: el.dataset.k || 'g', name: '', rel: 'friend', via: 'whatsapp', phone: '', email: '', photo: null }; render(true); },
@@ -1122,6 +1192,8 @@ const A = {
   notif: async () => { D.settings.notif = !D.settings.notif; save(); const ok = await scheduleReminders(true); if (D.settings.notif && !ok && native) toast(t('notifDenied')); render(true); },
   autonotify: () => { D.settings.autoNotify = !D.settings.autoNotify; save(); scheduleReminders(false); render(true); },
   fusion: () => { D.settings.fusion = !D.settings.fusion; save(); if (!D.settings.fusion && MotionP && S.motionOn) { MotionP.stop().catch(() => {}); S.motionOn = false; S.motion = null; } else if (D.settings.fusion && S.trk) startMotion(); render(true); },
+  hc: async () => { await connectHealth(); render(true); },
+  'hc-no': () => { D.hcDismissed = true; save(); render(true); },
   'me-sub': (el) => { S.meSub = el.dataset.v; S.confirmDel = false; render(); const sc = app.querySelector('.scr'); if (sc) sc.scrollTop = 0; },
   'me-back': () => { S.meSub = null; render(); },
   'ph-add': () => multiIn.click(),
@@ -1167,7 +1239,7 @@ function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { cons
   if (g('gfName') !== undefined) F.name = g('gfName'); if (g('gfPhone') !== undefined) F.phone = g('gfPhone'); if (g('gfEmail') !== undefined) F.email = g('gfEmail'); }
 app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'remind-at') { D.settings.remindAt = el.value; save(); scheduleReminders(true); }
-  if (a === 'lang-sel') { D.lang = el.value; save(); render(true); scheduleReminders(false); }
+  if (a === 'lang-sel') { D.lang = el.value; save(); render(true); scheduleReminders(false); pushWidget(); }
   if (a === 'ck-day') { D.settings.checkin.day = +el.value; save(); scheduleReminders(true); }
   if (a === 'ck-time') { D.settings.checkin.time = el.value; save(); scheduleReminders(true); }
   if (a === 'quiet') { D.settings.quiet = +el.value; save(); scheduleReminders(true); } });
@@ -1179,6 +1251,7 @@ setInterval(() => {
   if (S.trk && S.trk.state === 'run') { trkTick(); if (!native) S.demoSteps = (S.demoSteps || 0) + 2; }
   if (S.screen === 'track') updateTrack();
   if (tickN % 5 === 0) refreshLive();
+  if (tickN % 300 === 0 && D.settings.health) syncDaily();
   if (S.breathe) { S.bt++; if (S.bt >= 60) { S.breathe = false; D.breaths.push(Date.now()); addPoints(2); save(); checkMissions(); checkBadges(); toast(t('breatheDone')); render(true); return; }
     const ph = Math.floor(S.bt / 4) % 2, o = document.getElementById('orb'); if (o) { o.style.transform = 'scale(' + (ph ? 0.62 : 1) + ')'; document.getElementById('bl').textContent = ph ? t('breatheOut') : t('breatheIn'); document.getElementById('bs').textContent = num(60 - S.bt) + ' ' + t('secLeft'); } }
 }, 1000);
@@ -1192,7 +1265,7 @@ if (AppP) {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshLive(); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
-if (D.settings.stepsOn) startSteps();
+if (D.settings.stepsOn) startSteps(); else syncDaily();
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto().then(pullAuto); scheduleReminders(false); }
 cloudSync();
 }

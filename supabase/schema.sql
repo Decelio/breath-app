@@ -182,3 +182,105 @@ $$;
 
 revoke execute on function public.join_circle(text), public.my_circle(), public.my_cheers(), public.board(int), public.delete_my_data() from public, anon;
 grant execute on function public.join_circle(text), public.my_circle(), public.my_cheers(), public.board(int), public.delete_my_data() to authenticated;
+
+-- =====================================================================
+-- 1.0.6: weekly friend challenge + partner rewards
+-- =====================================================================
+
+-- Daily step totals (one row per user per day; the app upserts the last 7 days).
+create table if not exists public.daily_steps (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  day date not null,
+  steps integer not null check (steps between 0 and 100000),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, day)
+);
+alter table public.daily_steps enable row level security;
+drop policy if exists "steps: own" on public.daily_steps;
+create policy "steps: own" on public.daily_steps for all using (user_id = auth.uid()) with check (user_id = auth.uid() and day >= current_date - 8 and day <= current_date + 1);
+
+-- This week's steps (Monday to today) for me and everyone in my circle, either direction.
+create or replace function public.circle_week()
+returns table (user_id uuid, name text, steps bigint, is_me boolean)
+language sql security definer set search_path = public as $$
+  with people as (
+    select auth.uid() as uid
+    union select member from circle_links where supporter = auth.uid()
+    union select supporter from circle_links where member = auth.uid()
+  )
+  select p.uid, coalesce(pr.display_name, '?'),
+         coalesce((select sum(s.steps) from daily_steps s where s.user_id = p.uid and s.day >= date_trunc('week', current_date)::date), 0),
+         p.uid = auth.uid()
+  from people p left join profiles pr on pr.id = p.uid
+  order by 3 desc limit 50;
+$$;
+revoke all on function public.circle_week() from public, anon;
+grant execute on function public.circle_week() to authenticated;
+
+-- Partner offers. Anyone signed in can see the offer, never the code; the code comes
+-- from redeem_offer() once the server-side activity log reaches the offer's threshold.
+create table if not exists public.offers (
+  id bigint generated always as identity primary key,
+  partner text not null,
+  title text not null,
+  details text,
+  lang text,                        -- null = all languages, else 'en','fa','it','de','nl'
+  city text,                        -- null = everywhere
+  min_km_30d numeric not null default 0,
+  code text not null,
+  url text,
+  max_redemptions integer,
+  active boolean not null default true,
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz
+);
+alter table public.offers enable row level security;
+drop policy if exists "offers: live" on public.offers;
+create policy "offers: live" on public.offers for select using (active and now() >= starts_at and (ends_at is null or now() < ends_at));
+revoke select on public.offers from anon, authenticated;
+grant select (id, partner, title, details, lang, city, min_km_30d, url, ends_at) on public.offers to authenticated;
+
+create table if not exists public.redemptions (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  offer_id bigint not null references public.offers(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, offer_id)
+);
+alter table public.redemptions enable row level security;
+drop policy if exists "redemptions: see own" on public.redemptions;
+create policy "redemptions: see own" on public.redemptions for select using (user_id = auth.uid());
+
+create or replace function public.redeem_offer(offer bigint)
+returns text language plpgsql security definer set search_path = public as $$
+declare o offers; km numeric; used integer;
+begin
+  select * into o from offers where id = offer and active and now() >= starts_at and (ends_at is null or now() < ends_at);
+  if not found then raise exception 'offer_not_found'; end if;
+  if exists (select 1 from redemptions where user_id = auth.uid() and offer_id = offer) then return o.code; end if;
+  select coalesce(sum(a.km), 0) into km from activities a where a.user_id = auth.uid() and a.started_at > now() - interval '30 days';
+  if km < o.min_km_30d then raise exception 'not_enough_km'; end if;
+  if o.max_redemptions is not null then
+    select count(*) into used from redemptions where offer_id = offer;
+    if used >= o.max_redemptions then raise exception 'offer_used_up'; end if;
+  end if;
+  insert into redemptions (user_id, offer_id) values (auth.uid(), offer);
+  return o.code;
+end $$;
+revoke all on function public.redeem_offer(bigint) from public, anon;
+grant execute on function public.redeem_offer(bigint) to authenticated;
+
+-- Example (run in the SQL editor when a partner signs up):
+-- insert into offers (partner, title, details, city, min_km_30d, code, url, ends_at)
+-- values ('Caffè Verde', '10% off any drink', 'Show the code at the till.', 'Torino', 15, 'BREATH10', 'https://example.com', now() + interval '60 days');
+
+-- "Delete my data" also clears the new tables.
+create or replace function public.delete_my_data() returns void
+language sql security definer set search_path = public as $$
+  delete from redemptions where user_id = auth.uid();
+  delete from daily_steps where user_id = auth.uid();
+  delete from cheers where from_user = auth.uid() or to_user = auth.uid();
+  delete from circle_links where supporter = auth.uid() or member = auth.uid();
+  delete from activities where user_id = auth.uid();
+  delete from reports where user_id = auth.uid();
+  delete from profiles where id = auth.uid();
+$$;

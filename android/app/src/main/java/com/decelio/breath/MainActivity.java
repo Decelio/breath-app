@@ -1,4 +1,4 @@
-package app.breath.demo;
+package com.decelio.breath;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

@@ -1,6 +1,6 @@
 {
   "name": "breath",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "Breath (نفس) — activity, Earth Score and support circle app",
   "scripts": {
@@ -22,6 +22,7 @@
     "@capacitor/haptics": "7.0.5",
     "@capacitor/local-notifications": "7.0.7",
     "@capacitor/share": "7.0.4",
+    "@capgo/capacitor-health": "7.2.15",
     "leaflet": "1.9.4"
   },
   "devDependencies": {

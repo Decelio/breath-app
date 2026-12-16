@@ -1,4 +1,4 @@
-package app.breath.demo;
+package com.decelio.breath;
 
 import android.Manifest;
 import android.content.Context;
@@ -94,6 +94,19 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
         });
     }
 
+    /** The web app passes goal, widget texts (in the user's language) and Health Connect's count for today. */
+    @PluginMethod
+    public void setWidget(PluginCall call) {
+        android.content.SharedPreferences.Editor e = getContext().getSharedPreferences(StepsWidget.PREFS, android.content.Context.MODE_PRIVATE).edit();
+        if (call.hasOption("goal")) e.putInt("goal", call.getInt("goal", 6000));
+        if (call.hasOption("title")) e.putString("title", call.getString("title"));
+        if (call.hasOption("sub")) e.putString("sub", call.getString("sub"));
+        if (call.hasOption("hcToday")) { e.putInt("hcToday", call.getInt("hcToday", 0)); e.putString("hcDay", StepLog.dayKey(System.currentTimeMillis(), java.util.TimeZone.getDefault())); }
+        e.apply();
+        StepsWidget.update(getContext(), true);
+        call.resolve();
+    }
+
     @PluginMethod
     public void getSteps(PluginCall call) {
         JSObject r = new JSObject();
@@ -111,6 +124,7 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
         d.put("today", l.today(now));
         d.put("key", StepLog.dayKey(now, java.util.TimeZone.getDefault()));
         notifyListeners("step", d);
+        StepsWidget.update(getContext(), false);
     }
 
     @Override

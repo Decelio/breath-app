@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.0.6 — 2026-12-16 (first Play Store build)
+**Steps that match your watch**
+- Health Connect: Breath can read steps from Health Connect (watch, band, Samsung Health, Google Fit). Each day uses the higher of the phone's own count and Health Connect, with sources de-duplicated per hour, so the same steps are never counted twice. Only READ_STEPS is requested.
+- Prompts to connect in onboarding, Settings → Tracking and once on Home; opens the Play Store if Health Connect is missing.
+
+**New**
+- Home-screen widget: today's steps, progress to your goal and CO₂ saved, in your language. Updates while the app is closed.
+- Weekly step race with friends (Together, top of the page): you and everyone in your circle, ranked on this week's steps, with a share button.
+- Partner rewards: local partners publish offers that unlock after a number of km in 30 days, checked on the server; codes are only revealed after unlocking.
+- Server (Supabase): new tables daily_steps, offers, redemptions and functions circle_week(), redeem_offer(); "delete my data" also clears them.
+
+**Launch**
+- App ID is now com.decelio.breath (installs as a new app; uninstall the old demo first).
+- Minimum Android 8.0 (API 26), needed by Health Connect.
+- Release signing with an upload key, Play-ready App Bundle (.aab), store listing pack in 5 languages with screenshots, feature graphic, Data safety and Health Connect answers (store/).
+- Privacy policy: Health Connect section and new data rows.
+
+**Fixes found by CI**
+- Italian "5 giorni rimasti" pill was cut off; link buttons were underlined.
+- WorkManager failed to compile after adding the Health plugin (empty ListenableFuture stub): Guava added.
+
+**CI/CD**
+- New cloud-mode UI test with a mocked server (race, rewards, unlock flow, steps upload) in 5 languages.
+- New database job: runs the real schema on Postgres 16 and checks the row-level security rules (strangers can't see your steps, codes stay hidden until unlocked, km threshold enforced, old days can't be edited, delete removes everything).
+- Signed release bundle built in CI when the signing secrets are set.
+
 ## 1.0.5 — 2026-12-16
 **Step counting fixed (missing steps when Breath was closed)**
 - Cause: each day's step count started from the first time Breath was opened that day, and a phone restart reset the sensor. Steps walked before opening the app were lost (e.g. 682 counted vs 1,488 on a watch).

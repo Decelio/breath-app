@@ -23,11 +23,35 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: End-to-end UI checks (5 languages, 6 themes)
         run: python tests/e2e.py
+      - name: Cloud-mode UI checks (mocked server, weekly race, rewards)
+        run: python tests/e2e_cloud.py
+
+  database:
+    name: Database rules (Postgres 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: ci }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: ci }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Schema + row-level security tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/test/stub.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
+          psql -q -f supabase/test/rules.sql | tee out.txt
+          grep -q "BREATH10" out.txt && grep -q "not_enough_km" out.txt && grep -q "permission denied for table offers" out.txt
 
   android:
     name: Android (unit tests, lint, APK)
-    needs: test
+    needs: [test, database]
     runs-on: ubuntu-latest
+    env:
+      KS: ${{ secrets.BREATH_KEYSTORE_BASE64 }}
+      BREATH_KEY_PASSWORD: ${{ secrets.BREATH_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,6 +66,13 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+      - name: Signed release bundle (only when the signing secrets are set)
+        if: ${{ env.KS != '' }}
+        working-directory: android
+        run: |
+          echo "$KS" | base64 -d > upload.jks
+          BREATH_KEYSTORE=$PWD/upload.jks ./gradlew bundleRelease --no-daemon
+          rm upload.jks
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,4 +83,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Breath-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/*.aab

@@ -97,6 +97,12 @@ window.Cloud = (() => {
     join: (code) => rpc('join_circle', { code }),
     cheers: () => rpc('my_cheers'),
     deleteMe: () => rpc('delete_my_data'),
+    // Last 7 days of steps, so the weekly friend challenge uses the same numbers as the phone.
+    pushSteps: async (days) => { await session(); const rows = Object.entries(days).map(([day, steps]) => ({ day, steps: Math.max(0, Math.min(100000, Math.round(steps))) }));
+      if (rows.length) await call('/rest/v1/daily_steps?on_conflict=user_id,day', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: rows }); },
+    week: () => rpc('circle_week'),
+    offers: async () => { await session(); return call('/rest/v1/offers?select=id,partner,title,details,lang,city,min_km_30d,url,ends_at&order=min_km_30d.asc&limit=30'); },
+    redeem: (offer) => rpc('redeem_offer', { offer }),
     cheer: async (to, kind) => { await session(); return call('/rest/v1/cheers', { method: 'POST', prefer: 'return=minimal', body: [{ to_user: to, kind }] }); }
   };
 })();

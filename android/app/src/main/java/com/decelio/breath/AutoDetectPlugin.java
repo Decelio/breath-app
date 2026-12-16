@@ -1,4 +1,4 @@
-package app.breath.demo;
+package com.decelio.breath;
 
 import android.Manifest;
 import android.app.PendingIntent;
@@ -33,7 +33,7 @@ public class AutoDetectPlugin extends Plugin {
 
     private PendingIntent pendingIntent() {
         Intent i = new Intent(getContext(), AutoDetectReceiver.class);
-        i.setAction("app.breath.demo.TRANSITIONS");
+        i.setAction("com.decelio.breath.TRANSITIONS");
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
         return PendingIntent.getBroadcast(getContext(), 42, i, flags);

@@ -1,4 +1,4 @@
-package app.breath.demo;
+package com.decelio.breath;
 
 import static org.junit.Assert.assertEquals;
 

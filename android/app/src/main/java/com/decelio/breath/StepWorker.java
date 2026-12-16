@@ -1,4 +1,4 @@
-package app.breath.demo;
+package com.decelio.breath;
 
 import android.content.Context;
 import android.hardware.Sensor;
@@ -50,6 +50,7 @@ public class StepWorker extends Worker {
         try {
             float v = readOnce(getApplicationContext());
             if (v >= 0) StepStore.record(getApplicationContext(), v, System.currentTimeMillis());
+            StepsWidget.update(getApplicationContext(), true);
         } catch (SecurityException ignored) { }
         return Result.success();
     }
