@@ -26,7 +26,8 @@ st, r = call('/rest/v1/profiles?on_conflict=id', [{'id': uid, 'display_name': 'C
 code = r[0]['invite_code'] if st in (200, 201) and r else ''
 step('schema is installed (profile saved with the 1.0.7+ columns)', st in (200, 201), f'{st} {str(r)[:200]}')
 step('invite codes are 8 safe characters', bool(re.fullmatch(r'[A-HJ-NP-Z2-9]{8}', code)), code)
-for fn, args in [('my_circle', {}), ('circle_week', {}), ('my_cheers', {})]:
+for fn, args in [('my_circle', {}), ('circle_week', {}), ('my_cheers', {}), ('my_friends', {}), ('my_requests', {}), ('search_people', {'q': 'zzzz'}),
+                 ('feed', {'grp': None, 'before': None}), ('my_groups', {}), ('my_group_invites', {}), ('my_challenges', {})]:
     st, r = call('/rest/v1/rpc/' + fn, args, tok); step(f'function {fn}()', st == 200, f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/activities?on_conflict=user_id,client_id', [{'client_id': 'ci-1', 'estimated': False, 'kind': 'bike', 'km': 5, 'seconds': 1200, 'co2_kg': 0.85, 'elevation_gain_m': 0, 'started_at': '2026-12-01T08:00:00Z'}], tok, prefer='return=minimal,resolution=ignore-duplicates')
 step('activities accept app ids and estimates (1.0.9)', st in (200, 201), f'{st} {str(r)[:200]}')

@@ -1,0 +1,156 @@
+package com.decelio.breath;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.location.Location;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.util.Locale;
+
+/**
+ * Records the route of a walk, run or ride that Android detected on its own (Breath can be closed).
+ * Started by AutoDetectReceiver when a walk/run/bike begins and stopped when it ends. Points go to
+ * files/autotrack/cur_START_KIND.csv while recording, and are renamed done_START_END_KIND.csv when
+ * finished; the app picks them up next time it opens. Safety stops: 4 hours, or 12 minutes without moving.
+ */
+public class AutoTrackService extends Service {
+    static final String CHANNEL = "breath_autotrack";
+    static final String DIR = "autotrack";
+    static final int NOTIF_ID = 4711;
+    private static final long MAX_MS = 4 * 60 * 60 * 1000L, IDLE_MS = 12 * 60 * 1000L;
+
+    private FusedLocationProviderClient client;
+    private LocationCallback callback;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private File current;
+    private String kind;
+    private long start, lastMove;
+
+    /** Both "while using" and "all the time" location are needed to record without the app open. */
+    static boolean allowed(Context ctx) {
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return false;
+        return Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static void begin(Context ctx, String kind) {
+        if (!AutoDetectPlugin.prefs(ctx).getBoolean("gps", false) || !allowed(ctx)) return;
+        try { ContextCompat.startForegroundService(ctx, new Intent(ctx, AutoTrackService.class).setAction("start").putExtra("kind", kind)); }
+        catch (Exception ignored) { }   // Android may refuse in rare cases (battery saver); the activity is then saved as an estimate
+    }
+
+    static void end(Context ctx, String kind) {
+        try { ctx.startService(new Intent(ctx, AutoTrackService.class).setAction("stop").putExtra("kind", kind)); } catch (Exception ignored) { }
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? "stop" : intent.getAction(), k = intent == null ? null : intent.getStringExtra("kind");
+        if ("start".equals(action)) {
+            if (current != null && k != null && k.equals(kind)) return START_NOT_STICKY;   // already recording this
+            if (current != null) finish(false);                                            // switched e.g. from walking to cycling
+            if (!startRecording(k)) { stopSelf(); }
+        } else if (current == null || k == null || k.equals(kind)) {
+            finish(true);
+        }
+        return START_NOT_STICKY;
+    }
+
+    @SuppressLint("MissingPermission")   // checked in allowed()
+    private boolean startRecording(String k) {
+        if (!allowed(this)) return false;   // Android 14 refuses a location service without the permission
+        Notification n = notification(k);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(NOTIF_ID, n);
+        } catch (Exception e) { return false; }
+        kind = k == null ? "walk" : k; start = System.currentTimeMillis(); lastMove = start;
+        File dir = new File(getFilesDir(), DIR); if (!dir.exists() && !dir.mkdirs()) return false;
+        current = new File(dir, "cur_" + start + "_" + kind + ".csv");
+        client = LocationServices.getFusedLocationProviderClient(this);
+        callback = new LocationCallback() {
+            @Override public void onLocationResult(@NonNull LocationResult r) { for (Location l : r.getLocations()) write(l); }
+        };
+        LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000).setMinUpdateIntervalMillis(2000).setMinUpdateDistanceMeters(3).build();
+        try { client.requestLocationUpdates(req, callback, Looper.getMainLooper()); } catch (SecurityException e) { current = null; return false; }
+        handler.postDelayed(watchdog, 60_000);
+        return true;
+    }
+
+    private final Runnable watchdog = new Runnable() {
+        @Override public void run() {
+            long now = System.currentTimeMillis();
+            if (current == null) return;
+            if (now - start > MAX_MS || now - lastMove > IDLE_MS) { finish(true); return; }
+            handler.postDelayed(this, 60_000);
+        }
+    };
+
+    private void write(Location l) {
+        if (current == null) return;
+        if (l.hasSpeed() && l.getSpeed() > 0.7f) lastMove = System.currentTimeMillis();
+        try (FileWriter w = new FileWriter(current, true)) {
+            w.write(String.format(Locale.ROOT, "%d,%.6f,%.6f,%.1f,%.2f\n", l.getTime(), l.getLatitude(), l.getLongitude(),
+                l.hasAccuracy() ? l.getAccuracy() : 99f, l.hasSpeed() ? l.getSpeed() : -1f));
+        } catch (Exception ignored) { }
+    }
+
+    private void finish(boolean stopService) {
+        handler.removeCallbacks(watchdog);
+        if (client != null && callback != null) { try { client.removeLocationUpdates(callback); } catch (Exception ignored) { } }
+        if (current != null && current.exists()) {
+            if (current.length() > 0) current.renameTo(new File(current.getParentFile(), "done_" + start + "_" + System.currentTimeMillis() + "_" + kind + ".csv"));
+            else current.delete();
+        }
+        current = null; client = null; callback = null;
+        if (stopService) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        }
+    }
+
+    @Override public void onDestroy() { if (current != null) finish(false); super.onDestroy(); }
+
+    private Notification notification(String k) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        SharedPreferences sp = AutoDetectPlugin.prefs(this);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL, sp.getString("t_gpsChannel", "Automatic route recording"), NotificationManager.IMPORTANCE_LOW));
+        }
+        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        PendingIntent pi = PendingIntent.getActivity(this, 8, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String name = sp.getString("t_" + (k == null ? "walk" : k), k == null ? "walk" : k);
+        return new NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_tracking)
+            .setContentTitle(sp.getString("t_gpsTitle", "Breath is recording your route").replace("{k}", name))
+            .setContentText(sp.getString("t_gpsBody", "It stops by itself when you stop moving."))
+            .setOngoing(true).setSilent(true).setContentIntent(pi).build();
+    }
+}

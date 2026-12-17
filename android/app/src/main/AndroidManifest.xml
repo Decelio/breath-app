@@ -51,6 +51,7 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_steps_info" />
         </receiver>
         <receiver android:name=".AutoDetectReceiver" android:exported="false" />
+        <service android:name=".AutoTrackService" android:exported="false" android:foregroundServiceType="location" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>
@@ -82,6 +83,8 @@
 
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Automatic route recording when a walk/run/ride is detected while Breath is closed (user opt-in) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

@@ -334,7 +334,57 @@ select t.as_user('00000000-0000-0000-0000-0000000000b5'); select delete_my_data(
 select t.as_user('00000000-0000-0000-0000-0000000000b8');
 select t.ok((select count(*) from feed((select id from gid))) = 0, 'deleted user''s group posts are gone');
 select t.ok((select count(*) from group_members_list((select id from gid))) = 1, 'the group continues with the remaining member');
+-- 13. Challenges (1.0.9)
+reset role; insert into auth.users values ('00000000-0000-0000-0000-0000000000c5'),('00000000-0000-0000-0000-0000000000c6'),('00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000c8'),('00000000-0000-0000-0000-0000000000c9'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000c5'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000c5', 'Coach');
+select t.as_user('00000000-0000-0000-0000-0000000000c6'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000c6', 'Pal');
+select t.as_user('00000000-0000-0000-0000-0000000000c7'); insert into profiles (id, display_name, age_band) values ('00000000-0000-0000-0000-0000000000c7', 'Teen G', '13-17');
+select t.as_user('00000000-0000-0000-0000-0000000000c8'); insert into profiles (id, display_name, age_band) values ('00000000-0000-0000-0000-0000000000c8', 'Teen F', '13-17');
+select t.as_user('00000000-0000-0000-0000-0000000000c9'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000c9', 'Nobody');
+-- Coach is friends with Pal, Teen G (and is Teen G's Guardian) and Teen F (friend only)
+select t.as_user('00000000-0000-0000-0000-0000000000c5'); select send_request('00000000-0000-0000-0000-0000000000c6', 'friend'); select send_request('00000000-0000-0000-0000-0000000000c7', 'friend'); select send_request('00000000-0000-0000-0000-0000000000c8', 'friend'); select send_request('00000000-0000-0000-0000-0000000000c7', 'guard_you');
+select t.as_user('00000000-0000-0000-0000-0000000000c6'); select answer_request((select id from my_requests() where incoming limit 1), true);
+select t.as_user('00000000-0000-0000-0000-0000000000c7'); select answer_request(id, true) from my_requests() where incoming;
+select t.as_user('00000000-0000-0000-0000-0000000000c8'); select answer_request((select id from my_requests() where incoming limit 1), true);
+select t.as_user('00000000-0000-0000-0000-0000000000c5');
+select t.fails($$select challenge_create('together', 'Ride', null, null, null, null, null, null, null)$$, 'meet_at_needed');
+select t.fails($$select challenge_create('distance', 'Far', null, 10, null, null, now() + interval '200 days', null, null)$$, 'challenges_check');
+create temp table ch as select challenge_create('together', 'Saturday ride', 'bike', null, now() + interval '2 days', 'Piazza Castello', now() + interval '3 days', null,
+  array['00000000-0000-0000-0000-0000000000c6', '00000000-0000-0000-0000-0000000000c7', '00000000-0000-0000-0000-0000000000c8', '00000000-0000-0000-0000-0000000000c9']::uuid[]) as id;
+grant select on ch to authenticated;
+select t.ok((select count(*) from challenge_board((select id from ch))) = 3, 'invited: creator + friend + the teen they guard (not the stranger, not the teen they don''t guard)');
+select t.ok((select count(*) from challenge_board((select id from ch)) where user_id = '00000000-0000-0000-0000-0000000000c8') = 0, 'a teen is not invited to a meetup by a non-Guardian');
+create temp table cd as select challenge_create('distance', '50 km by bike', 'bike', 50, null, null, now() + interval '7 days', null, array['00000000-0000-0000-0000-0000000000c6', '00000000-0000-0000-0000-0000000000c8']::uuid[]) as id;
+grant select on cd to authenticated;
+select t.ok((select count(*) from challenge_board((select id from cd)) where user_id = '00000000-0000-0000-0000-0000000000c8') = 1, 'a teen friend can join a distance goal');
+-- Pal accepts and rides; walks and estimated rides don't count
+select t.as_user('00000000-0000-0000-0000-0000000000c6');
+select t.ok((select my_status = 'invited' from my_challenges() where id = (select id from cd)), 'Pal sees the invitation');
+select challenge_answer((select id from cd), true);
+insert into activities (client_id, kind, km, seconds, started_at, estimated) values ('cb1', 'bike', 12, 2400, now(), false), ('cb2', 'bike', 30, 3600, now(), true), ('cw1', 'walk', 3, 2000, now(), false);
+select t.ok((select my_km = 12 from my_challenges() where id = (select id from cd)), 'only measured bike km count');
+select t.ok((select total_km = 12 and joined = 2 from my_challenges() where id = (select id from cd)), 'total and joined count');
+select challenge_answer((select id from ch), false);
+select t.ok((select count(*) from my_challenges() where id = (select id from ch)) = 0, 'a declined challenge disappears');
+select t.fails($$select challenge_invite((select id from cd), '00000000-0000-0000-0000-0000000000c9')$$, 'not_friend');
+select challenge_delete((select id from cd));
+select t.ok((select count(*) from my_challenges() where id = (select id from cd)) = 1, 'only the creator can delete');
+select t.as_user('00000000-0000-0000-0000-0000000000c9');
+select t.fails($$select * from challenge_board((select id from cd))$$, 'not_found');
+select t.fails($$select * from challenges$$, 'permission denied');
+-- a group challenge invites every member
+select t.as_user('00000000-0000-0000-0000-0000000000c5');
+create temp table cg as select group_create('Coach club', null, 'invite') as id; grant select on cg to authenticated;
+select group_invite((select id from cg), '00000000-0000-0000-0000-0000000000c6');
+select t.as_user('00000000-0000-0000-0000-0000000000c6'); select group_answer((select id from my_group_invites() limit 1), true);
+select t.as_user('00000000-0000-0000-0000-0000000000c5');
+create temp table cgc as select challenge_create('distance', 'Club 100 km', null, 100, null, null, now() + interval '30 days', (select id from cg), null) as id; grant select on cgc to authenticated;
+select t.ok((select count(*) from challenge_board((select id from cgc))) = 2, 'group challenge invited the group');
+select t.ok((select group_name = 'Coach club' from my_challenges() where id = (select id from cgc)), 'the group name is shown');
+select challenge_delete((select id from cd));
+select t.ok((select count(*) from my_challenges() where id = (select id from cd)) = 0, 'creator deleted the challenge');
 set role anon;
+select t.fails($$select * from my_challenges()$$, 'permission denied');
 select t.fails($$select * from feed()$$, 'permission denied');
 select t.fails($$select search_people('sara')$$, 'permission denied');
 select t.fails($$select accept_support('ABC')$$, 'permission denied');

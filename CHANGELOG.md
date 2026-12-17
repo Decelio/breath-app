@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9 — 2026-12-17 (challenges and automatic routes)
+- **Challenges** (Together → Challenges, the weekly race's "Challenge a friend", and "Challenge the group" in every group): **Go together** (a shared walk/ride at a time and a written public meeting place — never a live location) or **Distance goal** (car-free km together before a date). Invite chosen friends or a whole group; invitations are accepted or declined in the app; progress counts only measured activities of the chosen kind; "Who's in" board. Under-18s can be invited to a meetup only by their Guardians.
+- **Record routes automatically** (Settings → Tracking, off by default): when Android detects a walk, run or ride, a background service records the route with GPS even with Breath closed (notification while recording; stops after 12 min without movement or 4 h). When Breath opens, each recording is matched to its detected activity, which then has a real map and measured distance (no "≈"). A recording whose end Android missed still becomes a suggestion. Inaccurate fixes, standing jitter and impossible jumps are filtered out.
+- Needs location "Allow all the time"; Play Console declaration text and video script are in `store/listing.md`. Privacy policy updated.
+- Server: `challenges`, `challenge_members`, `challenge_create`, `my_challenges`, `challenge_board`, `challenge_answer`, `challenge_invite`, `challenge_delete` (+ rule checks).
+
 ## 1.0.9-c — 2026-12-17 (Breath feed and groups)
 - **Together** now has three tabs: **Feed**, **People**, **Groups** (opens on Feed when online).
 - **Post to Breath** from any activity (History → activity): choose your friends or one of your groups, add a few words. Only the privacy-trimmed route line is uploaded (start/end and private zones removed, at most 300 points).

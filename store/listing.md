@@ -134,3 +134,15 @@ Only **personal** Play accounts created after 13 Nov 2023 need this. If you regi
 4. Testers must stay opted in for **14 consecutive days**. Ask them to open the app on most days and send feedback via Me → Support.
 5. After 14 days: Dashboard → "Apply for production access", answer the questions about the test, then publish to production.
 6. Turn on **Play App Signing** when uploading the first bundle (Google keeps the app signing key; `breath-upload.jks` is your upload key).
+
+
+## Location permissions declaration (Play Console → App content → Sensitive permissions)
+**Permission:** ACCESS_BACKGROUND_LOCATION (1.0.9+)
+
+**Core feature that needs it:** "Record routes automatically". When Android's activity recognition reports that the user started walking, running or cycling, Breath records the route with GPS so the user gets an accurate distance and map for that trip without having to open the app and press Start. This is the main way Breath measures everyday car-free trips (walking part of the commute, cycling to work), which is the app's purpose.
+
+**Why it can't be done in the foreground:** trips start while the phone is in a pocket and the app is closed; the user cannot be expected to open the app at every trip.
+
+**User control:** off by default; the user turns it on in Settings → Tracking; Android asks for "Allow all the time"; a notification is shown during every recording; it stops by itself after 12 minutes without movement or 4 hours; recorded routes stay on the phone (only a trimmed line is uploaded if the user posts an activity).
+
+**Video for the declaration (30 s):** open Settings → Tracking → turn on "Record routes automatically" → Android permission dialog → choose "Allow all the time" → walk → notification "Breath is recording your route" → open Breath → the detected walk appears with its map in Home → Detected.

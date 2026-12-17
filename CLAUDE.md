@@ -18,7 +18,9 @@ Store assets: `python3 tests/store_shots.py`, texts in `store/listing.md`.
 Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
 
 ## Status
+1.0.9 (stages a-d): History tab + per-kind rankings with total points (estimated activities excluded), friends/Guardians by Breath ID search + requests + blocks, Breath feed (posts with trimmed route, cheers, comments, reports), groups (invites, chat, admins), challenges (together/distance), automatic background GPS (AutoTrackService, opt-in, ACCESS_BACKGROUND_LOCATION). Together tabs: Feed / People / Groups / Challenges. Owner decisions (2026-12-17): fully automatic background GPS; search by name+ID for adults, exact ID for minors; rankings per kind + total points.
+Live server check in CI: tests/cloud_smoke.py. After any schema change the owner re-runs supabase/schema.sql in the Supabase SQL editor.
 1.0.8: mascot is Tiny Tree (mascot.js, function still named Nafi), invite/support deep links (breath://join, website/join.html, accept_support RPC), Health Connect optional (no forced install), info (i) sheets (texts info_<key>). Supabase project: kcvobqnjzsuxlgthzsxq (EU, Stockholm).
 1.0.7 built (route share images with privacy trimming/zones, safer circles enforced in Supabase, auto-detect fixes). 1.0.6: Health Connect, widget, weekly race, partner rewards. Not on Play yet: owner tests first, then Play internal testing, then closed test (12 testers × 14 days).
-Next (approved order pending): Guardians flow → groups → feed with comments + reporting.
+Next: owner testing of 1.0.9 on the phone; moderation review screen for hidden (reported) content; Play internal testing (needs the background-location declaration).
 Tests added in 1.0.7: `python3 tests/e2e_social.py`, and `psql -f supabase/test/social.sql` after stub.sql + schema.sql (prints SOCIAL_RULES_OK). Web-demo test hook: `window.BreathTest` (never present in the Android app).

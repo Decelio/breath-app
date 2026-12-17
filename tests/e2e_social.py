@@ -67,6 +67,12 @@ def unit_checks(p):
       a = T.autoSegments([ev('run', 1, 0), ev('run', 0, 30)], 0, [{ ts: t0 + 2 * m, secs: 600, end: t0 + 29 * m }]); out.overlap = a.found.length === 0;
       // leisure walk far from any vehicle trip is not a commute
       a = T.autoSegments([ev('walk', 1, 0), ev('walk', 0, 30), ev('vehicle', 1, 60), ev('vehicle', 0, 80)], 0, []); out.leisure = a.found.length === 1 && !a.found[0].commute;
+      // background GPS recording: 1 km straight bike ride, with standing jitter, a bad fix and one impossible jump
+      const pts = []; let t = t0; for (let i = 0; i <= 100; i++) { pts.push([45.06 + i * 0.00009, 7.66, 5, 8, t]); t += 2000; }
+      for (let i = 0; i < 20; i++) { pts.push([45.069 + (i % 2) * 0.00002, 7.66, 0, 10, t]); t += 2000; }   // standing still: jitter
+      pts.splice(50, 0, [45.2, 7.9, 5, 8, t0 + 100001], [45.0645, 7.66, 5, 300, t0 + 100002]);             // a jump and an inaccurate fix
+      const g = T.trackToAct({ kind: 'bike', start: t0, end: t, pts });
+      out.gpsKm = g.km.toFixed(2); out.gpsPts = g.pts.length;
       out.km = T.autoKm({ kind: 'walk', secs: 1800, hcSteps: 3000 }).toFixed(2); out.kmEst = T.autoKm({ kind: 'walk', secs: 1800 }).toFixed(2);
       return out; }""", ROUTE)
     if r['segs'] != 1: fail(f'privacy: expected 1 segment, got {r["segs"]}')
@@ -77,6 +83,8 @@ def unit_checks(p):
     if r['youngHide'] < 390: fail(f'privacy: under-18 must always hide at least 400 m (got {r["youngHide"]:.0f})')
     for k in ['merge', 'shortDropped', 'openKept', 'bikeLater', 'overlap', 'leisure']:
         if not r[k]: fail(f'auto-detect: {k} failed')
+    if not (0.95 <= float(r['gpsKm']) <= 1.05): fail(f'auto GPS: recorded ride should be ~1.00 km, got {r["gpsKm"]}')
+    if r['gpsPts'] > 120: fail(f'auto GPS: standing jitter not removed ({r["gpsPts"]} points)')
     if r['km'] != '2.28' or r['kmEst'] != '2.40': fail(f'auto-detect: distance estimate {r["km"]} / {r["kmEst"]}')
     # the website page that invite links open
     jp = pathlib.Path(__file__).resolve().parent.parent / 'website' / 'join.html'
@@ -185,7 +193,9 @@ def guardians_flow(p, lang):
 # ---------------------------------------------------------------- 4. live circle against a mocked server
 UID, SUP, MEM = '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1'
 def cloud_flow(p, lang):
-    calls, state = [], {'posts': [], 'posted': [], 'comments': [], 'groups': [], 'chat': [], 'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
+    calls, state = [], {'chMade': [], 'chAns': [], 'chs': [{'id': 'ch1', 'type': 'together', 'title': 'Saturday ride', 'kind': 'bike', 'goal_km': None, 'meet_at': '2026-12-19T09:00:00Z',
+        'meet_place': 'Piazza Castello', 'starts_at': '2026-12-17T08:00:00Z', 'ends_at': '2026-12-20T09:00:00Z', 'group_name': None, 'creator_name': 'Ana', 'my_status': 'invited', 'joined': 2, 'total_km': 0, 'my_km': 0, 'mine': False}],
+        'posts': [], 'posted': [], 'comments': [], 'groups': [], 'chat': [], 'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
         'reqs': [{'id': 'r1', 'other': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'kind': 'guard_you', 'incoming': True, 'created_at': '2026-12-17T08:00:00Z'}],
         'friends': [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'guards_me': True, 'i_guard': False}], 'code': 'ABCD2345', 'circle': [
         {'user_id': SUP, 'name': 'Sara', 'week_km': None, 'last_active': None, 'role': 'supporter'},
@@ -215,6 +225,10 @@ def cloud_flow(p, lang):
         elif path.endswith('/rpc/group_chat'): body = state['chat']
         elif path.endswith('/rpc/group_send'): state['chat'].append({'id': 'm' + str(len(state['chat'])), 'author': 'me', 'name': 'Me', 'body': json.loads(body_in)['body'], 'created_at': '2026-12-17T08:05:00Z', 'mine': True, 'can_delete': True}); body = 'm'
         elif path.endswith('/rpc/group_members_list'): body = [{'user_id': UID, 'name': 'Me', 'handle': 'me', 'role': 'owner'}]
+        elif path.endswith('/rpc/my_challenges'): body = state['chs']
+        elif path.endswith('/rpc/challenge_create'): state['chMade'].append(json.loads(body_in)); body = 'ch2'
+        elif path.endswith('/rpc/challenge_answer'): state['chAns'].append(json.loads(body_in)); state['chs'][0]['my_status'] = 'joined'; body = None
+        elif path.endswith('/rpc/challenge_board'): body = [{'user_id': 'p-ana', 'name': 'Ana', 'status': 'joined', 'km': 12.4}]
         elif path.endswith('/rpc/search_people'): q = json.loads(body_in)['q']; body = [x for x in state['people'] if q.lower() in (x['name'] + x['handle']).lower()]
         elif path.endswith('/rpc/send_request'): state['sent'].append(json.loads(body_in)); body = 'sent'
         elif path.endswith('/rpc/my_requests'): body = state['reqs']
@@ -250,6 +264,18 @@ def cloud_flow(p, lang):
     pg.click('[data-a=post-close]')
     pg.click('[data-a=post-menu][data-v=po1]'); pg.click('[data-a=post-report][data-v=po1]'); pg.wait_for_timeout(300)
     if not any(c[1].endswith('/rpc/report_content') for c in calls): fail(f'{tag} report not sent')
+    # --- challenges: accept an invitation, see who's in, create a distance goal with a friend
+    pg.click('[data-a=tog-tab][data-v=challenges]'); pg.wait_for_timeout(600); check(pg, tag + ' challenges')
+    if 'Piazza Castello' not in pg.inner_text('body'): fail(f'{tag} challenge invitation not shown')
+    pg.click('[data-a=chx-yes][data-v=ch1]'); pg.wait_for_timeout(600)
+    if state['chAns'] != [{'id': 'ch1', 'accept': True}]: fail(f'{tag} accepting a challenge failed')
+    pg.click('[data-a=chx-open][data-v=ch1]'); pg.wait_for_timeout(400); check(pg, tag + ' challenge board'); pg.locator('button[data-a=chb-close]').click()
+    pg.click('[data-a=chx-new]'); pg.wait_for_timeout(600); check(pg, tag + ' new challenge (together)')
+    pg.click('[data-a=chn-type][data-v=distance]'); pg.fill('#chTitle', '50 km by bike'); pg.select_option('#chKind', 'bike'); pg.fill('#chGoal', '50')
+    if pg.locator('.chF').count(): pg.locator('.chF').first.check()
+    check(pg, tag + ' new challenge (distance)'); pg.click('[data-a=chn-go]'); pg.wait_for_timeout(800)
+    if not state['chMade'] or state['chMade'][-1]['type'] != 'distance' or state['chMade'][-1]['goal_km'] != 50 or state['chMade'][-1]['kind'] != 'bike' or not state['chMade'][-1]['invitees']:
+        fail(f'{tag} challenge not created correctly: {state["chMade"]}')
     # --- groups: create, chat, invite a friend
     pg.click('[data-a=tog-tab][data-v=groups]'); pg.wait_for_timeout(500); check(pg, tag + ' groups')
     pg.click('[data-a=g-new]'); pg.fill('#gName', 'Turin commuters'); pg.click('[data-a=g-create]'); pg.wait_for_timeout(900)

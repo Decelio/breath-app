@@ -1076,3 +1076,137 @@ do $$ declare f text; begin
     execute 'revoke execute on function public.' || f || ' from public, anon, authenticated';
   end loop;
 end $$;
+
+-- =====================================================================
+-- 1.0.9: challenges with in-app invitations
+--  * two kinds: 'together' = a shared walk/ride at a time and meeting place (text only, never a live location),
+--               'distance' = reach X car-free km together before the end date
+--  * invite friends, or everyone in one of your groups; invitees accept or decline in the app
+--  * progress counts only measured (not estimated) activities of the chosen kind between start and end
+--  * under-18s: only their Guardians can invite them to a meetup ('together'); distance goals are fine with friends
+-- =====================================================================
+create table if not exists public.challenges (
+  id uuid primary key default gen_random_uuid(),
+  creator uuid not null references auth.users(id) on delete cascade,
+  group_id uuid references public.groups(id) on delete cascade,
+  type text not null check (type in ('together', 'distance')),
+  title text not null check (char_length(title) between 2 and 60),
+  kind text check (kind in ('walk', 'run', 'hike', 'bike', 'mtb', 'wheel')),   -- null = any way of moving
+  goal_km numeric check (goal_km is null or goal_km between 1 and 10000),
+  meet_at timestamptz,
+  meet_place text check (char_length(meet_place) <= 80),
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at and ends_at <= starts_at + interval '92 days')
+);
+create table if not exists public.challenge_members (
+  challenge_id uuid not null references public.challenges(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'invited' check (status in ('invited', 'joined', 'declined')),
+  invited_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (challenge_id, user_id)
+);
+alter table public.challenges enable row level security;
+alter table public.challenge_members enable row level security;
+revoke all on public.challenges, public.challenge_members from anon, authenticated;
+
+create or replace function public.is_guardian_of(g uuid, m uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from circle_links where supporter = g and member = m);
+$$;
+
+-- inviting one person, with the safety rules; returns true when an invitation was made
+create or replace function public.challenge_invite_one(c challenges, who uuid, inviter uuid) returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if who = inviter or blocked_between(inviter, who) then return false; end if;
+  if c.type = 'together' and is_minor(who) and not is_guardian_of(inviter, who) then return false; end if;
+  insert into challenge_members(challenge_id, user_id, status, invited_by) values (c.id, who, 'invited', inviter) on conflict do nothing;
+  return found;
+end $$;
+
+create or replace function public.challenge_create(type text, title text, kind text, goal_km numeric, meet_at timestamptz, meet_place text,
+  ends_at timestamptz, group_id uuid, invitees uuid[]) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare c challenges; u uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if (select count(*) from challenges where creator = auth.uid() and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many_tries'; end if;
+  if challenge_create.group_id is not null and not in_group(challenge_create.group_id, auth.uid()) then raise exception 'not_member'; end if;
+  if challenge_create.type = 'together' and challenge_create.meet_at is null then raise exception 'meet_at_needed'; end if;
+  if challenge_create.type = 'distance' and challenge_create.goal_km is null then raise exception 'goal_needed'; end if;
+  insert into challenges(creator, group_id, type, title, kind, goal_km, meet_at, meet_place, ends_at)
+  values (auth.uid(), challenge_create.group_id, challenge_create.type, trim(challenge_create.title), challenge_create.kind, challenge_create.goal_km,
+          challenge_create.meet_at, nullif(trim(challenge_create.meet_place), ''),
+          coalesce(challenge_create.ends_at, coalesce(challenge_create.meet_at, now()) + interval '1 day'))
+  returning * into c;
+  insert into challenge_members(challenge_id, user_id, status) values (c.id, auth.uid(), 'joined');
+  if c.group_id is not null then
+    for u in select user_id from group_members where group_members.group_id = c.group_id loop perform challenge_invite_one(c, u, auth.uid()); end loop;
+  end if;
+  foreach u in array coalesce(invitees, '{}'::uuid[]) loop
+    if are_friends(auth.uid(), u) then perform challenge_invite_one(c, u, auth.uid()); end if;
+  end loop;
+  return c.id;
+end $$;
+
+create or replace function public.challenge_progress(c challenges, u uuid) returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce(sum(a.km), 0) from activities a
+  where a.user_id = u and not a.estimated and a.started_at >= c.starts_at and a.started_at < c.ends_at and (c.kind is null or a.kind = c.kind);
+$$;
+
+create or replace function public.my_challenges()
+returns table(id uuid, type text, title text, kind text, goal_km numeric, meet_at timestamptz, meet_place text, starts_at timestamptz, ends_at timestamptz,
+              group_name text, creator_name text, my_status text, joined bigint, total_km numeric, my_km numeric, mine boolean)
+language sql security definer set search_path = public stable as $$
+  select c.id, c.type, c.title, c.kind, c.goal_km, c.meet_at, c.meet_place, c.starts_at, c.ends_at, g.name, coalesce(p.display_name, 'Friend'), m.status,
+    (select count(*) from challenge_members x where x.challenge_id = c.id and x.status = 'joined'),
+    (select coalesce(sum(challenge_progress(c, x.user_id)), 0) from challenge_members x where x.challenge_id = c.id and x.status = 'joined'),
+    challenge_progress(c, auth.uid()), c.creator = auth.uid()
+  from challenge_members m join challenges c on c.id = m.challenge_id
+  left join groups g on g.id = c.group_id left join profiles p on p.id = c.creator
+  where m.user_id = auth.uid() and m.status <> 'declined' and c.ends_at > now() - interval '14 days'
+  order by (m.status = 'invited') desc, c.ends_at;
+$$;
+
+create or replace function public.challenge_board(id uuid)
+returns table(user_id uuid, name text, status text, km numeric)
+language plpgsql security definer set search_path = public stable as $$
+declare c challenges;
+begin
+  select * into c from challenges where challenges.id = challenge_board.id;
+  if c.id is null or not exists (select 1 from challenge_members x where x.challenge_id = c.id and x.user_id = auth.uid()) then raise exception 'not_found'; end if;
+  return query select m.user_id, coalesce(p.display_name, 'Friend'), m.status, case when m.status = 'joined' then challenge_progress(c, m.user_id) else 0 end
+    from challenge_members m left join profiles p on p.id = m.user_id
+    where m.challenge_id = c.id and m.status <> 'declined' and not blocked_between(m.user_id, auth.uid())
+    order by (m.status = 'joined') desc, 4 desc;
+end $$;
+
+create or replace function public.challenge_answer(id uuid, accept boolean) returns void language sql security definer set search_path = public as $$
+  update challenge_members set status = case when accept then 'joined' else 'declined' end, updated_at = now()
+  where challenge_id = challenge_answer.id and user_id = auth.uid();
+$$;
+
+create or replace function public.challenge_invite(id uuid, who uuid) returns boolean language plpgsql security definer set search_path = public as $$
+declare c challenges;
+begin
+  select * into c from challenges where challenges.id = challenge_invite.id;
+  if c.id is null or not exists (select 1 from challenge_members x where x.challenge_id = c.id and x.user_id = auth.uid() and x.status = 'joined') then raise exception 'not_found'; end if;
+  if not are_friends(auth.uid(), who) then raise exception 'not_friend'; end if;
+  return challenge_invite_one(c, who, auth.uid());
+end $$;
+
+create or replace function public.challenge_delete(id uuid) returns void language sql security definer set search_path = public as $$
+  delete from challenges where challenges.id = challenge_delete.id and creator = auth.uid();
+$$;
+
+do $$ declare f text; begin
+  foreach f in array array['challenge_create(text, text, text, numeric, timestamptz, text, timestamptz, uuid, uuid[])', 'my_challenges()', 'challenge_board(uuid)',
+    'challenge_answer(uuid, boolean)', 'challenge_invite(uuid, uuid)', 'challenge_delete(uuid)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+  foreach f in array array['is_guardian_of(uuid, uuid)', 'challenge_invite_one(challenges, uuid, uuid)', 'challenge_progress(challenges, uuid)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon, authenticated';
+  end loop;
+end $$;

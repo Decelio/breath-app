@@ -28,12 +28,17 @@ import com.google.android.gms.tasks.Tasks;
 
 import org.json.JSONArray;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Starts/stops Android activity-transition detection and hands stored events to the web app. */
 @CapacitorPlugin(name = "AutoDetect",
-    permissions = { @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION }) })
+    permissions = { @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION }),
+                    @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
+                    @Permission(alias = "background", strings = { Manifest.permission.ACCESS_BACKGROUND_LOCATION }) })
 public class AutoDetectPlugin extends Plugin {
 
     private PendingIntent pendingIntent() { return pendingIntent(getContext()); }
@@ -101,7 +106,7 @@ public class AutoDetectPlugin extends Plugin {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", Boolean.FALSE));
         SharedPreferences.Editor e = prefs(getContext()).edit().putBoolean("notify", on);
         // Notification texts in the user's language (the receiver runs while the app is closed).
-        for (String k : new String[] { "title", "body", "walk", "run", "bike", "lang" }) { String v = call.getString(k); if (v != null) e.putString("t_" + k, v); }
+        for (String k : new String[] { "title", "body", "walk", "run", "bike", "lang", "gpsTitle", "gpsBody", "gpsChannel" }) { String v = call.getString(k); if (v != null) e.putString("t_" + k, v); }
         e.apply();
         call.resolve();
     }
@@ -123,6 +128,82 @@ public class AutoDetectPlugin extends Plugin {
             for (int i = 0; i < arr.length(); i++) if (arr.getJSONObject(i).getLong("t") >= before) keep.put(arr.getJSONObject(i));
             sp.edit().putString(AutoDetectReceiver.KEY, keep.toString()).apply();
         } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    // ---------- automatic route recording ----------
+
+    /** Turn automatic GPS on/off. Turning it on asks for location "while using", then "all the time" (Android 10+). */
+    @PluginMethod
+    public void setGps(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", Boolean.FALSE));
+        prefs(getContext()).edit().putBoolean("gps", on).apply();
+        if (!on) { AutoTrackService.end(getContext(), null); JSObject r = new JSObject(); r.put("granted", false); call.resolve(r); return; }
+        if (getPermissionState("location") != PermissionState.GRANTED) { requestPermissionForAlias("location", call, "gpsFineCb"); return; }
+        askBackground(call);
+    }
+
+    @PermissionCallback
+    private void gpsFineCb(PluginCall call) {
+        if (getPermissionState("location") != PermissionState.GRANTED) { JSObject r = new JSObject(); r.put("granted", false); r.put("missing", "location"); call.resolve(r); return; }
+        askBackground(call);
+    }
+
+    private void askBackground(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 29 && getPermissionState("background") != PermissionState.GRANTED) { requestPermissionForAlias("background", call, "gpsBgCb"); return; }
+        JSObject r = new JSObject(); r.put("granted", true); call.resolve(r);
+    }
+
+    @PermissionCallback
+    private void gpsBgCb(PluginCall call) {
+        JSObject r = new JSObject(); boolean ok = AutoTrackService.allowed(getContext());
+        r.put("granted", ok); if (!ok) r.put("missing", "background"); call.resolve(r);
+    }
+
+    @PluginMethod
+    public void gpsState(PluginCall call) {
+        JSObject r = new JSObject(); r.put("on", prefs(getContext()).getBoolean("gps", false)); r.put("granted", AutoTrackService.allowed(getContext())); call.resolve(r);
+    }
+
+    /** Finished recordings: [{ name, kind, start, end, pts: [[lat, lon, speed, accuracy, time], ...] }] */
+    @PluginMethod
+    public void getTracks(PluginCall call) {
+        JSArray out = new JSArray();
+        File dir = new File(getContext().getFilesDir(), AutoTrackService.DIR);
+        File[] files = dir.listFiles((d, n) -> n.startsWith("done_") && n.endsWith(".csv"));
+        if (files != null) for (File f : files) {
+            try {
+                String[] p = f.getName().replace(".csv", "").split("_");   // done, start, end, kind
+                JSObject o = new JSObject(); o.put("name", f.getName()); o.put("start", Long.parseLong(p[1])); o.put("end", Long.parseLong(p[2])); o.put("kind", p[3]);
+                JSONArray pts = new JSONArray();
+                try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+                    String line;
+                    while ((line = r.readLine()) != null) {
+                        String[] c = line.split(",");
+                        if (c.length < 5) continue;
+                        JSONArray q = new JSONArray(); q.put(Double.parseDouble(c[1])); q.put(Double.parseDouble(c[2])); q.put(Double.parseDouble(c[4])); q.put(Double.parseDouble(c[3])); q.put(Long.parseLong(c[0]));
+                        pts.put(q);
+                    }
+                }
+                o.put("pts", pts); out.put(o);
+            } catch (Exception ignored) { }
+        }
+        JSObject r = new JSObject(); r.put("tracks", out); call.resolve(r);
+    }
+
+    @PluginMethod
+    public void deleteTrack(PluginCall call) {
+        String n = call.getString("name", "");
+        if (n != null && n.startsWith("done_") && !n.contains("/")) { File f = new File(new File(getContext().getFilesDir(), AutoTrackService.DIR), n); if (f.exists()) f.delete(); }
+        call.resolve();
+    }
+
+    /** Deletes recordings older than the given time (they were used or are too old to matter). */
+    @PluginMethod
+    public void clearTracksBefore(PluginCall call) {
+        long t = call.getLong("t", 0L);
+        File[] files = new File(getContext().getFilesDir(), AutoTrackService.DIR).listFiles((d, n) -> n.startsWith("done_"));
+        if (files != null) for (File f : files) { try { if (Long.parseLong(f.getName().split("_")[2]) < t) f.delete(); } catch (Exception ignored) { } }
         call.resolve();
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "breath",
-  "version": "1.0.9-c",
+  "version": "1.0.9",
   "private": true,
   "description": "Breath (نفس) — activity, Earth Score and support circle app",
   "scripts": {
