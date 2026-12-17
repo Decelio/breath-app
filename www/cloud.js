@@ -54,12 +54,12 @@ window.Cloud = (() => {
     await session();
     const batch = D.cloud.queue.slice(0, 50);
     try {
-      await call('/rest/v1/activities', { method: 'POST', prefer: 'return=minimal', body: batch });
+      await call('/rest/v1/activities?on_conflict=user_id,client_id', { method: 'POST', prefer: 'return=minimal,resolution=ignore-duplicates', body: batch });
     } catch (e) {
       if (!String(e.message).includes('speed_not_plausible')) throw e;
       // One implausible activity must not block the rest: send one by one, drop the rejected ones.
       for (const a of batch) {
-        try { await call('/rest/v1/activities', { method: 'POST', prefer: 'return=minimal', body: [a] }); }
+        try { await call('/rest/v1/activities?on_conflict=user_id,client_id', { method: 'POST', prefer: 'return=minimal,resolution=ignore-duplicates', body: [a] }); }
         catch (e2) { if (!String(e2.message).includes('speed_not_plausible')) throw e2; }
       }
     }
@@ -67,7 +67,7 @@ window.Cloud = (() => {
   }
 
   function queue(a) {
-    D.cloud.queue.push({ kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), elevation_gain_m: a.gain || 0, started_at: new Date(a.ts).toISOString() });
+    D.cloud.queue.push({ client_id: String(a.id), estimated: !!a.est, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), elevation_gain_m: a.gain || 0, started_at: new Date(a.ts).toISOString() });
     save();
   }
 
@@ -93,7 +93,8 @@ window.Cloud = (() => {
 
   return {
     enabled, init, syncProfile, flush, queue, report, reportStatus,
-    board: (days) => rpc('board', { days }),
+    board: (days, kind) => rpc('board', { days, kind: kind || null }),
+    removeAct: async (id) => { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); save(); await session(); return call('/rest/v1/activities?client_id=eq.' + encodeURIComponent(String(id)), { method: 'DELETE', prefer: 'return=minimal' }); },
     circle: () => rpc('my_circle'),
     join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
     leave: (other) => rpc('leave_circle', { other }),

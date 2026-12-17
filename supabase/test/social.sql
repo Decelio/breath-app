@@ -146,6 +146,22 @@ insert into profiles (id, display_name, offers_support) values ('00000000-0000-0
 create temp table other as select invite_code as c from profiles where id = auth.uid(); grant select on other to authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000d1');
 select t.fails($$select accept_support((select c from other))$$, 'circle_full');
+-- 10. Fair rankings (1.0.9): per kind by km, total by points; estimated activities never count; re-sent activities are ignored
+reset role; insert into auth.users values ('00000000-0000-0000-0000-0000000000e9'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000e9');
+insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000e9', 'Rider');
+insert into activities (client_id, kind, km, seconds, started_at, estimated) values
+  ('b1', 'bike', 10, 1800, now() - interval '1 day', false),
+  ('w1', 'walk', 2, 1500, now() - interval '1 day', false),
+  ('b2', 'bike', 50, 7200, now() - interval '2 days', true);
+insert into activities (client_id, kind, km, seconds, started_at) values ('b1', 'bike', 10, 1800, now() - interval '1 day') on conflict (user_id, client_id) do nothing;
+select t.ok((select count(*) from activities) = 3, 're-sent activity is ignored');
+select t.ok((select km = 10 from board(7, 'bike') where is_me), 'bike board counts only measured bike km');
+select t.ok((select km = 2 from board(7, 'walk') where is_me), 'walk board counts only walks');
+select t.ok((select pts = 60 from board(7, null) where is_me), 'total = 10 km bike x 4 + 2 km walk x 10 points');
+select t.ok((select count(*) from board(7, 'run') where is_me) = 0, 'no row for a kind I did not do');
+delete from activities where client_id = 'w1';
+select t.ok((select count(*) from activities) = 2, 'an activity can be deleted by its owner');
 set role anon;
 select t.fails($$select accept_support('ABC')$$, 'permission denied');
 reset role;

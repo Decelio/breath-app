@@ -1,6 +1,6 @@
-// Breath 1.0.8 — app logic. Plain JS, no build step. Texts live in i18n.js.
+// Breath 1.0.9 — app logic. Plain JS, no build step. Texts live in i18n.js.
 {
-const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.8';
+const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.9-a';
 const app = document.getElementById('app');
 const Cap = window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
@@ -59,7 +59,7 @@ function pruneRoutes() { D.acts.slice(0, -20).forEach((a) => { delete a.pts; });
 Cloud.init(D, save);
 
 // ---------- ui state ----------
-const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'ranks', range: 'week', scoreOpen: false,
+const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'history', range: 'week', rankKind: 'total', histKind: 'all', histDays: 30, scoreOpen: false,
   breathe: false, bt: 0, toast: '', trk: null, sum: null, report: null, cheerFor: null, board: null, circle: null, cheersIn: null,
   confirmDel: false, stepsState: native ? 'off' : 'demo', busy: false, joinMsg: '', share: null, mapKind: 'all', slide: 0, impactFirst: false, detail: null, confirmDelAct: false };
 let map = null, mapLayer = null, toastTimer = null;
@@ -123,6 +123,8 @@ const ib = (k) => `<button class="ibtn" data-a="info" data-v="${k}" aria-label="
 const ic = (n, s) => `<svg aria-hidden="true" width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 
 // ---------- derived numbers ----------
+const actPts = (a) => a.km * (PTS_PER_KM[a.kind] || 0);
+const approx = (a) => (a.est ? '≈ ' : '');
 function actsSince(days) { const from = Date.now() - days * 864e5; return D.acts.filter((a) => a.ts >= from); }
 const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
 function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : (3240 + (S.demoSteps || 0)); }
@@ -555,10 +557,11 @@ function shareOpts() { const o = D.settings.share || {}, st = Object.assign({ km
   let tpl = o.tpl || 'map'; if (tpl === 'map' && (isYoung() || !native)) tpl = 'clean'; return { tpl, st, clear: !!o.clear }; }
 function shareStats(a, st) {
   const ride = isRide(a.kind), out = [];
-  if (st.km) out.push([num(a.km, 2), t('distanceKm')]);
+  const e = approx(a);
+  if (st.km) out.push([e + num(a.km, 2), t('distanceKm')]);
   if (st.time) out.push([clock(a.secs), t('time')]);
-  if (st.pace && a.km > 0.05) out.push(ride ? [num(a.km / Math.max(1, a.secs) * 3600, 1), t('avgSpeed')] : [paceTxt(a.secs, a.km * 1000), t('avgPace')]);
-  if (st.co2) out.push([num(a.co2, 2), t('co2Saved')]);
+  if (st.pace && a.km > 0.05) out.push(ride ? [e + num(a.km / Math.max(1, a.secs) * 3600, 1), t('avgSpeed')] : [e + paceTxt(a.secs, a.km * 1000), t('avgPace')]);
+  if (st.co2) out.push([e + num(a.co2, 2), t('co2Saved')]);
   if (st.pts) out.push(['+' + num(Math.round(a.km * PTS_PER_KM[a.kind])), t('greenPoints')]);
   if (st.steps && a.steps) out.push([num(a.steps), t('shareSteps')]);
   return out;
@@ -641,7 +644,11 @@ async function drawShare(a, o) {
   const [W, H] = SHARE_SIZE[o.tpl], c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f))); } catch (e) {}
   const pr = privateRoute(a.pts || []), segs = pr.segs, stats = shareStats(a, o.st), [h1, h2] = headerLine(a, o.commute); let note = '';
-  const noRoute = (box, color) => { cText(x, pr.hidden && (a.pts || []).length > 1 ? t('routeHidden') : t('noRouteImg'), box.x + box.w / 2, box.y + box.h / 2, 800, 38, color, 'center', box.w - 60); };
+  // No route (detected automatically, or hidden for privacy): Tiny Tree takes the stage instead of an empty box.
+  const noRoute = async (box, color) => { const tree = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi(o.tpl === 'story' ? 'cheer' : 'walk', 420, level(), a.kind !== 'bike').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true);
+    const sz = Math.min(box.h - 90, 460); if (tree) x.drawImage(tree, box.x + (box.w - sz) / 2, box.y + 10, sz, sz);
+    const msg = pr.hidden && (a.pts || []).length > 1 ? t('routeHidden') : a.est ? t('estShort') : '';
+    if (msg) cText(x, msg, box.x + box.w / 2, box.y + box.h - 30, 700, 30, color, 'center', box.w - 60); };
   if (o.tpl === 'map') {
     const box = { x: 0, y: 0, w: W, h: 880 }; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
     let ok = false;
@@ -658,13 +665,13 @@ async function drawShare(a, o) {
     if (!(story && o.clear)) { const g = x.createLinearGradient(0, 0, W, H);
       if (story) { g.addColorStop(0, '#16A34A'); g.addColorStop(0.55, '#0EA5E9'); g.addColorStop(1, '#7C3AED'); } else { g.addColorStop(0, '#0B1220'); g.addColorStop(1, '#064E3B'); }
       x.fillStyle = g; x.fillRect(0, 0, W, H); }
-    if (!story) { x.fillStyle = 'rgba(255,255,255,.05)'; rr(x, box.x, box.y, box.w, box.h, 48); x.fill(); }
+    if (!story && segs.length) { x.fillStyle = 'rgba(255,255,255,.05)'; rr(x, box.x, box.y, box.w, box.h, 48); x.fill(); }
     if (story && o.clear) { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 18; }
     cText(x, h1, 80, story ? 170 : 110, 900, story ? 60 : 50, '#fff', 'start', W - 160 - (playful() && !story ? 170 : 0));
     cText(x, h2, 80, story ? 232 : 164, 700, story ? 38 : 32, 'rgba(255,255,255,.9)', 'start', W - 160 - (playful() && !story ? 170 : 0)); x.shadowBlur = 0;
     if (segs.length) drawRoute(x, segs, fitBox(segs, box, 60), story ? { w: 16, color: '#fff', glow: o.clear ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.55)' } : { w: 13, glow: 'rgba(52,211,153,.55)' });
-    else noRoute(box, 'rgba(255,255,255,.85)');
-    if (playful() && !story) { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi('cheer', 150, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true);
+    else await noRoute(box, 'rgba(255,255,255,.85)');
+    if (playful() && !story && segs.length) { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi('cheer', 150, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true);
       if (im) x.drawImage(im, D.lang === 'fa' ? 40 : W - 190, 40, 150, 150); }
     if (story && o.clear) { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 16; }
     statGrid(x, stats, story ? 1380 : 920, W, story ? 84 : 66, '#fff', 'rgba(255,255,255,.78)'); x.shadowBlur = 0;
@@ -894,9 +901,9 @@ function goalAdvice() {
 function go(screen) { if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
-  if (screen === 'insights' && Cloud.enabled) loadBoard();
+  if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadBoard();
 }
-async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30); } catch (e) { S.board = 'error'; } if (S.screen === 'insights') render(true); }
+async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30, S.rankKind === 'total' ? null : S.rankKind); } catch (e) { S.board = 'error'; } if (S.screen === 'insights') render(true); }
 
 function render(keepScroll) {
   const root = document.documentElement; root.lang = D.lang; root.dir = D.lang === 'fa' ? 'rtl' : 'ltr'; root.dataset.theme = D.settings.theme;
@@ -911,7 +918,7 @@ function render(keepScroll) {
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.screen === 'track' && S.trk) { makeMap('tMap', S.trk.pts.map((p) => [p.la, p.lo, p.v]), true); updateTrack(); }
   if (S.screen === 'summary' && S.sum) makeMap('sMap', S.sum.a.pts || [], false);
-  if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a) makeMap('dMap', a.pts || [], false); }
+  if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a.pts, false); }
   else if (S.screen === 'insights' && S.insTab === 'mapTab') makeMultiMap('allMap', D.acts.filter((a) => a.pts && a.pts.length > 1 && (S.mapKind === 'all' || a.kind === S.mapKind)));
   if (S.screen === 'impact') { const el = document.getElementById('slides'); let x0 = null;
     if (el) { el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
@@ -971,8 +978,8 @@ function vHome() {
   </div>
   ${native && S.hcAvail && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : ''}
   ${S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : ''}
-  ${D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')}</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
-   ${D.inbox.slice(-4).map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ≈ ${num(autoKm(f), 1)} ${t('km')}${f.commute ? ` · <span class="pill c-sky" style="padding:2px 8px">${t('commuteTag')}</span>` : ''}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}
+  ${D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')} (${num(D.inbox.length)})</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
+   <div class="col" style="gap:10px;max-height:340px;overflow-y:auto">${D.inbox.slice().reverse().map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ≈ ${num(autoKm(f), 1)} ${t('km')}${f.commute ? ` · <span class="pill c-sky" style="padding:2px 8px">${t('commuteTag')}</span>` : ''}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}</div>
    <div class="mut">${t('detectedHint')}</div></div>` : ''}
   ${!D.acts.length ? `<button class="banner b-green" data-a="start" data-v="walk"><div class="icon" style="width:56px;height:56px;background:rgba(255,255,255,.22);color:#fff">${ic('play', 26)}</div><div class="grow"><b style="font-size:18px">${t('firstWalk')}</b><div style="font-size:14px;opacity:.95">${t('firstWalkHint')}</div></div></button>` : ''}
   ${(() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })()}
@@ -993,7 +1000,7 @@ function vHome() {
   </div>`;
 }
 function actRow(a) { const K = KINDS[a.kind] || KINDS.walk;
-  return `<div class="row c-${K.c}" data-a="detail" data-v="${a.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1.5px solid var(--line);cursor:pointer"><div class="icon k-${a.kind}" style="width:42px;height:42px;color:#fff">${ic(K.ic, 20)}</div><div class="grow"><b>${t(a.kind)} · ${num(a.km, 2)} ${t('km')}</b><div class="mut">${new Date(a.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${clock(a.secs)}${a.gain ? ' · ↑' + num(a.gain) + ' m' : ''}${a.sim ? ' · ' + t('demoTag') : ''}</div></div><b style="color:var(--cd)">+${num(Math.round(a.km * PTS_PER_KM[a.kind]))}</b></div>`; }
+  return `<div class="row c-${K.c}" data-a="detail" data-v="${a.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1.5px solid var(--line);cursor:pointer"><div class="icon k-${a.kind}" style="width:42px;height:42px;color:#fff">${ic(K.ic, 20)}</div><div class="grow"><b>${t(a.kind)} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><div class="mut">${new Date(a.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${clock(a.secs)}${a.gain ? ' · ↑' + num(a.gain) + ' m' : ''}${a.sim ? ' · ' + t('demoTag') : ''}${a.est ? ' · ' + t('estTag') : ''}${a.commute ? ' · ' + t('commuteTag') : ''}</div></div><b style="color:var(--cd)">+${num(Math.round(a.km * PTS_PER_KM[a.kind]))}</b></div>`; }
 
 function vTrack() {
   const T = S.trk || newTrack('walk'), K = KINDS[T.kind], climb = T.kind === 'hike' || T.kind === 'mtb';
@@ -1038,8 +1045,8 @@ function vSummary() {
 function vInsights() {
   const tab = (k) => `<button class="${S.insTab === k ? 'on' : ''}" data-a="ins" data-v="${k}" style="color:${S.insTab === k ? '#5B21B6' : '#fff'}">${t(k)}</button>`;
   return `<div class="scr s-purple c-purple"><div class="band b-purple"><div class="row" style="gap:8px"><h2>${t('insights')}</h2>${ib(S.insTab === 'mapTab' ? 'map' : S.insTab)}</div><p class="mut" style="margin:4px 0 14px">${t('insightsSub')}</p>
-  <div class="seg" style="background:rgba(255,255,255,.18)">${tab('ranks')}${tab('patterns')}${tab('mapTab')}</div></div>
-  ${S.insTab === 'ranks' ? vRanks() : S.insTab === 'patterns' ? vPatterns() : vMapTab()}</div>`;
+  <div class="seg" style="background:rgba(255,255,255,.18)">${tab('history')}${tab('ranks')}${tab('patterns')}${tab('mapTab')}</div></div>
+  ${S.insTab === 'history' ? vHistory() : S.insTab === 'ranks' ? vRanks() : S.insTab === 'patterns' ? vPatterns() : vMapTab()}</div>`;
 }
 function vMapTab() {
   const acts = D.acts.filter((a) => a.pts && a.pts.length > 1 && (S.mapKind === 'all' || a.kind === S.mapKind));
@@ -1048,19 +1055,38 @@ function vMapTab() {
   <div class="row wrap" style="gap:10px">${KIND_IDS.map((k) => `<span class="row mut" style="gap:6px;font-weight:700"><i style="width:14px;height:6px;border-radius:9px;background:${KIND_HEX[k]};display:block"></i>${t(k)}</span>`).join('')}</div>
   ${acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${acts.slice(-8).reverse().map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('mapEmpty')}</div></div>`}`;
 }
+// Every activity, day by day, with a kind filter; tap one for its route, sharing or deleting.
+function vHistory() {
+  const chips = ['all'].concat(KIND_IDS.filter((k) => D.acts.some((a) => a.kind === k))).map((k) => `<button class="chip${S.histKind === k ? ' on' : ''}" data-a="hist-kind" data-v="${k}" style="min-height:40px">${k === 'all' ? t('allKinds') : t(k)}</button>`).join('');
+  const from = Date.now() - S.histDays * 864e5, list = D.acts.filter((a) => a.ts >= from && (S.histKind === 'all' || a.kind === S.histKind)).sort((x, y) => y.ts - x.ts);
+  const days = []; list.forEach((a) => { const k = dk(a.ts); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, ts: a.ts, acts: [] }); d.acts.push(a); });
+  const older = D.acts.some((a) => a.ts < from);
+  return `<div class="row wrap" style="gap:8px">${chips}</div>
+  ${days.length ? days.map((d) => { const km = sum(d.acts.filter((a) => !a.est), (a) => a.km), est = d.acts.some((a) => a.est);
+    return `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</b><span class="mut">${num(d.acts.length)} · ${est && !km ? '≈ ' : ''}${num(km || sum(d.acts, (a) => a.km), 1)} ${t('km')} · +${num(Math.round(sum(d.acts, actPts)))}</span></div>
+     <div class="card col" style="padding:6px 16px;gap:0">${d.acts.map(actRow).join('')}</div></div>`; }).join('')
+   : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('histNone')}</div></div>`}
+  ${older ? `<button class="btn soft" data-a="hist-more">${t('histMore')}</button>` : ''}`;
+}
+// Rankings: each kind by km, plus a total score (Green Points: km x points per km of that kind). Estimated activities never count.
 function vRanks() {
-  const seg = `<div class="row" style="gap:8px"><button class="chip${S.range === 'week' ? ' on' : ''}" data-a="range" data-v="week">${t('week')}</button><button class="chip${S.range === 'month' ? ' on' : ''}" data-a="range" data-v="month">${t('month')}</button></div>`;
-  let rows, note = '';
-  if (Cloud.enabled && Array.isArray(S.board)) rows = S.board.map((r) => ({ name: r.is_me ? t('you') : r.name, km: +r.km, me: r.is_me }));
+  const seg = `<div class="row" style="gap:8px"><button class="chip${S.range === 'week' ? ' on' : ''}" data-a="range" data-v="week">${t('week')}</button><button class="chip${S.range === 'month' ? ' on' : ''}" data-a="range" data-v="month">${t('month')}</button></div>
+   <div class="row wrap" style="gap:8px">${['total'].concat(KIND_IDS).map((k) => `<button class="chip${S.rankKind === k ? ' on' : ''}" data-a="rank-kind" data-v="${k}" style="min-height:40px">${k === 'total' ? t('rankTotal') : t(k)}</button>`).join('')}</div>`;
+  const tot = S.rankKind === 'total', mineActs = actsSince(S.range === 'week' ? 7 : 30).filter((a) => !a.est && (tot || a.kind === S.rankKind));
+  const mine = tot ? sum(mineActs, actPts) : sum(mineActs, (a) => a.km);
+  let rows, note = `<p class="mut" style="margin:0">${t('rankEstNote')}</p>`;
+  if (Cloud.enabled && Array.isArray(S.board)) rows = S.board.map((r) => ({ name: r.is_me ? t('you') : r.name, v: tot ? +r.pts : +r.km, me: r.is_me }));
   else if (Cloud.enabled && S.board === 'loading') return seg + `<div class="card mut">${t('loading')}</div>`;
-  else { const mine = sum(actsSince(S.range === 'week' ? 7 : 30), (a) => a.km), f = S.range === 'week' ? 1 : 4;
-    rows = [['Neda', 'ندا', 21.4], ['Luca', 'لوکا', 17.9], ['Amir', 'امیر', 12.2], ['Giulia', 'جولیا', 8.6]].map((r) => ({ name: D.lang === 'fa' ? r[1] : r[0], km: r[2] * f }));
-    rows.push({ name: t('you'), km: mine, me: true }); rows.sort((a, b) => b.km - a.km); note = `<p class="mut" style="margin:0">${Cloud.enabled && S.board === 'error' ? t('cloudErr') : t('sampleBoard')}</p>`; }
-  const mx = Math.max(1, ...rows.map((r) => r.km)), medal = ['linear-gradient(140deg,#FDE68A,#D97706)', 'linear-gradient(140deg,#E5E7EB,#6B7280)', 'linear-gradient(140deg,#FDBA74,#B45309)'];
-  return seg + `<div class="card col" style="padding:8px 14px;gap:0">${rows.length ? rows.map((r, i) => `<div class="row" style="padding:10px 4px;${r.me ? 'background:var(--purple-t);border-radius:20px;padding-inline:10px' : ''}"><div class="icon" style="width:36px;height:36px;font-weight:900;background:${medal[i] || 'var(--purple-t)'};color:${i < 3 ? '#fff' : 'var(--purple-d)'}">${num(i + 1)}</div><div class="grow"><b>${esc(r.name)}</b><div class="bar" style="margin-top:6px;height:8px"><i style="width:${r.km / mx * 100}%;background:linear-gradient(90deg,var(--purple),var(--purple-d))"></i></div></div><b>${num(r.km, 1)} ${t('km')}</b></div>`).join('') : `<p class="mut">${t('boardEmpty')}</p>`}</div>${note}`;
+  else { rows = [{ name: t('you'), v: mine, me: true }]; note = `<p class="mut" style="margin:0">${Cloud.enabled && S.board === 'error' ? t('cloudErr') : t('rankSolo')}</p>` + note; }
+  if (!rows.some((r) => r.me) && mine > 0) rows.push({ name: t('you'), v: mine, me: true });
+  rows.sort((a, b) => b.v - a.v);
+  const mx = Math.max(1, ...rows.map((r) => r.v)), medal = ['linear-gradient(140deg,#FDE68A,#D97706)', 'linear-gradient(140deg,#E5E7EB,#6B7280)', 'linear-gradient(140deg,#FDBA74,#B45309)'];
+  const val = (v) => tot ? num(Math.round(v)) + ' ' + t('ptsShort') : num(v, 1) + ' ' + t('km');
+  return seg + `<div class="card col" style="padding:8px 14px;gap:0">${rows.map((r, i) => `<div class="row" style="padding:10px 4px;${r.me ? 'background:var(--purple-t);border-radius:20px;padding-inline:10px' : ''}"><div class="icon" style="width:36px;height:36px;font-weight:900;background:${medal[i] || 'var(--purple-t)'};color:${i < 3 ? '#fff' : 'var(--purple-d)'}">${num(i + 1)}</div><div class="grow"><b>${esc(r.name)}</b><div class="bar" style="margin-top:6px;height:8px"><i style="width:${r.v / mx * 100}%;background:linear-gradient(90deg,var(--purple),var(--purple-d))"></i></div></div><b>${val(r.v)}</b></div>`).join('')}</div>${note}`;
 }
 function vPatterns() {
-  const cells = []; let mx = 0; const val = (k) => dayKm(k) + (D.stepHist[k] || 0) * 0.00075;
+  const cells = []; let mx = 0;
+  const val = (k) => { const da = D.acts.filter((a) => dk(a.ts) === k), inActs = sum(da, (a) => a.steps || 0); return sum(da, actPts) + Math.max(0, (D.stepHist[k] || 0) - inActs) * 0.00075 * PTS_PER_KM.walk; };
   for (let i = 83; i >= 0; i--) { const v = val(daysAgo(i)); mx = Math.max(mx, v); cells.push(v); }
   const lvl = (v) => (v <= 0 ? 0 : v < mx * 0.25 ? 1 : v < mx * 0.5 ? 2 : v < mx * 0.75 ? 3 : 4), shade = ['var(--line)', 'var(--purple-t)', 'var(--purple)', 'var(--purple)', 'var(--purple-d)'];
   const cols = []; for (let c = 0; c < 12; c++) cols.push(cells.slice(c * 7, c * 7 + 7));
@@ -1304,8 +1330,8 @@ function vDetail() { const a = D.acts.find((x) => x.id === S.detail); if (!a) re
   return `<div class="ov" style="background:var(--bg)"><div class="scr" style="background:transparent">
   <div class="row between"><button class="icon" data-a="detail-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}">${ic(K.ic, 16)}${t(a.kind)}</span><span style="width:48px"></span></div>
   <h2>${new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-  <div class="map" id="dMap" style="height:300px"></div>
-  <div class="card g2"><div><div class="big">${num(a.km, 2)}</div><div class="mut">${t('distanceKm')}</div></div><div><div class="big">${clock(a.secs)}</div><div class="mut">${t('time')}</div></div>
+  ${a.pts && a.pts.length > 1 ? '<div class="map" id="dMap" style="height:300px"></div>' : `<div class="card row c-${K.c}">${Nafi('calm', 72, level())}<div class="mut grow">${t(a.est ? 'estNote' : 'noRouteImg')}</div></div>`}
+  <div class="card g2"><div><div class="big">${approx(a)}${num(a.km, 2)}</div><div class="mut">${t('distanceKm')}</div></div><div><div class="big">${clock(a.secs)}</div><div class="mut">${t('time')}</div></div>
    <div><div class="big">${num(a.co2, 2)}</div><div class="mut">${t('co2Saved')}</div></div><div><div class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</div><div class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</div></div>
    ${a.steps ? `<div><div class="big">${num(a.steps)}</div><div class="mut">${t('shareSteps')}</div></div>` : ''}${a.gain ? `<div><div class="big">${num(a.gain)} m</div><div class="mut">${t('elevation')}</div></div>` : ''}</div>
   <div class="row"><button class="btn grow c-purple" data-a="detail-share">${ic('share', 18)}${t('shareCard')}</button>${S.confirmDelAct ? `<button class="btn grow c-pink" data-a="detail-del">${t('deleteSure')}</button>` : `<button class="btn line grow c-pink" data-a="detail-del">${t('deleteAct')}</button>`}</div></div></div>`; }
@@ -1386,6 +1412,9 @@ const A = {
   'report-send': () => sendReport(),
   ins: (el) => { S.insTab = el.dataset.v; render(); if (S.insTab === 'ranks' && Cloud.enabled) loadBoard(); },
   range: (el) => { S.range = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
+  'rank-kind': (el) => { S.rankKind = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
+  'hist-kind': (el) => { S.histKind = el.dataset.v; render(true); },
+  'hist-more': () => { S.histDays += 60; render(true); },
   consent: async () => { D.settings.shareGuardian = true; save(); try { await cloudSync(); } catch (e) {} render(true); },
   'share-code': () => shareText(tf('codeShare', { code: D.cloud.code, link: joinLink('s') })),
   info: (el) => { S.info = el.dataset.v; render(true); }, 'info-close': () => { S.info = null; render(true); }, noop: () => {},
@@ -1471,7 +1500,7 @@ const A = {
   detail: (el) => { S.detail = el.dataset.v; S.confirmDelAct = false; render(true); },
   'detail-close': () => { S.detail = null; render(true); },
   'detail-share': () => openShare(S.detail),
-  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } D.acts = D.acts.filter((x) => x.id !== S.detail); S.detail = null; save(); toast(t('actDeleted')); render(true); },
+  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; D.acts = D.acts.filter((x) => x.id !== id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; render(true); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': async () => { D.profile.offer = true; save();

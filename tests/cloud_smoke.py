@@ -26,8 +26,11 @@ st, r = call('/rest/v1/profiles?on_conflict=id', [{'id': uid, 'display_name': 'C
 code = r[0]['invite_code'] if st in (200, 201) and r else ''
 step('schema is installed (profile saved with the 1.0.7+ columns)', st in (200, 201), f'{st} {str(r)[:200]}')
 step('invite codes are 8 safe characters', bool(re.fullmatch(r'[A-HJ-NP-Z2-9]{8}', code)), code)
-for fn, args in [('my_circle', {}), ('circle_week', {}), ('my_cheers', {}), ('board', {'days': 7})]:
+for fn, args in [('my_circle', {}), ('circle_week', {}), ('my_cheers', {})]:
     st, r = call('/rest/v1/rpc/' + fn, args, tok); step(f'function {fn}()', st == 200, f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/activities?on_conflict=user_id,client_id', [{'client_id': 'ci-1', 'estimated': False, 'kind': 'bike', 'km': 5, 'seconds': 1200, 'co2_kg': 0.85, 'elevation_gain_m': 0, 'started_at': '2026-12-01T08:00:00Z'}], tok, prefer='return=minimal,resolution=ignore-duplicates')
+step('activities accept app ids and estimates (1.0.9)', st in (200, 201), f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/board', {'days': 30, 'kind': None}, tok); step('board(days, kind) gives points (1.0.9)', st == 200 and isinstance(r, list) and (not r or 'pts' in r[0]), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/join_circle', {'code': 'ZZZZ2222'}, tok); step('join_circle() refuses an unknown code', st == 200 and r is None, f'{st} {r}')
 st, r = call('/rest/v1/rpc/accept_support', {'code': 'ZZZZ2222'}, tok); step('accept_support() is installed (1.0.8)', st == 200 and r is None, f'{st} {r}')
 st, r = call('/rest/v1/rpc/rotate_invite_code', {}, tok); step('rotate_invite_code() gives a new code', st == 200 and r and r != code, f'{st} {r}')

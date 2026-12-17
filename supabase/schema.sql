@@ -466,3 +466,35 @@ grant select on public.redemptions to authenticated;
 revoke all on public.offers from anon, authenticated;
 grant select (id, partner, title, details, lang, city, min_km_30d, url, ends_at) on public.offers to authenticated;
 revoke all on public.join_attempts from anon, authenticated;
+
+-- =====================================================================
+-- 1.0.9: fair rankings
+--  * each activity carries the app's own id (so re-sending is harmless) and whether its distance was estimated
+--  * board(days, kind): one kind ranked by km, or kind = null for the total score (Green Points = km x points per km of that kind)
+--  * estimated activities never count in rankings
+-- =====================================================================
+alter table public.activities add column if not exists client_id text;
+alter table public.activities add column if not exists estimated boolean not null default false;
+create unique index if not exists activities_client on public.activities(user_id, client_id);   -- several NULLs (old rows) are allowed
+
+create or replace function public.kind_points(k text) returns numeric language sql immutable as $$
+  select case k when 'walk' then 10 when 'run' then 10 when 'hike' then 12 when 'bike' then 4 when 'mtb' then 5 when 'wheel' then 10 else 0 end::numeric;
+$$;
+
+drop function if exists public.board(int);
+create or replace function public.board(days int default 7, kind text default null)
+returns table(name text, km numeric, pts numeric, is_me boolean)
+language sql security definer set search_path = public stable as $$
+  select coalesce(p.display_name, 'Runner'), round(sum(a.km), 1), round(sum(a.km * kind_points(a.kind))), a.user_id = auth.uid()
+  from activities a join profiles p on p.id = a.user_id
+  where a.started_at > now() - make_interval(days => least(greatest(days, 1), 31))
+    and not a.estimated
+    and (board.kind is null or a.kind = board.kind)
+    and (p.show_on_board or a.user_id = auth.uid())
+  group by a.user_id, p.display_name
+  order by case when board.kind is null then sum(a.km * kind_points(a.kind)) else sum(a.km) end desc
+  limit 20;
+$$;
+revoke execute on function public.board(int, text) from public, anon;
+grant execute on function public.board(int, text) to authenticated;
+grant update, delete on public.activities to authenticated;

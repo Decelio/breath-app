@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.9-a — 2026-12-17 (history, fair rankings, honest numbers)
+- **History** (Insights → History, first tab): every activity day by day with day totals, a filter per kind and "show earlier". Tap one for its route, sharing or deleting (deleting also removes it from the server).
+- **Rankings**: one board per kind (walk, run, hike, bike, mountain bike, wheelchair) by km, plus **All (points)**: Green Points = km × points per km of that kind, so 5 km by bike no longer equals 5 km on foot. The made-up sample names are gone.
+- **Estimated activities** (detected automatically, no route) are marked "≈ … estimated" everywhere and never count in rankings. Server: `activities.client_id` + `estimated`, `board(days, kind)`; re-sent activities are ignored.
+- **Detected activities**: the "Detected" box shows all waiting activities with a count (it showed only the last 4 — older rides were hidden).
+- **Patterns calendar** no longer counts a recorded walk twice (once as activity, once as phone steps).
+- **Share image without a route**: Tiny Tree instead of an empty box, "≈" on estimated values, and a clear "detected automatically · distance estimated" line.
+
 ## 1.0.8 — 2026-12-16 (Tiny Tree, invite links, gentle guidance)
 **Meet Tiny Tree**
 - The mascot is now Tiny Tree (fa: درختک, it: Alberello, de: Bäumchen, nl: Boompje): a little sapling whose crown grows with your level — new leaves, then flowers, then fruit, and at the top level a ladybug and a blue butterfly come to visit.
