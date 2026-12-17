@@ -12,10 +12,14 @@ window.Cloud = (() => {
     const h = { apikey: key, 'Content-Type': 'application/json' };
     if (auth) h.Authorization = 'Bearer ' + D.cloud.token;
     if (prefer) h.Prefer = prefer;
-    const r = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
-    const txt = await r.text();
+    // Never wait forever: a stalled connection used to leave buttons and search "stuck".
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), 15000);
+    let r, txt;
+    try { r = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl ? ctl.signal : undefined }); txt = await r.text(); }
+    catch (e) { const err = new Error('network'); err.network = true; throw err; }
+    finally { if (timer) clearTimeout(timer); }
     let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
-    if (!r.ok) { const m = (data && (data.message || data.msg || data.error_description)) || ('HTTP ' + r.status); throw new Error(m); }
+    if (!r.ok) { const m = (data && (data.message || data.msg || data.error_description)) || ('HTTP ' + r.status); const err = new Error(m); err.status = r.status; throw err; }
     return data;
   }
 
@@ -26,13 +30,24 @@ window.Cloud = (() => {
     save();
   }
 
+  // One renewal at a time: several screens asking together used to renew in parallel with the same token.
+  let renewing = null;
   async function session() {
     if (!enabled) throw new Error('offline');
     if (D.cloud.token && Date.now() < D.cloud.exp - 60000) return;
+    if (!renewing) renewing = renew().finally(() => { renewing = null; });
+    return renewing;
+  }
+  async function renew() {
     if (D.cloud.refresh) {
       try { keep(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: D.cloud.refresh } })); return; }
-      catch (e) { D.cloud.refresh = ''; }
+      catch (e) {
+        // A network problem must never cost the account: try again later. Only a refused token (4xx) means it is gone.
+        if (e.network || !e.status || e.status >= 500 || e.status === 429) throw e;
+        D.cloud.lost = (D.cloud.lost || 0) + 1; D.cloud.refresh = '';
+      }
     }
+    if (D.cloud.uid && !D.cloud.allowNew) { const err = new Error('signed_out'); err.signedOut = true; throw err; }
     // Anonymous account: no email or password needed. Enable "Anonymous sign-ins" in Supabase Auth settings.
     keep(await call('/auth/v1/signup', { method: 'POST', auth: false, body: { data: {} } }));
   }
@@ -43,7 +58,9 @@ window.Cloud = (() => {
       method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
       body: [{ id: D.cloud.uid, display_name: p.display_name, age_band: p.age_band || null, goal_steps: p.goal_steps,
         show_on_board: p.show_on_board, offers_support: p.offers_support, wants_support: p.wants_support,
-        shares_circle: !!p.shares_circle, share_km: p.share_km !== false, share_last: p.share_last !== false, searchable: p.searchable !== false }]
+        shares_circle: !!p.shares_circle, share_km: p.share_km !== false, share_last: p.share_last !== false, searchable: p.searchable !== false,
+        ...(p.lang ? { lang: p.lang } : {}), ...(p.vis ? { avatar_vis: p.vis.photo, phone_vis: p.vis.phone, stats_vis: p.vis.stats, phone: p.phone || null } : {}),
+        ...(p.avatar !== undefined ? { avatar: p.avatar || null } : {}) }]
     });
     if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; D.cloud.handle = rows[0].handle || ''; save(); }
     // Everyone gets a Breath ID on first sync: from the name when it is Latin letters, otherwise "breath" + digits.
@@ -101,6 +118,8 @@ window.Cloud = (() => {
 
   return {
     enabled, init, syncProfile, flush, queue, report, reportStatus,
+    needsNew: () => !!(enabled && D.cloud.uid && !D.cloud.refresh && !D.cloud.token),
+    startOver: () => { Object.assign(D.cloud, { uid: '', token: '', refresh: '', exp: 0, code: '', handle: '', allowNew: true }); save(); },
     board: (days, kind) => rpc('board', { days, kind: kind || null }),
     removeAct: async (id) => { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); save(); await session(); return call('/rest/v1/activities?client_id=eq.' + encodeURIComponent(String(id)), { method: 'DELETE', prefer: 'return=minimal' }); },
     circle: () => rpc('my_circle'),
@@ -112,6 +131,16 @@ window.Cloud = (() => {
     requests: () => rpc('my_requests'),
     friends: () => rpc('my_friends'),
     unfriend: (other) => rpc('unfriend', { other }),
+    profile: async (uid) => (await rpc('profile_view', { uid }))[0] || null,
+    postsOf: (uid, before) => rpc('posts_of', { uid, before: before || null }),
+    notifs: () => rpc('my_notifications'),
+    notifsRead: () => rpc('notifications_read'),
+    nudge: (who) => rpc('nudge', { who }),
+    dmSend: (who, body) => rpc('dm_send', { who, body }),
+    dmThread: (who, after) => rpc('dm_thread', { who, after: after || null }),
+    dmList: () => rpc('dm_list'),
+    pushRegister: (tok) => rpc('push_register', { tok }),
+    pushUnregister: (tok) => rpc('push_unregister', { tok }),
     block: (other) => rpc('block_user', { other }),
     unblock: (other) => rpc('unblock_user', { other }),
     // feed and groups

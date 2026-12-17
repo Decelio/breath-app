@@ -103,6 +103,7 @@ const ICON = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', share: '<path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>',
   pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>', nudge: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a7 7 0 0 1-5-2.5L4 16a1.5 1.5 0 0 1 2.3-2L8 15.5"/>',
   bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>', drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
   wrench: '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.5 2.5 0 0 1-3.5-3.5l9-9A4 4 0 0 0 14 6z"/>', users: '<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4.5 4.5 0 0 1 7-3.7"/>',
   gift: '<rect x="4" y="10" width="16" height="10" rx="3"/><path d="M3 10h18v-3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/>', play: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
@@ -283,11 +284,26 @@ async function scheduleReminders(ask) {
 
 // ---------- cloud ----------
 function cloudName() { const n = (D.profile.name || '').trim(); if (!n) return isYoung() ? 'B.' : t('friend'); return isYoung() ? n[0].toUpperCase() + '.' : n.slice(0, 24); }
+// ---------- profile: what friends may see (1.0.10) ----------
+const mainPhoto = () => D.photos[D.avatar] || D.photos[0] || '';
+const photoKey = () => { const m = mainPhoto(); return m ? D.avatar + ':' + m.length + ':' + m.slice(-24) : 'none'; };
+function profVis() { const v = D.settings.vis || {};
+  return { photo: v.photo === 'nobody' ? 'nobody' : 'friends', stats: v.stats === 'nobody' ? 'nobody' : 'friends', phone: !isYoung() && v.phone === 'friends' && D.profile.phone ? 'friends' : 'nobody' }; }
+// a small square copy (160 px) of the main photo is all that ever leaves the phone
+function smallAvatar(src) { return new Promise((res) => { if (!src) return res(''); const img = new Image();
+  img.onload = () => { const z = 160, c = document.createElement('canvas'), m = Math.min(img.width, img.height); c.width = c.height = z;
+    c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, z, z); res(c.toDataURL('image/jpeg', 0.72)); };
+  img.onerror = () => res(''); img.src = src; }); }
+const okAv = (src) => typeof src === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src);
+function avHtml(src, name, cls, bg) { return okAv(src) ? `<img class="av ${cls || ''}" src="${src}" alt="">` : `<div class="av ${cls || ''}" style="background:${bg || 'var(--pink)'}">${esc((name || '?')[0])}</div>`; }
 async function cloudSync() {
   if (!Cloud.enabled || !D.profile.onboarded) return;
+  const pk = photoKey();
   try {
     await Cloud.syncProfile({ display_name: cloudName(), age_band: D.profile.age || null, goal_steps: D.profile.goalSteps, show_on_board: showLb(), offers_support: !!D.profile.offer, wants_support: !!D.profile.want,
-      shares_circle: !!D.settings.shareGuardian, share_km: D.settings.sees.km !== false, share_last: D.settings.sees.last !== false, searchable: D.settings.searchable !== false });
+      shares_circle: !!D.settings.shareGuardian, share_km: D.settings.sees.km !== false, share_last: D.settings.sees.last !== false, searchable: D.settings.searchable !== false, lang: D.lang, vis: profVis(), phone: isYoung() ? '' : (D.profile.phone || ''),
+      ...(D.cloud.photoSent !== pk ? { avatar: await smallAvatar(mainPhoto()) } : {}) });
+    if (D.cloud.photoSent !== pk) { D.cloud.photoSent = pk; save(); }
     await Cloud.flush(); await syncReports();
     const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {});
   } catch (e) { /* stays queued, retried next time */ }
@@ -927,6 +943,100 @@ async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { loadPeople(); loadFeed(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadBoard();
 }
+// ---------- notifications (bell), direct messages, profiles ----------
+const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group' };
+const unreadN = () => (Array.isArray(S.notifs) ? S.notifs.filter((n) => !n.read).length : 0);
+async function loadNotifs() {
+  if (!Cloud.enabled || !D.profile.onboarded || Cloud.needsNew()) return;
+  try { const before = unreadN(), first = !Array.isArray(S.notifs), N = await Cloud.notifs(); S.notifs = N || [];
+    const fresh = S.notifs.filter((n) => !n.read);
+    if (!first && fresh.length > before && fresh[0] && !S.bell) { toast(tf(NOTIF_T[fresh[0].type] || 'n_dm', { name: fresh[0].actor_name })); haptic('light'); }
+    if (S.dm && fresh.some((n) => n.type === 'dm' && n.actor === S.dm.who)) dmPull();
+  } catch (e) { /* the bell just keeps what it had */ }
+}
+function bellBtn() { if (!Cloud.enabled || !D.profile.onboarded) return ''; const n = unreadN();
+  return `<button class="mic" data-a="bell" aria-label="${t('notifsTitle')}${n ? ' (' + num(n) + ')' : ''}" style="position:relative">${ic('bell', 22)}${n ? `<span class="badge" aria-hidden="true">${n > 9 ? '9+' : num(n)}</span>` : ''}</button>`; }
+function vBell() {
+  const N = Array.isArray(S.notifs) ? S.notifs : null;
+  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="bell-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:8px;max-height:80vh;overflow-y:auto">
+   <div class="row between"><h3>${ic('bell', 20)} ${t('notifsTitle')}</h3><button class="icon" data-a="bell-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
+   ${N == null ? `<div class="mut">…</div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
+     <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users' }[n.type] || 'user', 18)}</div>
+     <div class="grow" style="min-width:0"><div style="${n.read ? '' : 'font-weight:800'}">${esc(tf(NOTIF_T[n.type] || 'n_dm', { name: n.actor_name }))}</div><div class="mut" style="font-size:12px">${lastSeen(n.created_at)}</div></div>
+     ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
+  </div></div>`;
+}
+async function openBell() { S.bell = true; render(true); await loadNotifs(); render(true); if (unreadN()) Cloud.notifsRead().catch(() => {}); }
+function closeBell() { S.bell = false; (Array.isArray(S.notifs) ? S.notifs : []).forEach((n) => { n.read = true; }); render(true); }
+function notifGo(n) {
+  closeBell(); const who = n.actor;
+  if (n.type === 'dm') return openDm(who, n.actor_name);
+  if ((n.type === 'comment' || n.type === 'post_cheer') && n.ref) { go('together'); S.togTab = 'feed'; S.post = n.ref; S.comments = 'loading'; render(true);
+    return Cloud.comments(n.ref).then((c) => { S.comments = c; }).catch(() => { S.comments = []; }).then(() => render(true)); }
+  if (n.type === 'challenge') { go('together'); S.togTab = 'challenges'; render(true); return loadChallenges(); }
+  if (n.type === 'group') { go('together'); S.togTab = 'groups'; render(true); return loadGroups(); }
+  go('together'); S.togTab = 'people'; render(true); openPerson(who, n.actor_name);
+}
+async function openPerson(id, name) { S.person = id; S.personName = name || ''; S.prof = null; S.profPosts = null; S.unfriendAsk = S.blockAsk = null; S.personMore = false; render(true);
+  try { const [pv, ps] = await Promise.all([Cloud.profile(id), Cloud.postsOf(id).catch(() => [])]); if (S.person !== id) return; S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; }
+  catch (e) { if (S.person === id) S.prof = { user_id: id, err: true }; }
+  if (S.person === id) render(true); }
+
+let dmTimer = null;
+function dmPoll(on) { clearInterval(dmTimer); dmTimer = null; if (on) dmTimer = setInterval(() => { if (S.dm && !document.hidden) dmPull(); }, 6000); }
+async function dmPull() { const d = S.dm; if (!d || !Array.isArray(S.dmMsgs)) return; const last = S.dmMsgs.length ? S.dmMsgs[S.dmMsgs.length - 1].created_at : null;
+  try { const add = await Cloud.dmThread(d.who, last); if (S.dm !== d || !add || !add.length) return; const have = new Set(S.dmMsgs.map((m) => m.id)); S.dmMsgs = S.dmMsgs.concat(add.filter((m) => !have.has(m.id))); render(true); dmBottom(); } catch (e) {} }
+function dmBottom() { const b = document.getElementById('dmBox'); if (b) b.scrollTop = b.scrollHeight; }
+async function openDm(who, name) { S.dm = { who, name: name || '' }; S.dmMsgs = null; S.person = null; S.bell = false; render(true);
+  try { S.dmMsgs = await Cloud.dmThread(who); } catch (e) { S.dmMsgs = 'error'; }
+  S.dms = (Array.isArray(S.dms) ? S.dms : []).map((x) => x.other === who ? Object.assign({}, x, { unread: 0 }) : x);
+  render(true); dmBottom(); dmPoll(true); }
+function closeDm() { S.dm = null; S.dmMsgs = null; dmPoll(false); render(true); if (S.screen === 'together') Cloud.dmList().then((l) => { S.dms = l || []; render(true); }).catch(() => {}); }
+function vDm() {
+  const d = S.dm, M = Array.isArray(S.dmMsgs) ? S.dmMsgs : [];
+  const tm = (m) => new Date(m.created_at).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  return `<div class="ov" style="background:var(--bg)"><div class="scr c-pink" style="background:transparent">
+   <div class="row between"><button class="icon" data-a="dm-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button>
+    <button class="grow row" data-a="dm-person" style="justify-content:center;gap:8px;background:none;border:0;color:inherit;min-height:48px"><h2 style="font-size:20px">${esc(d.name)}</h2></button><span style="width:44px"></span></div>
+   <div class="card col" id="dmBox" style="gap:8px;max-height:62vh;overflow-y:auto">${S.dmMsgs == null ? '<div class="mut">…</div>' : S.dmMsgs === 'error' ? `<div class="mut">${t('cloudErr')}</div>` : M.length ? M.map((m) => `<div class="col" style="align-items:${m.mine ? 'flex-end' : 'flex-start'};gap:2px">
+     <div class="tint ${m.mine ? 'c-green' : ''}" style="max-width:85%;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.body)}</div>
+     <div class="row mut" style="gap:6px;font-size:12px">${tm(m)}${m.mine ? (m.read ? ' · ' + t('seen') : '') : ` · <button class="btn sm soft" style="min-height:34px;padding:0 10px" data-a="dm-report" data-v="${esc(m.id)}" aria-label="${t('report')}">${ic('flag', 14)}</button>`}</div></div>`).join('') : `<div class="mut" style="text-align:center">${tf('dmEmpty', { name: esc(d.name) })}</div>`}</div>
+   <div class="row" style="position:sticky;bottom:10px"><input id="dmIn" class="txt grow" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"><button class="btn" data-a="dm-send" aria-label="${t('send')}">${ic('send', 18)}</button></div>
+   <p class="mut" style="margin:0;font-size:12px;text-align:center">${t('dmSafety')}</p></div></div>`;
+}
+function vDmList() {
+  const L = Array.isArray(S.dms) ? S.dms : []; if (!L.length) return '';
+  return `<div class="card col c-pink"><h3>${ic('chat', 20)} ${t('messages')}</h3>${L.map((x) => `<div class="row" data-a="dm-open" data-v="${esc(x.other)}" data-n="${esc(x.name)}" role="button" tabindex="0" style="padding:8px 0;border-bottom:1.5px solid var(--line);cursor:pointer">
+    ${avHtml(x.avatar, x.name, 'sm')}<div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${+x.unread ? 'font-weight:800;color:var(--ink)' : ''}">${x.last_mine ? t('you') + ': ' : ''}${esc(x.last_body)}</div></div>
+    ${+x.unread ? `<span class="badge" style="position:static">${num(+x.unread)}</span>` : `<span class="mut" style="font-size:12px">${lastSeen(x.last_at)}</span>`}</div>`).join('')}</div>`;
+}
+
+// ---------- pull to refresh (every screen and open sheet) ----------
+async function refreshNow() {
+  const jobs = [];
+  if (Cloud.enabled) jobs.push(cloudSync().catch(() => {}), Cloud.flush().catch(() => {}));
+  if (S.group) jobs.push(loadGroupTab());
+  else if (S.post) jobs.push(Cloud.comments(S.post).then((c) => { S.comments = c; }).catch(() => {}));
+  else if (S.screen === 'together') jobs.push(onEnter('together'));
+  else if (S.screen === 'insights') { if (Cloud.enabled && S.insTab === 'ranks') jobs.push(loadBoard()); }
+  else if (S.screen === 'home') { if (AutoDet && D.settings.auto) jobs.push(pullAuto()); jobs.push(syncDaily().catch(() => {})); }
+  if (S.dm) jobs.push(dmPull());
+  if (S.person) jobs.push(openPerson(S.person, S.personName));
+  if (Cloud.enabled) jobs.push(loadNotifs());
+  await Promise.all(jobs); render(true);
+}
+(function pullToRefresh() {
+  let y0 = null, el = null, dy = 0; const ind = document.createElement('div');
+  ind.className = 'ptr'; ind.setAttribute('aria-hidden', 'true'); document.body.appendChild(ind);
+  const scroller = (t) => t && t.closest && t.closest('.ov, .scr');
+  app.addEventListener('touchstart', (e) => { el = scroller(e.target); y0 = el && el.scrollTop <= 0 && !S.trk ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  app.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (el && el.scrollTop > 0) { y0 = null; dy = 0; }
+    ind.style.transform = `translate(-50%, ${Math.min(dy, 90) - 50}px) rotate(${dy * 3}deg)`; ind.style.opacity = Math.min(1, dy / 70); }, { passive: true });
+  app.addEventListener('touchend', async () => { const go = y0 != null && dy > 75; y0 = null; dy = 0;
+    if (!go) { ind.style.transform = 'translate(-50%,-50px)'; ind.style.opacity = 0; return; }
+    ind.classList.add('spin'); ind.style.transform = 'translate(-50%, 24px)'; ind.style.opacity = 1; haptic('light');
+    try { await refreshNow(); } finally { ind.classList.remove('spin'); ind.style.transform = 'translate(-50%,-50px)'; ind.style.opacity = 0; } });
+})();
 async function peopleReq(id, kind) {
   try { const r = await Cloud.request(id, kind); toast(t(r === 'accepted' ? 'reqAccepted' : r === 'already' ? 'isFriend' : 'reqSentToast')); haptic('success'); }
   catch (e) { const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : 'cloudErr')); }
@@ -946,7 +1056,7 @@ function chatPoll(on) { clearInterval(chatTimer); chatTimer = null; if (on) chat
 function findPost(id) { return [].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : []).find((x) => x.id === id); }
 async function loadChallenges() { if (!Cloud.enabled) return; if (S.chs == null) S.chs = 'loading'; try { S.chs = await Cloud.myChallenges(); } catch (e) { S.chs = []; } if (S.screen === 'together') render(true); }
 async function loadPeople() {
-  try { await cloudSync(); const [f, r] = await Promise.all([Cloud.friends(), Cloud.requests()]); S.friends = f || []; S.reqs = r || []; } catch (e) { S.friends = S.friends || 'error'; }
+  try { await cloudSync(); const [f, r, m] = await Promise.all([Cloud.friends(), Cloud.requests(), Cloud.dmList().catch(() => S.dms)]); S.friends = f || []; S.reqs = r || []; S.dms = m || []; } catch (e) { S.friends = S.friends || 'error'; }
   if (S.screen === 'together') render(true);
 }
 async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30, S.rankKind === 'total' ? null : S.rankKind); } catch (e) { S.board = 'error'; } if (S.screen === 'insights') render(true); }
@@ -959,8 +1069,11 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); if (S.info) html += vInfo();
+  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); if (S.dm) html += vDm(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
+  // a refresh in the background (new chat message, bell) must not wipe what the person is typing
+  const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   app.innerHTML = html; paintToast(); refreshLive();
+  if (keep) { const n = document.getElementById(keep.id); if (n) { n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.screen === 'track' && S.trk) { makeMap('tMap', S.trk.pts.map((p) => [p.la, p.lo, p.v]), true); updateTrack(); }
   if (S.screen === 'summary' && S.sum) makeMap('sMap', S.sum.a.pts || [], false);
@@ -1011,7 +1124,7 @@ function vHome() {
   return `<div class="scr">
   <div class="band b-green">
    <div class="row between"><div><div class="mut" style="font-weight:800">${t(h < 12 ? 'helloM' : h < 18 ? 'helloA' : 'helloE')}</div><h2>${P.name ? esc(P.name) : t('friendCap')}</h2></div>
-    <div class="row" style="gap:6px"><span class="wpill" title="${t('streakTip')}">${ic('flame', 16)}<span data-live="streak">${num(sk)}</span>${D.shields ? ` · ${ic('shield', 14)}${num(D.shields)}` : ''}</span><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 22)}</button></div></div>
+    <div class="row" style="gap:6px"><span class="wpill" title="${t('streakTip')}">${ic('flame', 16)}<span data-live="streak">${num(sk)}</span>${D.shields ? ` · ${ic('shield', 14)}${num(D.shields)}` : ''}</span><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 22)}</button>${bellBtn()}</div></div>
    <div class="row" style="margin-top:16px;gap:16px">
     <div style="position:relative;width:118px;height:118px;flex:none"><svg width="118" height="118" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg>
      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b data-live="stepsToday" style="font-size:24px;font-weight:900">${num(st)}</b><span class="mut" style="font-size:12px">/ <span data-live="stepsGoal">${num(goal)}</span></span></div></div>
@@ -1313,15 +1426,16 @@ function vGroup() {
 const REQ_T = { friend: 'reqFriend', guard_you: 'reqGuardYou', guard_me: 'reqGuardMe' };
 function vPeople() {
   if (!Cloud.enabled) return `<div class="card col c-pink"><h3>${t('friends')}</h3><p class="mut" style="margin:0">${t('liveSoon')}</p></div>`;
+  if (Cloud.needsNew()) return `<div class="card col c-sun"><h3>${t('signedOutT')}</h3><p class="mut" style="margin:0">${t('signedOutHint')}</p><button class="btn" data-a="cloud-new">${t('signedOutBtn')}</button></div>`;
   const F = Array.isArray(S.friends) ? S.friends : [], R = Array.isArray(S.reqs) ? S.reqs : [], inc = R.filter((r) => r.incoming), out = R.filter((r) => !r.incoming);
   const rel = (x) => x.relation === 'friend' ? `<span class="pill c-green">${ic('check', 14)}${t('isFriend')}</span>` : x.relation === 'sent' ? `<span class="pill">${t('reqSent')}</span>`
     : x.relation === 'received' ? `<button class="btn sm" data-a="ppl-open" data-v="${esc(x.user_id)}">${t('reqAnswer')}</button>` : `<button class="btn sm" data-a="ppl-open" data-v="${esc(x.user_id)}">${ic('plus', 16)}${t('add')}</button>`;
-  const who = (x) => `<div class="av sm" style="background:var(--pink)">${esc((x.name || '?')[0])}</div><div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="mut" dir="ltr" style="text-align:start">${x.handle ? '@' + esc(x.handle) : ''}</div></div>`;
-  return `<div class="card col c-pink"><div class="row" style="gap:6px"><h3>${t('friends')}</h3>${ib('friends')}</div>
+  const who = (x) => `${avHtml(x.avatar, x.name, 'sm')}<div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="mut" dir="ltr" style="text-align:start">${x.handle ? '@' + esc(x.handle) : ''}</div></div>`;
+  return `${vDmList()}<div class="card col c-pink"><div class="row" style="gap:6px"><h3>${t('friends')}</h3>${ib('friends')}</div>
    <div class="row between" style="gap:8px;flex-wrap:wrap"><div><div class="mut">${t('myBreathId')}</div><b dir="ltr" style="font-size:18px">@${esc(D.cloud.handle || '…')}</b></div>
     <div class="row" style="gap:6px"><button class="btn sm soft" data-a="id-edit">${ic('edit', 16)}${t('edit')}</button><button class="btn sm" data-a="id-share">${ic('share', 16)}${t('share')}</button></div></div>
    ${S.idEdit ? `<div class="row"><input id="idInput" class="txt grow" dir="ltr" maxlength="20" value="${esc(D.cloud.handle || '')}" autocapitalize="none" aria-label="${t('myBreathId')}"><button class="btn" data-a="id-save">${t('save')}</button></div><div class="mut">${S.idMsg ? esc(S.idMsg) : t('idRules')}</div>` : ''}
-   <div class="row"><input id="pplQ" class="txt grow" placeholder="${t(isYoung() ? 'searchHintYoung' : 'searchHint')}" value="${esc(S.pplQ || '')}" autocapitalize="none" aria-label="${t('searchPeople')}"><button class="btn" data-a="ppl-search" aria-label="${t('searchPeople')}">${ic('search', 18)}</button></div>
+   <div class="row"><input id="pplQ" class="txt grow" placeholder="${t(isYoung() ? 'searchHintYoung' : 'searchHint')}" value="${esc(S.pplQ || '')}" autocapitalize="none" aria-label="${t('searchPeople')}"><button class="btn" data-a="ppl-search" aria-label="${t('searchPeople')}" ${S.pplBusy ? 'disabled' : ''}>${S.pplBusy ? '…' : ic('search', 18)}</button></div>
    ${S.found ? (S.found.length ? `<div class="col" style="gap:0">${S.found.map((x) => `<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)">${who(x)}${rel(x)}</div>`).join('')}</div>` : `<div class="mut">${t('searchNone')}</div>`) : ''}
    ${inc.length ? `<b style="margin-top:6px">${t('reqIncoming')} (${num(inc.length)})</b>${inc.map((r) => `<div class="tint col" style="gap:8px"><div class="row">${who(r)}</div><div>${t(REQ_T[r.kind] + 'In')}</div>
      <div class="row" style="gap:8px"><button class="btn sm" data-a="req-yes" data-v="${esc(r.id)}">${t('acceptBtn')}</button><button class="btn sm soft" data-a="req-no" data-v="${esc(r.id)}">${t('decline')}</button></div></div>`).join('')}` : ''}
@@ -1331,20 +1445,42 @@ function vPeople() {
 }
 // Actions for one person (from search results or the friends list)
 function vPerson() {
-  const id = S.person, F = (Array.isArray(S.friends) ? S.friends : []).find((x) => x.user_id === id), Fd = (S.found || []).find((x) => x.user_id === id), p = F || Fd; if (!p) return '';
+  const id = S.person, F = (Array.isArray(S.friends) ? S.friends : []).find((x) => x.user_id === id), Fd = (S.found || []).find((x) => x.user_id === id);
+  const Pv = S.prof && S.prof.user_id === id && !S.prof.err && !S.prof.none ? S.prof : null;
+  const p = Object.assign({ name: S.personName || '?' }, Pv || {}, Fd || {}, F || {}, Pv && Pv.avatar ? { avatar: Pv.avatar } : {});
   const R = (Array.isArray(S.reqs) ? S.reqs : []).filter((r) => r.other === id), inc = R.find((r) => r.incoming);
   const b = (a, label, cls) => `<button class="btn ${cls || 'soft'}" data-a="${a}" data-v="${esc(id)}">${label}</button>`;
-  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="ppl-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:10px">
-   <div class="row"><div class="av" style="background:var(--pink)">${esc((p.name || '?')[0])}</div><div class="grow"><h3>${esc(p.name)}</h3><div class="mut" dir="ltr" style="text-align:start">${p.handle ? '@' + esc(p.handle) : ''}</div></div></div>
-   ${inc ? `<div class="tint">${t(REQ_T[inc.kind] + 'In')}</div>${b('req-yes', t('acceptBtn'), '').replace(`data-v="${esc(id)}"`, `data-v="${esc(inc.id)}"`)}` : ''}
-   ${!F && !R.some((r) => !r.incoming && r.kind === 'friend') ? b('ppl-req-friend', ic('plus', 18) + t('reqFriend'), '') : ''}
-   ${F ? b('cheer-open', ic('heart', 18) + t('sendCheer')).replace('data-v=', `data-n="${esc(p.name)}" data-v=`) : ''}
-   ${!(F && F.guards_me) && !R.some((r) => !r.incoming && r.kind === 'guard_me') ? b('ppl-req-guardme', t('reqGuardMe')) : ''}
-   ${!(F && F.i_guard) && !R.some((r) => !r.incoming && r.kind === 'guard_you') ? b('ppl-req-guardyou', t('reqGuardYou')) : ''}
-   ${F && (F.guards_me || F.i_guard) ? b('live-rm-yes', t('endGuardian')) : ''}
-   ${F ? (S.unfriendAsk === id ? b('ppl-unfriend', t('removeSure'), 'c-pink') : b('ppl-unfriend-ask', t('unfriend'))) : ''}
-   ${S.blockAsk === id ? `<div class="mut">${t('blockHint')}</div>` + b('ppl-block', t('blockSure'), 'c-pink') : b('ppl-block-ask', t('block'), 'line')}
-   <button class="btn line" data-a="ppl-close">${t('close')}</button></div></div>`;
+  const iGuard = !!((F && F.i_guard) || (Pv && Pv.i_guard)), guardsMe = !!((F && F.guards_me) || (Pv && Pv.guards_me)), isF = !!(F || (Pv && Pv.friend)), linked = isF || iGuard || guardsMe;
+  const phone = Pv && Pv.phone ? String(Pv.phone) : '', digits = phone.replace(/[^0-9]/g, '');
+  const tags = [isF ? `<span class="pill c-green">${ic('check', 14)}${t('isFriend')}</span>` : '', guardsMe ? `<span class="pill c-purple">${t('tagGuardsMe')}</span>` : '', iGuard ? `<span class="pill c-sky">${t('tagIGuard')}</span>` : ''].join('');
+  const tile = (v, l) => v == null ? '' : `<div class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:18px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`;
+  const hasStats = Pv && (Pv.total_pts != null || Pv.activities != null);
+  const stats = !linked ? '' : !S.prof ? '<div class="mut">…</div>' : hasStats ? `<b>${t('pStats')}</b><div class="g3" style="gap:8px">${[
+      tile(Pv.week_km != null ? num(+Pv.week_km, 1) : null, t('pWeek')), tile(Pv.total_km != null ? num(+Pv.total_km, 1) : null, t('pTotal')), tile(num(+Pv.total_pts || 0), t('pPts')),
+      tile(num(+Pv.total_co2 || 0, 1), t('pCo2')), tile(num(+Pv.active_days_30 || 0), t('pDays')), tile(num(+Pv.activities || 0), t('pActs'))].join('')}</div>`
+    : Pv ? `<div class="mut">${tf('statsHidden', { name: esc(p.name) })}</div>` : '';
+  const posts = !linked ? '' : `<b>${t('theirPosts')}</b>${S.profPosts == null ? '<div class="mut">…</div>' : S.profPosts.length ? S.profPosts.map((x) => postCard(x)).join('') : `<div class="mut">${t('noPostsYet')}</div>`}`;
+  const contact = linked ? `<div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn grow" data-a="dm-open" data-v="${esc(id)}" data-n="${esc(p.name)}">${ic('chat', 18)}${t('sendMsg')}</button>
+      ${phone ? `<a class="btn soft" href="tel:${esc(phone.replace(/[^0-9+]/g, ''))}">${ic('call', 18)}${t('callBtn')}</a>${digits.length >= 8 ? `<a class="btn soft" href="https://wa.me/${digits}" target="_blank" rel="noopener">${ic('chat', 18)}WhatsApp</a>` : ''}` : ''}
+      ${b('cheer-open', ic('heart', 18) + t('sendCheer')).replace('data-v=', `data-n="${esc(p.name)}" data-v=`)}</div>` : '';
+  const guard = iGuard ? `<div class="tint col" style="gap:8px"><b>${tf('guardTools', { name: esc(p.name) })}</b><div class="mut">${t('guardToolsHint')}</div>
+      ${Pv && Pv.week_km != null ? `<div>${tf('guardWeek', { km: num(+Pv.week_km, 1) })}</div>` : ''}
+      <div class="row" style="gap:8px;flex-wrap:wrap">${S.nudged === id ? `<span class="pill c-green">${ic('check', 14)}${t('nudgeSent')}</span>` : `<button class="btn sm" data-a="nudge" data-v="${esc(id)}">${ic('nudge', 16)}${t('nudgeBtn')}</button>`}
+       <button class="btn sm soft" data-a="chx-with" data-v="${esc(id)}">${ic('walk', 16)}${t('walkTogether')}</button></div></div>`
+    : linked ? `<button class="btn soft" data-a="chx-with" data-v="${esc(id)}">${ic('walk', 18)}${t('walkTogether')}</button>` : '';
+  const asks = `${inc ? `<div class="tint">${t(REQ_T[inc.kind] + 'In')}</div>${b('req-yes', t('acceptBtn'), '').replace(`data-v="${esc(id)}"`, `data-v="${esc(inc.id)}"`)}` : ''}
+   ${!isF && !R.some((r) => !r.incoming && r.kind === 'friend') ? b('ppl-req-friend', ic('plus', 18) + t('reqFriend'), '') : ''}
+   ${!guardsMe && !R.some((r) => !r.incoming && r.kind === 'guard_me') ? b('ppl-req-guardme', t('reqGuardMe')) : ''}
+   ${!iGuard && !R.some((r) => !r.incoming && r.kind === 'guard_you') ? b('ppl-req-guardyou', t('reqGuardYou')) : ''}`;
+  const more = `${guardsMe || iGuard ? b('live-rm-yes', t('endGuardian')) : ''}
+   ${isF ? (S.unfriendAsk === id ? b('ppl-unfriend', t('removeSure'), 'c-pink') : b('ppl-unfriend-ask', t('unfriend'))) : ''}
+   ${S.blockAsk === id ? `<div class="mut">${t('blockHint')}</div>` + b('ppl-block', t('blockSure'), 'c-pink') : b('ppl-block-ask', t('block'), 'line')}`;
+  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="ppl-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:10px;max-height:92vh;overflow-y:auto">
+   <div class="row">${avHtml(p.avatar, p.name)}<div class="grow" style="min-width:0"><h3>${esc(p.name)}</h3><div class="mut" dir="ltr" style="text-align:start">${p.handle ? '@' + esc(p.handle) : ''}</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${tags}</div></div>
+    <button class="icon" data-a="ppl-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
+   ${contact}${guard}${asks}${stats}${posts}
+   ${S.personMore ? more : `<button class="btn line" data-a="prof-more">${t('moreOpts')}</button>`}</div></div>`;
 }
 function vTogether() {
   const P = D.profile, SE = D.settings, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
@@ -1366,7 +1502,7 @@ function vTogether() {
      <div class="col" style="gap:0"><b style="margin-top:6px">${t('guardSees')}</b>${['km', 'last'].map((k) => `<div class="set"><span>${t('sees_' + k)}</span>${sw('sees-' + k, SE.sees[k], t('sees_' + k))}</div>`).join('')}</div></div>`;
   }
   return `<div class="scr s-pink c-pink">
-  <div class="band b-pink"><div class="row between"><div class="grow"><h2>${t('together')}</h2><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
+  <div class="band b-pink"><div class="row between"><div class="grow"><div class="row between" style="gap:8px"><h2>${t('together')}</h2>${bellBtn()}</div><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.guards_me).length : 0)), t('statGuardians')], [num(D.supported.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.i_guard).length : 0)), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
 
   <div class="seg" role="tablist">${['feed', 'people', 'groups', 'challenges'].map((k) => `<button class="${S.togTab === k ? 'on' : ''}" data-a="tog-tab" data-v="${k}">${t('tog_' + k)}</button>`).join('')}</div>
@@ -1519,6 +1655,10 @@ function vSettings() {
   <div class="row" style="gap:6px"><h3>${t('setPrivacy')}</h3>${ib('privacy')}</div><div class="card" style="padding:4px 18px">
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
    ${Cloud.enabled ? sw('searchable', SE.searchable !== false, t('searchable'), t('searchableHint')) : ''}
+   ${Cloud.enabled ? sw('vis-photo', profVis().photo === 'friends', t('visPhoto'), t('visPhotoHint')) + sw('vis-stats', profVis().stats === 'friends', t('visStats'), t('visStatsHint')) : ''}
+   ${Cloud.enabled && !isYoung() ? `<div class="set" style="flex-direction:column;align-items:stretch;gap:6px"><div><b>${t('phoneT')}</b><div class="mut">${t('phoneHint')}</div></div>
+     <div class="row"><input id="phoneIn" class="txt grow" type="tel" dir="ltr" maxlength="24" value="${esc(D.profile.phone || '')}" placeholder="+39 333 123 4567" aria-label="${t('phoneT')}"><button class="btn sm" data-a="phone-save">${t('save')}</button></div></div>
+     ${D.profile.phone ? sw('vis-phone', (SE.vis || {}).phone === 'friends', t('visPhone'), '') : ''}` : ''}
    ${sw('ghost', SE.ghost || isYoung(), t('ghost'), isYoung() ? t('ghostYoung') : t('ghostHint'))}
    ${SE.ghost || isYoung() ? `<div class="set"><b class="grow">${t('hideDist')}</b><select class="txt" data-a="hide-m" style="width:auto;min-height:44px" aria-label="${t('hideDist')}">${[200, 400, 800].filter((m) => !isYoung() || m >= 400).map((m) => `<option value="${m}" ${hideM() === m ? 'selected' : ''}>${num(m)} m</option>`).join('')}</select></div>` : ''}
    <div class="col" style="padding:12px 0;gap:8px"><b>${t('zonesTitle')}</b><div class="mut">${t('zonesHint')}</div>
@@ -1636,9 +1776,31 @@ const A = {
     catch (e) { const m = String(e.message); S.idMsg = m.includes('taken') ? t('idTaken') : m.includes('format') ? t('idRules') : t('cloudErr'); } render(true); },
   'id-share': () => shareText(tf('idShareText', { id: '@' + (D.cloud.handle || ''), url: DOWNLOAD_URL })),
   'ppl-search': async () => { S.pplQ = ((document.getElementById('pplQ') || {}).value || '').trim(); if (S.pplQ.length < 2) { S.found = null; render(true); return; }
-    try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t('cloudErr')); } render(true); },
-  'ppl-open': (el) => { S.person = el.dataset.v; S.unfriendAsk = S.blockAsk = null; render(true); },
-  'ppl-close': () => { S.person = null; render(true); },
+    S.pplBusy = true; render(true);
+    try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } S.pplBusy = false; render(true); const q = document.getElementById('pplQ'); if (q) q.value = S.pplQ; },
+  'cloud-new': async () => { Cloud.startOver(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); toast(t('reqAccepted')); },
+  'ppl-open': (el) => { openPerson(el.dataset.v, el.dataset.n); },
+  'prof-more': () => { S.personMore = true; render(true); },
+  'bell': () => openBell(),
+  'bell-close': () => closeBell(),
+  'notif-go': (el) => { const n = (S.notifs || [])[+el.dataset.v]; if (n) notifGo(n); },
+  'dm-open': (el) => openDm(el.dataset.v, el.dataset.n),
+  'dm-close': () => closeDm(),
+  'dm-person': () => { const d = S.dm; closeDm(); openPerson(d.who, d.name); },
+  'dm-send': async () => { const inp = document.getElementById('dmIn'), body = (inp && inp.value || '').trim(); if (!body || !S.dm || S.dmBusy) return; S.dmBusy = true;
+    try { await Cloud.dmSend(S.dm.who, body); inp.value = ''; await dmPull(); haptic('light'); }
+    catch (e) { toast(t(String(e.message).includes('not_friend') ? 'dmNotFriend' : String(e.message).includes('too_many') ? 'tooManyTries' : e.network ? 'netErr' : 'cloudErr')); }
+    S.dmBusy = false; },
+  'dm-report': async (el) => { try { await Cloud.reportContent('dm', el.dataset.v, 'user'); S.dmMsgs = (S.dmMsgs || []).filter((m) => m.id !== el.dataset.v); toast(t('msgReported')); render(true); } catch (e) { toast(t('cloudErr')); } },
+  'nudge': async (el) => { const id = el.dataset.v; try { await Cloud.nudge(id); S.nudged = id; toast(t('nudgeSent')); haptic('success'); }
+    catch (e) { toast(t(String(e.message).includes('too_many') ? 'nudgeWait' : String(e.message).includes('not_guardian') ? 'cloudErr' : e.network ? 'netErr' : 'cloudErr')); } render(true); },
+  'chx-with': async (el) => { const id = el.dataset.v; S.person = null; S.chNew = { type: 'together', grp: '', inv: [id] }; render(true); if (!Array.isArray(S.friends)) await loadPeople(); render(true); },
+  'vis-photo': () => { D.settings.vis = Object.assign({}, D.settings.vis, { photo: profVis().photo === 'friends' ? 'nobody' : 'friends' }); save(); render(true); cloudSync(); },
+  'vis-stats': () => { D.settings.vis = Object.assign({}, D.settings.vis, { stats: profVis().stats === 'friends' ? 'nobody' : 'friends' }); save(); render(true); cloudSync(); },
+  'vis-phone': () => { const on = (D.settings.vis || {}).phone === 'friends'; D.settings.vis = Object.assign({}, D.settings.vis, { phone: on ? 'nobody' : 'friends' }); save(); render(true); cloudSync(); },
+  'phone-save': () => { const v = ((document.getElementById('phoneIn') || {}).value || '').trim();
+    if (v && !/^\+?[0-9 ()-]{6,24}$/.test(v)) { toast(t('phoneBad')); return; } D.profile.phone = v; save(); toast(t('phoneSaved')); render(true); cloudSync(); },
+  'ppl-close': () => { S.person = null; S.prof = null; S.profPosts = null; render(true); },
   'ppl-req-friend': (el) => peopleReq(el.dataset.v, 'friend'),
   'ppl-req-guardme': (el) => peopleReq(el.dataset.v, 'guard_me'),
   'ppl-req-guardyou': (el) => peopleReq(el.dataset.v, 'guard_you'),
@@ -1837,13 +1999,14 @@ setInterval(() => {
   if (S.trk && S.trk.state === 'run') { trkTick(); if (!native) S.demoSteps = (S.demoSteps || 0) + 2; }
   if (S.screen === 'track') updateTrack();
   if (tickN % 5 === 0) refreshLive();
+  if (tickN % 45 === 0 && !document.hidden && Cloud.enabled) { const u = unreadN(); loadNotifs().then(() => { if (unreadN() !== u) render(true); }); }
   if (tickN % 300 === 0 && D.settings.health) syncDaily();
   if (S.breathe) { S.bt++; if (S.bt >= 60) { S.breathe = false; D.breaths.push(Date.now()); addPoints(2); save(); checkMissions(); checkBadges(); toast(t('breatheDone')); render(true); return; }
     const ph = Math.floor(S.bt / 4) % 2, o = document.getElementById('orb'); if (o) { o.style.transform = 'scale(' + (ph ? 0.62 : 1) + ')'; document.getElementById('bl').textContent = ph ? t('breatheOut') : t('breatheIn'); document.getElementById('bs').textContent = num(60 - S.bt) + ' ' + t('secLeft'); } }
 }, 1000);
 if (AppP) {
   AppP.addListener('backButton', () => {
-    if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.chBoard) { S.chBoard = null; render(true); } else if (S.chNew) { S.chNew = null; render(true); } else if (S.posting) { S.posting = null; render(true); } else if (S.post) { S.post = null; render(true); } else if (S.group) { S.group = null; chatPoll(false); render(true); } else if (S.person) { S.person = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
+    if (S.bell) closeBell(); else if (S.dm) closeDm(); else if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.chBoard) { S.chBoard = null; render(true); } else if (S.chNew) { S.chNew = null; render(true); } else if (S.posting) { S.posting = null; render(true); } else if (S.post) { S.post = null; render(true); } else if (S.group) { S.group = null; chatPoll(false); render(true); } else if (S.person) { S.person = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });
@@ -1852,12 +2015,12 @@ if (AppP) {
   AppP.addListener('resume', () => { syncDaily(); pullAuto(); updateShields(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
-if (!native) window.BreathTest = { D, S, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshLive(); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
+if (!native) window.BreathTest = { D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
 healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') render(true); });
 if (D.settings.stepsOn) startSteps(); else syncDaily();
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto(false).then(pullAuto);
 if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!r.granted; }).catch(() => {}); scheduleReminders(false); }
-cloudSync();
+cloudSync().then(() => loadNotifs()).then(() => { if (unreadN()) render(true); });
 }

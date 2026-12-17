@@ -383,6 +383,68 @@ select t.ok((select count(*) from challenge_board((select id from cgc))) = 2, 'g
 select t.ok((select group_name = 'Coach club' from my_challenges() where id = (select id from cgc)), 'the group name is shown');
 select challenge_delete((select id from cd));
 select t.ok((select count(*) from my_challenges() where id = (select id from cd)) = 0, 'creator deleted the challenge');
+-- 14. Profiles, notifications, nudges, direct messages (1.0.10)
+reset role; insert into auth.users values ('00000000-0000-0000-0000-0000000000d5'),('00000000-0000-0000-0000-0000000000d6'),('00000000-0000-0000-0000-0000000000d7'),('00000000-0000-0000-0000-0000000000d8'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000d5'); insert into profiles (id, display_name, phone, phone_vis, avatar) values ('00000000-0000-0000-0000-0000000000d5', 'Gina', '+39 333 1234567', 'friends', 'data:image/jpeg;base64,AAAA');
+select t.as_user('00000000-0000-0000-0000-0000000000d6'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000d6', 'Leo');
+select t.as_user('00000000-0000-0000-0000-0000000000d7'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000d7', 'Stranger');
+select t.as_user('00000000-0000-0000-0000-0000000000d8'); insert into profiles (id, display_name, age_band) values ('00000000-0000-0000-0000-0000000000d8', 'Teen L', '13-17');
+-- a request makes a notification for the receiver; accepting tells the sender
+select t.as_user('00000000-0000-0000-0000-0000000000d5'); select send_request('00000000-0000-0000-0000-0000000000d6', 'friend');
+select t.as_user('00000000-0000-0000-0000-0000000000d6'); select t.ok((select count(*) from my_notifications() where type = 'friend' and actor = '00000000-0000-0000-0000-0000000000d5') = 1, 'friend request notifies the receiver');
+select t.ok((select count(*) from my_notifications() where not read) = 1, 'one unread notification');
+select answer_request((select id from my_requests() where incoming limit 1), true);
+select notifications_read(); select t.ok((select count(*) from my_notifications() where not read) = 0, 'mark all read');
+select t.as_user('00000000-0000-0000-0000-0000000000d5'); select t.ok((select count(*) from my_notifications() where type = 'accepted') = 1, 'accepting tells the sender');
+select t.fails($$select * from notifications$$, 'permission denied');
+select t.fails($$select notify('00000000-0000-0000-0000-0000000000d6', 'nudge', '00000000-0000-0000-0000-0000000000d5', null)$$, 'permission denied');
+-- profile: friends see photo, phone, stats; strangers see none of it
+select t.as_user('00000000-0000-0000-0000-0000000000d6');
+select t.ok((select avatar is not null and phone = '+39 333 1234567' and total_km is not null and friend from profile_view('00000000-0000-0000-0000-0000000000d5')), 'a friend sees photo, phone and stats');
+select t.as_user('00000000-0000-0000-0000-0000000000d7');
+select t.ok((select avatar is null and phone is null and total_km is null and not linked from profile_view('00000000-0000-0000-0000-0000000000d5')), 'a stranger sees only the name');
+select t.fails($$select dm_send('00000000-0000-0000-0000-0000000000d5', 'hi')$$, 'not_friend');
+select t.as_user('00000000-0000-0000-0000-0000000000d5'); update profiles set avatar_vis = 'nobody', phone_vis = 'nobody', stats_vis = 'nobody' where id = '00000000-0000-0000-0000-0000000000d5';
+select t.as_user('00000000-0000-0000-0000-0000000000d6');
+select t.ok((select avatar is null and phone is null and week_km is null from profile_view('00000000-0000-0000-0000-0000000000d5')), 'hidden photo, phone and stats stay hidden from friends');
+select t.fails($$update profiles set phone = 'abc' where id = auth.uid()$$, 'phone_check');
+-- direct messages between friends
+select dm_send('00000000-0000-0000-0000-0000000000d5', 'Ciao Gina, walk tomorrow?');
+select t.fails($$select dm_send('00000000-0000-0000-0000-0000000000d5', '')$$, 'body_check');
+select t.as_user('00000000-0000-0000-0000-0000000000d5');
+select t.ok((select count(*) from my_notifications() where type = 'dm') = 1, 'a message notifies');
+select t.ok((select unread from dm_list() where other = '00000000-0000-0000-0000-0000000000d6') = 1, 'conversation list shows one unread');
+select t.ok((select count(*) from dm_thread('00000000-0000-0000-0000-0000000000d6')) = 1, 'thread has the message');
+select t.ok((select unread from dm_list() where other = '00000000-0000-0000-0000-0000000000d6') = 0, 'reading the thread marks it read');
+select dm_send('00000000-0000-0000-0000-0000000000d6', 'Sure!'); select dm_send('00000000-0000-0000-0000-0000000000d6', 'At 8?');
+select t.as_user('00000000-0000-0000-0000-0000000000d6'); select t.ok((select count(*) from my_notifications() where type = 'dm' and not read) = 1, 'messages in a row make one notification, not many');
+select t.fails($$select * from dm_messages$$, 'permission denied');
+select t.as_user('00000000-0000-0000-0000-0000000000d7'); select t.ok((select count(*) from dm_thread('00000000-0000-0000-0000-0000000000d5')) = 0, 'a stranger cannot read anyone''s thread');
+-- reporting a message hides it for the reporter; blocking stops messages
+select t.as_user('00000000-0000-0000-0000-0000000000d6'); select report_content('dm', (select id from dm_thread('00000000-0000-0000-0000-0000000000d5') where not mine limit 1), 'rude');
+select t.ok((select count(*) from dm_thread('00000000-0000-0000-0000-0000000000d5') where not mine) = 1, 'reported message is hidden');
+select block_user('00000000-0000-0000-0000-0000000000d5');
+select t.fails($$select dm_send('00000000-0000-0000-0000-0000000000d5', 'hello?')$$, 'not_friend');
+select t.as_user('00000000-0000-0000-0000-0000000000d5'); select t.fails($$select dm_send('00000000-0000-0000-0000-0000000000d6', 'hello?')$$, 'not_friend');
+-- nudges: only a Guardian, at most once every 6 hours
+select t.as_user('00000000-0000-0000-0000-0000000000d8'); select send_request('00000000-0000-0000-0000-0000000000d6', 'guard_me');
+select t.as_user('00000000-0000-0000-0000-0000000000d6'); select answer_request((select id from my_requests() where incoming limit 1), true);
+select nudge('00000000-0000-0000-0000-0000000000d8');
+select t.fails($$select nudge('00000000-0000-0000-0000-0000000000d8')$$, 'too_many_tries');
+select t.as_user('00000000-0000-0000-0000-0000000000d7'); select t.fails($$select nudge('00000000-0000-0000-0000-0000000000d8')$$, 'not_guardian');
+select t.as_user('00000000-0000-0000-0000-0000000000d8'); select t.ok((select count(*) from my_notifications() where type = 'nudge') = 1, 'the teen gets the nudge');
+select t.ok((select avatar is null from profile_view('00000000-0000-0000-0000-0000000000d6')), 'Guardian has no photo, so none is shown');
+select dm_send('00000000-0000-0000-0000-0000000000d6', 'thanks for the nudge');
+-- push tokens are private and deleting my data removes messages and notifications
+select push_register(repeat('x', 40));
+select t.fails($$select push_register('short')$$, 'bad_token');
+select t.fails($$select * from push_tokens$$, 'permission denied');
+select delete_my_data();
+reset role;
+select t.ok((select count(*) from dm_messages where '00000000-0000-0000-0000-0000000000d8' in (sender, recipient)) = 0, 'delete my data removes messages');
+select t.ok((select count(*) from notifications where '00000000-0000-0000-0000-0000000000d8' in (user_id, actor)) = 0, 'delete my data removes notifications');
+select t.ok((select count(*) from push_tokens where user_id = '00000000-0000-0000-0000-0000000000d8') = 0, 'delete my data removes push tokens');
+set role authenticated;
 set role anon;
 select t.fails($$select * from my_challenges()$$, 'permission denied');
 select t.fails($$select * from feed()$$, 'permission denied');

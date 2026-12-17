@@ -1210,3 +1210,304 @@ do $$ declare f text; begin
     execute 'revoke execute on function public.' || f || ' from public, anon, authenticated';
   end loop;
 end $$;
+
+-- =====================================================================
+-- 1.0.10: profiles, direct messages, nudges, notifications
+--  * profile photo (small JPEG, max ~60 KB) and phone number, each visible to friends or to nobody
+--  * profile_view: what a friend/Guardian may see — name, Breath ID, photo, weekly + total stats, phone — per the owner's choices
+--  * direct messages between friends or Guardian links; blocked people can't write; reportable
+--  * nudge: a Guardian's gentle "time to move" (max one every 6 hours to the same person)
+--  * notifications: one list per person (bell in the app); each new row is also sent as a phone push when push is set up
+-- =====================================================================
+alter table public.profiles add column if not exists avatar text check (avatar is null or (avatar like 'data:image/jpeg;base64,%' and char_length(avatar) <= 90000));
+alter table public.profiles add column if not exists avatar_vis text not null default 'friends' check (avatar_vis in ('friends', 'nobody'));
+alter table public.profiles add column if not exists phone text check (phone is null or phone ~ '^\+?[0-9 ()-]{6,24}$');
+alter table public.profiles add column if not exists phone_vis text not null default 'nobody' check (phone_vis in ('friends', 'nobody'));
+alter table public.profiles add column if not exists stats_vis text not null default 'friends' check (stats_vis in ('friends', 'nobody'));
+alter table public.profiles add column if not exists lang text not null default 'en' check (lang in ('en', 'fa', 'it', 'de', 'nl'));
+
+create or replace function public.linked(x uuid, y uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select are_friends(x, y) or exists (select 1 from circle_links where (supporter = x and member = y) or (supporter = y and member = x));
+$$;
+
+create or replace function public.profile_view(uid uuid)
+returns table(user_id uuid, name text, handle text, avatar text, phone text, friend boolean, guards_me boolean, i_guard boolean, linked boolean,
+              week_km numeric, total_km numeric, total_pts numeric, total_co2 numeric, activities bigint, active_days_30 bigint, since timestamptz)
+language sql security definer set search_path = public stable as $$
+  with p as (select * from profiles where id = profile_view.uid),
+       l as (select (select linked(auth.uid(), profile_view.uid)) as ok, are_friends(auth.uid(), profile_view.uid) as fr, not blocked_between(auth.uid(), profile_view.uid) as nb)
+  select p.id, coalesce(p.display_name, 'Friend'), p.handle,
+    case when l.ok and p.avatar_vis = 'friends' then p.avatar end,
+    case when l.fr and p.phone_vis = 'friends' then p.phone end,
+    l.fr,
+    exists (select 1 from circle_links c where c.supporter = profile_view.uid and c.member = auth.uid()),
+    exists (select 1 from circle_links c where c.supporter = auth.uid() and c.member = profile_view.uid),
+    l.ok,
+    case when l.ok and p.stats_vis = 'friends' and coalesce(p.share_km, true) then (select coalesce(round(sum(km), 1), 0) from activities a where a.user_id = p.id and not a.estimated and a.started_at > now() - interval '7 days') end,
+    case when l.ok and p.stats_vis = 'friends' and coalesce(p.share_km, true) then (select coalesce(round(sum(km), 1), 0) from activities a where a.user_id = p.id and not a.estimated) end,
+    case when l.ok and p.stats_vis = 'friends' then (select coalesce(round(sum(km * kind_points(kind))), 0) from activities a where a.user_id = p.id and not a.estimated) end,
+    case when l.ok and p.stats_vis = 'friends' then (select coalesce(round(sum(co2_kg), 1), 0) from activities a where a.user_id = p.id and not a.estimated) end,
+    case when l.ok and p.stats_vis = 'friends' then (select count(*) from activities a where a.user_id = p.id) end,
+    case when l.ok and p.stats_vis = 'friends' then (select count(distinct a.started_at::date) from activities a where a.user_id = p.id and a.started_at > now() - interval '30 days') end,
+    case when l.ok and p.stats_vis = 'friends' then (select min(a.started_at) from activities a where a.user_id = p.id) end
+  from p, l where l.nb;
+$$;
+
+-- posts by one person that I'm allowed to see (their friends' feed posts; group posts only from groups we share)
+create or replace function public.posts_of(uid uuid, before timestamptz default null)
+returns table(id uuid, author uuid, name text, handle text, group_id uuid, kind text, km numeric, seconds int, co2_kg numeric, estimated boolean, commute boolean,
+              route jsonb, body text, created_at timestamptz, cheers bigint, cheered boolean, comments bigint, mine boolean)
+language sql security definer set search_path = public stable as $$
+  select p.id, p.author, coalesce(pr.display_name, 'Friend'), pr.handle, p.group_id, p.kind, p.km, p.seconds, p.co2_kg, p.estimated, p.commute, p.route, p.body, p.created_at,
+    (select count(*) from post_cheers c where c.post_id = p.id),
+    exists (select 1 from post_cheers c where c.post_id = p.id and c.user_id = auth.uid()),
+    (select count(*) from comments c where c.post_id = p.id and not c.hidden),
+    p.author = auth.uid()
+  from posts p left join profiles pr on pr.id = p.author
+  where p.author = posts_of.uid and can_see_post(p, auth.uid()) and (posts_of.before is null or p.created_at < posts_of.before)
+  order by p.created_at desc limit 20;
+$$;
+
+-- friends list now carries the small photo (only when the friend shares it with friends)
+drop function if exists public.my_friends();
+create function public.my_friends()
+returns table(user_id uuid, name text, handle text, guards_me boolean, i_guard boolean, since timestamptz, avatar text)
+language sql security definer set search_path = public stable as $$
+  select o.uid, coalesce(p.display_name, 'Friend'), p.handle,
+    exists (select 1 from circle_links l where l.supporter = o.uid and l.member = auth.uid()),
+    exists (select 1 from circle_links l where l.supporter = auth.uid() and l.member = o.uid),
+    o.since, case when p.avatar_vis = 'friends' then p.avatar end
+  from (select case when user_a = auth.uid() then user_b else user_a end as uid, created_at as since
+        from friendships where auth.uid() in (user_a, user_b)) o
+  left join profiles p on p.id = o.uid
+  order by 2;
+$$;
+
+-- ---------- notifications ----------
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  type text not null check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group')),
+  actor uuid references auth.users(id) on delete cascade,
+  ref uuid,
+  read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user on public.notifications(user_id, created_at desc);
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon, authenticated;
+
+-- push sending is set up by the owner: insert into push_config (url, secret) values ('https://<project>.supabase.co/functions/v1/push', '<secret>');
+create table if not exists public.push_config (id int primary key default 1 check (id = 1), url text not null, secret text not null);
+alter table public.push_config enable row level security;
+revoke all on public.push_config from anon, authenticated;
+create table if not exists public.push_tokens (
+  token text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  updated_at timestamptz not null default now()
+);
+alter table public.push_tokens enable row level security;
+revoke all on public.push_tokens from anon, authenticated;
+
+create or replace function public.notify(u uuid, typ text, actor uuid, ref uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if u is null or u = actor or blocked_between(u, actor) then return; end if;
+  -- the same thing from the same person within 10 minutes is one notification (e.g. many cheers or messages)
+  if exists (select 1 from notifications n where n.user_id = u and n.type = typ and n.actor is not distinct from notify.actor and n.ref is not distinct from notify.ref
+             and not n.read and n.created_at > now() - interval '10 minutes') then return; end if;
+  insert into notifications(user_id, type, actor, ref) values (u, typ, actor, ref);
+end $$;
+
+-- every new notification is handed to the "push" Edge Function (if configured). Failure never blocks the app.
+create or replace function public.notifications_push() returns trigger language plpgsql security definer set search_path = public as $$
+declare c push_config;
+begin
+  select * into c from push_config where id = 1;
+  if c.url is null or to_regproc('net.http_post') is null or not exists (select 1 from push_tokens where user_id = new.user_id) then return new; end if;
+  begin
+    execute 'select net.http_post(url := $1, body := $2, headers := $3)' using c.url,
+      jsonb_build_object('user_id', new.user_id, 'type', new.type, 'ref', new.ref,
+        'actor', (select coalesce(display_name, 'Friend') from profiles where id = new.actor), 'lang', (select lang from profiles where id = new.user_id)),
+      jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', c.secret);
+  exception when others then null;
+  end;
+  return new;
+end $$;
+drop trigger if exists notifications_push on public.notifications;
+create trigger notifications_push after insert on public.notifications for each row execute function public.notifications_push();
+
+create or replace function public.trg_requests() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and new.status = 'pending' then perform notify(new.to_user, new.kind, new.from_user, new.id);
+  elsif tg_op = 'UPDATE' and new.status = 'accepted' and old.status = 'pending' then perform notify(new.from_user, 'accepted', new.to_user, new.id); end if;
+  return new;
+end $$;
+drop trigger if exists notify_requests on public.circle_requests;
+create trigger notify_requests after insert or update on public.circle_requests for each row execute function public.trg_requests();
+
+create or replace function public.trg_comments() returns trigger language plpgsql security definer set search_path = public as $$
+begin perform notify((select author from posts where id = new.post_id), 'comment', new.author, new.post_id); return new; end $$;
+drop trigger if exists notify_comments on public.comments;
+create trigger notify_comments after insert on public.comments for each row execute function public.trg_comments();
+
+create or replace function public.trg_post_cheers() returns trigger language plpgsql security definer set search_path = public as $$
+begin perform notify((select author from posts where id = new.post_id), 'post_cheer', new.user_id, new.post_id); return new; end $$;
+drop trigger if exists notify_post_cheers on public.post_cheers;
+create trigger notify_post_cheers after insert on public.post_cheers for each row execute function public.trg_post_cheers();
+
+create or replace function public.trg_cheers() returns trigger language plpgsql security definer set search_path = public as $$
+begin perform notify(new.to_user, 'cheer', new.from_user, null); return new; end $$;
+drop trigger if exists notify_cheers on public.cheers;
+create trigger notify_cheers after insert on public.cheers for each row execute function public.trg_cheers();
+
+create or replace function public.trg_group_invites() returns trigger language plpgsql security definer set search_path = public as $$
+begin perform notify(new.user_id, 'group', new.invited_by, new.group_id); return new; end $$;
+drop trigger if exists notify_group_invites on public.group_invites;
+create trigger notify_group_invites after insert on public.group_invites for each row execute function public.trg_group_invites();
+
+create or replace function public.trg_challenge_members() returns trigger language plpgsql security definer set search_path = public as $$
+begin if new.status = 'invited' then perform notify(new.user_id, 'challenge', new.invited_by, new.challenge_id); end if; return new; end $$;
+drop trigger if exists notify_challenge_members on public.challenge_members;
+create trigger notify_challenge_members after insert on public.challenge_members for each row execute function public.trg_challenge_members();
+
+create or replace function public.my_notifications()
+returns table(id uuid, type text, actor uuid, actor_name text, ref uuid, read boolean, created_at timestamptz)
+language sql security definer set search_path = public stable as $$
+  select n.id, n.type, n.actor, coalesce(p.display_name, 'Friend'), n.ref, n.read, n.created_at
+  from notifications n left join profiles p on p.id = n.actor
+  where n.user_id = auth.uid() and (n.actor is null or not blocked_between(n.actor, auth.uid()))
+  order by n.created_at desc limit 60;
+$$;
+create or replace function public.notifications_read() returns void language sql security definer set search_path = public as $$
+  update notifications set read = true where user_id = auth.uid() and not read;
+  delete from notifications where user_id = auth.uid() and created_at < now() - interval '60 days';
+$$;
+drop function if exists public.push_register(text);
+create or replace function public.push_register(tok text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or length(coalesce(tok, '')) < 20 or length(tok) > 4096 then raise exception 'bad_token'; end if;
+  insert into push_tokens(token, user_id) values (tok, auth.uid()) on conflict (token) do update set user_id = auth.uid(), updated_at = now();
+end $$;
+drop function if exists public.push_unregister(text);
+create or replace function public.push_unregister(tok text) returns void language sql security definer set search_path = public as $$
+  delete from push_tokens where push_tokens.token = push_unregister.tok and user_id = auth.uid();
+$$;
+
+-- ---------- nudge (Guardians only) ----------
+create or replace function public.nudge(who uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from circle_links where supporter = auth.uid() and member = who) then raise exception 'not_guardian'; end if;
+  if exists (select 1 from notifications where user_id = who and actor = auth.uid() and type = 'nudge' and created_at > now() - interval '6 hours') then raise exception 'too_many_tries'; end if;
+  insert into notifications(user_id, type, actor) values (who, 'nudge', auth.uid());
+end $$;
+
+-- ---------- direct messages ----------
+create table if not exists public.dm_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender uuid not null references auth.users(id) on delete cascade,
+  recipient uuid not null references auth.users(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  read boolean not null default false,
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists dm_pair on public.dm_messages(least(sender, recipient), greatest(sender, recipient), created_at desc);
+alter table public.dm_messages enable row level security;
+revoke all on public.dm_messages from anon, authenticated;
+
+create or replace function public.dm_send(who uuid, body text) returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if blocked_between(auth.uid(), who) or not linked(auth.uid(), who) then raise exception 'not_friend'; end if;
+  if (select count(*) from dm_messages where sender = auth.uid() and created_at > now() - interval '1 day') >= 500 then raise exception 'too_many_tries'; end if;
+  insert into dm_messages(sender, recipient, body) values (auth.uid(), who, trim(dm_send.body)) returning id into mid;
+  perform notify(who, 'dm', auth.uid(), null);
+  return mid;
+end $$;
+
+create or replace function public.dm_thread(who uuid, after timestamptz default null)
+returns table(id uuid, mine boolean, body text, created_at timestamptz, read boolean)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if blocked_between(auth.uid(), who) then return; end if;
+  update dm_messages set read = true where recipient = auth.uid() and sender = who and not read;
+  return query select * from (
+    select m.id, m.sender = auth.uid(), m.body, m.created_at, m.read from dm_messages m
+    where ((m.sender = auth.uid() and m.recipient = who) or (m.sender = who and m.recipient = auth.uid())) and not m.hidden
+      and (dm_thread.after is null or m.created_at > dm_thread.after)
+    order by m.created_at desc limit 200) x order by x.created_at;
+end $$;
+
+create or replace function public.dm_list()
+returns table(other uuid, name text, handle text, avatar text, last_body text, last_at timestamptz, last_mine boolean, unread bigint)
+language sql security definer set search_path = public stable as $$
+  with t as (
+    select distinct on (case when sender = auth.uid() then recipient else sender end)
+      case when sender = auth.uid() then recipient else sender end as other, body, created_at, sender = auth.uid() as mine
+    from dm_messages where auth.uid() in (sender, recipient) and not hidden
+    order by case when sender = auth.uid() then recipient else sender end, created_at desc)
+  select t.other, coalesce(p.display_name, 'Friend'), p.handle, case when linked(auth.uid(), t.other) and p.avatar_vis = 'friends' then p.avatar end,
+    left(t.body, 80), t.created_at, t.mine,
+    (select count(*) from dm_messages m where m.sender = t.other and m.recipient = auth.uid() and not m.read and not m.hidden)
+  from t left join profiles p on p.id = t.other
+  where not blocked_between(auth.uid(), t.other)
+  order by t.created_at desc limit 50;
+$$;
+
+-- reports can now also point at a direct message
+alter table public.content_reports drop constraint if exists content_reports_target_check;
+alter table public.content_reports add constraint content_reports_target_check check (target in ('post', 'comment', 'message', 'dm'));
+create or replace function public.report_content(target text, target_id uuid, reason text) returns void language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  insert into content_reports(reporter, target, target_id, reason) values (auth.uid(), report_content.target, report_content.target_id, left(reason, 300)) on conflict do nothing;
+  -- a reported direct message is hidden for the reporter's thread straight away (there is only one other person)
+  if target = 'dm' then update dm_messages set hidden = true where dm_messages.id = target_id and recipient = auth.uid(); return; end if;
+  select count(*) into n from content_reports r where r.target = report_content.target and r.target_id = report_content.target_id;
+  if n >= 3 then
+    if target = 'post' then update posts set hidden = true where posts.id = target_id;
+    elsif target = 'comment' then update comments set hidden = true where comments.id = target_id;
+    else update group_messages set hidden = true where group_messages.id = target_id; end if;
+  end if;
+end $$;
+
+create or replace function public.delete_my_data() returns void
+language sql security definer set search_path = public as $$
+  delete from push_tokens where user_id = auth.uid();
+  delete from notifications where user_id = auth.uid() or actor = auth.uid();
+  delete from dm_messages where sender = auth.uid() or recipient = auth.uid();
+  delete from challenge_members where user_id = auth.uid();
+  delete from challenges where creator = auth.uid();
+  delete from content_reports where reporter = auth.uid();
+  delete from group_messages where author = auth.uid();
+  delete from comments where author = auth.uid();
+  delete from post_cheers where user_id = auth.uid();
+  delete from posts where author = auth.uid();
+  delete from group_invites where user_id = auth.uid() or invited_by = auth.uid();
+  select public.group_leave(group_id) from group_members where user_id = auth.uid();
+  delete from join_attempts where user_id = auth.uid();
+  delete from circle_requests where from_user = auth.uid() or to_user = auth.uid();
+  delete from friendships where auth.uid() in (user_a, user_b);
+  delete from blocks where blocker = auth.uid() or blocked = auth.uid();
+  delete from redemptions where user_id = auth.uid();
+  delete from daily_steps where user_id = auth.uid();
+  delete from cheers where from_user = auth.uid() or to_user = auth.uid();
+  delete from circle_links where supporter = auth.uid() or member = auth.uid();
+  delete from activities where user_id = auth.uid();
+  delete from reports where user_id = auth.uid();
+  delete from profiles where id = auth.uid();
+$$;
+
+do $$ declare f text; begin
+  foreach f in array array['my_friends()', 'profile_view(uuid)', 'posts_of(uuid, timestamptz)', 'my_notifications()', 'notifications_read()', 'push_register(text)', 'push_unregister(text)',
+    'nudge(uuid)', 'dm_send(uuid, text)', 'dm_thread(uuid, timestamptz)', 'dm_list()', 'report_content(text, uuid, text)', 'delete_my_data()'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+  foreach f in array array['linked(uuid, uuid)', 'notify(uuid, text, uuid, uuid)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon, authenticated';
+  end loop;
+end $$;

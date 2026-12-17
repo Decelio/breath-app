@@ -5,7 +5,7 @@ Covers: route privacy (start/end trimming, private zones, under-18 rules), the s
 (3 styles, stats, commute, transparent story, download), local Guardians and supporters (add, edit, remove,
 cheers, point cap), the live circle against a mocked server (consent, sharing choices, join errors, removing
 someone, new code, cheer limit) and the auto-detection logic (merging, commute, still-running activities)."""
-import io, json, struct, sys, pathlib
+import base64, io, json, struct, sys, pathlib
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
 CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read().split('CHECK_JS = r"""')[1].split('"""')[0]
@@ -39,6 +39,7 @@ def check(pg, tag):
     pg.wait_for_timeout(200)
     for x in pg.evaluate(CHECK_JS): fail(f'{tag}: {x}')
 
+AV = 'data:image/jpeg;base64,' + base64.b64encode(bytes.fromhex('ffd8ffe000104a46494600010100000100010000ffdb004300' + '08' * 64 + 'ffc0000b080001000101011100ffc4001400010000000000000000000000000000000affc40014100100000000000000000000000000000000ffda0008010100003f00d2cf20ffd9')).decode()
 ROUTE = [[round(45.062 + i * 0.00012 + ((i % 23) - 11) * 0.00002, 5), round(7.662 + i * 0.00016, 5), 1.4] for i in range(150)]   # ~3 km
 
 # ---------------------------------------------------------------- 1. privacy + auto-detection logic (pure functions)
@@ -197,7 +198,8 @@ def cloud_flow(p, lang):
         'meet_place': 'Piazza Castello', 'starts_at': '2026-12-17T08:00:00Z', 'ends_at': '2026-12-20T09:00:00Z', 'group_name': None, 'creator_name': 'Ana', 'my_status': 'invited', 'joined': 2, 'total_km': 0, 'my_km': 0, 'mine': False}],
         'posts': [], 'posted': [], 'comments': [], 'groups': [], 'chat': [], 'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
         'reqs': [{'id': 'r1', 'other': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'kind': 'guard_you', 'incoming': True, 'created_at': '2026-12-17T08:00:00Z'}],
-        'friends': [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'guards_me': True, 'i_guard': False}], 'code': 'ABCD2345', 'circle': [
+        'friends': [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'guards_me': True, 'i_guard': False}, {'user_id': 'p-kid', 'name': 'Kid', 'handle': 'kid.x', 'guards_me': False, 'i_guard': True}], 'code': 'ABCD2345',
+        'dm': [], 'nudges': 0, 'notifRead': 0, 'circle': [
         {'user_id': SUP, 'name': 'Sara', 'week_km': None, 'last_active': None, 'role': 'supporter'},
         {'user_id': MEM, 'name': 'Marco', 'week_km': 12.5, 'last_active': '2026-12-15T10:00:00Z', 'role': 'member'}]}
     def h(route):
@@ -233,6 +235,20 @@ def cloud_flow(p, lang):
         elif path.endswith('/rpc/send_request'): state['sent'].append(json.loads(body_in)); body = 'sent'
         elif path.endswith('/rpc/my_requests'): body = state['reqs']
         elif path.endswith('/rpc/my_friends'): body = state['friends']
+        elif path.endswith('/rpc/profile_view'):
+            uid = json.loads(body_in)['uid']
+            body = [] if uid not in ('p-ana', 'p-kid') else [{'user_id': uid, 'name': 'Ana' if uid == 'p-ana' else 'Kid', 'handle': 'ana.k', 'avatar': AV, 'phone': '+39 333 1234567' if uid == 'p-ana' else None, 'friend': True,
+                     'guards_me': uid == 'p-ana', 'i_guard': uid == 'p-kid', 'linked': True, 'week_km': 14.2, 'total_km': 321.5, 'total_pts': 4100, 'total_co2': 55.3, 'activities': 88, 'active_days_30': 19, 'since': None}]
+        elif path.endswith('/rpc/posts_of'): body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'po9', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'walk', 'km': 2.4, 'seconds': 1800, 'co2_kg': 0.4, 'estimated': False, 'commute': True,
+                     'route': None, 'body': 'Got off two stops early', 'created_at': '2026-12-16T07:30:00Z', 'cheers': 1, 'cheered': False, 'comments': 0, 'mine': False}]
+        elif path.endswith('/rpc/dm_thread'): body = state['dm']
+        elif path.endswith('/rpc/dm_send'): a = json.loads(body_in); state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'created_at': '2026-12-17T09:0%d:00Z' % len(state['dm']), 'read': False}); body = 'd'
+        elif path.endswith('/rpc/dm_list'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'unread': 2}]
+        elif path.endswith('/rpc/nudge'):
+            state['nudges'] += 1
+            if state['nudges'] > 1: status, body = 400, {'message': 'too_many_tries'}
+        elif path.endswith('/rpc/my_notifications'): body = [{'id': 'n1', 'type': 'friend', 'actor': 'p-ana', 'actor_name': 'Ana', 'ref': None, 'read': state['notifRead'] > 0, 'created_at': '2026-12-17T08:30:00Z'}]
+        elif path.endswith('/rpc/notifications_read'): state['notifRead'] += 1
         elif path.endswith('/rpc/answer_request'):
             a = json.loads(body_in); state['answered'].append(a)
             if a['accept']: state['friends'].append({'user_id': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'guards_me': False, 'i_guard': False})
@@ -330,7 +346,8 @@ def cloud_flow(p, lang):
     if 'sara.r' not in pg.inner_text('body'): fail(f'{tag} search result not shown')
     pg.click('[data-a=ppl-open][data-v=p-sara]'); check(pg, tag + ' person sheet'); pg.click('[data-a=ppl-req-guardme]'); pg.wait_for_timeout(500)
     if not any(x == {'to_user': 'p-sara', 'kind': 'guard_me'} for x in state['sent']): fail(f'{tag} "ask to be my Guardian" not sent: {state["sent"]}')
-    pg.click('[data-a=ppl-open][data-v=p-sara]'); pg.click('[data-a=ppl-req-friend]'); pg.wait_for_timeout(500)
+    pg.click('[data-a=ppl-open][data-v=p-sara]'); pg.click('[data-a=ppl-req-friend]');
+    pg.wait_for_timeout(500)
     if not any(x == {'to_user': 'p-sara', 'kind': 'friend'} for x in state['sent']): fail(f'{tag} friend request not sent')
     pg.click('[data-a=req-yes][data-v=r1]'); pg.wait_for_timeout(900)
     if state['answered'] != [{'id': 'r1', 'accept': True}]: fail(f'{tag} accepting the request failed: {state["answered"]}')
@@ -339,7 +356,37 @@ def cloud_flow(p, lang):
     if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'idTaken') not in pg.inner_text('body'): fail(f'{tag} taken Breath ID message missing')
     pg.fill('#idInput', 'Hadi.T'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
     if '@hadi.t' not in pg.inner_text('body'): fail(f'{tag} new Breath ID not shown')
-    pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.click('[data-a=ppl-block-ask]'); check(pg, tag + ' block confirm'); pg.click('[data-a=ppl-block]'); pg.wait_for_timeout(700)
+    # profiles, messages, Guardian nudge, notifications bell (1.0.10)
+    pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.wait_for_timeout(600); check(pg, tag + ' profile')
+    txt = pg.inner_text('body')
+    if pg.locator('.ov img.av').count() < 1: fail(f'{tag} profile photo not shown')
+    if pg.locator('a[href="tel:+393331234567"]').count() != 1 or pg.locator('a[href="https://wa.me/393331234567"]').count() != 1: fail(f'{tag} call / WhatsApp buttons missing')
+    if 'Got off two stops early' not in txt: fail(f'{tag} their posts not shown on the profile')
+    if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'pPts') not in txt or pg.locator('[data-a=nudge]').count(): fail(f'{tag} stats missing, or nudge shown to someone I do not guard')
+    pg.click('.ov [data-a=dm-open]'); pg.wait_for_timeout(500); check(pg, tag + ' messages')
+    pg.fill('#dmIn', 'Ciao Ana! Walk at 8?'); pg.click('[data-a=dm-send]'); pg.wait_for_timeout(600)
+    if not state['dm'] or 'Walk at 8' not in pg.inner_text('body'): fail(f'{tag} direct message not sent or not shown')
+    pg.fill('#dmIn', 'half-typed'); pg.evaluate('window.BreathTest.render(true)')
+    if pg.input_value('#dmIn') != 'half-typed': fail(f'{tag} a background refresh wiped the text being typed')
+    pg.click('[data-a=dm-close]'); pg.wait_for_timeout(300)
+    if 'See you at 8' not in pg.inner_text('body'): fail(f'{tag} conversations list not shown')
+    pg.click('[data-a=ppl-open][data-v=p-kid]'); pg.wait_for_timeout(600); check(pg, tag + ' guardian tools')
+    if pg.locator('a[href^="tel:"]').count(): fail(f'{tag} call button shown without a shared number')
+    pg.click('[data-a=nudge]'); pg.wait_for_timeout(400)
+    if state['nudges'] != 1 or pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'nudgeSent') not in pg.inner_text('body'): fail(f'{tag} nudge not sent')
+    pg.evaluate("window.BreathTest.S.nudged = null; window.BreathTest.render(true)"); pg.click('[data-a=nudge]'); pg.wait_for_timeout(400)
+    if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'nudgeWait') not in pg.inner_text('body'): fail(f'{tag} nudge limit message missing')
+    pg.click('[data-a=chx-with]'); pg.wait_for_timeout(500)
+    if pg.evaluate("JSON.stringify(window.BreathTest.S.chNew && window.BreathTest.S.chNew.inv)") != '["p-kid"]': fail(f'{tag} "walk together" did not prefill the invite')
+    pg.click('[data-a=chn-close]')
+    pg.evaluate("window.BreathTest.refreshNow()"); pg.wait_for_timeout(900)
+    if pg.locator('[data-a=bell] .badge').count() != 1: fail(f'{tag} unread badge missing on the bell')
+    pg.locator('[data-a=bell]').first.click(); pg.wait_for_timeout(500); check(pg, tag + ' notifications')
+    if state['notifRead'] != 1: fail(f'{tag} opening the bell did not mark notifications read')
+    pg.click('[data-a=notif-go][data-v="0"]'); pg.wait_for_timeout(600)
+    if pg.evaluate('window.BreathTest.S.person') != 'p-ana': fail(f'{tag} tapping a friend request notification did not open the profile')
+    pg.click('.ov [data-a=ppl-close] >> nth=-1') if False else pg.evaluate("window.BreathTest.S.person = null; window.BreathTest.render(true)")
+    pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.wait_for_timeout(300); pg.click('[data-a=prof-more]'); pg.click('[data-a=ppl-block-ask]'); check(pg, tag + ' block confirm'); pg.click('[data-a=ppl-block]'); pg.wait_for_timeout(700)
     if state['blocked'] != ['p-ana'] or pg.locator('[data-a=ppl-open][data-v=p-ana]').count(): fail(f'{tag} blocking failed')
     # links: my code link, "offer support" link, and opening links from others
     pg.click('[data-a=share-code]'); pg.wait_for_timeout(200); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(800)
@@ -356,7 +403,52 @@ def cloud_flow(p, lang):
     check(pg, tag + ' end')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 400' not in e); b.close()   # 400s are the mocked refusals
 
+# ---------------------------------------------------------------- pull to refresh (1.0.10)
+def pull_check(p):
+    b = p.chromium.launch(); pg = b.new_page(has_touch=True, viewport={'width': 400, 'height': 800}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(ROOT.as_uri()); pg.wait_for_timeout(800)
+    r = pg.evaluate("""async () => {
+      const el = document.querySelector('.scr'), mk = (y) => new Touch({ identifier: 1, target: el, clientX: 200, clientY: y }), ind = () => document.querySelector('.ptr');
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [mk(100)], bubbles: true }));
+      for (let y = 110; y <= 240; y += 20) el.dispatchEvent(new TouchEvent('touchmove', { touches: [mk(y)], bubbles: true }));
+      const shown = ind().style.opacity; el.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true })); const spin = ind().classList.contains('spin');
+      await new Promise((r) => setTimeout(r, 800)); const short = () => { el.dispatchEvent(new TouchEvent('touchstart', { touches: [mk(100)], bubbles: true }));
+        el.dispatchEvent(new TouchEvent('touchmove', { touches: [mk(130)], bubbles: true })); el.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true })); return ind().classList.contains('spin'); };
+      return [shown, spin, ind().style.opacity, short()]; }""")
+    if r != ['1', True, '0', False]: fail(f'pull to refresh: {r}')
+    PROBLEMS.extend('pull: ' + e for e in errs); b.close()
+
+# ---------------------------------------------------------------- 5. sign-in renewal (1.0.10)
+def session_checks(p):
+    hits, mode = [], {'refresh': 'ok'}
+    def h(route):
+        u = route.request.url; path = u.split('.test')[1].split('?')[0]; hits.append(path + ('?' + u.split('?')[1] if '?' in u else ''))
+        if path.endswith('/auth/v1/token'):
+            if mode['refresh'] == 'down': route.abort(); return
+            if mode['refresh'] == 'refused': route.fulfill(status=400, content_type='application/json', body='{"error_description":"Invalid Refresh Token"}'); return
+        if '/auth/v1/' in u: route.fulfill(status=200, content_type='application/json', body=json.dumps({'access_token': 't2', 'refresh_token': 'r2', 'expires_in': 3600, 'user': {'id': UID}})); return
+        route.fulfill(status=200, content_type='application/json', body='[]')
+    errs = []; b, pg = new_page(p, errs, h); tag = '[session]'
+    onboard(pg, 'en'); pg.wait_for_timeout(800)
+    pg.evaluate("() => { window.BreathTest.D.cloud.exp = 0; }")
+    n = sum(1 for x in hits if 'grant_type=refresh_token' in x)
+    pg.evaluate("() => Promise.all([Cloud.friends(), Cloud.requests(), Cloud.myGroups(), Cloud.feed(null)])")
+    if sum(1 for x in hits if 'grant_type=refresh_token' in x) - n != 1: fail(f'{tag} parallel calls renewed the sign-in more than once')
+    uid = pg.evaluate("window.BreathTest.D.cloud.uid"); signups = sum(1 for x in hits if x.endswith('/auth/v1/signup'))
+    mode['refresh'] = 'down'; pg.evaluate("() => { window.BreathTest.D.cloud.exp = 0; }")
+    pg.evaluate("() => Cloud.friends().catch(() => null)")
+    if pg.evaluate("window.BreathTest.D.cloud.uid") != uid or sum(1 for x in hits if x.endswith('/auth/v1/signup')) != signups: fail(f'{tag} a network error created a new account')
+    if not pg.evaluate("!!window.BreathTest.D.cloud.refresh"): fail(f'{tag} a network error threw away the sign-in')
+    mode['refresh'] = 'refused'; pg.evaluate("() => { window.BreathTest.D.cloud.exp = 0; }")
+    pg.evaluate("() => Cloud.friends().catch(() => null)")
+    if sum(1 for x in hits if x.endswith('/auth/v1/signup')) != signups: fail(f'{tag} a refused sign-in silently created a new account')
+    pg.evaluate("() => { window.BreathTest.D.cloud.token = ''; }"); pg.click('[data-a=nav][data-v=together]'); pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)
+    if pg.locator('[data-a=cloud-new]').count() != 1: fail(f'{tag} signed-out card not shown')
+    else: check(pg, tag + ' signed-out card')
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 400' not in e and 'ERR_FAILED' not in e); b.close()
+
 with sync_playwright() as p:
+    session_checks(p); pull_check(p)
     unit_checks(p)
     for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')
