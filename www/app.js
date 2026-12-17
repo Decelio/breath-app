@@ -1,6 +1,6 @@
 // Breath 1.0.9 — app logic. Plain JS, no build step. Texts live in i18n.js.
 {
-const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.9-a';
+const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.9-b';
 const app = document.getElementById('app');
 const Cap = window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
@@ -113,12 +113,12 @@ const ICON = {
   map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   sparkle: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>', bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M4 12h3M17 12h3M5 17h2M17 17h2M5 8h2M17 8h2"/>', inbox: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', mountainUp: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M17 3v6M14 6l3-3 3 3"/>'
+  plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>', bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M4 12h3M17 12h3M5 17h2M17 17h2M5 8h2M17 8h2"/>', inbox: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', mountainUp: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M17 3v6M14 6l3-3 3 3"/>'
 };
 // Small "i" button next to a section title; opens a gentle explanation (texts: info_<key>).
 const INFO_T = { steps: 'stepsForEarthToday', earth: 'earthScore', missions: 'missions', moving: 'startMoving', tiers: 'impactBanner', week: 'thisWeek', breathe: 'breatheTitle', report: 'reportTitle', recent: 'recent',
   ranks: 'ranks', patterns: 'patterns', map: 'mapTab', race: 'weekRace', rewards: 'rewards', guardians: 'myGuardians', keep: 'keepOnTrack', support: 'iSupport', live: 'liveCircle', month: 'monthChallenge',
-  badges: 'badges', tracking: 'setTracking', privacy: 'setPrivacy', share: 'shareTitle' };
+  badges: 'badges', friends: 'friends', tracking: 'setTracking', privacy: 'setPrivacy', share: 'shareTitle' };
 const ib = (k) => `<button class="ibtn" data-a="info" data-v="${k}" aria-label="${t('moreInfo')}: ${esc(t(INFO_T[k]))}">i</button>`;
 const ic = (n, s) => `<svg aria-hidden="true" width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 
@@ -287,7 +287,7 @@ async function cloudSync() {
   if (!Cloud.enabled || !D.profile.onboarded) return;
   try {
     await Cloud.syncProfile({ display_name: cloudName(), age_band: D.profile.age || null, goal_steps: D.profile.goalSteps, show_on_board: showLb(), offers_support: !!D.profile.offer, wants_support: !!D.profile.want,
-      shares_circle: !!D.settings.shareGuardian, share_km: D.settings.sees.km !== false, share_last: D.settings.sees.last !== false });
+      shares_circle: !!D.settings.shareGuardian, share_km: D.settings.sees.km !== false, share_last: D.settings.sees.last !== false, searchable: D.settings.searchable !== false });
     await Cloud.flush(); await syncReports();
     const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {});
   } catch (e) { /* stays queued, retried next time */ }
@@ -900,8 +900,18 @@ function goalAdvice() {
 // ---------- navigation & render ----------
 function go(screen) { if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
-  if (screen === 'together' && Cloud.enabled) { try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
+  if (screen === 'together' && Cloud.enabled) { loadPeople(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadBoard();
+}
+async function peopleReq(id, kind) {
+  try { const r = await Cloud.request(id, kind); toast(t(r === 'accepted' ? 'reqAccepted' : r === 'already' ? 'isFriend' : 'reqSentToast')); haptic('success'); }
+  catch (e) { const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : 'cloudErr')); }
+  S.person = null; if (S.found) S.found = await Cloud.search(S.pplQ).catch(() => S.found); refreshPeople();
+}
+async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} render(true); }
+async function loadPeople() {
+  try { await cloudSync(); const [f, r] = await Promise.all([Cloud.friends(), Cloud.requests()]); S.friends = f || []; S.reqs = r || []; } catch (e) { S.friends = S.friends || 'error'; }
+  if (S.screen === 'together') render(true);
 }
 async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30, S.rankKind === 'total' ? null : S.rankKind); } catch (e) { S.board = 'error'; } if (S.screen === 'insights') render(true); }
 
@@ -913,7 +923,7 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.info) html += vInfo();
+  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.person) html += vPerson(); if (S.info) html += vInfo();
   app.innerHTML = html; paintToast(); refreshLive();
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.screen === 'track' && S.trk) { makeMap('tMap', S.trk.pts.map((p) => [p.la, p.lo, p.v]), true); updateTrack(); }
@@ -1137,6 +1147,43 @@ function vRewards() {
         : ok ? `<button class="btn" data-a="redeem" data-v="${esc(String(o.id))}">${t('getCode')}</button>`
         : `<div class="bar"><i style="width:${Math.min(100, k / Math.max(need, 0.1) * 100)}%;background:var(--purple)"></i></div><div class="mut">${tf('rewardNeed', { a: num(Math.max(0, need - k), 1) })}</div>`}</div>`; }).join('')}</div>`;
 }
+// Friends and Guardians: find people by Breath ID (or name, adults only), send requests, answer them.
+const REQ_T = { friend: 'reqFriend', guard_you: 'reqGuardYou', guard_me: 'reqGuardMe' };
+function vPeople() {
+  if (!Cloud.enabled) return `<div class="card col c-pink"><h3>${t('friends')}</h3><p class="mut" style="margin:0">${t('liveSoon')}</p></div>`;
+  const F = Array.isArray(S.friends) ? S.friends : [], R = Array.isArray(S.reqs) ? S.reqs : [], inc = R.filter((r) => r.incoming), out = R.filter((r) => !r.incoming);
+  const rel = (x) => x.relation === 'friend' ? `<span class="pill c-green">${ic('check', 14)}${t('isFriend')}</span>` : x.relation === 'sent' ? `<span class="pill">${t('reqSent')}</span>`
+    : x.relation === 'received' ? `<button class="btn sm" data-a="ppl-open" data-v="${esc(x.user_id)}">${t('reqAnswer')}</button>` : `<button class="btn sm" data-a="ppl-open" data-v="${esc(x.user_id)}">${ic('plus', 16)}${t('add')}</button>`;
+  const who = (x) => `<div class="av sm" style="background:var(--pink)">${esc((x.name || '?')[0])}</div><div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="mut" dir="ltr" style="text-align:start">${x.handle ? '@' + esc(x.handle) : ''}</div></div>`;
+  return `<div class="card col c-pink"><div class="row" style="gap:6px"><h3>${t('friends')}</h3>${ib('friends')}</div>
+   <div class="row between" style="gap:8px;flex-wrap:wrap"><div><div class="mut">${t('myBreathId')}</div><b dir="ltr" style="font-size:18px">@${esc(D.cloud.handle || '…')}</b></div>
+    <div class="row" style="gap:6px"><button class="btn sm soft" data-a="id-edit">${ic('edit', 16)}${t('edit')}</button><button class="btn sm" data-a="id-share">${ic('share', 16)}${t('share')}</button></div></div>
+   ${S.idEdit ? `<div class="row"><input id="idInput" class="txt grow" dir="ltr" maxlength="20" value="${esc(D.cloud.handle || '')}" autocapitalize="none" aria-label="${t('myBreathId')}"><button class="btn" data-a="id-save">${t('save')}</button></div><div class="mut">${S.idMsg ? esc(S.idMsg) : t('idRules')}</div>` : ''}
+   <div class="row"><input id="pplQ" class="txt grow" placeholder="${t(isYoung() ? 'searchHintYoung' : 'searchHint')}" value="${esc(S.pplQ || '')}" autocapitalize="none" aria-label="${t('searchPeople')}"><button class="btn" data-a="ppl-search" aria-label="${t('searchPeople')}">${ic('search', 18)}</button></div>
+   ${S.found ? (S.found.length ? `<div class="col" style="gap:0">${S.found.map((x) => `<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)">${who(x)}${rel(x)}</div>`).join('')}</div>` : `<div class="mut">${t('searchNone')}</div>`) : ''}
+   ${inc.length ? `<b style="margin-top:6px">${t('reqIncoming')} (${num(inc.length)})</b>${inc.map((r) => `<div class="tint col" style="gap:8px"><div class="row">${who(r)}</div><div>${t(REQ_T[r.kind] + 'In')}</div>
+     <div class="row" style="gap:8px"><button class="btn sm" data-a="req-yes" data-v="${esc(r.id)}">${t('acceptBtn')}</button><button class="btn sm soft" data-a="req-no" data-v="${esc(r.id)}">${t('decline')}</button></div></div>`).join('')}` : ''}
+   ${out.length ? `<b style="margin-top:6px">${t('reqOutgoing')}</b>${out.map((r) => `<div class="row" style="padding:6px 0">${who(r)}<span class="mut">${t(REQ_T[r.kind])}</span><button class="icon" data-a="req-cancel" data-v="${esc(r.id)}" aria-label="${t('cancel')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}` : ''}
+   <b style="margin-top:6px">${t('myFriends')} (${num(F.length)})</b>
+   ${F.length ? `<div class="col" style="gap:0">${F.map((x) => `<div class="row" data-a="ppl-open" data-v="${esc(x.user_id)}" role="button" tabindex="0" style="padding:8px 0;border-bottom:1.5px solid var(--line);cursor:pointer">${who(x)}${x.guards_me ? `<span class="pill c-purple">${t('tagGuardsMe')}</span>` : ''}${x.i_guard ? `<span class="pill c-sky">${t('tagIGuard')}</span>` : ''}</div>`).join('')}</div>` : `<p class="mut" style="margin:0">${t('noFriends')}</p>`}</div>`;
+}
+// Actions for one person (from search results or the friends list)
+function vPerson() {
+  const id = S.person, F = (Array.isArray(S.friends) ? S.friends : []).find((x) => x.user_id === id), Fd = (S.found || []).find((x) => x.user_id === id), p = F || Fd; if (!p) return '';
+  const R = (Array.isArray(S.reqs) ? S.reqs : []).filter((r) => r.other === id), inc = R.find((r) => r.incoming);
+  const b = (a, label, cls) => `<button class="btn ${cls || 'soft'}" data-a="${a}" data-v="${esc(id)}">${label}</button>`;
+  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="ppl-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:10px">
+   <div class="row"><div class="av" style="background:var(--pink)">${esc((p.name || '?')[0])}</div><div class="grow"><h3>${esc(p.name)}</h3><div class="mut" dir="ltr" style="text-align:start">${p.handle ? '@' + esc(p.handle) : ''}</div></div></div>
+   ${inc ? `<div class="tint">${t(REQ_T[inc.kind] + 'In')}</div>${b('req-yes', t('acceptBtn'), '').replace(`data-v="${esc(id)}"`, `data-v="${esc(inc.id)}"`)}` : ''}
+   ${!F && !R.some((r) => !r.incoming && r.kind === 'friend') ? b('ppl-req-friend', ic('plus', 18) + t('reqFriend'), '') : ''}
+   ${F ? b('cheer-open', ic('heart', 18) + t('sendCheer')).replace('data-v=', `data-n="${esc(p.name)}" data-v=`) : ''}
+   ${!(F && F.guards_me) && !R.some((r) => !r.incoming && r.kind === 'guard_me') ? b('ppl-req-guardme', t('reqGuardMe')) : ''}
+   ${!(F && F.i_guard) && !R.some((r) => !r.incoming && r.kind === 'guard_you') ? b('ppl-req-guardyou', t('reqGuardYou')) : ''}
+   ${F && (F.guards_me || F.i_guard) ? b('live-rm-yes', t('endGuardian')) : ''}
+   ${F ? (S.unfriendAsk === id ? b('ppl-unfriend', t('removeSure'), 'c-pink') : b('ppl-unfriend-ask', t('unfriend'))) : ''}
+   ${S.blockAsk === id ? `<div class="mut">${t('blockHint')}</div>` + b('ppl-block', t('blockSure'), 'c-pink') : b('ppl-block-ask', t('block'), 'line')}
+   <button class="btn line" data-a="ppl-close">${t('close')}</button></div></div>`;
+}
 function vTogether() {
   const P = D.profile, SE = D.settings, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
   const lastCheck = D.checkins.length ? lastSeen(D.checkins[D.checkins.length - 1]) : t('never');
@@ -1158,8 +1205,9 @@ function vTogether() {
   }
   return `<div class="scr s-pink c-pink">
   <div class="band b-pink"><div class="row between"><div class="grow"><h2>${t('together')}</h2><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
-   <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length), t('statGuardians')], [num(D.supported.length), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
+   <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.guards_me).length : 0)), t('statGuardians')], [num(D.supported.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.i_guard).length : 0)), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
 
+  ${vPeople()}
   ${vWeekRace()}
   ${vRewards()}
 
@@ -1306,6 +1354,7 @@ function vSettings() {
    <p class="mut" style="padding:8px 0">${t('notifNote')}</p></div>
   <div class="row" style="gap:6px"><h3>${t('setPrivacy')}</h3>${ib('privacy')}</div><div class="card" style="padding:4px 18px">
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
+   ${Cloud.enabled ? sw('searchable', SE.searchable !== false, t('searchable'), t('searchableHint')) : ''}
    ${sw('ghost', SE.ghost || isYoung(), t('ghost'), isYoung() ? t('ghostYoung') : t('ghostHint'))}
    ${SE.ghost || isYoung() ? `<div class="set"><b class="grow">${t('hideDist')}</b><select class="txt" data-a="hide-m" style="width:auto;min-height:44px" aria-label="${t('hideDist')}">${[200, 400, 800].filter((m) => !isYoung() || m >= 400).map((m) => `<option value="${m}" ${hideM() === m ? 'selected' : ''}>${num(m)} m</option>`).join('')}</select></div>` : ''}
    <div class="col" style="padding:12px 0;gap:8px"><b>${t('zonesTitle')}</b><div class="mut">${t('zonesHint')}</div>
@@ -1418,6 +1467,24 @@ const A = {
   consent: async () => { D.settings.shareGuardian = true; save(); try { await cloudSync(); } catch (e) {} render(true); },
   'share-code': () => shareText(tf('codeShare', { code: D.cloud.code, link: joinLink('s') })),
   info: (el) => { S.info = el.dataset.v; render(true); }, 'info-close': () => { S.info = null; render(true); }, noop: () => {},
+  'id-edit': () => { S.idEdit = !S.idEdit; S.idMsg = ''; render(true); },
+  'id-save': async () => { const v = (document.getElementById('idInput') || {}).value || ''; try { await Cloud.setHandle(v); S.idEdit = false; toast(t('idSaved')); }
+    catch (e) { const m = String(e.message); S.idMsg = m.includes('taken') ? t('idTaken') : m.includes('format') ? t('idRules') : t('cloudErr'); } render(true); },
+  'id-share': () => shareText(tf('idShareText', { id: '@' + (D.cloud.handle || ''), url: DOWNLOAD_URL })),
+  'ppl-search': async () => { S.pplQ = ((document.getElementById('pplQ') || {}).value || '').trim(); if (S.pplQ.length < 2) { S.found = null; render(true); return; }
+    try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t('cloudErr')); } render(true); },
+  'ppl-open': (el) => { S.person = el.dataset.v; S.unfriendAsk = S.blockAsk = null; render(true); },
+  'ppl-close': () => { S.person = null; render(true); },
+  'ppl-req-friend': (el) => peopleReq(el.dataset.v, 'friend'),
+  'ppl-req-guardme': (el) => peopleReq(el.dataset.v, 'guard_me'),
+  'ppl-req-guardyou': (el) => peopleReq(el.dataset.v, 'guard_you'),
+  'req-yes': async (el) => { try { await Cloud.answer(el.dataset.v, true); toast(t('reqAccepted')); haptic('success'); } catch (e) { toast(t(String(e.message).includes('circle_full') ? 'circleFull' : 'cloudErr')); } S.person = null; refreshPeople(); },
+  'req-no': async (el) => { try { await Cloud.answer(el.dataset.v, false); } catch (e) {} refreshPeople(); },
+  'req-cancel': async (el) => { try { await Cloud.cancelReq(el.dataset.v); } catch (e) {} refreshPeople(); },
+  'ppl-unfriend-ask': (el) => { S.unfriendAsk = el.dataset.v; render(true); },
+  'ppl-unfriend': async (el) => { try { await Cloud.unfriend(el.dataset.v); } catch (e) { toast(t('cloudErr')); } S.person = null; refreshPeople(); },
+  'ppl-block-ask': (el) => { S.blockAsk = el.dataset.v; render(true); },
+  'ppl-block': async (el) => { try { await Cloud.block(el.dataset.v); toast(t('blocked')); } catch (e) { toast(t('cloudErr')); } S.person = null; S.found = (S.found || []).filter((x) => x.user_id !== el.dataset.v); refreshPeople(); },
   'join-yes': () => acceptJoin(), 'join-no': () => { S.joinAsk = null; render(true); },
   'race-share': () => { const r = (S.week || []).slice().sort((a, b) => b.steps - a.steps), i = r.findIndex((x) => x.is_me); shareText(tf('raceShareText', { n: num(myWeekSteps()), p: num(i >= 0 ? i + 1 : 1) })); },
   redeem: async (el) => { const id = +el.dataset.v; try { const code = await Cloud.redeem(id); D.codes = D.codes || {}; D.codes[id] = code; save(); haptic('success'); confetti(); }
@@ -1428,7 +1495,7 @@ const A = {
     catch (e) { const m = String(e.message); S.joinMsg = m.includes('own_code') ? t('ownCode') : m.includes('not_found') ? t('codeNotFound') : m.includes('too_many') ? t('tooManyTries') : m.includes('circle_full') ? t('circleFull') : t('cloudErr'); } render(true); },
   'live-rm': (el) => { S.rmLive = el.dataset.v; render(true); },
   'live-rm-no': () => { S.rmLive = null; render(true); },
-  'live-rm-yes': async (el) => { const id = el.dataset.v; S.rmLive = null; try { await Cloud.leave(id); S.circle = (S.circle || []).filter((x) => x.user_id !== id); S.week = (S.week || []).filter((x) => x.user_id !== id); toast(t('followerRemoved')); } catch (e) { toast(t('cloudErr')); } render(true); },
+  'live-rm-yes': async (el) => { const id = el.dataset.v; S.rmLive = null; S.person = null; S.friends = (Array.isArray(S.friends) ? S.friends : []).map((x) => x.user_id === id ? Object.assign({}, x, { guards_me: false, i_guard: false }) : x); try { await Cloud.leave(id); S.circle = (S.circle || []).filter((x) => x.user_id !== id); S.week = (S.week || []).filter((x) => x.user_id !== id); toast(t('followerRemoved')); } catch (e) { toast(t('cloudErr')); } render(true); },
   'new-code': async () => { try { await Cloud.newCode(); toast(t('codeRotated')); haptic('success'); } catch (e) { toast(t('cloudErr')); } render(true); },
   'cheer-open': (el) => { S.cheerFor = { id: el.dataset.v, name: el.dataset.n }; render(true); },
   'cheer-close': () => { S.cheerFor = null; render(true); },
@@ -1513,6 +1580,7 @@ const A = {
   water: async () => { D.settings.water = !D.settings.water; save(); const ok = await scheduleReminders(true); if (D.settings.water && !ok && native) toast(t('notifDenied')); render(true); },
   saver: () => { D.settings.saver = !D.settings.saver; save(); render(true); },
   showlb: () => { D.settings.showLb = !showLb(); save(); cloudSync(); render(true); },
+  searchable: () => { D.settings.searchable = D.settings.searchable === false; save(); render(true); cloudSync(); },
   ghost: () => { if (isYoung()) { toast(t('ghostYoung')); return; } D.settings.ghost = !D.settings.ghost; save(); render(true); },
   'zone-here': async () => { if (!Geo) { toast(t('zoneLocFail')); return; }
     try { let p = await Geo.checkPermissions(); if (p.location !== 'granted') p = await Geo.requestPermissions({ permissions: ['location'] }); if (p.location !== 'granted') throw new Error('perm');
@@ -1529,7 +1597,7 @@ async function obFinish() { const first = !D.profile.onboarded; D.profile.onboar
 app.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
   if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); cloudSync(); return; }
   const f = A[el.dataset.a]; if (f) f(el); });
-app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
+app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.id === 'pplQ') A['ppl-search'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
 function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
   if (g('gfName') !== undefined) F.name = g('gfName'); if (g('gfPhone') !== undefined) F.phone = g('gfPhone'); if (g('gfEmail') !== undefined) F.email = g('gfEmail'); }
 app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
@@ -1553,7 +1621,7 @@ setInterval(() => {
 }, 1000);
 if (AppP) {
   AppP.addListener('backButton', () => {
-    if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
+    if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.person) { S.person = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });

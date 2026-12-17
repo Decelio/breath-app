@@ -498,3 +498,235 @@ $$;
 revoke execute on function public.board(int, text) from public, anon;
 grant execute on function public.board(int, text) to authenticated;
 grant update, delete on public.activities to authenticated;
+
+-- =====================================================================
+-- 1.0.9: friends and Guardians by search and request
+--  * every person gets a Breath ID (handle), e.g. @hadi.t — they can change it
+--  * search: adults are found by name or Breath ID; under-18s only by their exact Breath ID,
+--    and under-18s themselves can only search by exact Breath ID. Anyone can hide from search.
+--  * requests: 'friend', 'guard_you' ("I'd like to be your Guardian"), 'guard_me' ("will you be my Guardian?")
+--  * blocking removes friendship and Guardian links and stops new requests both ways
+-- =====================================================================
+alter table public.profiles add column if not exists handle text;
+alter table public.profiles add column if not exists searchable boolean not null default true;
+create unique index if not exists profiles_handle on public.profiles(handle);
+do $$ begin
+  alter table public.profiles add constraint profiles_handle_format check (handle ~ '^[a-z0-9._]{3,20}$');
+exception when duplicate_object then null; end $$;
+
+create table if not exists public.friendships (
+  user_a uuid not null references auth.users(id) on delete cascade,
+  user_b uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_a, user_b),
+  check (user_a < user_b)
+);
+alter table public.friendships enable row level security;
+drop policy if exists "friends: see mine" on public.friendships;
+create policy "friends: see mine" on public.friendships for select using (auth.uid() in (user_a, user_b));
+
+create table if not exists public.circle_requests (
+  id uuid primary key default gen_random_uuid(),
+  from_user uuid not null references auth.users(id) on delete cascade,
+  to_user uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('friend', 'guard_you', 'guard_me')),
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists circle_requests_open on public.circle_requests(from_user, to_user, kind) where status = 'pending';
+alter table public.circle_requests enable row level security;   -- only the functions below read or write it
+
+create table if not exists public.blocks (
+  blocker uuid not null references auth.users(id) on delete cascade,
+  blocked uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked)
+);
+alter table public.blocks enable row level security;
+drop policy if exists "blocks: mine" on public.blocks;
+create policy "blocks: mine" on public.blocks for select using (blocker = auth.uid());
+
+create or replace function public.is_minor(u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select age_band in ('u13', '13-17') from profiles where id = u), false);
+$$;
+create or replace function public.blocked_between(x uuid, y uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from blocks where (blocker = x and blocked = y) or (blocker = y and blocked = x));
+$$;
+create or replace function public.are_friends(x uuid, y uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from friendships where user_a = least(x, y) and user_b = greatest(x, y));
+$$;
+
+create or replace function public.set_handle(h text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text := lower(trim(both '@ ' from coalesce(h, '')));
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if v !~ '^[a-z0-9._]{3,20}$' then raise exception 'handle_format'; end if;
+  if exists (select 1 from profiles where handle = v and id <> auth.uid()) then raise exception 'handle_taken'; end if;
+  update profiles set handle = v where id = auth.uid();
+  if not found then raise exception 'no_profile'; end if;
+  return v;
+end $$;
+
+create or replace function public.search_people(q text)
+returns table(user_id uuid, name text, handle text, relation text)
+language plpgsql security definer set search_path = public stable as $$
+declare v text := lower(trim(both '@ ' from coalesce(q, ''))); me_minor boolean := is_minor(auth.uid());
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if length(v) < 2 then return; end if;
+  return query
+  select p.id, coalesce(p.display_name, 'Friend'), p.handle,
+    case when are_friends(auth.uid(), p.id) then 'friend'
+         when exists (select 1 from circle_requests r where r.status = 'pending' and r.from_user = auth.uid() and r.to_user = p.id) then 'sent'
+         when exists (select 1 from circle_requests r where r.status = 'pending' and r.from_user = p.id and r.to_user = auth.uid()) then 'received'
+         else 'none' end
+  from profiles p
+  where p.id <> auth.uid() and p.searchable and not blocked_between(auth.uid(), p.id)
+    and (
+      p.handle = v                                                     -- exact Breath ID: everyone
+      or (not me_minor and not is_minor(p.id) and length(v) >= 3 and
+          (p.handle like v || '%' or lower(p.display_name) like '%' || v || '%'))
+    )
+  order by (p.handle = v) desc, p.display_name
+  limit 20;
+end $$;
+
+create or replace function public.send_request(to_user uuid, kind text) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if to_user = auth.uid() then raise exception 'own_code'; end if;
+  if kind not in ('friend', 'guard_you', 'guard_me') then raise exception 'bad_kind'; end if;
+  if not exists (select 1 from profiles where id = to_user) or blocked_between(auth.uid(), to_user) then raise exception 'not_found'; end if;
+  select count(*) into n from circle_requests where from_user = auth.uid() and created_at > now() - interval '1 day';
+  if n >= 30 then raise exception 'too_many_tries'; end if;
+  if kind = 'friend' and are_friends(auth.uid(), to_user) then return 'already'; end if;
+  -- they already asked me the same thing: accept it straight away
+  if exists (select 1 from circle_requests r where r.status = 'pending' and r.from_user = send_request.to_user and r.to_user = auth.uid()
+             and r.kind = case send_request.kind when 'guard_you' then 'guard_me' when 'guard_me' then 'guard_you' else 'friend' end) then
+    perform answer_request((select r.id from circle_requests r where r.status = 'pending' and r.from_user = send_request.to_user and r.to_user = auth.uid()
+             and r.kind = case send_request.kind when 'guard_you' then 'guard_me' when 'guard_me' then 'guard_you' else 'friend' end limit 1), true);
+    return 'accepted';
+  end if;
+  insert into circle_requests(from_user, to_user, kind) values (auth.uid(), send_request.to_user, send_request.kind) on conflict do nothing;
+  return 'sent';
+end $$;
+
+create or replace function public.answer_request(id uuid, accept boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare r circle_requests; g uuid; m uuid;
+begin
+  select * into r from circle_requests c where c.id = answer_request.id and c.to_user = auth.uid() and c.status = 'pending';
+  if r.id is null then raise exception 'not_found'; end if;
+  if not accept then update circle_requests set status = 'declined' where circle_requests.id = r.id; return 'declined'; end if;
+  if blocked_between(r.from_user, r.to_user) then raise exception 'not_found'; end if;
+  if r.kind = 'friend' then
+    insert into friendships(user_a, user_b) values (least(r.from_user, r.to_user), greatest(r.from_user, r.to_user)) on conflict do nothing;
+  else
+    g := case r.kind when 'guard_you' then r.from_user else r.to_user end;   -- the Guardian
+    m := case r.kind when 'guard_you' then r.to_user else r.from_user end;   -- the person they support
+    if is_minor(m) and not exists (select 1 from circle_links where member = m and supporter = g)
+       and (select count(*) from circle_links where member = m) >= 3 then raise exception 'circle_full'; end if;
+    insert into circle_links(supporter, member) values (g, m) on conflict do nothing;
+  end if;
+  update circle_requests set status = 'accepted' where circle_requests.id = r.id;
+  return 'accepted';
+end $$;
+
+create or replace function public.cancel_request(id uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from circle_requests c where c.id = cancel_request.id and c.from_user = auth.uid() and c.status = 'pending';
+$$;
+
+create or replace function public.my_requests()
+returns table(id uuid, other uuid, name text, handle text, kind text, incoming boolean, created_at timestamptz)
+language sql security definer set search_path = public stable as $$
+  select r.id, case when r.to_user = auth.uid() then r.from_user else r.to_user end,
+         coalesce(p.display_name, 'Friend'), p.handle, r.kind, r.to_user = auth.uid(), r.created_at
+  from circle_requests r join profiles p on p.id = case when r.to_user = auth.uid() then r.from_user else r.to_user end
+  where r.status = 'pending' and auth.uid() in (r.from_user, r.to_user)
+  order by r.created_at desc limit 50;
+$$;
+
+create or replace function public.my_friends()
+returns table(user_id uuid, name text, handle text, guards_me boolean, i_guard boolean, since timestamptz)
+language sql security definer set search_path = public stable as $$
+  select o.uid, coalesce(p.display_name, 'Friend'), p.handle,
+    exists (select 1 from circle_links l where l.supporter = o.uid and l.member = auth.uid()),
+    exists (select 1 from circle_links l where l.supporter = auth.uid() and l.member = o.uid),
+    o.since
+  from (select case when user_a = auth.uid() then user_b else user_a end as uid, created_at as since
+        from friendships where auth.uid() in (user_a, user_b)) o
+  left join profiles p on p.id = o.uid
+  order by 2;
+$$;
+
+create or replace function public.unfriend(other uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from friendships where user_a = least(auth.uid(), other) and user_b = greatest(auth.uid(), other);
+$$;
+
+create or replace function public.block_user(other uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if other = auth.uid() then return; end if;
+  insert into blocks(blocker, blocked) values (auth.uid(), other) on conflict do nothing;
+  delete from friendships where user_a = least(auth.uid(), other) and user_b = greatest(auth.uid(), other);
+  delete from circle_links where (supporter = auth.uid() and member = other) or (member = auth.uid() and supporter = other);
+  delete from circle_requests where (from_user = auth.uid() and to_user = other) or (from_user = other and to_user = auth.uid());
+end $$;
+create or replace function public.unblock_user(other uuid) returns void
+language sql security definer set search_path = public as $$ delete from blocks where blocker = auth.uid() and blocked = other; $$;
+
+-- cheers: friends can cheer each other too
+drop policy if exists "cheers: send to circle" on public.cheers;
+create policy "cheers: send to circle" on public.cheers for insert with check (
+  from_user = auth.uid() and not public.blocked_between(auth.uid(), to_user) and (public.are_friends(auth.uid(), to_user) or exists (
+    select 1 from public.circle_links l
+    where (l.supporter = auth.uid() and l.member = to_user) or (l.member = auth.uid() and l.supporter = to_user))));
+
+-- weekly race: friends join it too
+create or replace function public.circle_week()
+returns table (user_id uuid, name text, steps bigint, is_me boolean)
+language sql security definer set search_path = public as $$
+  with people as (
+    select auth.uid() as uid
+    union select member from circle_links where supporter = auth.uid()
+    union select supporter from circle_links where member = auth.uid()
+    union select case when user_a = auth.uid() then user_b else user_a end from friendships where auth.uid() in (user_a, user_b)
+  )
+  select p.uid, coalesce(pr.display_name, '?'),
+         coalesce((select sum(s.steps) from daily_steps s where s.user_id = p.uid and s.day >= date_trunc('week', current_date)::date), 0),
+         p.uid = auth.uid()
+  from people p left join profiles pr on pr.id = p.uid
+  where p.uid = auth.uid() or coalesce(pr.share_km, true)
+  order by 3 desc limit 50;
+$$;
+
+create or replace function public.delete_my_data() returns void
+language sql security definer set search_path = public as $$
+  delete from join_attempts where user_id = auth.uid();
+  delete from circle_requests where from_user = auth.uid() or to_user = auth.uid();
+  delete from friendships where auth.uid() in (user_a, user_b);
+  delete from blocks where blocker = auth.uid() or blocked = auth.uid();
+  delete from redemptions where user_id = auth.uid();
+  delete from daily_steps where user_id = auth.uid();
+  delete from cheers where from_user = auth.uid() or to_user = auth.uid();
+  delete from circle_links where supporter = auth.uid() or member = auth.uid();
+  delete from activities where user_id = auth.uid();
+  delete from reports where user_id = auth.uid();
+  delete from profiles where id = auth.uid();
+$$;
+
+grant select on public.friendships, public.blocks to authenticated;
+revoke all on public.circle_requests from anon, authenticated;
+do $$ declare f text; begin
+  foreach f in array array['set_handle(text)', 'search_people(text)', 'send_request(uuid, text)', 'answer_request(uuid, boolean)', 'cancel_request(uuid)',
+    'my_requests()', 'my_friends()', 'unfriend(uuid)', 'block_user(uuid)', 'unblock_user(uuid)', 'circle_week()', 'delete_my_data()'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+end $$;
+revoke execute on function public.is_minor(uuid) from public, anon, authenticated;   -- used only inside the functions above

@@ -185,7 +185,9 @@ def guardians_flow(p, lang):
 # ---------------------------------------------------------------- 4. live circle against a mocked server
 UID, SUP, MEM = '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1'
 def cloud_flow(p, lang):
-    calls, state = [], {'code': 'ABCD2345', 'circle': [
+    calls, state = [], {'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
+        'reqs': [{'id': 'r1', 'other': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'kind': 'guard_you', 'incoming': True, 'created_at': '2026-12-17T08:00:00Z'}],
+        'friends': [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'guards_me': True, 'i_guard': False}], 'code': 'ABCD2345', 'circle': [
         {'user_id': SUP, 'name': 'Sara', 'week_km': None, 'last_active': None, 'role': 'supporter'},
         {'user_id': MEM, 'name': 'Marco', 'week_km': 12.5, 'last_active': '2026-12-15T10:00:00Z', 'role': 'member'}]}
     def h(route):
@@ -201,6 +203,19 @@ def cloud_flow(p, lang):
             elif c == 'FULLFULL': status, body = 400, {'message': 'circle_full'}
             elif c == 'GOODCODE': body = 'Nonna'
             else: body = None
+        elif path.endswith('/rpc/search_people'): q = json.loads(body_in)['q']; body = [x for x in state['people'] if q.lower() in (x['name'] + x['handle']).lower()]
+        elif path.endswith('/rpc/send_request'): state['sent'].append(json.loads(body_in)); body = 'sent'
+        elif path.endswith('/rpc/my_requests'): body = state['reqs']
+        elif path.endswith('/rpc/my_friends'): body = state['friends']
+        elif path.endswith('/rpc/answer_request'):
+            a = json.loads(body_in); state['answered'].append(a)
+            if a['accept']: state['friends'].append({'user_id': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'guards_me': False, 'i_guard': False})
+            state['reqs'] = []; body = 'accepted' if a['accept'] else 'declined'
+        elif path.endswith('/rpc/set_handle'):
+            h = json.loads(body_in)['h'].lower().strip('@ ')
+            if h == 'taken.id': status, body = 400, {'message': 'handle_taken'}
+            else: body = h
+        elif path.endswith('/rpc/block_user'): state['blocked'].append(json.loads(body_in)['other']); state['friends'] = [f for f in state['friends'] if f['user_id'] != json.loads(body_in)['other']]; body = None
         elif path.endswith('/rpc/accept_support'): body = 'Coach' if json.loads(body_in)['code'] == 'GOODCODE' else None
         elif path.endswith('/rpc/leave_circle'): state['circle'] = [x for x in state['circle'] if x['user_id'] != json.loads(body_in)['other']]; body = None
         elif path.endswith('/rpc/rotate_invite_code'): state['code'] = 'NEWC0DE9'; body = state['code']
@@ -237,6 +252,24 @@ def cloud_flow(p, lang):
     pg.click(f'[data-a=cheer-open][data-v="{MEM}"]'); pg.click('[data-a=cheer-send][data-v="1"]'); pg.wait_for_timeout(500)
     lim = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'cheerLimit')
     if lim not in pg.inner_text('body'): fail(f'{tag} cheer limit message not shown')
+    # friends: search, requests both ways, Breath ID, blocking
+    pg.wait_for_timeout(600); check(pg, tag + ' friends card')
+    if 'ana.k' not in pg.inner_text('body') or 'luca.b' not in pg.inner_text('body'): fail(f'{tag} friends or incoming requests not shown')
+    pg.fill('#pplQ', 'sara'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+    if 'sara.r' not in pg.inner_text('body'): fail(f'{tag} search result not shown')
+    pg.click('[data-a=ppl-open][data-v=p-sara]'); check(pg, tag + ' person sheet'); pg.click('[data-a=ppl-req-guardme]'); pg.wait_for_timeout(500)
+    if not any(x == {'to_user': 'p-sara', 'kind': 'guard_me'} for x in state['sent']): fail(f'{tag} "ask to be my Guardian" not sent: {state["sent"]}')
+    pg.click('[data-a=ppl-open][data-v=p-sara]'); pg.click('[data-a=ppl-req-friend]'); pg.wait_for_timeout(500)
+    if not any(x == {'to_user': 'p-sara', 'kind': 'friend'} for x in state['sent']): fail(f'{tag} friend request not sent')
+    pg.click('[data-a=req-yes][data-v=r1]'); pg.wait_for_timeout(900)
+    if state['answered'] != [{'id': 'r1', 'accept': True}]: fail(f'{tag} accepting the request failed: {state["answered"]}')
+    if 'luca.b' not in pg.inner_text('body'): fail(f'{tag} accepted friend not listed')
+    pg.click('[data-a=id-edit]'); pg.fill('#idInput', 'taken.id'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
+    if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'idTaken') not in pg.inner_text('body'): fail(f'{tag} taken Breath ID message missing')
+    pg.fill('#idInput', 'Hadi.T'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
+    if '@hadi.t' not in pg.inner_text('body'): fail(f'{tag} new Breath ID not shown')
+    pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.click('[data-a=ppl-block-ask]'); check(pg, tag + ' block confirm'); pg.click('[data-a=ppl-block]'); pg.wait_for_timeout(700)
+    if state['blocked'] != ['p-ana'] or pg.locator('[data-a=ppl-open][data-v=p-ana]').count(): fail(f'{tag} blocking failed')
     # links: my code link, "offer support" link, and opening links from others
     pg.click('[data-a=share-code]'); pg.wait_for_timeout(200); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(800)
     copied = pg.evaluate('window.__copied')

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.9-b — 2026-12-17 (friends and Guardians by search and request)
+- **Breath ID** for everyone (e.g. @hadi.t), made from the name on first sync; edit and share it in Together → Friends.
+- **Search people**: adults by name or Breath ID; under-18s are only found by their exact Breath ID and can themselves only search exact IDs. "Findable in search" can be switched off in Settings → Privacy.
+- **Requests**: add as friend, offer to be someone's Guardian, or ask someone to be yours. Incoming requests can be accepted or declined, sent ones cancelled; a matching request from the other side is accepted straight away.
+- Per-person sheet: cheer, Guardian requests, end the Guardian link, remove friend, **block** (ends every link and stops search and requests both ways).
+- Friends can cheer each other and join the weekly race. Under-18s still have at most 3 Guardians.
+- Server: `friendships`, `circle_requests`, `blocks`, `set_handle`, `search_people`, `send_request`, `answer_request`, `cancel_request`, `my_requests`, `my_friends`, `unfriend`, `block_user`, `unblock_user` (+ ~40 new rule checks).
+
 ## 1.0.9-a — 2026-12-17 (history, fair rankings, honest numbers)
 - **History** (Insights → History, first tab): every activity day by day with day totals, a filter per kind and "show earlier". Tap one for its route, sharing or deleting (deleting also removes it from the server).
 - **Rankings**: one board per kind (walk, run, hike, bike, mountain bike, wheelchair) by km, plus **All (points)**: Green Points = km × points per km of that kind, so 5 km by bike no longer equals 5 km on foot. The made-up sample names are gone.

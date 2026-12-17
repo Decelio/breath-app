@@ -43,9 +43,17 @@ window.Cloud = (() => {
       method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
       body: [{ id: D.cloud.uid, display_name: p.display_name, age_band: p.age_band || null, goal_steps: p.goal_steps,
         show_on_board: p.show_on_board, offers_support: p.offers_support, wants_support: p.wants_support,
-        shares_circle: !!p.shares_circle, share_km: p.share_km !== false, share_last: p.share_last !== false }]
+        shares_circle: !!p.shares_circle, share_km: p.share_km !== false, share_last: p.share_last !== false, searchable: p.searchable !== false }]
     });
-    if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; save(); }
+    if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; D.cloud.handle = rows[0].handle || ''; save(); }
+    // Everyone gets a Breath ID on first sync: from the name when it is Latin letters, otherwise "breath" + digits.
+    if (!D.cloud.handle) {
+      const base = (p.display_name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 14);
+      for (let i = 0; i < 4 && !D.cloud.handle; i++) {
+        const h = (base.length >= 3 ? base : 'breath') + '.' + Math.floor(100 + Math.random() * 9900);
+        try { D.cloud.handle = await rpc('set_handle', { h }); save(); } catch (e) { if (!String(e.message).includes('taken')) break; }
+      }
+    }
     return D.cloud.code;
   }
 
@@ -96,6 +104,16 @@ window.Cloud = (() => {
     board: (days, kind) => rpc('board', { days, kind: kind || null }),
     removeAct: async (id) => { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); save(); await session(); return call('/rest/v1/activities?client_id=eq.' + encodeURIComponent(String(id)), { method: 'DELETE', prefer: 'return=minimal' }); },
     circle: () => rpc('my_circle'),
+    setHandle: async (h) => { const v = await rpc('set_handle', { h }); D.cloud.handle = v; save(); return v; },
+    search: (q) => rpc('search_people', { q }),
+    request: (to, kind) => rpc('send_request', { to_user: to, kind }),
+    answer: (id, accept) => rpc('answer_request', { id, accept }),
+    cancelReq: (id) => rpc('cancel_request', { id }),
+    requests: () => rpc('my_requests'),
+    friends: () => rpc('my_friends'),
+    unfriend: (other) => rpc('unfriend', { other }),
+    block: (other) => rpc('block_user', { other }),
+    unblock: (other) => rpc('unblock_user', { other }),
     join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
     leave: (other) => rpc('leave_circle', { other }),
     accept: async (code) => { const n = await rpc('accept_support', { code }); if (!n) throw new Error('code_not_found'); return n; },

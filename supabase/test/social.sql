@@ -162,7 +162,73 @@ select t.ok((select pts = 60 from board(7, null) where is_me), 'total = 10 km bi
 select t.ok((select count(*) from board(7, 'run') where is_me) = 0, 'no row for a kind I did not do');
 delete from activities where client_id = 'w1';
 select t.ok((select count(*) from activities) = 2, 'an activity can be deleted by its owner');
+-- 11. Friends and Guardians by search and request (1.0.9)
+reset role; insert into auth.users values ('00000000-0000-0000-0000-0000000000a5'),('00000000-0000-0000-0000-0000000000a6'),('00000000-0000-0000-0000-0000000000a7'),('00000000-0000-0000-0000-0000000000a8'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000a5'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a5', 'Sara Rossi');
+select t.ok(set_handle('@Sara.R') = 'sara.r', 'Breath ID is cleaned and saved');
+select t.fails($$select set_handle('no spaces!')$$, 'handle_format');
+select t.as_user('00000000-0000-0000-0000-0000000000a6'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a6', 'Marco');
+select t.fails($$select set_handle('sara.r')$$, 'handle_taken');
+select set_handle('marco_92');
+select t.as_user('00000000-0000-0000-0000-0000000000a7'); insert into profiles (id, display_name, age_band) values ('00000000-0000-0000-0000-0000000000a7', 'Teen T', '13-17');
+select set_handle('teen.t');
+select t.as_user('00000000-0000-0000-0000-0000000000a8'); insert into profiles (id, display_name, searchable) values ('00000000-0000-0000-0000-0000000000a8', 'Sara Hidden', false);
+select set_handle('sara.hidden');
+-- search as Marco (adult)
+select t.as_user('00000000-0000-0000-0000-0000000000a6');
+select t.ok((select count(*) from search_people('sara') where name = 'Sara Rossi') = 1, 'adult found by name');
+select t.ok((select count(*) from search_people('sara.') ) = 1, 'adult found by Breath ID prefix; hidden person is not');
+select t.ok((select count(*) from search_people('teen')) = 0, 'under-18 is not found by name');
+select t.ok((select count(*) from search_people('teen.t')) = 1, 'under-18 is found by exact Breath ID');
+select t.ok((select count(*) from search_people('sara.hidden')) = 0, 'someone hidden from search is not found even by exact ID');
+select t.ok((select count(*) from search_people('s')) = 0, 'one letter returns nothing');
+-- an under-18 can only search exact IDs
+select t.as_user('00000000-0000-0000-0000-0000000000a7');
+select t.ok((select count(*) from search_people('sara')) = 0, 'under-18 cannot browse by name');
+select t.ok((select count(*) from search_people('marco_92')) = 1, 'under-18 finds an exact Breath ID');
+-- friend request flow
+select t.as_user('00000000-0000-0000-0000-0000000000a6');
+select t.ok(send_request('00000000-0000-0000-0000-0000000000a5', 'friend') = 'sent', 'friend request sent');
+select t.ok((select relation = 'sent' from search_people('sara.r')), 'search shows the request as sent');
+select t.as_user('00000000-0000-0000-0000-0000000000a5');
+select t.ok((select count(*) from my_requests() where incoming and kind = 'friend') = 1, 'Sara sees the incoming request');
+select t.ok(answer_request((select id from my_requests() where incoming limit 1), true) = 'accepted', 'Sara accepts');
+select t.ok((select count(*) from my_friends()) = 1, 'they are friends');
+insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000a6', 1);   -- friends can cheer each other
+-- Guardian requests, both directions
+select t.ok(send_request('00000000-0000-0000-0000-0000000000a6', 'guard_me') = 'sent', 'Sara asks Marco to be her Guardian');
+select t.as_user('00000000-0000-0000-0000-0000000000a6');
+select t.fails($$select answer_request(gen_random_uuid(), true)$$, 'not_found');
+select answer_request((select id from my_requests() where incoming and kind = 'guard_me' limit 1), true);
+select t.ok((select i_guard from my_friends() where user_id = '00000000-0000-0000-0000-0000000000a5'), 'Marco is now Sara''s Guardian');
+select t.ok((select role = 'member' from my_circle() where user_id = '00000000-0000-0000-0000-0000000000a5'), 'and Sara appears as someone Marco supports');
+select t.ok(send_request('00000000-0000-0000-0000-0000000000a5', 'guard_you') = 'sent', 'Marco offers to be... (second direction request)');
+select t.as_user('00000000-0000-0000-0000-0000000000a5');
+select t.ok(send_request('00000000-0000-0000-0000-0000000000a6', 'guard_me') = 'accepted', 'a matching request is accepted straight away');
+-- declining, cancelling, rate of requests
+select t.as_user('00000000-0000-0000-0000-0000000000a7');
+select t.ok(send_request('00000000-0000-0000-0000-0000000000a6', 'friend') = 'sent', 'teen sends a request');
+select cancel_request((select id from my_requests() limit 1));
+select t.ok((select count(*) from my_requests()) = 0, 'request cancelled');
+select send_request('00000000-0000-0000-0000-0000000000a6', 'friend');
+select t.as_user('00000000-0000-0000-0000-0000000000a6');
+select t.ok(answer_request((select id from my_requests() where incoming and kind = 'friend' limit 1), false) = 'declined', 'Marco declines');
+select t.ok((select count(*) from my_requests() where incoming) = 0, 'declined request is gone');
+select t.fails($$select * from circle_requests$$, 'permission denied');
+-- blocking
+select t.as_user('00000000-0000-0000-0000-0000000000a5');
+select block_user('00000000-0000-0000-0000-0000000000a6');
+select t.ok((select count(*) from my_friends()) = 0, 'blocking removes the friendship');
+select t.ok((select count(*) from my_circle()) = 0, 'blocking removes Guardian links');
+select t.as_user('00000000-0000-0000-0000-0000000000a6');
+select t.ok((select count(*) from search_people('sara.r')) = 0, 'a blocked person cannot find you');
+select t.fails($$select send_request('00000000-0000-0000-0000-0000000000a5', 'friend')$$, 'not_found');
+select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-0000-0000000000a5', 1)$$, 'row-level security');
+select t.as_user('00000000-0000-0000-0000-0000000000a5'); select unblock_user('00000000-0000-0000-0000-0000000000a6');
+select t.as_user('00000000-0000-0000-0000-0000000000a6');
+select t.ok((select count(*) from search_people('sara.r')) = 1, 'after unblocking, search works again');
 set role anon;
+select t.fails($$select search_people('sara')$$, 'permission denied');
 select t.fails($$select accept_support('ABC')$$, 'permission denied');
 reset role;
 select 'SOCIAL_RULES_OK' as result;
