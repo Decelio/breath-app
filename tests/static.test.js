@@ -30,4 +30,6 @@ function sim(kind, meters, speed, acc) { const mLa = 111320, la0 = 45.07, lo0 = 
     if (!prev) { prev = p; continue; } const d = hav(prev, p); if (d < Math.max(8, 3 * Math.sqrt(kf.v))) continue; m += d; prev = p; }
   return (m - tl) / tl * 100; }
 for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['run', 3000, 3, 8], ['bike', 5000, 5.5, 10]]) { const e = sim(k, d, v, a); ok(Math.abs(e) < 5, `distance error ${k} ±${a}m = ${e.toFixed(1)}%`); }
+// two functions with the same name: the later one silently replaces the earlier one (happened with routeSvg in 1.0.9)
+{ const seen = {}; for (const m of app.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) { ok(!seen[m[1]], 'function declared twice: ' + m[1]); seen[m[1]] = 1; } }
 console.log(fails ? `${fails} static check(s) failed` : 'static checks passed'); process.exit(fails ? 1 : 0);

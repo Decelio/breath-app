@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.9-c — 2026-12-17 (Breath feed and groups)
+- **Together** now has three tabs: **Feed**, **People**, **Groups** (opens on Feed when online).
+- **Post to Breath** from any activity (History → activity): choose your friends or one of your groups, add a few words. Only the privacy-trimmed route line is uploaded (start/end and private zones removed, at most 300 points).
+- Feed cards: route drawing, distance (≈ when estimated), time, CO₂, commute tag; **cheer** (one per person, tap again to undo), **comments**, **report**; delete your own posts and comments (post authors and group admins may remove comments).
+- **Groups**: create (by invitation, or public for adults), invite friends, accept/decline invitations, search and join public groups (adults only), posts, **chat** (refreshes every few seconds while open), members list; owners make admins; admins remove members and messages; leaving hands the group to the next admin/member.
+- **Safety**: three different people reporting a post, comment or message hide it; blocked people's posts and comments disappear; under-18s only join groups by invitation; daily limits (20 posts, 100 comments, 300 messages).
+- Fixed during testing: a stranger could have removed group members or made admins (a missing-role check let it through); a new feed function had replaced the activity thumbnails. A static check now catches duplicate function names.
+- Privacy policy updated (posts, groups, chat, reports, Breath ID).
+
 ## 1.0.9-b — 2026-12-17 (friends and Guardians by search and request)
 - **Breath ID** for everyone (e.g. @hadi.t), made from the name on first sync; edit and share it in Together → Friends.
 - **Search people**: adults by name or Breath ID; under-18s are only found by their exact Breath ID and can themselves only search exact IDs. "Findable in search" can be switched off in Settings → Privacy.

@@ -185,7 +185,7 @@ def guardians_flow(p, lang):
 # ---------------------------------------------------------------- 4. live circle against a mocked server
 UID, SUP, MEM = '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1'
 def cloud_flow(p, lang):
-    calls, state = [], {'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
+    calls, state = [], {'posts': [], 'posted': [], 'comments': [], 'groups': [], 'chat': [], 'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
         'reqs': [{'id': 'r1', 'other': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'kind': 'guard_you', 'incoming': True, 'created_at': '2026-12-17T08:00:00Z'}],
         'friends': [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'guards_me': True, 'i_guard': False}], 'code': 'ABCD2345', 'circle': [
         {'user_id': SUP, 'name': 'Sara', 'week_km': None, 'last_active': None, 'role': 'supporter'},
@@ -203,6 +203,18 @@ def cloud_flow(p, lang):
             elif c == 'FULLFULL': status, body = 400, {'message': 'circle_full'}
             elif c == 'GOODCODE': body = 'Nonna'
             else: body = None
+        elif path.endswith('/rpc/feed'):
+            body = [{'id': 'po1', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'bike', 'km': 8.2, 'seconds': 1700, 'co2_kg': 1.39, 'estimated': False, 'commute': True,
+                     'route': [[[45.06, 7.66], [45.065, 7.668], [45.07, 7.67]]], 'body': 'Two stops early', 'created_at': '2026-12-17T07:30:00Z', 'cheers': 2, 'cheered': False, 'comments': 0, 'mine': False}] + state['posts']
+        elif path.endswith('/rpc/post_create'): a = json.loads(body_in); state['posted'].append(a); body = 'po2'
+        elif path.endswith('/rpc/post_comments'): body = state['comments']
+        elif path.endswith('/rpc/comment_add'): state['comments'].append({'id': 'c1', 'author': 'me', 'name': 'Me', 'handle': 'me', 'body': json.loads(body_in)['body'], 'created_at': '2026-12-17T08:00:00Z', 'mine': True, 'can_delete': True}); body = 'c1'
+        elif path.endswith('/rpc/my_groups'): body = state['groups']
+        elif path.endswith('/rpc/my_group_invites'): body = []
+        elif path.endswith('/rpc/group_create'): state['groups'].append({'id': 'g1', 'name': json.loads(body_in)['name'], 'about': None, 'visibility': 'invite', 'role': 'owner', 'members': 1, 'last_message': None}); body = 'g1'
+        elif path.endswith('/rpc/group_chat'): body = state['chat']
+        elif path.endswith('/rpc/group_send'): state['chat'].append({'id': 'm' + str(len(state['chat'])), 'author': 'me', 'name': 'Me', 'body': json.loads(body_in)['body'], 'created_at': '2026-12-17T08:05:00Z', 'mine': True, 'can_delete': True}); body = 'm'
+        elif path.endswith('/rpc/group_members_list'): body = [{'user_id': UID, 'name': 'Me', 'handle': 'me', 'role': 'owner'}]
         elif path.endswith('/rpc/search_people'): q = json.loads(body_in)['q']; body = [x for x in state['people'] if q.lower() in (x['name'] + x['handle']).lower()]
         elif path.endswith('/rpc/send_request'): state['sent'].append(json.loads(body_in)); body = 'sent'
         elif path.endswith('/rpc/my_requests'): body = state['reqs']
@@ -227,6 +239,39 @@ def cloud_flow(p, lang):
     errs = []; b, pg = new_page(p, errs, h); tag = f'[cloud {lang}]'
     onboard(pg, lang)
     pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(1200)
+    # --- feed (the default tab online)
+    check(pg, tag + ' feed')
+    if 'Two stops early' not in pg.inner_text('body'): fail(f'{tag} feed post not shown')
+    pg.click('[data-a=post-cheer][data-v=po1]'); pg.wait_for_timeout(300)
+    if not any(c[1].endswith('/rpc/post_cheer') for c in calls): fail(f'{tag} cheering a post did not reach the server')
+    pg.click('[data-a=post-open][data-v=po1]'); pg.wait_for_timeout(500); check(pg, tag + ' comments')
+    pg.fill('#cmtIn', 'Bravo!'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+    if not any(c[1].endswith('/rpc/comment_add') and 'Bravo' in (c[2] or '') for c in calls): fail(f'{tag} comment not sent')
+    pg.click('[data-a=post-close]')
+    pg.click('[data-a=post-menu][data-v=po1]'); pg.click('[data-a=post-report][data-v=po1]'); pg.wait_for_timeout(300)
+    if not any(c[1].endswith('/rpc/report_content') for c in calls): fail(f'{tag} report not sent')
+    # --- groups: create, chat, invite a friend
+    pg.click('[data-a=tog-tab][data-v=groups]'); pg.wait_for_timeout(500); check(pg, tag + ' groups')
+    pg.click('[data-a=g-new]'); pg.fill('#gName', 'Turin commuters'); pg.click('[data-a=g-create]'); pg.wait_for_timeout(900)
+    if not any(c[1].endswith('/rpc/group_create') for c in calls): fail(f'{tag} group not created')
+    pg.click('[data-a=g-tab][data-v=chat]'); pg.wait_for_timeout(500); check(pg, tag + ' group chat')
+    pg.fill('#chatIn', 'Ciao a tutti'); pg.keyboard.press('Enter'); pg.wait_for_timeout(600)
+    if 'Ciao a tutti' not in pg.inner_text('body'): fail(f'{tag} chat message not shown after sending')
+    pg.click('[data-a=g-tab][data-v=members]'); pg.wait_for_timeout(500); check(pg, tag + ' group members')
+    if pg.locator('[data-a=g-invite]').count(): pg.locator('[data-a=g-invite]').first.click(); pg.wait_for_timeout(300)
+    if not any(c[1].endswith('/rpc/group_invite') for c in calls): fail(f'{tag} invite not sent')
+    pg.click('[data-a=g-close]'); 
+    # --- posting an activity sends only the privacy-trimmed route
+    pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pa1', kind: 'walk', km: 3.1, secs: 2400, co2: .53, ts: Date.now() - 3600e3, steps: 4000, gain: 0, pts: r }); T.save(); T.S.detail = 'pa1'; T.render(true); }", ROUTE)
+    pg.click('[data-a=post-new][data-v=pa1]'); pg.wait_for_timeout(300); check(pg, tag + ' post sheet'); pg.fill('#postBody', 'Walked to the next tram stop'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(800)
+    if not state['posted']: fail(f'{tag} post not sent')
+    else:
+        P = state['posted'][-1]; first = P['route'][0][0] if P['route'] else None
+        import math
+        d = (lambda a, b: 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(b[0] - a[0]) / 2) ** 2 + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2)))
+        if not first or d(ROUTE[0], first) < 190 or d(ROUTE[-1], P['route'][-1][-1]) < 190: fail(f'{tag} posted route is not trimmed: {first}')
+        if P['body'] != 'Walked to the next tram stop' or P['group_id'] is not None: fail(f'{tag} post content wrong: {P}')
+    pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(600)
     prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
     if not prof or prof[-1].get('shares_circle') is not False: fail(f'{tag} before consent the server must be told shares_circle=false')
     pg.click('[data-a=consent]'); pg.wait_for_timeout(800)

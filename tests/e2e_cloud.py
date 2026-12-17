@@ -32,6 +32,7 @@ for lang in ['en', 'fa', 'it', 'de', 'nl']:
         pg.wait_for_timeout(2600)
         pg.evaluate("(() => { const d = JSON.parse(localStorage.getItem('breath.v1')); const y = new Date(Date.now() - 864e5); d.stepHist[y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0')] = 7400; localStorage.setItem('breath.v1', JSON.stringify(d)); })()"); pg.reload(); pg.wait_for_timeout(2500)
         pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(1200)
+        pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)   # 1.0.9: Together opens on the feed
         txt = pg.inner_text('body')
         for want in ['Sara', 'Marco', 'Caffè Verde', 'Bici Torino']:
             if want not in txt: PROBLEMS.append(f'[{lang}] missing "{want}" on Together')

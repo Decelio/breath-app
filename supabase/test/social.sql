@@ -227,7 +227,115 @@ select t.fails($$insert into cheers (to_user, kind) values ('00000000-0000-0000-
 select t.as_user('00000000-0000-0000-0000-0000000000a5'); select unblock_user('00000000-0000-0000-0000-0000000000a6');
 select t.as_user('00000000-0000-0000-0000-0000000000a6');
 select t.ok((select count(*) from search_people('sara.r')) = 1, 'after unblocking, search works again');
+-- 12. Feed and groups (1.0.9)
+reset role; insert into auth.users values ('00000000-0000-0000-0000-0000000000b5'),('00000000-0000-0000-0000-0000000000b6'),('00000000-0000-0000-0000-0000000000b7'),('00000000-0000-0000-0000-0000000000b8'),('00000000-0000-0000-0000-0000000000b9'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000b5'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000b5', 'Ali');
+select t.as_user('00000000-0000-0000-0000-0000000000b6'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000b6', 'Bea');
+select t.as_user('00000000-0000-0000-0000-0000000000b7'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000b7', 'Cyrus');
+select t.as_user('00000000-0000-0000-0000-0000000000b8'); insert into profiles (id, display_name, age_band) values ('00000000-0000-0000-0000-0000000000b8', 'Kid', '13-17');
+select t.as_user('00000000-0000-0000-0000-0000000000b9'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000b9', 'Stranger');
+-- Ali and Bea are friends; Ali and Kid are friends
+select t.as_user('00000000-0000-0000-0000-0000000000b5'); select send_request('00000000-0000-0000-0000-0000000000b6', 'friend'); select send_request('00000000-0000-0000-0000-0000000000b8', 'friend');
+select t.as_user('00000000-0000-0000-0000-0000000000b6'); select answer_request((select id from my_requests() where incoming limit 1), true);
+select t.as_user('00000000-0000-0000-0000-0000000000b8'); select answer_request((select id from my_requests() where incoming limit 1), true);
+-- posts to friends
+select t.as_user('00000000-0000-0000-0000-0000000000b5');
+create temp table pid as select post_create(null, 'bike', 8.2, 1700, 1.39, false, true, '[[[45.06,7.66],[45.07,7.67]]]'::jsonb, 'Got off two stops early!') as id;
+grant select on pid to authenticated;
+select t.ok((select count(*) from feed()) = 1, 'author sees own post');
+select t.fails($$select post_create(null, 'bike', 1, 100, 0.1, false, false, '{"a":1}'::jsonb, 'x')$$, 'bad_route');
+select t.fails($$select * from posts$$, 'permission denied');
+select t.as_user('00000000-0000-0000-0000-0000000000b6');
+select t.ok((select count(*) from feed() where body = 'Got off two stops early!' and commute) = 1, 'a friend sees the post');
+select t.ok(post_cheer((select id from pid)), 'friend cheers');
+select t.ok((select cheers = 1 and cheered from feed() where id = (select id from pid)), 'cheer counted once');
+select t.ok(not post_cheer((select id from pid)), 'second tap removes the cheer');
+select post_cheer((select id from pid));
+select comment_add((select id from pid), 'Bravo!');
+select t.ok((select count(*) from post_comments((select id from pid))) = 1, 'comment visible');
+select t.as_user('00000000-0000-0000-0000-0000000000b9');
+select t.ok((select count(*) from feed()) = 0, 'a stranger sees nothing');
+select t.fails($$select post_cheer((select id from pid))$$, 'not_found');
+select t.fails($$select comment_add((select id from pid), 'spam')$$, 'not_found');
+select t.fails($$select * from post_comments((select id from pid))$$, 'not_found');
+-- post author can delete a comment on their post; blocked people's comments disappear for the blocker
+select t.as_user('00000000-0000-0000-0000-0000000000b5');
+select t.ok((select can_delete from post_comments((select id from pid)) limit 1), 'post author may delete comments');
+select block_user('00000000-0000-0000-0000-0000000000b6');
+select t.ok((select count(*) from post_comments((select id from pid))) = 0, 'comments from blocked people are hidden');
+select unblock_user('00000000-0000-0000-0000-0000000000b6');
+select t.as_user('00000000-0000-0000-0000-0000000000b6'); select t.ok((select count(*) from feed()) = 0, 'after a block the friendship is gone (no feed)');
+select send_request('00000000-0000-0000-0000-0000000000b5', 'friend');
+select t.as_user('00000000-0000-0000-0000-0000000000b5'); select answer_request((select id from my_requests() where incoming limit 1), true);
+-- reports: 3 different people hide a post
+select report_content('post', (select id from pid), 'test');
+select t.as_user('00000000-0000-0000-0000-0000000000b6'); select report_content('post', (select id from pid), 'test'); select report_content('post', (select id from pid), 'again');
+select t.ok((select count(*) from feed() where id = (select id from pid)) = 1, 'two reports do not hide yet (same person counts once)');
+select t.as_user('00000000-0000-0000-0000-0000000000b8'); select report_content('post', (select id from pid), 'test');
+select t.as_user('00000000-0000-0000-0000-0000000000b6');
+select t.ok((select count(*) from feed() where id = (select id from pid)) = 0, 'three people reporting hides the post');
+-- groups: invite-only group, invites only to friends, under-18 joins only by invitation
+select t.as_user('00000000-0000-0000-0000-0000000000b5');
+create temp table gid as select group_create('Turin commuters', 'Walk part of the way', 'invite') as id;
+grant select on gid to authenticated;
+select t.fails($$select group_invite((select id from gid), '00000000-0000-0000-0000-0000000000b9')$$, 'not_friend');
+select group_invite((select id from gid), '00000000-0000-0000-0000-0000000000b6'); select group_invite((select id from gid), '00000000-0000-0000-0000-0000000000b8');
+select t.as_user('00000000-0000-0000-0000-0000000000b8');
+select t.fails($$select group_create('Teens', null, 'public')$$, 'young_public');
+select t.ok((select count(*) from my_group_invites()) = 1, 'teen sees the invitation');
+select group_answer((select id from my_group_invites() limit 1), true);
+select t.ok((select count(*) from my_groups()) = 1, 'teen joined by invitation');
+select t.as_user('00000000-0000-0000-0000-0000000000b6');
+select group_answer((select id from my_group_invites() limit 1), false);
+select t.ok((select count(*) from my_groups()) = 0, 'declined invitation: not a member');
+select t.fails($$select group_join((select id from gid))$$, 'not_found');
+-- group posts and chat are for members only
+select t.as_user('00000000-0000-0000-0000-0000000000b5');
+select post_create((select id from gid), 'walk', 2, 1500, 0.34, false, true, null, 'Group walk Saturday?');
+select group_send((select id from gid), 'Ciao a tutti!');
+select t.as_user('00000000-0000-0000-0000-0000000000b8');
+select t.ok((select count(*) from feed((select id from gid))) = 1, 'member sees the group post');
+select t.ok((select count(*) from feed()) = 0, 'group posts do not appear in the friends feed');
+select t.ok((select count(*) from group_chat((select id from gid))) = 1, 'member reads the chat');
+select group_send((select id from gid), 'Ciao!');
+select t.ok((select count(*) from group_chat((select id from gid), now() - interval '1 hour')) = 2, 'chat polling with "after" works');
+select t.as_user('00000000-0000-0000-0000-0000000000b9');
+select t.fails($$select * from group_chat((select id from gid))$$, 'not_member');
+select t.fails($$select group_send((select id from gid), 'hi')$$, 'not_member');
+select t.fails($$select * from feed((select id from gid))$$, 'not_member') where false;   -- feed simply returns nothing:
+select t.ok((select count(*) from feed((select id from gid))) = 0, 'non-member sees no group posts');
+select t.fails($$select * from group_members_list((select id from gid))$$, 'not_member');
+-- public groups: adults join freely, teens cannot even find them
+select t.as_user('00000000-0000-0000-0000-0000000000b7');
+create temp table pub as select group_create('Bike to work Turin', 'Public group', 'public') as id; grant select on pub to authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000b6');
+select t.ok((select count(*) from group_search('bike to')) = 1, 'adult finds the public group');
+select group_join((select id from pub));
+select t.as_user('00000000-0000-0000-0000-0000000000b8');
+select t.ok((select count(*) from group_search('bike')) = 0, 'teen does not see public groups');
+select t.fails($$select group_join((select id from pub))$$, 'young_public');
+-- admins: owner makes an admin, admin removes a member, nobody removes the owner; owner leaving hands over the group
+select t.as_user('00000000-0000-0000-0000-0000000000b7');
+select group_set_admin((select id from pub), '00000000-0000-0000-0000-0000000000b6', true);
+reset role; insert into auth.users values ('00000000-0000-0000-0000-0000000000ba'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000ba'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000ba', 'Dee'); select group_join((select id from pub));
+select t.as_user('00000000-0000-0000-0000-0000000000b6');
+select group_remove((select id from pub), '00000000-0000-0000-0000-0000000000ba');
+select t.ok((select count(*) from group_members_list((select id from pub))) = 2, 'admin removed a member');
+select t.fails($$select group_remove((select id from pub), '00000000-0000-0000-0000-0000000000b7')$$, 'not_allowed');
+select t.as_user('00000000-0000-0000-0000-0000000000b7'); select group_leave((select id from pub));
+select t.as_user('00000000-0000-0000-0000-0000000000b6');
+select t.ok((select role = 'owner' from my_groups() where id = (select id from pub)), 'when the owner leaves, the admin becomes owner');
+select t.as_user('00000000-0000-0000-0000-0000000000b9');
+select t.fails($$select group_set_admin((select id from pub), '00000000-0000-0000-0000-0000000000b9', true)$$, 'not_allowed');
+select t.fails($$select group_remove((select id from pub), '00000000-0000-0000-0000-0000000000b6')$$, 'not_allowed');   -- a stranger cannot remove members
+-- delete my data removes posts, comments and memberships
+select t.as_user('00000000-0000-0000-0000-0000000000b5'); select delete_my_data();
+select t.as_user('00000000-0000-0000-0000-0000000000b8');
+select t.ok((select count(*) from feed((select id from gid))) = 0, 'deleted user''s group posts are gone');
+select t.ok((select count(*) from group_members_list((select id from gid))) = 1, 'the group continues with the remaining member');
 set role anon;
+select t.fails($$select * from feed()$$, 'permission denied');
 select t.fails($$select search_people('sara')$$, 'permission denied');
 select t.fails($$select accept_support('ABC')$$, 'permission denied');
 reset role;

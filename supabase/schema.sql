@@ -730,3 +730,349 @@ do $$ declare f text; begin
   end loop;
 end $$;
 revoke execute on function public.is_minor(uuid) from public, anon, authenticated;   -- used only inside the functions above
+
+-- =====================================================================
+-- 1.0.9: Breath feed and groups
+--  * posts go to friends or to one group; a route is stored only as the privacy-trimmed line the phone sends
+--  * cheers (one per person), comments, reports (3 reports hide a post/comment/message until reviewed)
+--  * groups: invite-only or public; under-18s can only join by invitation; owner/admins can remove members
+--  * everything goes through the functions below (no direct table access), with daily limits against spam
+-- =====================================================================
+create table if not exists public.groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 40),
+  about text check (char_length(about) <= 300),
+  visibility text not null default 'invite' check (visibility in ('invite', 'public')),
+  owner uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.group_members (
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null default 'member' check (role in ('owner', 'admin', 'member')),
+  joined_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+create table if not exists public.group_invites (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  invited_by uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists group_invites_open on public.group_invites(group_id, user_id) where status = 'pending';
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null references auth.users(id) on delete cascade,
+  group_id uuid references public.groups(id) on delete cascade,      -- null = my friends
+  kind text check (kind in ('walk', 'run', 'hike', 'bike', 'mtb', 'wheel')),
+  km numeric, seconds int, co2_kg numeric, estimated boolean not null default false, commute boolean not null default false,
+  route jsonb,                                                       -- privacy-trimmed segments only: [[[lat,lon],...],...]
+  body text check (char_length(body) <= 500),
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists posts_time on public.posts(created_at desc);
+create table if not exists public.post_cheers (
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id) on delete cascade,
+  author uuid not null references auth.users(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 500),
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.group_messages (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  author uuid not null references auth.users(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists group_messages_time on public.group_messages(group_id, created_at desc);
+create table if not exists public.content_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter uuid not null references auth.users(id) on delete cascade,
+  target text not null check (target in ('post', 'comment', 'message')),
+  target_id uuid not null,
+  reason text check (char_length(reason) <= 300),
+  created_at timestamptz not null default now(),
+  unique (reporter, target, target_id)
+);
+do $$ declare t text; begin
+  foreach t in array array['groups', 'group_members', 'group_invites', 'posts', 'post_cheers', 'comments', 'group_messages', 'content_reports'] loop
+    execute 'alter table public.' || t || ' enable row level security';
+    execute 'revoke all on public.' || t || ' from anon, authenticated';
+  end loop;
+end $$;
+
+create or replace function public.in_group(g uuid, u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from group_members where group_id = g and user_id = u);
+$$;
+create or replace function public.group_role(g uuid, u uuid) returns text language sql stable security definer set search_path = public as $$
+  select role from group_members where group_id = g and user_id = u;
+$$;
+create or replace function public.can_see_post(p posts, u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select not p.hidden and not blocked_between(p.author, u) and (p.author = u
+    or (p.group_id is null and are_friends(p.author, u))
+    or (p.group_id is not null and in_group(p.group_id, u)));
+$$;
+create or replace function public.daily_count(tbl text, col text, u uuid) returns int language plpgsql stable security definer set search_path = public as $$
+declare n int; begin execute format('select count(*) from %I where %I = $1 and created_at > now() - interval ''1 day''', tbl, col) into n using u; return n; end $$;
+
+-- ---------- posts ----------
+create or replace function public.post_create(group_id uuid, kind text, km numeric, seconds int, co2_kg numeric, estimated boolean, commute boolean, route jsonb, body text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare id uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if post_create.group_id is not null and not in_group(post_create.group_id, auth.uid()) then raise exception 'not_member'; end if;
+  if daily_count('posts', 'author', auth.uid()) >= 20 then raise exception 'too_many_tries'; end if;
+  if route is not null and (jsonb_typeof(route) <> 'array' or pg_column_size(route) > 60000) then raise exception 'bad_route'; end if;
+  insert into posts(author, group_id, kind, km, seconds, co2_kg, estimated, commute, route, body)
+  values (auth.uid(), post_create.group_id, kind, km, seconds, co2_kg, coalesce(estimated, false), coalesce(commute, false), route, nullif(trim(body), ''))
+  returning posts.id into id;
+  return id;
+end $$;
+
+create or replace function public.feed(grp uuid default null, before timestamptz default null)
+returns table(id uuid, author uuid, name text, handle text, group_id uuid, kind text, km numeric, seconds int, co2_kg numeric, estimated boolean, commute boolean,
+              route jsonb, body text, created_at timestamptz, cheers bigint, cheered boolean, comments bigint, mine boolean)
+language sql security definer set search_path = public stable as $$
+  select p.id, p.author, coalesce(pr.display_name, 'Friend'), pr.handle, p.group_id, p.kind, p.km, p.seconds, p.co2_kg, p.estimated, p.commute, p.route, p.body, p.created_at,
+    (select count(*) from post_cheers c where c.post_id = p.id),
+    exists (select 1 from post_cheers c where c.post_id = p.id and c.user_id = auth.uid()),
+    (select count(*) from comments c where c.post_id = p.id and not c.hidden),
+    p.author = auth.uid()
+  from posts p left join profiles pr on pr.id = p.author
+  where can_see_post(p, auth.uid())
+    and (feed.grp is null and p.group_id is null or p.group_id = feed.grp)
+    and (feed.before is null or p.created_at < feed.before)
+  order by p.created_at desc limit 30;
+$$;
+
+create or replace function public.post_delete(id uuid) returns void language sql security definer set search_path = public as $$
+  delete from posts p where p.id = post_delete.id and (p.author = auth.uid() or (p.group_id is not null and group_role(p.group_id, auth.uid()) in ('owner', 'admin')));
+$$;
+
+create or replace function public.post_cheer(id uuid) returns boolean language plpgsql security definer set search_path = public as $$
+declare p posts;
+begin
+  select * into p from posts where posts.id = post_cheer.id;
+  if p.id is null or not can_see_post(p, auth.uid()) then raise exception 'not_found'; end if;
+  if exists (select 1 from post_cheers where post_id = p.id and user_id = auth.uid()) then
+    delete from post_cheers where post_id = p.id and user_id = auth.uid(); return false;
+  end if;
+  insert into post_cheers(post_id, user_id) values (p.id, auth.uid()); return true;
+end $$;
+
+create or replace function public.post_comments(post uuid)
+returns table(id uuid, author uuid, name text, handle text, body text, created_at timestamptz, mine boolean, can_delete boolean)
+language plpgsql security definer set search_path = public stable as $$
+declare p posts;
+begin
+  select * into p from posts where posts.id = post_comments.post;
+  if p.id is null or not can_see_post(p, auth.uid()) then raise exception 'not_found'; end if;
+  return query select c.id, c.author, coalesce(pr.display_name, 'Friend'), pr.handle, c.body, c.created_at, c.author = auth.uid(),
+    c.author = auth.uid() or p.author = auth.uid() or (p.group_id is not null and group_role(p.group_id, auth.uid()) in ('owner', 'admin'))
+  from comments c left join profiles pr on pr.id = c.author
+  where c.post_id = p.id and not c.hidden and not blocked_between(c.author, auth.uid())
+  order by c.created_at limit 200;
+end $$;
+
+create or replace function public.comment_add(post uuid, body text) returns uuid language plpgsql security definer set search_path = public as $$
+declare p posts; id uuid;
+begin
+  select * into p from posts where posts.id = comment_add.post;
+  if p.id is null or not can_see_post(p, auth.uid()) then raise exception 'not_found'; end if;
+  if daily_count('comments', 'author', auth.uid()) >= 100 then raise exception 'too_many_tries'; end if;
+  insert into comments(post_id, author, body) values (p.id, auth.uid(), trim(comment_add.body)) returning comments.id into id;
+  return id;
+end $$;
+
+create or replace function public.comment_delete(id uuid) returns void language sql security definer set search_path = public as $$
+  delete from comments c using posts p where c.id = comment_delete.id and p.id = c.post_id
+    and (c.author = auth.uid() or p.author = auth.uid() or (p.group_id is not null and group_role(p.group_id, auth.uid()) in ('owner', 'admin')));
+$$;
+
+-- three different people reporting the same thing hide it until someone reviews it
+create or replace function public.report_content(target text, target_id uuid, reason text) returns void language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  insert into content_reports(reporter, target, target_id, reason) values (auth.uid(), report_content.target, report_content.target_id, left(reason, 300)) on conflict do nothing;
+  select count(*) into n from content_reports r where r.target = report_content.target and r.target_id = report_content.target_id;
+  if n >= 3 then
+    if target = 'post' then update posts set hidden = true where posts.id = target_id;
+    elsif target = 'comment' then update comments set hidden = true where comments.id = target_id;
+    else update group_messages set hidden = true where group_messages.id = target_id; end if;
+  end if;
+end $$;
+
+-- ---------- groups ----------
+create or replace function public.group_create(name text, about text, visibility text) returns uuid language plpgsql security definer set search_path = public as $$
+declare id uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if (select count(*) from groups where owner = auth.uid()) >= 10 then raise exception 'too_many_tries'; end if;
+  if is_minor(auth.uid()) and visibility = 'public' then raise exception 'young_public'; end if;
+  insert into groups(name, about, visibility, owner) values (trim(group_create.name), nullif(trim(about), ''), coalesce(visibility, 'invite'), auth.uid()) returning groups.id into id;
+  insert into group_members(group_id, user_id, role) values (id, auth.uid(), 'owner');
+  return id;
+end $$;
+
+create or replace function public.my_groups()
+returns table(id uuid, name text, about text, visibility text, role text, members bigint, last_message timestamptz)
+language sql security definer set search_path = public stable as $$
+  select g.id, g.name, g.about, g.visibility, m.role, (select count(*) from group_members x where x.group_id = g.id),
+    (select max(created_at) from group_messages gm where gm.group_id = g.id)
+  from groups g join group_members m on m.group_id = g.id and m.user_id = auth.uid() order by g.name;
+$$;
+
+create or replace function public.group_search(q text)
+returns table(id uuid, name text, about text, members bigint, joined boolean)
+language sql security definer set search_path = public stable as $$
+  select g.id, g.name, g.about, (select count(*) from group_members x where x.group_id = g.id), in_group(g.id, auth.uid())
+  from groups g where g.visibility = 'public' and not is_minor(auth.uid()) and length(trim(q)) >= 2 and lower(g.name) like '%' || lower(trim(q)) || '%'
+  order by 4 desc limit 20;
+$$;
+
+create or replace function public.group_join(id uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from groups g where g.id = group_join.id and g.visibility = 'public') then raise exception 'not_found'; end if;
+  if is_minor(auth.uid()) then raise exception 'young_public'; end if;
+  insert into group_members(group_id, user_id) values (group_join.id, auth.uid()) on conflict do nothing;
+end $$;
+
+-- members invite their friends; under-18s join only this way
+create or replace function public.group_invite(group_id uuid, user_id uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not in_group(group_invite.group_id, auth.uid()) then raise exception 'not_member'; end if;
+  if not are_friends(auth.uid(), group_invite.user_id) then raise exception 'not_friend'; end if;
+  if in_group(group_invite.group_id, group_invite.user_id) then return; end if;
+  if daily_count('group_invites', 'invited_by', auth.uid()) >= 50 then raise exception 'too_many_tries'; end if;
+  insert into group_invites(group_id, user_id, invited_by) values (group_invite.group_id, group_invite.user_id, auth.uid()) on conflict do nothing;
+end $$;
+
+create or replace function public.my_group_invites()
+returns table(id uuid, group_id uuid, name text, about text, invited_by text)
+language sql security definer set search_path = public stable as $$
+  select i.id, g.id, g.name, g.about, coalesce(p.display_name, 'Friend')
+  from group_invites i join groups g on g.id = i.group_id left join profiles p on p.id = i.invited_by
+  where i.user_id = auth.uid() and i.status = 'pending' order by i.created_at desc;
+$$;
+
+create or replace function public.group_answer(id uuid, accept boolean) returns void language plpgsql security definer set search_path = public as $$
+declare i group_invites;
+begin
+  select * into i from group_invites x where x.id = group_answer.id and x.user_id = auth.uid() and x.status = 'pending';
+  if i.id is null then raise exception 'not_found'; end if;
+  update group_invites set status = case when accept then 'accepted' else 'declined' end where group_invites.id = i.id;
+  if accept then insert into group_members(group_id, user_id) values (i.group_id, auth.uid()) on conflict do nothing; end if;
+end $$;
+
+create or replace function public.group_members_list(gid uuid)
+returns table(user_id uuid, name text, handle text, role text)
+language plpgsql security definer set search_path = public stable as $$
+begin
+  if not in_group(group_members_list.gid, auth.uid()) then raise exception 'not_member'; end if;
+  return query select m.user_id, coalesce(p.display_name, 'Friend'), p.handle, m.role
+    from group_members m left join profiles p on p.id = m.user_id where m.group_id = group_members_list.gid order by m.role, 2;
+end $$;
+
+create or replace function public.group_leave(id uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from group_members where group_id = group_leave.id and user_id = auth.uid();
+  -- the owner leaving hands the group to the longest-standing member, or ends an empty group
+  if not exists (select 1 from group_members where group_id = group_leave.id) then delete from groups where groups.id = group_leave.id;
+  elsif not exists (select 1 from group_members where group_id = group_leave.id and role = 'owner') then
+    update group_members set role = 'owner' where group_id = group_leave.id and user_id =
+      (select user_id from group_members where group_id = group_leave.id order by (role = 'admin') desc, joined_at limit 1);
+    update groups set owner = (select user_id from group_members where group_id = group_leave.id and role = 'owner') where groups.id = group_leave.id;
+  end if;
+end $$;
+
+create or replace function public.group_remove(id uuid, user_id uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  -- coalesce: a non-member has no role, which must count as "not allowed" (NULL would slip through)
+  if coalesce(group_role(group_remove.id, auth.uid()), '') not in ('owner', 'admin') or coalesce(group_role(group_remove.id, group_remove.user_id), '') = 'owner' then raise exception 'not_allowed'; end if;
+  delete from group_members where group_id = group_remove.id and group_members.user_id = group_remove.user_id;
+end $$;
+
+create or replace function public.group_set_admin(id uuid, user_id uuid, admin boolean) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(group_role(group_set_admin.id, auth.uid()), '') <> 'owner' then raise exception 'not_allowed'; end if;
+  update group_members set role = case when admin then 'admin' else 'member' end
+  where group_id = group_set_admin.id and group_members.user_id = group_set_admin.user_id and role <> 'owner';
+end $$;
+
+-- ---------- group chat ----------
+create or replace function public.group_chat(gid uuid, after timestamptz default null)
+returns table(id uuid, author uuid, name text, body text, created_at timestamptz, mine boolean, can_delete boolean)
+language plpgsql security definer set search_path = public stable as $$
+begin
+  if not in_group(group_chat.gid, auth.uid()) then raise exception 'not_member'; end if;
+  return query select * from (
+    select m.id, m.author, coalesce(p.display_name, 'Friend'), m.body, m.created_at, m.author = auth.uid(),
+      m.author = auth.uid() or group_role(group_chat.gid, auth.uid()) in ('owner', 'admin')
+    from group_messages m left join profiles p on p.id = m.author
+    where m.group_id = group_chat.gid and not m.hidden and not blocked_between(m.author, auth.uid())
+      and (group_chat.after is null or m.created_at > group_chat.after)
+    order by m.created_at desc limit 100) x order by x.created_at;
+end $$;
+
+create or replace function public.group_send(id uuid, body text) returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid;
+begin
+  if not in_group(group_send.id, auth.uid()) then raise exception 'not_member'; end if;
+  if daily_count('group_messages', 'author', auth.uid()) >= 300 then raise exception 'too_many_tries'; end if;
+  insert into group_messages(group_id, author, body) values (group_send.id, auth.uid(), trim(group_send.body)) returning group_messages.id into mid;
+  return mid;
+end $$;
+
+create or replace function public.message_delete(id uuid) returns void language sql security definer set search_path = public as $$
+  delete from group_messages m where m.id = message_delete.id and (m.author = auth.uid() or group_role(m.group_id, auth.uid()) in ('owner', 'admin'));
+$$;
+
+create or replace function public.delete_my_data() returns void
+language sql security definer set search_path = public as $$
+  delete from content_reports where reporter = auth.uid();
+  delete from group_messages where author = auth.uid();
+  delete from comments where author = auth.uid();
+  delete from post_cheers where user_id = auth.uid();
+  delete from posts where author = auth.uid();
+  delete from group_invites where user_id = auth.uid() or invited_by = auth.uid();
+  select public.group_leave(group_id) from group_members where user_id = auth.uid();
+  delete from join_attempts where user_id = auth.uid();
+  delete from circle_requests where from_user = auth.uid() or to_user = auth.uid();
+  delete from friendships where auth.uid() in (user_a, user_b);
+  delete from blocks where blocker = auth.uid() or blocked = auth.uid();
+  delete from redemptions where user_id = auth.uid();
+  delete from daily_steps where user_id = auth.uid();
+  delete from cheers where from_user = auth.uid() or to_user = auth.uid();
+  delete from circle_links where supporter = auth.uid() or member = auth.uid();
+  delete from activities where user_id = auth.uid();
+  delete from reports where user_id = auth.uid();
+  delete from profiles where id = auth.uid();
+$$;
+
+do $$ declare f text; begin
+  foreach f in array array['post_create(uuid, text, numeric, integer, numeric, boolean, boolean, jsonb, text)', 'feed(uuid, timestamptz)', 'post_delete(uuid)', 'post_cheer(uuid)',
+    'post_comments(uuid)', 'comment_add(uuid, text)', 'comment_delete(uuid)', 'report_content(text, uuid, text)', 'group_create(text, text, text)', 'my_groups()',
+    'group_search(text)', 'group_join(uuid)', 'group_invite(uuid, uuid)', 'my_group_invites()', 'group_answer(uuid, boolean)', 'group_members_list(uuid)',
+    'group_leave(uuid)', 'group_remove(uuid, uuid)', 'group_set_admin(uuid, uuid, boolean)', 'group_chat(uuid, timestamptz)', 'group_send(uuid, text)',
+    'message_delete(uuid)', 'delete_my_data()'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+  foreach f in array array['in_group(uuid, uuid)', 'group_role(uuid, uuid)', 'can_see_post(posts, uuid)', 'daily_count(text, text, uuid)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon, authenticated';
+  end loop;
+end $$;
