@@ -1638,6 +1638,8 @@ alter table public.group_messages add column if not exists reply_to uuid referen
 alter table public.group_messages add column if not exists kind text not null default 'text';
 alter table public.group_messages add column if not exists media text;
 alter table public.group_messages add column if not exists secs int;
+alter table public.dm_messages add column if not exists edited_at timestamptz;
+alter table public.group_messages add column if not exists edited_at timestamptz;
 alter table public.dm_messages drop constraint if exists dm_messages_body_check;
 alter table public.group_messages drop constraint if exists group_messages_body_check;
 do $$ begin
@@ -1690,9 +1692,10 @@ begin
   return mid;
 end $$;
 
-create or replace function public.dm_thread2(who uuid, after timestamptz default null)
+drop function if exists public.dm_thread2(uuid, timestamptz);   -- 1.0.14 added "edited_at"
+create function public.dm_thread2(who uuid, after timestamptz default null)
 returns table(id uuid, mine boolean, body text, created_at timestamptz, read boolean, kind text, media text, secs int,
-              reply_to uuid, reply_mine boolean, reply_kind text, reply_body text)
+              reply_to uuid, reply_mine boolean, reply_kind text, reply_body text, edited_at timestamptz)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 begin
@@ -1700,10 +1703,10 @@ begin
   update dm_messages set read = true where recipient = auth.uid() and sender = who and not read;
   return query select * from (
     select m.id, m.sender = auth.uid(), m.body, m.created_at, m.read, m.kind, m.media, m.secs,
-      m.reply_to, r.sender = auth.uid(), r.kind, case when r.hidden then null else left(r.body, 120) end
+      m.reply_to, r.sender = auth.uid(), r.kind, case when r.hidden then null else left(r.body, 120) end, m.edited_at
     from dm_messages m left join dm_messages r on r.id = m.reply_to
     where ((m.sender = auth.uid() and m.recipient = who) or (m.sender = who and m.recipient = auth.uid())) and not m.hidden
-      and (dm_thread2.after is null or m.created_at > dm_thread2.after)
+      and (dm_thread2.after is null or m.created_at > dm_thread2.after or m.edited_at > dm_thread2.after)
     order by m.created_at desc limit 300) x order by x.created_at;
 end $$;
 
@@ -1747,20 +1750,21 @@ begin
   return mid;
 end $$;
 
-create or replace function public.group_chat2(gid uuid, after timestamptz default null)
+drop function if exists public.group_chat2(uuid, timestamptz);   -- 1.0.14 added "edited_at"
+create function public.group_chat2(gid uuid, after timestamptz default null)
 returns table(id uuid, author uuid, name text, body text, created_at timestamptz, mine boolean, can_delete boolean, kind text, media text, secs int,
-              reply_to uuid, reply_name text, reply_kind text, reply_body text)
+              reply_to uuid, reply_name text, reply_kind text, reply_body text, edited_at timestamptz)
 language plpgsql security definer set search_path = public stable as $$
 begin
   if not in_group(group_chat2.gid, auth.uid()) then raise exception 'not_member'; end if;
   return query select * from (
     select m.id, m.author, coalesce(p.display_name, 'Friend'), m.body, m.created_at, m.author = auth.uid(),
       m.author = auth.uid() or group_role(group_chat2.gid, auth.uid()) in ('owner', 'admin'), m.kind, m.media, m.secs,
-      m.reply_to, coalesce(rp.display_name, 'Friend'), r.kind, case when r.hidden then null else left(r.body, 120) end
+      m.reply_to, coalesce(rp.display_name, 'Friend'), r.kind, case when r.hidden then null else left(r.body, 120) end, m.edited_at
     from group_messages m left join profiles p on p.id = m.author
       left join group_messages r on r.id = m.reply_to left join profiles rp on rp.id = r.author
     where m.group_id = group_chat2.gid and not m.hidden and not blocked_between(m.author, auth.uid())
-      and (group_chat2.after is null or m.created_at > group_chat2.after)
+      and (group_chat2.after is null or m.created_at > group_chat2.after or m.edited_at > group_chat2.after)
     order by m.created_at desc limit 300) x order by x.created_at;
 end $$;
 
@@ -1842,10 +1846,64 @@ end $$;
 grant execute on function public.can_read_media(text) to authenticated;   -- used by the storage read rule
 
 -- =====================================================================
+-- 1.0.14: edit sent messages, "whoever invited me is my first Guardian"
+-- =====================================================================
+-- The push function reads the phone addresses with the service role. New Supabase projects don't grant tables to it
+-- automatically, so without this line it saw no phones and sent nothing (the 1.0.12/1.0.13 notification bug).
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant usage on schema public to service_role;
+    grant select, delete on public.push_tokens to service_role;
+  end if;
+end $$;
+-- edit my own text (or a photo's caption) within 48 hours, like Telegram; "edited" shows next to the time
+create or replace function public.dm_edit(id uuid, body text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  update dm_messages m set body = trim(dm_edit.body), edited_at = now()
+  where m.id = dm_edit.id and m.sender = auth.uid() and m.created_at > now() - interval '48 hours' and m.kind in ('text', 'image');
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+create or replace function public.group_edit(id uuid, body text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  update group_messages m set body = trim(group_edit.body), edited_at = now()
+  where m.id = group_edit.id and m.author = auth.uid() and m.created_at > now() - interval '48 hours' and m.kind in ('text', 'image');
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+
+-- The person who invited me (their invite code or Breath ID, typed by me or from their link) becomes my friend and my first Guardian.
+-- I choose to enter it, so it is my consent; under-18s keep the limit of 3 Guardians and may only use a code or an exact ID.
+create or replace function public.accept_inviter(code text) returns text language plpgsql security definer set search_path = public as $$
+declare t profiles; v text := trim(both '@ ' from coalesce(code, '')); n int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  delete from join_attempts where user_id = auth.uid() and at < now() - interval '1 day';
+  select count(*) into n from join_attempts where user_id = auth.uid() and at > now() - interval '1 hour';
+  if n >= 10 then raise exception 'too_many_tries'; end if;
+  insert into join_attempts(user_id) values (auth.uid());
+  select * into t from profiles where invite_code = upper(regexp_replace(v, '\s', '', 'g')) or handle = lower(v) limit 1;
+  if t.id is null then raise exception 'not_found'; end if;
+  if t.id = auth.uid() then raise exception 'own_code'; end if;
+  if blocked_between(t.id, auth.uid()) then raise exception 'not_found'; end if;
+  if is_minor(auth.uid()) and not exists (select 1 from circle_links where member = auth.uid() and supporter = t.id)
+     and (select count(*) from circle_links where member = auth.uid()) >= 3 then raise exception 'circle_full'; end if;
+  insert into friendships(user_a, user_b) values (least(t.id, auth.uid()), greatest(t.id, auth.uid())) on conflict do nothing;
+  insert into circle_links(supporter, member) values (t.id, auth.uid()) on conflict do nothing;
+  perform notify(t.id, 'accepted', auth.uid(), null);
+  return coalesce(t.display_name, 'Friend');
+end $$;
+
+do $$ declare f text; begin
+  foreach f in array array['dm_edit(uuid, text)', 'group_edit(uuid, text)', 'accept_inviter(text)', 'dm_thread2(uuid, timestamptz)', 'group_chat2(uuid, timestamptz)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+end $$;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.13' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.14' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

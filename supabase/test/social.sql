@@ -498,6 +498,21 @@ select t.as_user('00000000-0000-0000-0000-0000000000f8'); select t.fails($$selec
 select t.fails($$select group_join_code('ZZZZZZZZ')$$, 'not_found');
 select t.as_user('00000000-0000-0000-0000-0000000000f5'); select t.ok(group_link_new((select id from g15)) <> (select c from c15), 'an admin can renew the link');
 select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.fails($$select group_join_code((select c from c15))$$, 'not_found');
+-- 1.0.14: edit, inviter becomes the first Guardian
+select t.as_user('00000000-0000-0000-0000-0000000000f5');
+create temp table m3 as select dm_post('00000000-0000-0000-0000-0000000000f6', 'Meet at 7') as id; grant select on m3 to authenticated;
+select dm_edit((select id from m3), 'Meet at 8');
+select t.ok((select body from dm_thread2('00000000-0000-0000-0000-0000000000f6') where id = (select id from m3)) = 'Meet at 8', 'my message can be edited');
+select t.ok((select edited_at is not null from dm_thread2('00000000-0000-0000-0000-0000000000f6') where id = (select id from m3)), 'an edit is marked');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.fails($$select dm_edit((select id from m3), 'hacked')$$, 'not_allowed');
+reset role; insert into auth.users values ('00000000-0000-0000-0000-0000000000fa'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000fa'); insert into profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000fa', 'Newbie');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select set_handle('noa.k');
+select t.as_user('00000000-0000-0000-0000-0000000000fa');
+select t.fails($$select accept_inviter('nobody.here')$$, 'not_found');
+select t.ok(accept_inviter('@Noa.K') = 'Noa', 'whoever invited me can be entered by Breath ID');
+select t.ok((select guards_me from my_friends() where user_id = '00000000-0000-0000-0000-0000000000f6'), 'the inviter is my friend and my Guardian');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok(exists (select 1 from my_notifications() where type = 'accepted' and actor = '00000000-0000-0000-0000-0000000000fa'), 'the inviter is told');
 -- push diagnostics
 select t.ok((push_status()->>'my_phones')::int = 0 and (push_status()->>'configured')::boolean = false, 'push status works without set-up');
 select t.ok(push_test() ? 'my_log', 'push test answers with the status');

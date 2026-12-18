@@ -891,7 +891,7 @@ async function acceptJoin() {
   if (!Cloud.enabled) { J.msg = t('liveSoon'); render(true); return; }
   J.busy = true; render(true);
   if (J.k === 'gr') return joinGroupCode(J.c);
-  try { await cloudSync(); const name = J.k === 'g' ? await Cloud.accept(J.c) : await Cloud.join(J.c);
+  try { await cloudSync(); const name = J.k === 'g' ? await Cloud.acceptInviter(J.c) : await Cloud.join(J.c);
     S.joinAsk = null; toast(tf(J.k === 'g' ? 'acceptedGuardian' : 'joined', { n: name })); haptic('success'); confetti(); go('together'); }
   catch (e) { const m = String(e.message); J.busy = false; J.msg = m.includes('own_code') ? t('ownCode') : m.includes('not_found') ? t('linkInvalid') : m.includes('too_many') ? t('tooManyTries') : m.includes('circle_full') ? t('circleFull') : t('cloudErr'); render(true); }
 }
@@ -965,7 +965,10 @@ async function onEnter(screen) {
 }
 // ---------- phone pushes (Firebase Cloud Messaging) ----------
 // The phone's token goes to Supabase (push_register); the server's "push" function sends to it when the bell gets something new.
-const Push = plug('PushNotifications');
+const Push = plug('PushNotifications'), Sys = plug('BreathSystem');
+const openSettings = (what) => Sys ? Sys.openSettings({ what }).catch(() => toast(t('pd_permHint'))) : toast(t('pd_permHint'));
+// shown in the bell and in Settings when Android blocks Breath's notifications
+const notifOffCard = () => S.pushPerm === 'denied' ? `<div class="tint c-sun col" style="gap:8px" role="status"><b>${ic('bell', 18)} ${t('notifOffT')}</b><div class="mut">${t('notifOffHint')}</div><button class="btn sm" data-a="open-notif-settings">${t('openSettings')}</button></div>` : '';
 // "Check phone notifications": every link of the chain, with a plain verdict for each, plus a report to copy
 function vPushDiag() { const P = S.pushDiag; if (!P || P === 'busy') return P === 'busy' ? `<div class="mut">${t('loading')}</div>` : '';
   const row = (ok, label, hint) => `<div class="row" style="gap:10px;align-items:flex-start;padding:4px 0"><b style="color:${ok ? '#15803D' : '#D93025'};width:20px">${ok ? '✓' : '✗'}</b><div class="grow"><b>${label}</b>${!ok && hint ? `<div class="mut">${hint}</div>` : ''}</div></div>`;
@@ -992,7 +995,7 @@ async function setupPush(ask) {
   try {
     let p = await Push.checkPermissions();
     if (p.receive !== 'granted' && p.receive !== 'denied') { if (!ask) return false; p = await Push.requestPermissions(); }
-    S.pushOk = p.receive === 'granted'; if (!S.pushOk) return false;
+    S.pushPerm = p.receive; S.pushOk = p.receive === 'granted'; if (!S.pushOk) return false;
     await Push.createChannel({ id: 'social', name: t('pushChannel'), description: t('pushChannelHint'), importance: 4, visibility: 0, vibration: true, lights: true }).catch(() => {});
     await Push.register(); return true;
   } catch (e) { return false; }
@@ -1038,7 +1041,7 @@ function vBell() {
   const N = Array.isArray(S.notifs) ? S.notifs : null;
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="bell-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:8px;max-height:80vh;overflow-y:auto">
    <div class="row between"><h3>${ic('bell', 20)} ${t('notifsTitle')}</h3><button class="icon" data-a="bell-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
-   ${serverCard()}${N == null ? `<div class="mut">…</div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
+   ${serverCard()}${notifOffCard()}${N == null ? `<div class="mut">…</div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
      <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users' }[n.type] || 'user', 18)}</div>
      <div class="grow" style="min-width:0"><div style="${n.read ? '' : 'font-weight:800'}">${esc(tf(NOTIF_T[n.type] || 'n_dm', { name: n.actor_name }))}</div><div class="mut" style="font-size:12px">${lastSeen(n.created_at)}</div></div>
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
@@ -1141,7 +1144,8 @@ function render(keepScroll) {
 }
 
 // ---------- views ----------
-const OB = ['hello', 'lang', 'name', 'sex', 'age', 'goal', 'offer', 'want', 'perms', 'done'];
+// 1.0.14: "want a Guardian?" left the start (nothing to act on yet); instead: who invited you? (they become your first Guardian)
+const OB = ['hello', 'lang', 'name', 'sex', 'age', 'goal', 'offer', 'invited', 'perms', 'done'];
 function vOb() {
   const step = OB[S.ob], col = ['green', 'sky', 'pink', 'purple', 'sun', 'green', 'pink', 'purple', 'sky', 'green'][S.ob];
   const P = D.profile, opt = (field, val, label) => `<button class="chip${P[field] === val ? ' on' : ''}" data-a="ob-set" data-f="${field}" data-v="${val}">${label}</button>`;
@@ -1154,6 +1158,8 @@ function vOb() {
   if (step === 'goal') { mood = 'cheer'; body = `<h2>${t('qGoal')}</h2><div class="g2">${[4000, 6000, 8000, 10000].map((v) => `<button class="chip${P.goalSteps === v ? ' on' : ''}" data-a="ob-set" data-f="goalSteps" data-v="${v}" data-n="1">${num(v)} ${t('steps')}</button>`).join('')}</div>
     <h3 style="margin-top:6px">${t('qFocus')}</h3><div class="row wrap" style="gap:8px">${['move', 'calm', 'planet', 'event'].map((v) => opt('focus', v, t('focus_' + v))).join('')}</div>`; }
   if (step === 'offer') { mood = 'cheer'; body = `<h2>${t('qOffer')}</h2><p style="margin:0">${t('qOfferHint')}</p><div class="col">${opt('offer', true, t('yesHappy'))}${opt('offer', false, t('maybeLater'))}</div>`; }
+  if (step === 'invited') { const pre = D.profile.inviter || (S.joinAsk && S.joinAsk.k === 'g' ? S.joinAsk.c : '');
+    body = `<h2>${t('qInvited')}</h2><p style="margin:0">${t('qInvitedHint')}</p><label class="mut" for="obInv">${t('qInvitedLabel')}</label><input id="obInv" class="txt" dir="ltr" maxlength="40" autocapitalize="none" value="${esc(pre)}" placeholder="@sara.k / ABCD2345">${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}<div class="mut">${t('qInvitedLater')}</div>`; }
   if (step === 'want') { body = `<h2>${t('qWant')}</h2><p style="margin:0">${t('qWantHint')}</p><div class="col">${opt('want', true, t('yesPlease'))}${opt('want', false, t('notNow'))}</div>${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}`; }
   if (step === 'perms') { const r = (id, icon, c, title, hint, ok) => `<div class="card row c-${c}"><div class="icon">${ic(icon)}</div><div class="grow"><b>${title}</b><div class="mut">${hint}</div></div>${ok ? `<span class="pill">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="${id}">${t('turnOn')}</button>`}</div>`;
     body = `<h2>${t('qPerms')}</h2><p class="mut" style="margin:0">${native ? t('qPermsHint') : t('webPerms')}</p>${r('perm-loc', 'pin', 'green', t('permLoc'), t('permLocHint'), S.permLoc)}${r('perm-steps', 'walk', 'purple', t('permSteps'), t('permStepsHint'), S.stepsState === 'on')}${r('perm-notif', 'bell', 'pink', t('permNotif'), t('permNotifHint'), S.permNotif)}`; }
@@ -1744,7 +1750,7 @@ function vSettings() {
    ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
    ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
    ${SE.notif ? sw('water', SE.water, t('water'), t('waterHint')) : ''}
-   <p class="mut" style="padding:8px 0">${t('notifNote')}</p>${Cloud.enabled ? `<button class="btn soft" data-a="push-check" ${S.pushDiag === 'busy' ? 'disabled' : ''}>${ic('bell', 18)}${t('pushCheck')}</button>${vPushDiag()}` : ''}</div>
+   <p class="mut" style="padding:8px 0">${t('notifNote')}</p>${notifOffCard()}${Cloud.enabled ? `<button class="btn soft" data-a="push-check" ${S.pushDiag === 'busy' ? 'disabled' : ''}>${ic('bell', 18)}${t('pushCheck')}</button>${vPushDiag()}` : ''}</div>
   <div class="row" style="gap:6px"><h3>${t('setPrivacy')}</h3>${ib('privacy')}</div><div class="card" style="padding:4px 18px">
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
    ${Cloud.enabled ? sw('searchable', SE.searchable !== false, t('searchable'), t('searchableHint')) : ''}
@@ -1877,6 +1883,8 @@ const A = {
   'bell': () => openBell(),
   'bell-close': () => closeBell(),
   'push-check': () => pushCheck(),
+  'open-notif-settings': () => openSettings('notifications'),
+  'open-app-settings': () => openSettings('app'),
   'push-copy': async () => { try { await navigator.clipboard.writeText(JSON.stringify(S.pushDiag, null, 1)); toast(t('copied')); } catch (e) { toast(t('cloudErr')); } },
   'notif-go': (el) => { const n = (S.notifs || [])[+el.dataset.v]; if (n) notifGo(n); },
   'dm-open': (el) => openDm(el.dataset.v, el.dataset.n),
@@ -1970,7 +1978,7 @@ const A = {
   'race-share': () => { const r = (S.week || []).slice().sort((a, b) => b.steps - a.steps), i = r.findIndex((x) => x.is_me); shareText(tf('raceShareText', { n: num(myWeekSteps()), p: num(i >= 0 ? i + 1 : 1) })); },
   redeem: async (el) => { const id = +el.dataset.v; try { const code = await Cloud.redeem(id); D.codes = D.codes || {}; D.codes[id] = code; save(); haptic('success'); confetti(); }
     catch (e) { toast(t(String(e.message).includes('not_enough_km') ? 'rewardNotYet' : String(e.message).includes('used_up') ? 'rewardGone' : 'netError')); } render(true); },
-  invite: () => shareText(D.cloud.code && D.settings.shareGuardian ? tf('codeShare', { code: D.cloud.code, link: joinLink('s') }) : tf('inviteText', { url: DOWNLOAD_URL })),
+  invite: async () => { if (Cloud.enabled && !D.cloud.code) { try { await cloudSync(); } catch (e) {} } shareText(D.cloud.code ? tf('inviteFirst', { url: DOWNLOAD_URL, link: joinLink('g'), id: '@' + (D.cloud.handle || '') }) : tf('inviteText', { url: DOWNLOAD_URL })); },
   join: async () => { const c = (document.getElementById('joinCode') || {}).value || ''; if (c.trim().length < 4) return;
     try { const name = await Cloud.join(c.trim()); S.joinMsg = tf('joined', { n: name }); haptic('success'); S.circle = await Cloud.circle(); }
     catch (e) { const m = String(e.message); S.joinMsg = m.includes('own_code') ? t('ownCode') : m.includes('not_found') ? t('codeNotFound') : m.includes('too_many') ? t('tooManyTries') : m.includes('circle_full') ? t('circleFull') : t('cloudErr'); } render(true); },
@@ -2076,8 +2084,15 @@ const A = {
   delete: () => { S.confirmDel = true; render(true); },
   'delete-yes': async () => { if (Cloud.enabled && D.cloud.token) { try { await Cloud.deleteMe(); } catch (e) {} } try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
-function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); } }
-async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); startAuto(true); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync().then(() => setupPush(true)); }
+function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); }
+  const v = document.getElementById('obInv'); if (v) { D.profile.inviter = codeFrom(v.value).length === 8 && !/^[@a-z]/.test(v.value.trim()) ? codeFrom(v.value) : v.value.trim().slice(0, 40); save(); } }
+// whoever invited me becomes my friend and first Guardian (after the first sync, once)
+async function linkInviter() {
+  const v = (D.profile.inviter || '').trim(); if (!v || D.profile.inviterDone || !Cloud.enabled) return;
+  try { const n = await Cloud.acceptInviter(v); D.profile.inviterDone = true; save(); if (S.joinAsk && S.joinAsk.k === 'g') S.joinAsk = null; toast(tf('inviterOk', { n })); haptic('success'); }
+  catch (e) { const m = String(e.message); if (m.includes('not_found') || m.includes('own_code')) { D.profile.inviterDone = true; save(); toast(t('inviterNotFound')); } }
+}
+async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); startAuto(true); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync().then(() => { linkInviter(); setupPush(true); }); }
 app.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
   if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); cloudSync(); return; }
   const f = A[el.dataset.a]; if (f) f(el); });
@@ -2116,9 +2131,9 @@ if (AppP) {
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
-window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go };
+window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save };
 if (!native) window.BreathTest = { D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
 healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') render(true); });
 if (D.settings.stepsOn) startSteps(); else syncDaily();

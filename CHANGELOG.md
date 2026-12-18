@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.14 — 2026-12-18 (notifications really sent, edit messages, first Guardian, microphone)
+- **Why no phone notification arrived:** the push function reads the phones' addresses with Supabase's service role, and new Supabase projects don't give that role access to tables. It saw "no phone" for everyone and sent nothing. `schema.sql` now grants it (`push_tokens` only), and the function says so clearly if it ever can't read them. Found with a live probe in CI.
+- **Notifications off?** If Android blocks Breath's notifications, the bell and Settings show a card with **Open settings** (straight to Breath's notification page); Breath checks again when you come back.
+- **Edit sent messages** (direct and group, 48 hours, like Telegram): tap your message → Edit; the text goes back into the box; "edited" shows next to the time; the other side sees the new text on the next refresh.
+- **Voice messages:** Breath now asks Android for the microphone itself (the web view couldn't, so the request failed and sent people to settings, where the permission wasn't listed). If it's refused, a sheet explains and opens Breath's settings. Added MODIFY_AUDIO_SETTINGS for recording in the web view.
+- **Start of the app:** "Want someone to support you?" is gone (nothing to act on yet). Instead: **"Did a friend invite you?"** — type their Breath ID or invite code (filled in automatically from their link) and they become your **friend and first Guardian** (`accept_inviter`). Sharing Breath (Invite friends) now sends a link that does exactly this, plus your Breath ID. The "I'll be your Guardian" link also makes you friends now.
+- CI live check: a push probe registers a fake phone, sends a test push and prints the function's answers.
+
 ## 1.0.13 — 2026-12-18 (messenger chat, group links, calendar, push check)
 - **Chats like a messenger** (Together → **Chats**): one list for people and groups with photo/initial, last message ("You: …", 📷, 🎤), time, ✓/✓✓ and unread badges; search; pencil button for a new chat, a new group or joining with a code.
 - **Conversation screen** for direct and group chats: one thread (mine / theirs), day separators, ✓ sent and ✓✓ read, coloured sender names in groups, **reply** (tap a message → Reply, or swipe it) with the quoted message, **photos** (resized to 1280 px), **voice messages** (tap the mic, up to 2 minutes), copy, **delete for both** (own direct messages), delete (group admins), report. Wallpaper with little leaves; dark theme in Telegram's night colours. Opening a group goes straight to its chat; the ⓘ shows members, feed and the invite link.

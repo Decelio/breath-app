@@ -248,6 +248,7 @@ def cloud_flow(p, lang):
             a = json.loads(body_in); q = next((m for m in state['dm'] if m['id'] == a.get('reply_to')), None)
             state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'kind': a['kind'], 'media': a['media'], 'secs': a['secs'], 'created_at': '2026-12-17T09:0%d:00Z' % len(state['dm']), 'read': False,
                                 'reply_to': a.get('reply_to'), 'reply_mine': q and q['mine'], 'reply_kind': q and q.get('kind', 'text'), 'reply_body': q and q['body']}); body = 'd'
+        elif path.endswith('/rpc/dm_edit'): a = json.loads(body_in); [m.update(body=a['body'], edited_at='2026-12-17T09:30:00Z') for m in state['dm'] if m['id'] == a['id']]; body = None
         elif path.endswith('/rpc/dm_chats'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_kind': 'text', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'last_read': False, 'unread': 2}]
         elif path.endswith('/rpc/group_chats'): body = [{'id': g['id'], 'name': g['name'], 'members': 1, 'role': 'owner', 'last_body': None, 'last_kind': None, 'last_name': None, 'last_at': '2026-12-17T07:00:00Z', 'last_mine': False, 'unread': 0} for g in state['groups']]
         elif path.endswith('/rpc/group_chat2'): body = state['chat']
@@ -269,7 +270,7 @@ def cloud_flow(p, lang):
             if h == 'taken.id': status, body = 400, {'message': 'handle_taken'}
             else: body = h
         elif path.endswith('/rpc/block_user'): state['blocked'].append(json.loads(body_in)['other']); state['friends'] = [f for f in state['friends'] if f['user_id'] != json.loads(body_in)['other']]; body = None
-        elif path.endswith('/rpc/accept_support'): body = 'Coach' if json.loads(body_in)['code'] == 'GOODCODE' else None
+        elif path.endswith('/rpc/accept_support') or path.endswith('/rpc/accept_inviter'): body = 'Coach' if json.loads(body_in)['code'] == 'GOODCODE' else None
         elif path.endswith('/rpc/leave_circle'): state['circle'] = [x for x in state['circle'] if x['user_id'] != json.loads(body_in)['other']]; body = None
         elif path.endswith('/rpc/rotate_invite_code'): state['code'] = 'NEWC0DE9'; body = state['code']
         elif path.endswith('/rest/v1/cheers'): status, body = 400, {'message': 'cheer_limit'}
@@ -393,6 +394,15 @@ def cloud_flow(p, lang):
     pg.fill('#cvIn', 'Yes, 8 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
     if state['dm'][-1].get('reply_to') != state['dm'][0]['id'] or pg.locator('.tg-q').count() < 1: fail(f'{tag} reply not sent with its quote')
     check(pg, tag + ' messages')
+    # edit my last message (Telegram-style): text goes back into the box, Send saves it, "edited" shows
+    pg.locator('.tg-row.me .tg-b').last.click(); pg.wait_for_timeout(200)
+    if pg.locator('[data-a=cv-edit]').count() != 1: fail(f'{tag} no Edit in the menu of my own message')
+    else:
+        pg.click('[data-a=cv-edit]'); pg.wait_for_timeout(200)
+        if pg.input_value('#cvIn') != 'Yes, 8 is fine': fail(f'{tag} edit did not put the text back in the box')
+        pg.fill('#cvIn', 'Yes, 8:15 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+        if state['dm'][-1]['body'] != 'Yes, 8:15 is fine': fail(f'{tag} edit not saved')
+        if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'edited') not in pg.inner_text('.tg-body'): fail(f'{tag} edited mark missing')
     pg.fill('#cvIn', 'half-typed'); pg.evaluate('window.BreathTest.render(true)')
     if pg.input_value('#cvIn') != 'half-typed': fail(f'{tag} a background refresh wiped the text being typed')
     pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
@@ -425,7 +435,7 @@ def cloud_flow(p, lang):
     if not any('join.html?c=NEWC0DE9&t=g' in c for c in copied): fail(f'{tag} offer-support link missing in shared text: {copied}')
     pg.evaluate("window.BreathTest.onLink('breath://join?c=goodcode&t=g'); window.BreathTest.render(true)"); check(pg, tag + ' join ask (guardian)')
     pg.click('[data-a=join-yes]'); pg.wait_for_timeout(900)
-    if not any(c[1].endswith('/rpc/accept_support') and 'GOODCODE' in (c[2] or '') for c in calls): fail(f'{tag} accepting a Guardian did not call accept_support')
+    if not any(c[1].endswith('/rpc/accept_inviter') and 'GOODCODE' in (c[2] or '') for c in calls): fail(f'{tag} accepting a Guardian link did not call accept_inviter')
     pg.evaluate("window.BreathTest.onLink('https://decelio.com/join.html?c=ZZZZ1111&t=s'); window.BreathTest.render(true)"); pg.click('[data-a=join-yes]'); pg.wait_for_timeout(700)
     bad = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'linkInvalid')
     if bad not in pg.inner_text('body'): fail(f'{tag} invalid link message not shown')
@@ -447,6 +457,26 @@ def pull_check(p):
       return [shown, spin, ind().style.opacity, short()]; }""")
     if r != ['1', True, '0', False]: fail(f'pull to refresh: {r}')
     PROBLEMS.extend('pull: ' + e for e in errs); b.close()
+
+# ---------------------------------------------------------------- 7. whoever invited me becomes my first Guardian (1.0.14)
+def inviter_check(p):
+    got = []
+    def h(route):
+        u = route.request.url; path = u.split('.test')[1].split('?')[0]
+        if '/auth/v1/' in u: route.fulfill(status=200, content_type='application/json', body=json.dumps({'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': UID}})); return
+        if path.endswith('/rpc/accept_inviter'): got.append(json.loads(route.request.post_data)['code']); route.fulfill(status=200, content_type='application/json', body='"Sara"'); return
+        if path.endswith('/rest/v1/profiles'): route.fulfill(status=201, content_type='application/json', body=json.dumps([{'invite_code': 'ABCD2345', 'handle': 'ana.k'}])); return
+        route.fulfill(status=200, content_type='application/json', body='[]')
+    errs = []; b, pg = new_page(p, errs, h); tag = '[inviter]'
+    pg.click('[data-a=ob-next]'); pg.click('[data-a=lang][data-v=fa]'); pg.click('[data-a=ob-next]'); pg.fill('#obName', 'Ana')
+    for s_ in range(8):
+        if s_ == 2: pg.click('[data-a=ob-set][data-v="25-34"]')
+        if pg.locator('#obInv').count(): check(pg, tag + ' step'); pg.fill('#obInv', '@sara.k')
+        pg.click('[data-a=ob-next]'); pg.wait_for_timeout(60)
+    pg.wait_for_timeout(1500)
+    if got != ['@sara.k']: fail(f'{tag} the inviter was not linked: {got}')
+    if pg.evaluate("window.BreathTest.D.profile.inviterDone") is not True: fail(f'{tag} inviter not marked done')
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
 
 # ---------------------------------------------------------------- 6. server still on an older schema.sql (1.0.11)
 def old_server_check(p):
@@ -506,7 +536,7 @@ def session_checks(p):
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 400' not in e and 'ERR_FAILED' not in e); b.close()
 
 with sync_playwright() as p:
-    session_checks(p); old_server_check(p); pull_check(p)
+    session_checks(p); old_server_check(p); inviter_check(p); pull_check(p)
     unit_checks(p)
     for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')

@@ -130,7 +130,8 @@ Deno.serve(async (req) => {
   if (!sa.client_email || !sa.private_key || !sa.project_id) return new Response('FIREBASE_SERVICE_ACCOUNT secret is missing or not the whole JSON', { status: 500 });
 
   const tr = await db('push_tokens?select=token&user_id=eq.' + encodeURIComponent(p.user_id));
-  const tokens: { token: string }[] = tr.ok ? await tr.json() : [];
+  if (!tr.ok) return new Response('cannot read push_tokens (' + tr.status + '): ' + (await tr.text()).slice(0, 200) + ' — run the newest schema.sql', { status: 500 });
+  const tokens: { token: string }[] = await tr.json();
   if (!tokens.length) return Response.json({ sent: 0, note: 'no phone registered for this person' });
 
   const T = TEXTS[p.lang || 'en'] || TEXTS.en, name = (p.actor || '').slice(0, 40) || 'Breath';
