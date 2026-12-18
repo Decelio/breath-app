@@ -80,7 +80,7 @@ if A and B:
     st, r = call('/rest/v1/rpc/dm_thread2', {'who': ua, 'after': None}, tb); first = L(r)[0]['id'] if L(r) else None
     st, r = call('/rest/v1/rpc/dm_post', {'who': ua, 'body': 'CI reply', 'reply_to': first, 'kind': 'text', 'media': None, 'secs': None}, tb); step('a reply can be sent (1.0.13)', st == 200, f'{st} {str(r)[:200]}')
     st, r = call('/rest/v1/rpc/dm_thread2', {'who': ub, 'after': None}, ta); step('the reply shows its quote', st == 200 and any(m['reply_body'] == 'CI hello' for m in L(r)), f'{st} {str(r)[:200]}')
-    st, r = call('/rest/v1/rpc/dm_chats', {}, ta); step('the chats list shows the conversation', st == 200 and any(x['other'] == ub and +x['unread'] >= 1 for x in L(r)), f'{st} {str(r)[:200]}')
+    st, r = call('/rest/v1/rpc/dm_chats', {}, ta); step('the chats list shows the conversation', st == 200 and any(x['other'] == ub and x['last_body'] == 'CI reply' for x in L(r)), f'{st} {str(r)[:200]}')
     st, gid = call('/rest/v1/rpc/group_create', {'name': 'CI group', 'about': None, 'visibility': 'invite'}, ta)
     st, code = call('/rest/v1/rpc/group_link', {'gid': gid}, ta); step('a group has an invite code', st == 200 and isinstance(code, str) and len(code) == 8, f'{st} {code}')
     st, r = call('/rest/v1/rpc/group_join_code', {'code': code}, tb); step('joining a group with its code works', st == 200 and r == gid, f'{st} {str(r)[:200]}')
