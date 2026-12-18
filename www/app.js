@@ -947,7 +947,8 @@ async function onEnter(screen) {
 const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group' };
 // Is the server's schema.sql as new as this app? ('' = function missing, i.e. older than 1.0.11; null = could not ask)
 const vNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0).reduce((a, x) => a * 1000 + x, 0);
-async function checkServer() { if (!Cloud.enabled) return; let v = await Cloud.serverVersion(); if (v !== '' && typeof v !== 'string') v = null;
+async function checkServer() { if (!Cloud.enabled || !D.profile.onboarded) return;   // never contact the server before onboarding
+  let v = await Cloud.serverVersion(); if (v !== '' && typeof v !== 'string') v = null;
   const old = Cloud.serverOld() || v === '' || (v && vNum(v) < vNum((window.BREATH_CONFIG || {}).version));
   if (v !== null || Cloud.serverOld()) { if (!!S.serverOld !== !!old) { S.serverOld = !!old; render(true); } } }
 const serverCard = () => S.serverOld || Cloud.serverOld() ? `<div class="card col c-sun" role="status"><h3>${ic('info', 20)} ${t('serverOldT')}</h3><p class="mut" style="margin:0">${t('serverOldHint')}</p></div>` : '';
