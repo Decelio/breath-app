@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.11 — 2026-12-18 (friend requests and the bell fixed)
+- **Cause of "friend requests don't work, no notifications":** the Supabase server was still on an older `schema.sql` (the file from `main`/1.0.9 had been run, not the 1.0.10 one). The 1.0.10 app saves new profile fields (language, photo and phone choices); the old server refused them, the app ignored the error, so the profile and Breath ID were never saved, people could not be found or asked, and the bell's functions did not exist.
+- **The app now copes with an older server:** if the profile is refused because of an unknown column, it saves the basic profile again so friends and requests keep working, and a clear card "The Breath server needs an update" appears on Together → People and in the bell.
+- **Server version check:** new `breath_schema()` returns the schema version; the app and the live CI check compare it with the app version. `schema.sql` ends with a schema reload for the Supabase API.
+- **`schema.sql` can be run again safely.** Running the 1.0.10 file a second time stopped with "cannot change return type of existing function" (`my_friends`); fixed, and CI now runs the file twice.
+- **Signed out for real now shows the "Signed out" card.** A refused sign-in renewal kept the dead access token, so every call failed silently instead of offering to start over. Starting over now makes exactly one new account.
+- The People lists refresh by themselves when the bell brings a new or accepted request; a request to someone who no longer exists says so instead of "couldn't reach the server".
+- One version everywhere: `package.json` was still 1.0.9, so the 1.0.10 APK had been published as release **v1.0.9**. A static check now keeps package.json, config.js, build.gradle and schema.sql on the same version.
+- Live CI check (`tests/cloud_smoke.py`) now runs the whole flow with two real anonymous people: profile with every app column, Breath ID, search, friend request, incoming request, bell notification, accept, "accepted" notification, profile, direct message, cleanup.
+- Phone pushes outside the app still need Firebase (next step): the bell works while Breath is open or when it comes back to the front.
+
 ## 1.0.10 — 2026-12-17 (profiles, messages, notifications)
 - **Notifications bell** (Home and Together): friend and Guardian requests, accepted requests, comments, cheers on posts, cheers, nudges, messages, challenge and group invitations. Unread badge; checked when the app opens, comes back to the front, and every 45 s while open; a toast shows a new one. Tapping opens the right place. The same list will feed instant phone pushes (Firebase, next build).
 - **Profiles** for friends and Guardians: main photo (small copy, can be hidden), Breath ID, relation, activity (km this week and total, points, CO₂, active days, number of activities — can be hidden), their posts, and Call / WhatsApp buttons only if they chose to share their number. Settings → Privacy: "Friends see my main photo", "Friends see my activity", phone number + "Friends see my phone number" (not for under-18s). Friends list shows photos.

@@ -650,7 +650,8 @@ language sql security definer set search_path = public stable as $$
   order by r.created_at desc limit 50;
 $$;
 
-create or replace function public.my_friends()
+drop function if exists public.my_friends();   -- 1.0.10 adds a column; dropping keeps this file safe to run again
+create function public.my_friends()
 returns table(user_id uuid, name text, handle text, guards_me boolean, i_guard boolean, since timestamptz)
 language sql security definer set search_path = public stable as $$
   select o.uid, coalesce(p.display_name, 'Friend'), p.handle,
@@ -1511,3 +1512,12 @@ do $$ declare f text; begin
     execute 'revoke execute on function public.' || f || ' from public, anon, authenticated';
   end loop;
 end $$;
+
+-- =====================================================================
+-- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
+-- Bump it together with the app version whenever this file changes.
+-- =====================================================================
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.11' $$;
+grant execute on function public.breath_schema() to anon, authenticated;
+-- tell the Supabase API to see the new tables and functions straight away
+notify pgrst, 'reload schema';

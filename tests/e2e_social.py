@@ -418,6 +418,27 @@ def pull_check(p):
     if r != ['1', True, '0', False]: fail(f'pull to refresh: {r}')
     PROBLEMS.extend('pull: ' + e for e in errs); b.close()
 
+# ---------------------------------------------------------------- 6. server still on an older schema.sql (1.0.11)
+def old_server_check(p):
+    saved = []
+    def h(route):
+        u = route.request.url; path = u.split('.test')[1].split('?')[0]
+        if '/auth/v1/' in u: route.fulfill(status=200, content_type='application/json', body=json.dumps({'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': UID}})); return
+        if path.endswith('/rpc/breath_schema'): route.fulfill(status=404, content_type='application/json', body='{"code":"PGRST202","message":"Could not find the function public.breath_schema"}'); return
+        if path.endswith('/rest/v1/profiles'):
+            row = json.loads(route.request.post_data)[0]; saved.append(row)
+            if 'lang' in row: route.fulfill(status=400, content_type='application/json', body='{"code":"PGRST204","message":"Could not find the \'lang\' column of \'profiles\' in the schema cache"}'); return
+            route.fulfill(status=201, content_type='application/json', body=json.dumps([{'invite_code': 'ABCD2345', 'handle': 'ana.k'}])); return
+        route.fulfill(status=200, content_type='application/json', body='[]')
+    errs = []; b, pg = new_page(p, errs, h); tag = '[old server]'
+    onboard(pg, 'fa'); pg.wait_for_timeout(1200)
+    if not any('lang' not in r for r in saved): fail(f'{tag} the profile was not saved again without the new columns')
+    if pg.evaluate("window.BreathTest.D.cloud.handle") != 'ana.k': fail(f'{tag} the Breath ID was lost')
+    pg.click('[data-a=nav][data-v=together]'); pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(400)
+    if 'سرور نفس به‌روزرسانی لازم دارد' not in pg.inner_text('body'): fail(f'{tag} no "server needs an update" card')
+    else: check(pg, tag + ' card')
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 4' not in e and 'ERR_FAILED' not in e); b.close()
+
 # ---------------------------------------------------------------- 5. sign-in renewal (1.0.10)
 def session_checks(p):
     hits, mode = [], {'refresh': 'ok'}
@@ -442,13 +463,20 @@ def session_checks(p):
     mode['refresh'] = 'refused'; pg.evaluate("() => { window.BreathTest.D.cloud.exp = 0; }")
     pg.evaluate("() => Cloud.friends().catch(() => null)")
     if sum(1 for x in hits if x.endswith('/auth/v1/signup')) != signups: fail(f'{tag} a refused sign-in silently created a new account')
-    pg.evaluate("() => { window.BreathTest.D.cloud.token = ''; }"); pg.click('[data-a=nav][data-v=together]'); pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)
+    if pg.evaluate("window.BreathTest.D.cloud.token") != '': fail(f'{tag} a refused sign-in kept the dead token (the signed-out card would never show)')
+    pg.click('[data-a=nav][data-v=together]'); pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)
     if pg.locator('[data-a=cloud-new]').count() != 1: fail(f'{tag} signed-out card not shown')
     else: check(pg, tag + ' signed-out card')
+    # starting over makes exactly one new account; a later refused renewal must not make another one silently
+    mode['refresh'] = 'ok'; pg.click('[data-a=cloud-new]'); pg.wait_for_timeout(600)
+    s1 = sum(1 for x in hits if x.endswith('/auth/v1/signup'))
+    if s1 != signups + 1: fail(f'{tag} start over made {s1 - signups} new accounts')
+    mode['refresh'] = 'refused'; pg.evaluate("() => { window.BreathTest.D.cloud.exp = 0; }"); pg.evaluate("() => Cloud.friends().catch(() => null)")
+    if sum(1 for x in hits if x.endswith('/auth/v1/signup')) != s1: fail(f'{tag} after start over, a refused sign-in silently created another account')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 400' not in e and 'ERR_FAILED' not in e); b.close()
 
 with sync_playwright() as p:
-    session_checks(p); pull_check(p)
+    session_checks(p); old_server_check(p); pull_check(p)
     unit_checks(p)
     for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')

@@ -4,7 +4,7 @@ window.Cloud = (() => {
   const base = (cfg.supabaseUrl || '').replace(/\/$/, '');
   const key = cfg.supabaseAnonKey || '';
   const enabled = !!(base && key);
-  let D = null, save = () => {};
+  let D = null, save = () => {}, serverOld = false;
 
   function init(data, saver) { D = data; save = saver; }
 
@@ -44,24 +44,30 @@ window.Cloud = (() => {
       catch (e) {
         // A network problem must never cost the account: try again later. Only a refused token (4xx) means it is gone.
         if (e.network || !e.status || e.status >= 500 || e.status === 429) throw e;
-        D.cloud.lost = (D.cloud.lost || 0) + 1; D.cloud.refresh = '';
+        D.cloud.lost = (D.cloud.lost || 0) + 1; D.cloud.refresh = ''; D.cloud.token = ''; D.cloud.exp = 0; save();
       }
     }
     if (D.cloud.uid && !D.cloud.allowNew) { const err = new Error('signed_out'); err.signedOut = true; throw err; }
     // Anonymous account: no email or password needed. Enable "Anonymous sign-ins" in Supabase Auth settings.
     keep(await call('/auth/v1/signup', { method: 'POST', auth: false, body: { data: {} } }));
+    D.cloud.allowNew = false; save();
   }
 
   async function syncProfile(p) {
     await session();
-    const rows = await call('/rest/v1/profiles?on_conflict=id', {
-      method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
-      body: [{ id: D.cloud.uid, display_name: p.display_name, age_band: p.age_band || null, goal_steps: p.goal_steps,
-        show_on_board: p.show_on_board, offers_support: p.offers_support, wants_support: p.wants_support,
-        shares_circle: !!p.shares_circle, share_km: p.share_km !== false, share_last: p.share_last !== false, searchable: p.searchable !== false,
-        ...(p.lang ? { lang: p.lang } : {}), ...(p.vis ? { avatar_vis: p.vis.photo, phone_vis: p.vis.phone, stats_vis: p.vis.stats, phone: p.phone || null } : {}),
-        ...(p.avatar !== undefined ? { avatar: p.avatar || null } : {}) }]
-    });
+    const basic = { id: D.cloud.uid, display_name: p.display_name, age_band: p.age_band || null, goal_steps: p.goal_steps,
+      show_on_board: p.show_on_board, offers_support: p.offers_support, wants_support: p.wants_support,
+      shares_circle: !!p.shares_circle, share_km: p.share_km !== false, share_last: p.share_last !== false, searchable: p.searchable !== false };
+    const full = Object.assign({}, basic, p.lang ? { lang: p.lang } : {}, p.vis ? { avatar_vis: p.vis.photo, phone_vis: p.vis.phone, stats_vis: p.vis.stats, phone: p.phone || null } : {},
+      p.avatar !== undefined ? { avatar: p.avatar || null } : {});
+    const up = (row) => call('/rest/v1/profiles?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation', body: [row] });
+    let rows;
+    try { rows = await up(full); serverOld = false; }
+    catch (e) {
+      // "Could not find the 'lang' column": the server still runs an older schema.sql. Save the basics so friends still work.
+      if (e.status !== 400 || !/column/i.test(String(e.message))) throw e;
+      serverOld = true; rows = await up(basic);
+    }
     if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; D.cloud.handle = rows[0].handle || ''; save(); }
     // Everyone gets a Breath ID on first sync: from the name when it is Latin letters, otherwise "breath" + digits.
     if (!D.cloud.handle) {
@@ -118,6 +124,9 @@ window.Cloud = (() => {
 
   return {
     enabled, init, syncProfile, flush, queue, report, reportStatus,
+    // Which schema.sql the server runs ('' = older than 1.0.11, null = could not ask). Compared with the app version.
+    serverVersion: async () => { try { return await call('/rest/v1/rpc/breath_schema', { method: 'POST', body: {}, auth: false }); } catch (e) { return e.status === 404 ? '' : null; } },
+    serverOld: () => serverOld,
     needsNew: () => !!(enabled && D.cloud.uid && !D.cloud.refresh && !D.cloud.token),
     startOver: () => { Object.assign(D.cloud, { uid: '', token: '', refresh: '', exp: 0, code: '', handle: '', allowNew: true }); save(); },
     board: (days, kind) => rpc('board', { days, kind: kind || null }),

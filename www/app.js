@@ -940,11 +940,17 @@ function goalAdvice() {
 // ---------- navigation & render ----------
 function go(screen) { if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
-  if (screen === 'together' && Cloud.enabled) { loadPeople(); loadFeed(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
+  if (screen === 'together' && Cloud.enabled) { checkServer(); loadPeople(); loadFeed(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadBoard();
 }
 // ---------- notifications (bell), direct messages, profiles ----------
 const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group' };
+// Is the server's schema.sql as new as this app? ('' = function missing, i.e. older than 1.0.11; null = could not ask)
+const vNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0).reduce((a, x) => a * 1000 + x, 0);
+async function checkServer() { if (!Cloud.enabled) return; let v = await Cloud.serverVersion(); if (v !== '' && typeof v !== 'string') v = null;
+  const old = Cloud.serverOld() || v === '' || (v && vNum(v) < vNum((window.BREATH_CONFIG || {}).version));
+  if (v !== null || Cloud.serverOld()) { if (!!S.serverOld !== !!old) { S.serverOld = !!old; render(true); } } }
+const serverCard = () => S.serverOld || Cloud.serverOld() ? `<div class="card col c-sun" role="status"><h3>${ic('info', 20)} ${t('serverOldT')}</h3><p class="mut" style="margin:0">${t('serverOldHint')}</p></div>` : '';
 const unreadN = () => (Array.isArray(S.notifs) ? S.notifs.filter((n) => !n.read).length : 0);
 async function loadNotifs() {
   if (!Cloud.enabled || !D.profile.onboarded || Cloud.needsNew()) return;
@@ -952,6 +958,8 @@ async function loadNotifs() {
     const fresh = S.notifs.filter((n) => !n.read);
     if (!first && fresh.length > before && fresh[0] && !S.bell) { toast(tf(NOTIF_T[fresh[0].type] || 'n_dm', { name: fresh[0].actor_name })); haptic('light'); }
     if (S.dm && fresh.some((n) => n.type === 'dm' && n.actor === S.dm.who)) dmPull();
+    // a new request or an accepted one: refresh the People lists so the buttons match what the bell says
+    if (!first && fresh.length > before && S.screen === 'together' && fresh.some((n) => ['friend', 'guard_you', 'guard_me', 'accepted'].includes(n.type))) loadPeople();
   } catch (e) { /* the bell just keeps what it had */ }
 }
 function bellBtn() { if (!Cloud.enabled || !D.profile.onboarded) return ''; const n = unreadN();
@@ -960,7 +968,7 @@ function vBell() {
   const N = Array.isArray(S.notifs) ? S.notifs : null;
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="bell-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:8px;max-height:80vh;overflow-y:auto">
    <div class="row between"><h3>${ic('bell', 20)} ${t('notifsTitle')}</h3><button class="icon" data-a="bell-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
-   ${N == null ? `<div class="mut">…</div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
+   ${serverCard()}${N == null ? `<div class="mut">…</div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
      <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users' }[n.type] || 'user', 18)}</div>
      <div class="grow" style="min-width:0"><div style="${n.read ? '' : 'font-weight:800'}">${esc(tf(NOTIF_T[n.type] || 'n_dm', { name: n.actor_name }))}</div><div class="mut" style="font-size:12px">${lastSeen(n.created_at)}</div></div>
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
@@ -1022,7 +1030,7 @@ async function refreshNow() {
   else if (S.screen === 'home') { if (AutoDet && D.settings.auto) jobs.push(pullAuto()); jobs.push(syncDaily().catch(() => {})); }
   if (S.dm) jobs.push(dmPull());
   if (S.person) jobs.push(openPerson(S.person, S.personName));
-  if (Cloud.enabled) jobs.push(loadNotifs());
+  if (Cloud.enabled) jobs.push(loadNotifs(), checkServer());
   await Promise.all(jobs); render(true);
 }
 (function pullToRefresh() {
@@ -1039,7 +1047,7 @@ async function refreshNow() {
 })();
 async function peopleReq(id, kind) {
   try { const r = await Cloud.request(id, kind); toast(t(r === 'accepted' ? 'reqAccepted' : r === 'already' ? 'isFriend' : 'reqSentToast')); haptic('success'); }
-  catch (e) { const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : 'cloudErr')); }
+  catch (e) { const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('not_found') ? 'reqNotFound' : e.network ? 'netErr' : 'cloudErr')); }
   S.person = null; if (S.found) S.found = await Cloud.search(S.pplQ).catch(() => S.found); refreshPeople();
 }
 async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} render(true); }
@@ -1506,7 +1514,7 @@ function vTogether() {
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.guards_me).length : 0)), t('statGuardians')], [num(D.supported.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.i_guard).length : 0)), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
 
   <div class="seg" role="tablist">${['feed', 'people', 'groups', 'challenges'].map((k) => `<button class="${S.togTab === k ? 'on' : ''}" data-a="tog-tab" data-v="${k}">${t('tog_' + k)}</button>`).join('')}</div>
-  ${S.togTab === 'feed' ? vFeed() : S.togTab === 'groups' ? vGroups() : S.togTab === 'challenges' ? vChallenges() : `${vPeople()}
+  ${S.togTab === 'feed' ? vFeed() : S.togTab === 'groups' ? vGroups() : S.togTab === 'challenges' ? vChallenges() : `${serverCard()}${vPeople()}
   ${vWeekRace()}
   ${vRewards()}
 
@@ -1778,7 +1786,7 @@ const A = {
   'ppl-search': async () => { S.pplQ = ((document.getElementById('pplQ') || {}).value || '').trim(); if (S.pplQ.length < 2) { S.found = null; render(true); return; }
     S.pplBusy = true; render(true);
     try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } S.pplBusy = false; render(true); const q = document.getElementById('pplQ'); if (q) q.value = S.pplQ; },
-  'cloud-new': async () => { Cloud.startOver(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); toast(t('reqAccepted')); },
+  'cloud-new': async () => { Cloud.startOver(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); checkServer(); toast(t('done')); },
   'ppl-open': (el) => { openPerson(el.dataset.v, el.dataset.n); },
   'prof-more': () => { S.personMore = true; render(true); },
   'bell': () => openBell(),
@@ -2022,5 +2030,5 @@ healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') ren
 if (D.settings.stepsOn) startSteps(); else syncDaily();
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto(false).then(pullAuto);
 if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!r.granted; }).catch(() => {}); scheduleReminders(false); }
-cloudSync().then(() => loadNotifs()).then(() => { if (unreadN()) render(true); });
+cloudSync().then(() => Promise.all([loadNotifs(), checkServer()])).then(() => { if (unreadN()) render(true); });
 }

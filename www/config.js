@@ -3,7 +3,7 @@
 // Supabase project, run supabase/schema.sql in its SQL editor, then paste the two
 // values from Project Settings -> API below. Leave them empty to stay offline.
 window.BREATH_CONFIG = {
-  version: '1.0.10',
+  version: '1.0.11',
   supabaseUrl: 'https://kcvobqnjzsuxlgthzsxq.supabase.co',
   supabaseAnonKey: 'sb_publishable_US9aXEF4Lyx5RhIhZAzfMw_Ul-ZhIDC',  // the publishable ("anon public") key (safe to ship: data is protected by row-level security)
   // Where people get the app (change to the Google Play link after launch) and the page invite links open.

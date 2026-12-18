@@ -49,6 +49,8 @@ jobs:
           grep -q "BREATH10" out.txt && grep -q "not_enough_km" out.txt && grep -q "permission denied for table offers" out.txt
       - name: Support-circle safety rules (consent, sharing choices, code guessing, under-18s, cheers)
         run: psql -v ON_ERROR_STOP=1 -f supabase/test/social.sql | tee social.txt && grep -q SOCIAL_RULES_OK social.txt
+      - name: schema.sql can be run again on a server that already has it (the owner re-runs it after every update)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql && psql -At -c "select public.breath_schema()"
 
   server:
     name: Live server check (Supabase in config.js)

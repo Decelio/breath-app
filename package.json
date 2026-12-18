@@ -1,8 +1,8 @@
 {
   "name": "breath",
-  "version": "1.0.9",
+  "version": "1.0.11",
   "private": true,
-  "description": "Breath (نفس) — activity, Earth Score and support circle app",
+  "description": "Breath (\u0646\u0641\u0633) \u2014 activity, Earth Score and support circle app",
   "scripts": {
     "sync": "cap sync android",
     "test": "node tests/static.test.js && python3 tests/e2e.py",
