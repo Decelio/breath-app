@@ -21,6 +21,8 @@ Firebase project: `breath-6faa8` · Supabase project: `kcvobqnjzsuxlgthzsxq`.
    on conflict (id) do update set url = excluded.url
    returning secret;
    ```
-   Copy the returned `secret` into the `PUSH_SECRET` secret (step 3).
-6. **Test:** install the new APK, allow notifications, send a friend request or a message from a second phone with the
+   Copy the returned `secret` into the `PUSH_SECRET` secret (step 3). If you ran it before, `select secret from push_config;` shows it again.
+   After changing `index.ts`, deploy the function again (the 1.0.13 version adds group messages and the test push).
+6. **Check from the phone:** Breath → Settings → Notifications → **Check phone notifications**. Every ✗ says what to fix; "Copy report" gives the details.
+7. **Test:** install the new APK, allow notifications, send a friend request or a message from a second phone with the
    app closed. Problems show in Edge Functions → push → **Logs**.

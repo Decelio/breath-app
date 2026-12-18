@@ -40,6 +40,8 @@ def check(pg, tag):
     for x in pg.evaluate(CHECK_JS): fail(f'{tag}: {x}')
 
 AV = 'data:image/jpeg;base64,' + base64.b64encode(bytes.fromhex('ffd8ffe000104a46494600010100000100010000ffdb004300' + '08' * 64 + 'ffc0000b080001000101011100ffc4001400010000000000000000000000000000000affc40014100100000000000000000000000000000000ffda0008010100003f00d2cf20ffd9')).decode()
+import datetime as _dt
+SOON = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=2)).replace(hour=9, minute=0, second=0, microsecond=0).strftime('%Y-%m-%dT%H:%M:%SZ')
 ROUTE = [[round(45.062 + i * 0.00012 + ((i % 23) - 11) * 0.00002, 5), round(7.662 + i * 0.00016, 5), 1.4] for i in range(150)]   # ~3 km
 
 # ---------------------------------------------------------------- 1. privacy + auto-detection logic (pure functions)
@@ -194,7 +196,7 @@ def guardians_flow(p, lang):
 # ---------------------------------------------------------------- 4. live circle against a mocked server
 UID, SUP, MEM = '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1'
 def cloud_flow(p, lang):
-    calls, state = [], {'chMade': [], 'chAns': [], 'chs': [{'id': 'ch1', 'type': 'together', 'title': 'Saturday ride', 'kind': 'bike', 'goal_km': None, 'meet_at': '2026-12-19T09:00:00Z',
+    calls, state = [], {'chMade': [], 'chAns': [], 'chs': [{'id': 'ch1', 'type': 'together', 'title': 'Saturday ride', 'kind': 'bike', 'goal_km': None, 'meet_at': SOON,
         'meet_place': 'Piazza Castello', 'starts_at': '2026-12-17T08:00:00Z', 'ends_at': '2026-12-20T09:00:00Z', 'group_name': None, 'creator_name': 'Ana', 'my_status': 'invited', 'joined': 2, 'total_km': 0, 'my_km': 0, 'mine': False}],
         'posts': [], 'posted': [], 'comments': [], 'groups': [], 'chat': [], 'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
         'reqs': [{'id': 'r1', 'other': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'kind': 'guard_you', 'incoming': True, 'created_at': '2026-12-17T08:00:00Z'}],
@@ -241,7 +243,16 @@ def cloud_flow(p, lang):
                      'guards_me': uid == 'p-ana', 'i_guard': uid == 'p-kid', 'linked': True, 'week_km': 14.2, 'total_km': 321.5, 'total_pts': 4100, 'total_co2': 55.3, 'activities': 88, 'active_days_30': 19, 'since': None}]
         elif path.endswith('/rpc/posts_of'): body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'po9', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'walk', 'km': 2.4, 'seconds': 1800, 'co2_kg': 0.4, 'estimated': False, 'commute': True,
                      'route': None, 'body': 'Got off two stops early', 'created_at': '2026-12-16T07:30:00Z', 'cheers': 1, 'cheered': False, 'comments': 0, 'mine': False}]
-        elif path.endswith('/rpc/dm_thread'): body = state['dm']
+        elif path.endswith('/rpc/dm_thread') or path.endswith('/rpc/dm_thread2'): body = state['dm']
+        elif path.endswith('/rpc/dm_post'):
+            a = json.loads(body_in); q = next((m for m in state['dm'] if m['id'] == a.get('reply_to')), None)
+            state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'kind': a['kind'], 'media': a['media'], 'secs': a['secs'], 'created_at': '2026-12-17T09:0%d:00Z' % len(state['dm']), 'read': False,
+                                'reply_to': a.get('reply_to'), 'reply_mine': q and q['mine'], 'reply_kind': q and q.get('kind', 'text'), 'reply_body': q and q['body']}); body = 'd'
+        elif path.endswith('/rpc/dm_chats'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_kind': 'text', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'last_read': False, 'unread': 2}]
+        elif path.endswith('/rpc/group_chats'): body = [{'id': g['id'], 'name': g['name'], 'members': 1, 'role': 'owner', 'last_body': None, 'last_kind': None, 'last_name': None, 'last_at': '2026-12-17T07:00:00Z', 'last_mine': False, 'unread': 0} for g in state['groups']]
+        elif path.endswith('/rpc/group_chat2'): body = state['chat']
+        elif path.endswith('/rpc/group_post'): state['chat'].append({'id': 'm' + str(len(state['chat'])), 'author': 'me', 'name': 'Me', 'body': json.loads(body_in)['body'], 'kind': 'text', 'media': None, 'created_at': '2026-12-17T08:05:00Z', 'mine': True, 'can_delete': True}); body = 'm'
+        elif path.endswith('/rpc/group_link'): body = 'ABCD2345'
         elif path.endswith('/rpc/dm_send'): a = json.loads(body_in); state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'created_at': '2026-12-17T09:0%d:00Z' % len(state['dm']), 'read': False}); body = 'd'
         elif path.endswith('/rpc/dm_list'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'unread': 2}]
         elif path.endswith('/rpc/nudge'):
@@ -285,6 +296,14 @@ def cloud_flow(p, lang):
     if 'Piazza Castello' not in pg.inner_text('body'): fail(f'{tag} challenge invitation not shown')
     pg.click('[data-a=chx-yes][data-v=ch1]'); pg.wait_for_timeout(600)
     if state['chAns'] != [{'id': 'ch1', 'accept': True}]: fail(f'{tag} accepting a challenge failed')
+    # accepting a meetup suggests reminders (1 day and 2 hours before); the calendar button is there too
+    if pg.locator('[data-a=rem-save]').count() != 1: fail(f'{tag} no reminder suggestion after joining a meetup')
+    else:
+        check(pg, tag + ' reminders')
+        if pg.locator('[data-a=rem-t][aria-pressed=true]').count() != 2: fail(f'{tag} reminder suggestion should preselect 1 day and 2 hours')
+        if pg.locator('.ov [data-a=cal-add]').count() != 1: fail(f'{tag} add-to-calendar missing')
+        pg.click('[data-a=rem-save]'); pg.wait_for_timeout(300)
+        if not pg.evaluate("!!(window.BreathTest.D.chRem || {}).ch1"): fail(f'{tag} reminders not saved')
     pg.click('[data-a=chx-open][data-v=ch1]'); pg.wait_for_timeout(400); check(pg, tag + ' challenge board'); pg.locator('button[data-a=chb-close]').click()
     pg.click('[data-a=chx-new]'); pg.wait_for_timeout(600); check(pg, tag + ' new challenge (together)')
     pg.click('[data-a=chn-type][data-v=distance]'); pg.fill('#chTitle', '50 km by bike'); pg.select_option('#chKind', 'bike'); pg.fill('#chGoal', '50')
@@ -296,13 +315,15 @@ def cloud_flow(p, lang):
     pg.click('[data-a=tog-tab][data-v=groups]'); pg.wait_for_timeout(500); check(pg, tag + ' groups')
     pg.click('[data-a=g-new]'); pg.fill('#gName', 'Turin commuters'); pg.click('[data-a=g-create]'); pg.wait_for_timeout(900)
     if not any(c[1].endswith('/rpc/group_create') for c in calls): fail(f'{tag} group not created')
-    pg.click('[data-a=g-tab][data-v=chat]'); pg.wait_for_timeout(500); check(pg, tag + ' group chat')
-    pg.fill('#chatIn', 'Ciao a tutti'); pg.keyboard.press('Enter'); pg.wait_for_timeout(600)
-    if 'Ciao a tutti' not in pg.inner_text('body'): fail(f'{tag} chat message not shown after sending')
-    pg.click('[data-a=g-tab][data-v=members]'); pg.wait_for_timeout(500); check(pg, tag + ' group members')
+    pg.wait_for_timeout(500); check(pg, tag + ' group members')
+    if 'join.html?c=ABCD2345&t=gr' not in pg.inner_text('body'): fail(f'{tag} the new group shows no invite link')
     if pg.locator('[data-a=g-invite]').count(): pg.locator('[data-a=g-invite]').first.click(); pg.wait_for_timeout(300)
     if not any(c[1].endswith('/rpc/group_invite') for c in calls): fail(f'{tag} invite not sent')
-    pg.click('[data-a=g-close]'); 
+    pg.click('[data-a=g-chat]'); pg.wait_for_timeout(500); check(pg, tag + ' group chat')
+    pg.fill('#cvIn', 'Ciao a tutti'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+    if 'Ciao a tutti' not in pg.inner_text('.tg-body'): fail(f'{tag} chat message not shown after sending')
+    pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
+
     # --- posting an activity sends only the privacy-trimmed route
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pa1', kind: 'walk', km: 3.1, secs: 2400, co2: .53, ts: Date.now() - 3600e3, steps: 4000, gain: 0, pts: r }); T.save(); T.S.detail = 'pa1'; T.render(true); }", ROUTE)
     pg.click('[data-a=post-new][data-v=pa1]'); pg.wait_for_timeout(300); check(pg, tag + ' post sheet'); pg.fill('#postBody', 'Walked to the next tram stop'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(800)
@@ -363,13 +384,22 @@ def cloud_flow(p, lang):
     if pg.locator('a[href="tel:+393331234567"]').count() != 1 or pg.locator('a[href="https://wa.me/393331234567"]').count() != 1: fail(f'{tag} call / WhatsApp buttons missing')
     if 'Got off two stops early' not in txt: fail(f'{tag} their posts not shown on the profile')
     if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'pPts') not in txt or pg.locator('[data-a=nudge]').count(): fail(f'{tag} stats missing, or nudge shown to someone I do not guard')
-    pg.click('.ov [data-a=dm-open]'); pg.wait_for_timeout(500); check(pg, tag + ' messages')
-    pg.fill('#dmIn', 'Ciao Ana! Walk at 8?'); pg.click('[data-a=dm-send]'); pg.wait_for_timeout(600)
-    if not state['dm'] or 'Walk at 8' not in pg.inner_text('body'): fail(f'{tag} direct message not sent or not shown')
-    pg.fill('#dmIn', 'half-typed'); pg.evaluate('window.BreathTest.render(true)')
-    if pg.input_value('#dmIn') != 'half-typed': fail(f'{tag} a background refresh wiped the text being typed')
-    pg.click('[data-a=dm-close]'); pg.wait_for_timeout(300)
-    if 'See you at 8' not in pg.inner_text('body'): fail(f'{tag} conversations list not shown')
+    pg.click('.ov [data-a=dm-open]'); pg.wait_for_timeout(500)
+    if pg.locator('[data-a=cv-mic]').count() != 1: fail(f'{tag} empty message box should offer the microphone')
+    pg.fill('#cvIn', 'Ciao Ana! Walk at 8?'); pg.click('[data-a=cv-send]'); pg.wait_for_timeout(700)
+    if not state['dm'] or 'Walk at 8' not in pg.inner_text('.tg-body'): fail(f'{tag} direct message not sent or not shown')
+    pg.locator('.tg-b').last.click(); pg.wait_for_timeout(200); pg.click('[data-a=cv-reply]'); pg.wait_for_timeout(200)
+    if pg.locator('.tg-reply').count() != 1: fail(f'{tag} reply bar not shown')
+    pg.fill('#cvIn', 'Yes, 8 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+    if state['dm'][-1].get('reply_to') != state['dm'][0]['id'] or pg.locator('.tg-q').count() < 1: fail(f'{tag} reply not sent with its quote')
+    check(pg, tag + ' messages')
+    pg.fill('#cvIn', 'half-typed'); pg.evaluate('window.BreathTest.render(true)')
+    if pg.input_value('#cvIn') != 'half-typed': fail(f'{tag} a background refresh wiped the text being typed')
+    pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
+    pg.click('[data-a=tog-tab][data-v=chats]'); pg.wait_for_timeout(500)
+    if 'See you at 8' not in pg.inner_text('body') or 'Turin commuters' not in pg.inner_text('body'): fail(f'{tag} chats list does not show the conversation and the group')
+    else: check(pg, tag + ' chats list')
+    pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)
     pg.click('[data-a=ppl-open][data-v=p-kid]'); pg.wait_for_timeout(600); check(pg, tag + ' guardian tools')
     if pg.locator('a[href^="tel:"]').count(): fail(f'{tag} call button shown without a shared number')
     pg.click('[data-a=nudge]'); pg.wait_for_timeout(400)

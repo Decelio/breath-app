@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.13 — 2026-12-18 (messenger chat, group links, calendar, push check)
+- **Chats like a messenger** (Together → **Chats**): one list for people and groups with photo/initial, last message ("You: …", 📷, 🎤), time, ✓/✓✓ and unread badges; search; pencil button for a new chat, a new group or joining with a code.
+- **Conversation screen** for direct and group chats: one thread (mine / theirs), day separators, ✓ sent and ✓✓ read, coloured sender names in groups, **reply** (tap a message → Reply, or swipe it) with the quoted message, **photos** (resized to 1280 px), **voice messages** (tap the mic, up to 2 minutes), copy, **delete for both** (own direct messages), delete (group admins), report. Wallpaper with little leaves; dark theme in Telegram's night colours. Opening a group goes straight to its chat; the ⓘ shows members, feed and the invite link.
+- **Group invite links:** every group has an 8-letter code and a link (decelio.com/join.html?c=CODE&t=gr); share or copy it, owners/admins can make a new one (the old one stops working). Anyone can join with the link or by typing the code (Groups → "Join with a link or code"). Under-18s still join only through a personal invitation.
+- **Phone notifications for group messages** (group name as title, "Sender: text" as body) and for every direct message; with Breath open, a short banner instead.
+- **Challenges → calendar and reminders:** "Add to calendar" opens the phone's calendar with the event filled in (Google Calendar on the web otherwise); reminders inside Breath with suggested times (1 day and 2 hours before; also 1 h, 30 min, at the start), suggested automatically when you create or join a meetup.
+- **Settings → Notifications → "Check phone notifications":** checks every link (app, permission, Firebase address, server, pg_net, push set-up, the push function's answer, test notification received) and shows a ✓/✗ list with what to do; "Copy report" for support.
+- Server: `push_send` checks pg_net reliably and logs every attempt (`push_log`), `push_status()`, `push_test()`; `dm_post`, `dm_thread2`, `dm_delete`, `dm_chats`, `group_post`, `group_chat2`, `group_read`, `group_chats`, `group_link`, `group_link_new`, `group_by_code`, `group_join_code`; private `chat-media` bucket with read rules for the people of the conversation only. Edge Function: group messages, test pushes, clearer errors.
+- Website: `join.html` understands group links (t=gr) — upload it to decelio.com again.
+
 ## 1.0.12 — 2026-12-18 (phone notifications)
 - **Phone notifications (Firebase Cloud Messaging):** friend and Guardian requests, accepted requests, comments, cheers, nudges, challenge and group invitations, and **every direct message** (sender as title and a short preview, like a chat app) now arrive on the phone even when Breath is closed. One notification per conversation/person is replaced instead of piling up. Tapping opens the right place. Android 13+ asks for notification permission once; turning off Settings → Notifications unregisters the phone.
 - New "Friends and messages" notification channel with a leaf icon.

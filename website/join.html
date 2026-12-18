@@ -40,22 +40,22 @@ p{color:var(--mut)}
 <script>
 // Texts in Breath's five languages; the link carries the inviter's language (l=) and the phone's language wins if it's one of ours.
 const T = {
-  en: { s: 'Join my Breath circle', sh: 'Cheer a friend on as they walk and ride for a cleaner city.', g: 'I’d like to be your Guardian', gh: 'A friend wants to cheer you on. They will see only what you allow.',
+  en: { gr: 'Join my group on Breath', grh: 'A friend invited you to a Breath group — walks, rides and chat together.', s: 'Join my Breath circle', sh: 'Cheer a friend on as they walk and ride for a cleaner city.', g: 'I’d like to be your Guardian', gh: 'A friend wants to cheer you on. They will see only what you allow.',
         open: 'Open in Breath', dl: 'Don’t have Breath? Download it', code: 'Or enter this code in Breath → Together', note: 'Android 8.0 or newer. After installing, tap the link again.', bad: 'This link is missing its code.' },
-  fa: { s: 'به حلقه نفس من بپیوند', sh: 'دوستی را تشویق کن که برای شهری پاک‌تر پیاده می‌رود و رکاب می‌زند.', g: 'دوست دارم نگهبانت باشم', gh: 'دوستی می‌خواهد تشویقت کند. فقط چیزی را می‌بیند که تو اجازه بدهی.',
+  fa: { gr: 'به گروه من در نفس بپیوند', grh: 'دوستی تو را به گروهی در نفس دعوت کرده: پیاده‌روی، دوچرخه و گفتگو با هم.', s: 'به حلقه نفس من بپیوند', sh: 'دوستی را تشویق کن که برای شهری پاک‌تر پیاده می‌رود و رکاب می‌زند.', g: 'دوست دارم نگهبانت باشم', gh: 'دوستی می‌خواهد تشویقت کند. فقط چیزی را می‌بیند که تو اجازه بدهی.',
         open: 'باز کردن در نفس', dl: 'نفس را نداری؟ دانلودش کن', code: 'یا این کد را در نفس ← با هم وارد کن', note: 'اندروید ۸ یا جدیدتر. بعد از نصب، دوباره روی لینک بزن.', bad: 'کد این لینک ناقص است.' },
-  it: { s: 'Entra nella mia cerchia di Breath', sh: 'Fai il tifo per un amico che cammina e pedala per una città più pulita.', g: 'Vorrei essere il tuo Guardiano', gh: 'Un amico vuole fare il tifo per te. Vedrà solo ciò che permetti.',
+  it: { gr: 'Entra nel mio gruppo su Breath', grh: 'Un amico ti ha invitato in un gruppo di Breath: camminate, pedalate e chat insieme.', s: 'Entra nella mia cerchia di Breath', sh: 'Fai il tifo per un amico che cammina e pedala per una città più pulita.', g: 'Vorrei essere il tuo Guardiano', gh: 'Un amico vuole fare il tifo per te. Vedrà solo ciò che permetti.',
         open: 'Apri in Breath', dl: 'Non hai Breath? Scaricala', code: 'Oppure inserisci questo codice in Breath → Insieme', note: 'Android 8.0 o più recente. Dopo l’installazione, tocca di nuovo il link.', bad: 'In questo link manca il codice.' },
-  de: { s: 'Komm in meinen Breath-Kreis', sh: 'Feuere jemanden an, der für eine sauberere Stadt geht und radelt.', g: 'Ich wäre gern dein Begleiter', gh: 'Jemand möchte dich anfeuern und sieht nur, was du erlaubst.',
+  de: { gr: 'Komm in meine Gruppe bei Breath', grh: 'Jemand lädt dich in eine Breath-Gruppe ein – gemeinsam gehen, radeln und chatten.', s: 'Komm in meinen Breath-Kreis', sh: 'Feuere jemanden an, der für eine sauberere Stadt geht und radelt.', g: 'Ich wäre gern dein Begleiter', gh: 'Jemand möchte dich anfeuern und sieht nur, was du erlaubst.',
         open: 'In Breath öffnen', dl: 'Noch kein Breath? Herunterladen', code: 'Oder gib diesen Code in Breath → Gemeinsam ein', note: 'Android 8.0 oder neuer. Nach der Installation den Link erneut antippen.', bad: 'In diesem Link fehlt der Code.' },
-  nl: { s: 'Kom in mijn Breath-kring', sh: 'Moedig een vriend aan die loopt en fietst voor een schonere stad.', g: 'Ik wil graag je Bewaker zijn', gh: 'Een vriend wil je aanmoedigen en ziet alleen wat jij toestaat.',
+  nl: { gr: 'Word lid van mijn groep op Breath', grh: 'Een vriend nodigt je uit voor een Breath-groep: samen wandelen, fietsen en chatten.', s: 'Kom in mijn Breath-kring', sh: 'Moedig een vriend aan die loopt en fietst voor een schonere stad.', g: 'Ik wil graag je Bewaker zijn', gh: 'Een vriend wil je aanmoedigen en ziet alleen wat jij toestaat.',
         open: 'Openen in Breath', dl: 'Nog geen Breath? Download de app', code: 'Of vul deze code in bij Breath → Samen', note: 'Android 8.0 of nieuwer. Tik na het installeren opnieuw op de link.', bad: 'Deze link mist de code.' }
 };
-const q = new URLSearchParams(location.search), code = (q.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), kind = q.get('t') === 'g' ? 'g' : 's';
+const q = new URLSearchParams(location.search), code = (q.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), kind = q.get('t') === 'g' ? 'g' : q.get('t') === 'gr' ? 'gr' : 's';
 const phone = (navigator.language || '').slice(0, 2), L = T[phone] ? phone : (T[q.get('l')] ? q.get('l') : 'en'), x = T[L];
 document.documentElement.lang = L; if (L === 'fa') document.documentElement.dir = 'rtl';
 const set = (id, v) => { document.getElementById(id).textContent = v; };
-set('title', kind === 'g' ? x.g : x.s); set('hint', kind === 'g' ? x.gh : x.sh); set('open', x.open); set('dl', x.dl); set('codeL', x.code); set('code', code); set('note', x.note);
+set('title', kind === 'g' ? x.g : kind === 'gr' ? x.gr : x.s); set('hint', kind === 'g' ? x.gh : kind === 'gr' ? x.grh : x.sh); set('open', x.open); set('dl', x.dl); set('codeL', x.code); set('code', code); set('note', x.note);
 const deep = 'breath://join?c=' + code + '&t=' + kind;
 const android = /android/i.test(navigator.userAgent);
 // On Android, an intent link opens Breath if installed, and the download otherwise.

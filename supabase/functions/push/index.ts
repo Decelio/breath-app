@@ -17,7 +17,9 @@ const TEXTS: Record<string, Record<string, string>> = {
   "nudge": "{name} nudges you: time for a little walk? 🌿",
   "dm": "{name} sent you a message",
   "challenge": "{name} invited you to a challenge",
-  "group": "{name} invited you to a group"
+  "group": "{name} invited you to a group",
+  "test": "{name}, Breath notifications work 🌿",
+  "group_msg": "{name} wrote in a group"
  },
  "fa": {
   "friend": "{name} می‌خواهد دوستت باشد",
@@ -30,7 +32,9 @@ const TEXTS: Record<string, Record<string, string>> = {
   "nudge": "{name} یادت انداخت: وقت یک قدم‌زدن کوتاه است؟ 🌿",
   "dm": "{name} برایت پیام فرستاد",
   "challenge": "{name} تو را به یک چالش دعوت کرد",
-  "group": "{name} تو را به یک گروه دعوت کرد"
+  "group": "{name} تو را به یک گروه دعوت کرد",
+  "test": "{name}، اعلان‌های نفس کار می‌کنند 🌿",
+  "group_msg": "{name} در گروه نوشت"
  },
  "it": {
   "friend": "{name} vuole essere tuo amico",
@@ -43,7 +47,9 @@ const TEXTS: Record<string, Record<string, string>> = {
   "nudge": "{name} ti ricorda: che ne dici di una piccola camminata? 🌿",
   "dm": "{name} ti ha scritto",
   "challenge": "{name} ti ha invitato a una sfida",
-  "group": "{name} ti ha invitato in un gruppo"
+  "group": "{name} ti ha invitato in un gruppo",
+  "test": "{name}, le notifiche di Breath funzionano 🌿",
+  "group_msg": "{name} ha scritto in un gruppo"
  },
  "de": {
   "friend": "{name} möchte mit dir befreundet sein",
@@ -56,7 +62,9 @@ const TEXTS: Record<string, Record<string, string>> = {
   "nudge": "{name} erinnert dich: Zeit für einen kleinen Spaziergang? 🌿",
   "dm": "{name} hat dir geschrieben",
   "challenge": "{name} hat dich zu einer Challenge eingeladen",
-  "group": "{name} hat dich in eine Gruppe eingeladen"
+  "group": "{name} hat dich in eine Gruppe eingeladen",
+  "test": "{name}, Breath-Benachrichtigungen funktionieren 🌿",
+  "group_msg": "{name} hat in einer Gruppe geschrieben"
  },
  "nl": {
   "friend": "{name} wil je vriend zijn",
@@ -69,7 +77,9 @@ const TEXTS: Record<string, Record<string, string>> = {
   "nudge": "{name} herinnert je eraan: tijd voor een korte wandeling? 🌿",
   "dm": "{name} stuurde je een bericht",
   "challenge": "{name} nodigde je uit voor een uitdaging",
-  "group": "{name} nodigde je uit voor een groep"
+  "group": "{name} nodigde je uit voor een groep",
+  "test": "{name}, Breath-meldingen werken 🌿",
+  "group_msg": "{name} schreef in een groep"
  }
 };
 
@@ -112,7 +122,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('POST only', { status: 405 });
   const secret = env('PUSH_SECRET');
   if (!secret || req.headers.get('x-push-secret') !== secret) return new Response('forbidden', { status: 403 });
-  let p: { user_id: string; type: string; ref?: string | null; actor_id?: string | null; actor?: string | null; preview?: string | null; lang?: string | null };
+  let p: { user_id: string; type: string; ref?: string | null; actor_id?: string | null; actor?: string | null; preview?: string | null; title?: string | null; lang?: string | null };
   try { p = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
   if (!p.user_id || !p.type) return new Response('missing fields', { status: 400 });
 
@@ -121,18 +131,20 @@ Deno.serve(async (req) => {
 
   const tr = await db('push_tokens?select=token&user_id=eq.' + encodeURIComponent(p.user_id));
   const tokens: { token: string }[] = tr.ok ? await tr.json() : [];
-  if (!tokens.length) return Response.json({ sent: 0 });
+  if (!tokens.length) return Response.json({ sent: 0, note: 'no phone registered for this person' });
 
   const T = TEXTS[p.lang || 'en'] || TEXTS.en, name = (p.actor || '').slice(0, 40) || 'Breath';
   // a message shows the sender as title and the text, like a chat app; everything else shows Breath + the bell sentence
-  const title = p.type === 'dm' ? name : 'Breath';
-  const body = p.type === 'dm' && p.preview ? p.preview : (T[p.type] || T.dm || '').replace('{name}', name);
+  // group messages: group name as title and "Sender: text" as body (like Telegram)
+  const title = p.type === 'dm' ? name : p.type === 'group_msg' ? (p.title || 'Breath') : 'Breath';
+  const body = (p.type === 'dm' || p.type === 'group_msg') && p.preview ? p.preview : (T[p.type] || T.dm || '').replace('{name}', name);
   const data: Record<string, string> = { type: p.type, ref: p.ref || '', actor_id: p.actor_id || '', actor: p.actor || '' };
   // one notification per conversation / per person and type: new ones replace the old one instead of piling up
-  const tag = p.type === 'dm' ? 'dm-' + (p.actor_id || '') : p.type + '-' + (p.ref || p.actor_id || '');
+  const tag = p.type === 'dm' ? 'dm-' + (p.actor_id || '') : p.type === 'group_msg' ? 'g-' + (p.ref || '') : p.type + '-' + (p.ref || p.actor_id || '');
 
-  const at = await accessToken(sa);
-  let sent = 0;
+  let at = '';
+  try { at = await accessToken(sa); } catch (e) { return new Response('Google sign-in failed (check FIREBASE_SERVICE_ACCOUNT): ' + String(e).slice(0, 300), { status: 500 }); }
+  let sent = 0, lastError = '';
   for (const { token } of tokens) {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
@@ -143,7 +155,7 @@ Deno.serve(async (req) => {
     // the app was uninstalled or the token changed: forget it
     if (r.status === 404 || e.includes('UNREGISTERED') || (r.status === 400 && e.includes('registration token'))) {
       await db('push_tokens?token=eq.' + encodeURIComponent(token), { method: 'DELETE' });
-    } else console.error('fcm', r.status, e);
+    } else { lastError = r.status + ' ' + e.slice(0, 300); console.error('fcm', lastError); }
   }
-  return Response.json({ sent });
+  return Response.json({ sent, of: tokens.length, ...(lastError ? { error: lastError } : {}) });
 });

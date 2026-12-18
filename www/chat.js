@@ -1,0 +1,349 @@
+// Breath chat (1.0.13): messenger-style conversations, one screen for direct and group chats.
+// One thread per person/group (mine on one side, theirs on the other), day separators, ticks (✓ sent, ✓✓ read),
+// replies (tap a message → Reply, or swipe it), photos, voice notes, copy/delete/report, and a unified chats list.
+// Loaded after app.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
+{   // block scope: the names below stay private to this file
+/* global Cloud */
+const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab } = window.BreathApp;
+
+Object.assign(ICON, {
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/>',
+  copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+  alarm: '<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 4 2 7M19 4l3 3"/>'
+});
+
+(function chatStyles() {
+  const st = document.createElement('style');
+  st.textContent = `
+.tg{background:#DDE9D2;color:#0F1A14;z-index:30;overflow:hidden}
+.tg-h{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);color:var(--ink);box-shadow:0 1px 0 var(--line);min-height:64px;flex:none}
+.tg-h .who{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;text-align:start;min-height:48px;padding:0}
+.tg-h .who b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-h .who small{color:var(--mut);font-size:13px}
+.tg-av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px;object-fit:cover}
+.tg-av.lg{width:54px;height:54px;font-size:22px}
+.tg-body{flex:1;overflow-y:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:3px;
+  background-color:#CFE3C2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' viewBox='0 0 90 90'%3E%3Cg fill='none' stroke='%2393BF85' stroke-width='1.4' opacity='.55'%3E%3Cpath d='M15 30c0-9 7-15 16-15 0 9-7 15-16 15zm0 0 9-8'/%3E%3Cpath d='M60 70c0-8 6-13 14-13 0 8-6 13-14 13zm0 0 8-7'/%3E%3Ccircle cx='70' cy='20' r='3'/%3E%3Ccircle cx='25' cy='72' r='2'/%3E%3C/g%3E%3C/svg%3E")}
+.tg-day{align-self:center;background:rgba(0,0,0,.22);color:#fff;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 12px;margin:8px 0}
+.tg-row{display:flex;flex-direction:column;align-items:flex-start;transition:transform .15s}
+.tg-row.me{align-items:flex-end}
+.tg-b{max-width:82%;background:#fff;color:#0F1A14;border-radius:16px 16px 16px 6px;padding:7px 10px 5px;box-shadow:0 1px 1px rgba(0,0,0,.12);overflow-wrap:anywhere;white-space:pre-wrap;cursor:pointer;position:relative;text-align:start}
+.tg-row.me .tg-b{background:#E1F8CF;border-radius:16px 16px 6px 16px}
+[dir=rtl] .tg-b{border-radius:16px 16px 6px 16px}[dir=rtl] .tg-row.me .tg-b{border-radius:16px 16px 16px 6px}
+.tg-b.sel{outline:3px solid #34A853}
+.tg-n{display:block;font-size:13.5px;font-weight:800;margin-bottom:1px}
+.tg-q{display:block;border-inline-start:3px solid #34A853;background:rgba(52,168,83,.1);border-radius:6px;padding:3px 8px;margin:2px 0 4px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.tg-q b{display:block;color:#1E7E34;font-size:13px}
+.tg-m{float:inline-end;margin-inline-start:10px;margin-top:6px;font-size:11.5px;color:#6B7F72;display:inline-flex;gap:3px;align-items:center;line-height:1}
+.tg-row.me .tg-m{color:#3B9A55}.tg-m .rd{color:#1D9BF0;letter-spacing:-3px}
+.tg-img{display:block;max-width:240px;max-height:300px;min-width:120px;min-height:90px;border-radius:12px;margin:-2px -4px 4px;background:rgba(0,0,0,.08);object-fit:cover}
+.tg-v{display:flex;align-items:center;gap:10px;min-width:200px}
+.tg-v button{width:42px;height:42px;border-radius:50%;border:0;background:#34A853;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.tg-wave{flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden}.tg-wave i{display:block;height:100%;width:0;background:#34A853}
+.tg-reply{display:flex;align-items:center;gap:10px;background:var(--card);color:var(--ink);padding:8px 12px;border-top:1px solid var(--line);flex:none}
+.tg-reply .grow{border-inline-start:3px solid #34A853;padding-inline-start:8px;min-width:0}
+.tg-reply .grow div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
+.tg-in{display:flex;align-items:flex-end;gap:6px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom));flex:none;border-top:1px solid var(--line)}
+.tg-in textarea{flex:1;border:0;background:var(--bg);color:var(--ink);border-radius:22px;padding:12px 16px;font:inherit;font-size:16px;resize:none;max-height:120px;min-height:46px}
+.tg-ic{width:46px;height:46px;border-radius:50%;border:0;background:none;color:var(--mut);display:flex;align-items:center;justify-content:center;flex:none}
+.tg-ic.go{background:#34A853;color:#fff}
+.tg-rec{flex:1;display:flex;align-items:center;gap:10px;color:#D93025;font-weight:800;min-height:46px;padding:0 8px}
+.tg-rec .dot{width:12px;height:12px;border-radius:50%;background:#D93025;animation:tgb 1s infinite}@keyframes tgb{50%{opacity:.2}}
+.tg-menu{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;z-index:5}
+.tg-menu .card{width:100%;border-radius:24px 24px 0 0;display:flex;flex-direction:column;gap:2px;padding:12px}
+.tg-menu button{display:flex;align-items:center;gap:14px;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;font-weight:700;min-height:52px;padding:0 12px;border-radius:14px;text-align:start}
+.tg-menu button:active{background:var(--bg)}
+.tg-view{position:absolute;inset:0;background:#000;z-index:6;display:flex;align-items:center;justify-content:center}.tg-view img{max-width:100%;max-height:100%}
+.tg-list .r{display:flex;gap:12px;align-items:center;padding:9px 4px;cursor:pointer;border-radius:14px}
+.tg-list .r:active{background:var(--bg)}
+[dir=rtl] .tg-h>.tg-ic:first-child svg{transform:scaleX(-1)}
+.tg-list .mid{flex:1;min-width:0;border-bottom:1px solid var(--line);padding-bottom:9px}
+.tg-list .top{display:flex;gap:8px;align-items:baseline}.tg-list .top b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16.5px}
+.tg-list .top small{color:var(--mut);font-size:12.5px;flex:none}
+.tg-list .bot{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14.5px}.tg-list .bot span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-list .un{min-width:24px;height:24px;border-radius:12px;background:#34A853;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 7px}
+.tg-fab{margin:8px 4px 4px;align-self:flex-end;width:58px;height:58px;border-radius:50%;border:0;background:#34A853;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
+[data-theme=dark] .tg{background:#0E1621;color:#E8EEF7}
+[data-theme=dark] .tg-body{background-color:#0E1621;background-image:none}
+[data-theme=dark] .tg-b{background:#182533;color:#E8EEF7}[data-theme=dark] .tg-row.me .tg-b{background:#2B5278}
+[data-theme=dark] .tg-m,[data-theme=dark] .tg-row.me .tg-m{color:#8FA9C4}[data-theme=dark] .tg-q b{color:#6FC27F}
+`;
+  document.head.appendChild(st);
+})();
+
+window.Chat = (() => {
+  const COLORS = ['#E17076', '#7BC862', '#E5CA77', '#65AADD', '#A695E7', '#EE7AAE', '#6EC9CB', '#FAA774'];
+  const colorOf = (id) => { let h = 0; for (const c of String(id || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+  const urls = new Map();   // media path -> object URL (filled as files arrive)
+  let poll = null, audio = null, rec = null, recTimer = null, stick = true;
+
+  const avatar = (src, name, id, cls) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src || '')
+    ? `<img class="tg-av ${cls || ''}" src="${src}" alt="">` : `<div class="tg-av ${cls || ''}" style="background:${colorOf(id)}" aria-hidden="true">${esc((name || '?').trim().slice(0, 1).toUpperCase())}</div>`;
+  const hhmm = (ts) => new Date(ts).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
+  const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+  function dayLabel(ts) {
+    const d = new Date(ts), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+    const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+    if (dayKey(d) === dayKey(now)) return cap(t('todayW'));
+    if (dayKey(d) === dayKey(y)) return cap(t('yesterday'));
+    return d.toLocaleDateString(LOC(), { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+  }
+  function listTime(ts) {
+    if (!ts) return ''; const d = new Date(ts), age = Date.now() - d.getTime();
+    if (dayKey(d) === dayKey(new Date())) return hhmm(ts);
+    if (age < 6 * 864e5) return d.toLocaleDateString(LOC(), { weekday: 'short' });
+    return d.toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
+  }
+  const preview = (kind, body) => kind === 'image' ? '📷 ' + (body || t('photo')) : kind === 'voice' ? '🎤 ' + t('voiceMsg') : (body || '');
+  const fmtSecs = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+  // ---------- open / load / close ----------
+  async function open(k, id, name, extra) {
+    extra = extra || {};
+    S.cv = { k, id, name: name || '', sub: extra.sub || '', avatar: extra.avatar || '', msgs: null, reply: null, menu: null, rec: null, view: null };
+    S.bell = false; S.person = null; stick = true; render(true);
+    await load(); start();
+  }
+  async function load() {
+    const c = S.cv; if (!c) return;
+    try { c.msgs = c.k === 'dm' ? await Cloud.dmThread2(c.id) : await Cloud.groupChat2(c.id); }
+    catch (e) { if (S.cv === c) c.msgs = 'error'; }
+    if (S.cv !== c) return;
+    if (c.k === 'g') { Cloud.groupRead(c.id).catch(() => {}); if (!c.name) { const g = [].concat(S.gchats || [], S.groups || []).find((x) => x.id === c.id); if (g) { c.name = g.name; c.sub = tf('nMembers', { n: num(+g.members) }); } } }
+    stick = true; render(true);
+  }
+  async function pull() {
+    const c = S.cv; if (!c || !Array.isArray(c.msgs)) return;
+    const real = c.msgs.filter((m) => !m.pending), last = real.length ? real[real.length - 1].created_at : null;
+    try {
+      const add = c.k === 'dm' ? await Cloud.dmThread2(c.id, last) : await Cloud.groupChat2(c.id, last);
+      if (S.cv !== c) return;
+      // ticks: re-read the whole thread now and then so "read" marks update; otherwise only new messages are added
+      if (c.k === 'dm' && (c.tick = (c.tick || 0) + 1) % 3 === 0) { const all = await Cloud.dmThread2(c.id); if (S.cv === c && JSON.stringify(all.map((m) => m.id + m.read)) !== JSON.stringify(real.map((m) => m.id + m.read))) { c.msgs = all; render(true); } return; }
+      if (!add || !add.length) return;
+      const have = new Set(real.map((m) => m.id)); c.msgs = real.concat(add.filter((m) => !have.has(m.id)));
+      if (c.k === 'g') Cloud.groupRead(c.id).catch(() => {});
+      render(true);
+    } catch (e) { /* keep what we have */ }
+  }
+  function start() { clearInterval(poll); poll = setInterval(() => { if (S.cv && !document.hidden) pull(); }, 4000); }
+  function close() {
+    clearInterval(poll); poll = null; stopRec(false); if (audio) { audio.pause(); audio = null; } S.cvPlay = null;
+    S.cv = null; render(true); if (S.screen === 'together') loadChats();
+  }
+  async function loadChats() {
+    if (!Cloud.enabled) return;
+    try { const [d, g] = await Promise.all([Cloud.dmChats(), Cloud.groupChats()]); S.dmchats = d || []; S.gchats = g || []; } catch (e) { if (!Array.isArray(S.dmchats)) S.dmchats = 'error'; }
+    if (S.screen === 'together') render(true);
+  }
+  const unreadTotal = () => (Array.isArray(S.dmchats) ? S.dmchats : []).reduce((a, x) => a + (+x.unread || 0), 0) + (Array.isArray(S.gchats) ? S.gchats : []).reduce((a, x) => a + (+x.unread || 0), 0);
+
+  // ---------- sending ----------
+  async function post(kind, body, media, secs) {
+    const c = S.cv; if (!c) return;
+    const r = c.reply; c.reply = null;
+    const tmp = { id: 'tmp' + Date.now(), mine: true, pending: true, body: body || '', kind, media, secs, created_at: new Date().toISOString(), reply_to: r && r.id, reply_body: r && r.body, reply_kind: r && r.kind, reply_mine: r && r.mine, reply_name: r && r.name };
+    if (media && !urls.has(media) && c.localUrl) urls.set(media, c.localUrl);
+    if (Array.isArray(c.msgs)) c.msgs = c.msgs.concat(tmp); stick = true; render(true);
+    try {
+      if (c.k === 'dm') await Cloud.dmPost(c.id, body, r && r.id, kind, media, secs); else await Cloud.groupPost(c.id, body, r && r.id, kind, media, secs);
+      haptic('light');
+    } catch (e) {
+      const m = String(e.message);
+      if (Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
+      toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('not_friend') ? 'dmNotFriend' : e.network ? 'netErr' : 'cloudErr')); render(true); return;
+    }
+    if (Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
+    await pull();
+  }
+  function sendText() {
+    const i = document.getElementById('cvIn'), v = (i && i.value || '').trim(); if (!v || !S.cv) return;
+    i.value = ''; toggleSend(); post('text', v);
+  }
+  // photos: square-ish downscale to 1280 px JPEG before upload (a few hundred KB)
+  function pickImage() { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => { if (f.files && f.files[0]) sendImage(f.files[0]); }; f.click(); }
+  async function sendImage(file) {
+    const c = S.cv; if (!c) return;
+    try {
+      const url = URL.createObjectURL(file), img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+      const z = Math.min(1, 1280 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * z); cv.height = Math.round(img.height * z);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.78));
+      toast(t('sending'));
+      const path = await Cloud.uploadMedia(blob, 'jpg', 'image/jpeg'); urls.set(path, URL.createObjectURL(blob));
+      const i = document.getElementById('cvIn'), cap = (i && i.value || '').trim(); if (i) { i.value = ''; toggleSend(); }
+      await post('image', cap, path);
+    } catch (e) { toast(t(e.network ? 'netErr' : 'mediaErr')); }
+  }
+  // voice notes: tap the mic to record (up to 2 minutes), then send or throw away
+  async function startRec() {
+    if (!S.cv || rec) return;
+    if (!navigator.mediaDevices || !window.MediaRecorder) { toast(t('micNo')); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find((x) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)) || '';
+      const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined), chunks = [];
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec = { mr, chunks, stream, t0: Date.now(), type: mr.mimeType || type || 'audio/webm' };
+      mr.start(250); S.cv.rec = true; haptic('light'); render(true);
+      recTimer = setInterval(() => { const el = document.getElementById('recT'); const s = (Date.now() - rec.t0) / 1000; if (el) el.textContent = fmtSecs(s); if (s >= 120) stopRec(true); }, 250);
+    } catch (e) { rec = null; toast(t('micNo')); }
+  }
+  async function stopRec(send) {
+    if (!rec) return; const R = rec; rec = null; clearInterval(recTimer);
+    const done = new Promise((res) => { R.mr.onstop = res; });
+    try { R.mr.stop(); } catch (e) {} R.stream.getTracks().forEach((x) => x.stop());
+    if (S.cv) { S.cv.rec = null; render(true); }
+    if (!send) return; await done;
+    const secs = (Date.now() - R.t0) / 1000; if (secs < 0.8) { toast(t('recShort')); return; }
+    const mime = R.type.split(';')[0], ext = mime === 'audio/mp4' ? 'm4a' : mime === 'audio/ogg' ? 'ogg' : 'webm', blob = new Blob(R.chunks, { type: mime });
+    try { toast(t('sending')); const path = await Cloud.uploadMedia(blob, ext, mime); urls.set(path, URL.createObjectURL(blob)); await post('voice', '', path, Math.min(300, secs)); }
+    catch (e) { toast(t(e.network ? 'netErr' : 'mediaErr')); }
+  }
+  async function play(id) {
+    const m = (S.cv && Array.isArray(S.cv.msgs) ? S.cv.msgs : []).find((x) => x.id === id); if (!m || !m.media) return;
+    if (audio && S.cvPlay === id) { if (audio.paused) audio.play(); else audio.pause(); render(true); return; }
+    if (audio) audio.pause();
+    try {
+      const url = urls.get(m.media) || await Cloud.mediaUrl(m.media); urls.set(m.media, url);
+      audio = new Audio(url); S.cvPlay = id;
+      audio.ontimeupdate = () => { const el = document.getElementById('pl-' + id); if (el && audio.duration && isFinite(audio.duration)) el.style.width = (audio.currentTime / audio.duration * 100) + '%'; const tt = document.getElementById('pt-' + id); if (tt) tt.textContent = fmtSecs(audio.currentTime); };
+      audio.onended = audio.onpause = () => { render(true); }; audio.onplay = () => render(true);
+      await audio.play();
+    } catch (e) { toast(t('mediaErr')); }
+  }
+
+  // ---------- view ----------
+  function bubble(m, prev) {
+    const c = S.cv, g = c.k === 'g', first = !prev || prev.mine !== m.mine || (g && prev.author !== m.author) || dayKey(prev.created_at) !== dayKey(m.created_at);
+    const name = g && !m.mine && first ? `<span class="tg-n" style="color:${colorOf(m.author)}">${esc(m.name)}</span>` : '';
+    const qn = m.reply_to ? (g ? (m.reply_name || '') : (m.reply_mine ? t('you') : c.name)) : '';
+    const quote = m.reply_to ? `<span class="tg-q" dir="auto"><b>${esc(qn)}</b>${m.reply_body == null && m.reply_kind == null ? esc(t('msgDeleted')) : esc(preview(m.reply_kind, m.reply_body))}</span>` : '';
+    const tick = m.mine ? (m.pending ? ic('clock', 12) : g ? '<span>✓</span>' : m.read ? `<span class="rd" aria-label="${t('seen')}">✓✓</span>` : '<span>✓</span>') : '';
+    const meta = `<span class="tg-m">${hhmm(m.created_at)}${tick}</span>`;
+    let content = '';
+    if (m.kind === 'image') { const u = urls.get(m.media); content = `<img class="tg-img" data-media="${esc(m.media)}" data-a="cv-view" data-v="${esc(m.id)}" ${u ? `src="${u}"` : ''} alt="${t('photo')}">${m.body ? `<span dir="auto">${esc(m.body)}</span>` : ''}`; }
+    else if (m.kind === 'voice') { const on = S.cvPlay === m.id && audio && !audio.paused;
+      content = `<span class="tg-v"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-wave"><i id="pl-${esc(m.id)}"></i></span><small id="pt-${esc(m.id)}">${fmtSecs(m.secs)}</small></span>`; }
+    else content = `<span dir="auto">${esc(m.body)}</span>`;
+    return `<div class="tg-row ${m.mine ? 'me' : ''}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-a="cv-menu" data-v="${esc(m.id)}" role="button" tabindex="0">${name}${quote}${content}${meta}</div></div>`;
+  }
+  function vChat() {
+    const c = S.cv, M = Array.isArray(c.msgs) ? c.msgs : [];
+    let body = '';
+    if (c.msgs == null) body = `<div class="tg-day">${t('loading')}</div>`;
+    else if (c.msgs === 'error') body = `<div class="tg-day">${t('cloudErr')}</div>`;
+    else if (!M.length) body = `<div class="tg-day" style="margin:auto">${c.k === 'dm' ? tf('dmEmpty', { name: esc(c.name) }) : t('chatEmpty')}</div>`;
+    else M.forEach((m, i) => { const p = M[i - 1]; if (!p || dayKey(p.created_at) !== dayKey(m.created_at)) body += `<div class="tg-day">${esc(dayLabel(m.created_at))}</div>`; body += bubble(m, p); });
+    const R = c.reply, mm = c.menu && M.find((x) => x.id === c.menu), vm = c.view && M.find((x) => x.id === c.view);
+    const canDel = mm && !mm.pending && (mm.mine || mm.can_delete);
+    return `<div class="ov tg" role="dialog" aria-label="${esc(c.name)}">
+     <div class="tg-h"><button class="tg-ic" data-a="cv-close" aria-label="${t('back')}">${ic('back', 22)}</button>
+      <button class="who" data-a="cv-info">${c.k === 'g' ? avatar('', c.name, c.id) : avatar(c.avatar, c.name, c.id)}<span style="min-width:0"><b dir="auto">${esc(c.name || '…')}</b><small dir="auto">${esc(c.sub || (c.k === 'g' ? t('gInfoTap') : t('dmInfoTap')))}</small></span></button>
+      ${c.k === 'g' ? `<button class="tg-ic" data-a="cv-info" aria-label="${t('gInfo')}">${ic('info', 22)}</button>` : ''}</div>
+     <div class="tg-body" id="cvBox">${body}</div>
+     ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow"><b style="color:#1E7E34">${esc(R.mine ? t('you') : R.name || c.name)}</b><div>${esc(preview(R.kind, R.body))}</div></div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
+     <div class="tg-in">${c.rec
+       ? `<button class="tg-ic" data-a="cv-rec-cancel" aria-label="${t('delete')}">${ic('trash', 22)}</button><div class="tg-rec"><span class="dot"></span><span id="recT">0:00</span><span class="mut" style="font-weight:600">${t('recording')}</span></div><button class="tg-ic go" data-a="cv-rec-send" aria-label="${t('send')}">${ic('send', 20)}</button>`
+       : `<button class="tg-ic" data-a="cv-photo" aria-label="${t('sendPhoto')}">${ic('image', 22)}</button><textarea id="cvIn" rows="1" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"></textarea>
+          <button class="tg-ic go" id="cvGo" data-a="cv-mic" aria-label="${t('recordVoice')}">${ic('mic', 20)}</button>`}</div>
+     ${mm ? `<div class="tg-menu" data-a="cv-unmenu"><div class="card" data-a="noop">
+        <button data-a="cv-reply" data-v="${esc(mm.id)}">${ic('reply', 20)}${t('reply')}</button>
+        ${mm.kind === 'text' ? `<button data-a="cv-copy" data-v="${esc(mm.id)}">${ic('copy', 20)}${t('copy')}</button>` : ''}
+        ${canDel ? `<button data-a="cv-del" data-v="${esc(mm.id)}" style="color:#D93025">${ic('trash', 20)}${t(mm.mine && c.k === 'dm' ? 'delForAll' : 'del1')}</button>` : ''}
+        ${!mm.mine && !mm.pending ? `<button data-a="cv-report" data-v="${esc(mm.id)}">${ic('flag', 20)}${t('reportBtn')}</button>` : ''}
+        <button data-a="cv-unmenu">${ic('x', 20)}${t('cancel')}</button></div></div>` : ''}
+     ${vm ? `<div class="tg-view" data-a="cv-unview"><img src="${urls.get(vm.media) || ''}" alt="${t('photo')}"></div>` : ''}
+    </div>`;
+  }
+  // after each render: keep the thread at the bottom, fetch pictures, restore the send/mic button
+  function after() {
+    const b = document.getElementById('cvBox'); if (!b) return;
+    if (stick) b.scrollTop = b.scrollHeight;
+    b.onscroll = () => { stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
+    b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media;
+      Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; if (stick) b.scrollTop = b.scrollHeight; }).catch(() => { img.alt = t('mediaErr'); }); });
+    toggleSend(); swipe(b);
+  }
+  function toggleSend() { const i = document.getElementById('cvIn'), g = document.getElementById('cvGo'); if (!i || !g) return;
+    const has = !!i.value.trim(); g.dataset.a = has ? 'cv-send' : 'cv-mic'; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', 20);
+    i.style.height = 'auto'; i.style.height = Math.min(120, i.scrollHeight) + 'px'; }
+  // swipe a message sideways to reply (like Telegram)
+  function swipe(box) {
+    let x0 = null, y0 = 0, row = null, dx = 0;
+    box.ontouchstart = (e) => { row = e.target.closest('.tg-row'); if (!row) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; };
+    box.ontouchmove = (e) => { if (x0 == null || !row) return; const mx = e.touches[0].clientX - x0, my = Math.abs(e.touches[0].clientY - y0); if (my > 30) { x0 = null; row.style.transform = ''; return; }
+      dx = document.documentElement.dir === 'rtl' ? Math.max(0, mx) : Math.min(0, mx); row.style.transform = `translateX(${Math.max(-70, Math.min(70, dx))}px)`; };
+    box.ontouchend = () => { if (row) row.style.transform = ''; if (x0 != null && Math.abs(dx) > 60 && row) { setReply(row.dataset.mid); haptic('light'); } x0 = null; row = null; };
+  }
+  function setReply(id) { const c = S.cv; const m = c && Array.isArray(c.msgs) && c.msgs.find((x) => x.id === id); if (!m || m.pending) return;
+    c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus(); }
+
+  // ---------- chats list (Together → Chats) ----------
+  function vChats() {
+    if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
+    const Dm = Array.isArray(S.dmchats) ? S.dmchats : [], G = Array.isArray(S.gchats) ? S.gchats : [], q = (S.chatQ || '').trim().toLowerCase();
+    const rows = Dm.map((x) => ({ k: 'dm', id: x.other, name: x.name, av: x.avatar, at: x.last_at, line: (x.last_mine ? t('you') + ': ' : '') + preview(x.last_kind, x.last_body), mine: x.last_mine, read: x.last_read, un: +x.unread || 0, sub: x.handle ? '@' + x.handle : '' }))
+      .concat(G.map((x) => ({ k: 'g', id: x.id, name: x.name, at: x.last_at, line: x.last_body != null || x.last_kind ? (x.last_mine ? t('you') : x.last_name) + ': ' + preview(x.last_kind, x.last_body) : tf('nMembers', { n: num(+x.members) }), mine: false, un: +x.unread || 0, sub: tf('nMembers', { n: num(+x.members) }) })))
+      .filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+    return `<div class="card col tg-list" style="gap:0;padding:10px 10px 4px">
+      <input id="chatQ" class="txt" style="margin-bottom:6px" placeholder="${t('searchChats')}" aria-label="${t('searchChats')}" value="${esc(S.chatQ || '')}">
+      ${S.dmchats == null ? `<div class="mut" style="padding:12px">${t('loading')}</div>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
+        ${r.k === 'g' ? `<div class="tg-av lg" style="background:${colorOf(r.id)}">${ic('users', 24)}</div>` : avatar(r.av, r.name, r.id, 'lg')}
+        <div class="mid"><div class="top"><b>${esc(r.name)}</b><small>${r.mine && r.k === 'dm' ? `<span style="color:#34A853">${r.read ? '✓✓' : '✓'}</span> ` : ''}${esc(listTime(r.at))}</small></div>
+         <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.un ? `<b class="un">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t('chatsNone')}</p>`}
+      <button class="tg-fab" data-a="cv-new" aria-label="${t('newChat')}">${ic('pencil', 24)}</button></div>
+      ${S.cvNew ? vNew() : ''}`;
+  }
+  // new chat: pick a friend, make a group, or join one with its code/link
+  function vNew() {
+    const F = Array.isArray(S.friends) ? S.friends : [];
+    return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="cv-new-close"><div class="card col" data-a="noop" style="border-radius:28px 28px 0 0;padding:20px;gap:8px;max-height:85%;overflow-y:auto">
+      <h3>${t('newChat')}</h3>
+      <button class="btn soft" data-a="cv-new-group">${ic('users', 18)}${t('groupNew')}</button>
+      <div class="row"><input id="gCode" class="txt grow" dir="ltr" maxlength="200" autocapitalize="characters" placeholder="${t('gCodeHint')}" aria-label="${t('gCodeHint')}"><button class="btn" data-a="g-code-look">${t('joinBtn')}</button></div>
+      <b style="margin-top:6px">${t('myFriends')}</b>
+      ${F.length ? F.map((f) => `<div class="row" data-a="cv-open" data-k="dm" data-v="${esc(f.user_id)}" data-n="${esc(f.name)}" data-s="${esc(f.handle ? '@' + f.handle : '')}" role="button" tabindex="0" style="padding:6px 0;cursor:pointer;gap:12px">${avatar(f.avatar, f.name, f.user_id)}<b class="grow">${esc(f.name)}</b></div>`).join('') : `<div class="mut">${t('noFriends')}</div>`}
+     </div></div>`;
+  }
+
+  // ---------- actions ----------
+  Object.assign(A, {
+    'cv-open': (el) => { S.cvNew = false; const k = el.dataset.k === 'g' ? 'g' : 'dm', x = k === 'dm' ? (Array.isArray(S.dmchats) ? S.dmchats : []).find((d) => d.other === el.dataset.v) || (Array.isArray(S.friends) ? S.friends : []).find((f) => f.user_id === el.dataset.v) : null;
+      open(k, el.dataset.v, el.dataset.n, { sub: el.dataset.s || '', avatar: x && x.avatar }); },
+    'cv-close': () => close(),
+    'cv-info': () => { const c = S.cv; if (!c) return; if (c.k === 'dm') { close(); openPerson(c.id, c.name); } else { close(); S.group = c.id; S.gTab = 'members'; S.gMembers = null; render(true); loadGroupTab(); } },
+    'cv-send': () => sendText(),
+    'cv-photo': () => pickImage(),
+    'cv-mic': () => startRec(),
+    'cv-rec-send': () => stopRec(true),
+    'cv-rec-cancel': () => stopRec(false),
+    'cv-play': (el) => play(el.dataset.v),
+    'cv-menu': (el) => { if (!S.cv) return; S.cv.menu = el.dataset.v; render(true); },
+    'cv-unmenu': () => { if (S.cv) { S.cv.menu = null; render(true); } },
+    'cv-reply': (el) => setReply(el.dataset.v),
+    'cv-unreply': () => { if (S.cv) { S.cv.reply = null; render(true); } },
+    'cv-copy': async (el) => { const m = (S.cv.msgs || []).find((x) => x.id === el.dataset.v); S.cv.menu = null; render(true);
+      try { await navigator.clipboard.writeText(m ? m.body : ''); toast(t('copied')); } catch (e) { toast(t('cloudErr')); } },
+    'cv-del': async (el) => { const c = S.cv, id = el.dataset.v; c.menu = null;
+      try { if (c.k === 'dm') await Cloud.dmDelete(id); else await Cloud.messageDelete(id); c.msgs = (c.msgs || []).filter((m) => m.id !== id); render(true); } catch (e) { toast(t('cloudErr')); render(true); } },
+    'cv-report': async (el) => { const c = S.cv, id = el.dataset.v; c.menu = null;
+      try { await Cloud.reportContent(c.k === 'dm' ? 'dm' : 'message', id, 'user'); if (c.k === 'dm') c.msgs = (c.msgs || []).filter((m) => m.id !== id); toast(t('msgReported')); } catch (e) { toast(t('cloudErr')); } render(true); },
+    'cv-view': (el) => { if (!S.cv) return; S.cv.menu = null; S.cv.view = el.dataset.v; render(true); },
+    'cv-unview': () => { if (S.cv) { S.cv.view = null; render(true); } },
+    'cv-new': () => { S.cvNew = true; render(true); },
+    'cv-new-close': () => { S.cvNew = false; render(true); },
+    'cv-new-group': () => { S.cvNew = false; S.togTab = 'groups'; S.gNew = true; render(true); loadGroups(); }
+  });
+  // typing toggles mic/send without a full redraw; Enter sends (Shift+Enter = new line); search filters the list
+  document.addEventListener('input', (e) => { if (e.target && e.target.id === 'cvIn') toggleSend();
+    if (e.target && e.target.id === 'chatQ') { S.chatQ = e.target.value; const pos = e.target.selectionStart; render(true); const q = document.getElementById('chatQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } } });
+  document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'cvIn' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } });
+
+  return { open, close, pull, load, vChat, after, vChats, loadChats, unreadTotal, colorOf, avatar, preview };
+})();
+}

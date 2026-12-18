@@ -102,6 +102,24 @@ window.Cloud = (() => {
     save();
   }
 
+  // Chat photos and voice notes: private bucket, my own folder; read back with my sign-in (only people of the conversation may).
+  const uuid = () => (crypto.randomUUID && crypto.randomUUID()) || 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  async function uploadMedia(blob, ext, mime) {
+    await session();
+    const path = D.cloud.uid + '/' + uuid() + '.' + ext;
+    const r = await fetch(base + '/storage/v1/object/chat-media/' + path, { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token, 'Content-Type': mime }, body: blob });
+    if (!r.ok) { const e = new Error('upload_failed ' + r.status); e.status = r.status; throw e; }
+    return path;
+  }
+  const media = new Map();
+  async function mediaUrl(path) {
+    if (media.has(path)) return media.get(path);
+    const job = (async () => { await session();
+      const r = await fetch(base + '/storage/v1/object/authenticated/chat-media/' + path, { headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } });
+      if (!r.ok) throw new Error('media ' + r.status); return URL.createObjectURL(await r.blob()); })();
+    media.set(path, job); job.catch(() => media.delete(path)); return job;
+  }
+
   const rpc = async (name, args = {}) => { await session(); return call('/rest/v1/rpc/' + name, { method: 'POST', body: args }); };
 
   // Problem reports: photo goes to the private "report-photos" bucket, the report row to "reports".
@@ -149,6 +167,22 @@ window.Cloud = (() => {
     dmThread: (who, after) => rpc('dm_thread', { who, after: after || null }),
     dmList: () => rpc('dm_list'),
     pushRegister: (tok) => rpc('push_register', { tok }),
+    pushStatus: () => rpc('push_status'),
+    pushTest: () => rpc('push_test'),
+    // messenger-style chat (1.0.13): replies, photos, voice notes
+    dmPost: (who, body, reply_to, kind, media, secs) => rpc('dm_post', { who, body: body || '', reply_to: reply_to || null, kind: kind || 'text', media: media || null, secs: secs == null ? null : Math.round(secs) }),
+    dmThread2: (who, after) => rpc('dm_thread2', { who, after: after || null }),
+    dmDelete: (id) => rpc('dm_delete', { id }),
+    dmChats: () => rpc('dm_chats'),
+    groupPost: (id, body, reply_to, kind, media, secs) => rpc('group_post', { id, body: body || '', reply_to: reply_to || null, kind: kind || 'text', media: media || null, secs: secs == null ? null : Math.round(secs) }),
+    groupChat2: (gid, after) => rpc('group_chat2', { gid, after: after || null }),
+    groupLink: (gid) => rpc('group_link', { gid }),
+    groupRead: (gid) => rpc('group_read', { gid }),
+    groupChats: () => rpc('group_chats'),
+    groupLinkNew: (gid) => rpc('group_link_new', { gid }),
+    groupByCode: async (code) => (await rpc('group_by_code', { code }))[0] || null,
+    groupJoinCode: (code) => rpc('group_join_code', { code }),
+    uploadMedia, mediaUrl,
     pushUnregister: (tok) => rpc('push_unregister', { tok }),
     block: (other) => rpc('block_user', { other }),
     unblock: (other) => rpc('unblock_user', { other }),

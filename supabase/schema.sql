@@ -1559,10 +1559,293 @@ end $$;
 revoke execute on function public.push_send(uuid, text, uuid, uuid, text) from public, anon, authenticated;
 
 -- =====================================================================
+-- 1.0.13: chat like a messenger, group invite links, push diagnostics
+--  * messages (direct and group) can reply to another message and carry a photo or a voice note (private "chat-media" bucket)
+--  * every group message is pushed to the other members (group name as title, "Sender: text" as body)
+--  * groups get an invite code / link (members share it; owner/admins renew it); under-18s still join only by a personal invitation
+--  * push_status() / push_test(): what the server knows about phone pushes, so problems can be found from the app
+-- =====================================================================
+
+-- ---------- push: robust sending + a small log ----------
+create table if not exists public.push_log (
+  id bigserial primary key, at timestamptz not null default now(), user_id uuid, type text, info text
+);
+alter table public.push_log enable row level security;
+revoke all on public.push_log from anon, authenticated;
+
+create or replace function public.has_pg_net() returns boolean language sql stable as $$
+  select exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'net' and p.proname = 'http_post');
+$$;
+
+drop function if exists public.push_send(uuid, text, uuid, uuid, text);
+create or replace function public.push_send(u uuid, typ text, actor uuid, ref uuid, preview text default null, title text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare c push_config; rid bigint;
+begin
+  if u is null or not exists (select 1 from push_tokens where user_id = u) then return; end if;
+  select * into c from push_config where id = 1;
+  if c.url is null then insert into push_log(user_id, type, info) values (u, typ, 'push_config is empty'); return; end if;
+  if not has_pg_net() then insert into push_log(user_id, type, info) values (u, typ, 'pg_net is not enabled'); return; end if;
+  begin
+    execute 'select net.http_post(url := $1, body := $2, headers := $3)' into rid using c.url,
+      jsonb_build_object('user_id', u, 'type', typ, 'ref', ref, 'actor_id', actor,
+        'actor', (select coalesce(display_name, 'Friend') from profiles where id = actor),
+        'preview', left(preview, 120), 'title', left(title, 60), 'lang', (select lang from profiles where id = u)),
+      jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', c.secret);
+    insert into push_log(user_id, type, info) values (u, typ, 'queued #' || rid);
+  exception when others then
+    insert into push_log(user_id, type, info) values (u, typ, 'error: ' || left(sqlerrm, 200));   -- never stops the app
+  end;
+  delete from push_log where at < now() - interval '3 days';
+end $$;
+revoke execute on function public.push_send(uuid, text, uuid, uuid, text, text) from public, anon, authenticated;
+
+-- What the server knows about my phone pushes (no secrets): set-up state, my phones, the last attempts and the function's answers.
+create or replace function public.push_status() returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb := '[]'::jsonb; c push_config;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  select * into c from push_config where id = 1;
+  if has_pg_net() and to_regclass('net._http_response') is not null then
+    execute $q$select coalesce(jsonb_agg(x order by x.created desc), '[]') from (
+      select id, status_code, left(coalesce(error_msg, content::text, ''), 300) as answer, timed_out, created
+      from net._http_response order by created desc limit 5) x$q$ into r;
+  end if;
+  return jsonb_build_object(
+    'server', breath_schema(), 'pg_net', has_pg_net(), 'configured', c.url is not null,
+    'url_ok', coalesce(c.url like 'https://%/functions/v1/push', false), 'secret_set', coalesce(length(c.secret) >= 16, false),
+    'my_phones', (select count(*) from push_tokens where user_id = auth.uid()),
+    'my_log', (select coalesce(jsonb_agg(jsonb_build_object('at', l.at, 'type', l.type, 'info', l.info) order by l.at desc), '[]')
+               from (select * from push_log where user_id = auth.uid() order by at desc limit 5) l),
+    'function_answers', r);
+end $$;
+
+create or replace function public.push_test() returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if (select count(*) from push_log where user_id = auth.uid() and type = 'test' and at > now() - interval '1 hour') >= 10 then raise exception 'too_many_tries'; end if;
+  perform push_send(auth.uid(), 'test', auth.uid(), null, null, null);
+  if not exists (select 1 from push_tokens where user_id = auth.uid()) then insert into push_log(user_id, type, info) values (auth.uid(), 'test', 'this phone has no push token on the server'); end if;
+  return push_status();
+end $$;
+
+-- ---------- messages: replies, photos, voice notes ----------
+alter table public.dm_messages add column if not exists reply_to uuid references public.dm_messages(id) on delete set null;
+alter table public.dm_messages add column if not exists kind text not null default 'text';
+alter table public.dm_messages add column if not exists media text;
+alter table public.dm_messages add column if not exists secs int;
+alter table public.group_messages add column if not exists reply_to uuid references public.group_messages(id) on delete set null;
+alter table public.group_messages add column if not exists kind text not null default 'text';
+alter table public.group_messages add column if not exists media text;
+alter table public.group_messages add column if not exists secs int;
+alter table public.dm_messages drop constraint if exists dm_messages_body_check;
+alter table public.group_messages drop constraint if exists group_messages_body_check;
+do $$ begin
+  alter table public.dm_messages add constraint dm_messages_content check (char_length(body) <= 1000 and (kind <> 'text' or char_length(body) >= 1)
+    and kind in ('text', 'image', 'voice') and (kind = 'text') = (media is null) and (secs is null or secs between 0 and 300));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.group_messages add constraint group_messages_content check (char_length(body) <= 1000 and (kind <> 'text' or char_length(body) >= 1)
+    and kind in ('text', 'image', 'voice') and (kind = 'text') = (media is null) and (secs is null or secs between 0 and 300));
+exception when duplicate_object then null; end $$;
+
+insert into storage.buckets (id, name, public) values ('chat-media', 'chat-media', false) on conflict (id) do nothing;
+do $$ begin   -- Supabase has size and type limits on buckets (plain Postgres in CI does not)
+  execute $u$update storage.buckets set file_size_limit = 3000000, allowed_mime_types = array['image/jpeg', 'audio/webm', 'audio/ogg', 'audio/mp4'] where id = 'chat-media'$u$;
+exception when undefined_column then null; end $$;
+-- a file may be read by its uploader and by the people of the conversation that contains it
+create or replace function public.can_read_media(path text) returns boolean language sql stable security definer set search_path = public as $$
+  select split_part(path, '/', 1) = auth.uid()::text
+    or exists (select 1 from dm_messages m where m.media = path and auth.uid() in (m.sender, m.recipient) and not blocked_between(m.sender, m.recipient))
+    or exists (select 1 from group_messages g where g.media = path and in_group(g.group_id, auth.uid()));
+$$;
+drop policy if exists "chat media: upload own folder" on storage.objects;
+create policy "chat media: upload own folder" on storage.objects for insert to authenticated
+  with check (bucket_id = 'chat-media' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "chat media: read in conversation" on storage.objects;
+create policy "chat media: read in conversation" on storage.objects for select to authenticated
+  using (bucket_id = 'chat-media' and public.can_read_media(name));
+
+create or replace function public.media_ok(path text, k text) returns boolean language sql immutable as $$
+  select case when k = 'text' then path is null
+    else path ~ ('^[0-9a-f-]{36}/[0-9a-f-]{36}\.' || case k when 'image' then 'jpg' else '(webm|ogg|m4a)' end || '$') end;
+$$;
+create or replace function public.preview_of(k text, body text) returns text language sql immutable as $$
+  select case k when 'image' then '📷 ' || coalesce(nullif(body, ''), 'Photo') when 'voice' then '🎤 Voice message' else body end;
+$$;
+
+create or replace function public.dm_post(who uuid, body text default '', reply_to uuid default null, kind text default 'text', media text default null, secs int default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid; b text := trim(coalesce(dm_post.body, ''));
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if blocked_between(auth.uid(), who) or not linked(auth.uid(), who) then raise exception 'not_friend'; end if;
+  if (select count(*) from dm_messages where sender = auth.uid() and created_at > now() - interval '1 day') >= 500 then raise exception 'too_many_tries'; end if;
+  if not media_ok(dm_post.media, dm_post.kind) or (dm_post.media is not null and split_part(dm_post.media, '/', 1) <> auth.uid()::text) then raise exception 'bad_media'; end if;
+  if dm_post.reply_to is not null and not exists (select 1 from dm_messages m where m.id = dm_post.reply_to
+       and ((m.sender = auth.uid() and m.recipient = who) or (m.sender = who and m.recipient = auth.uid()))) then raise exception 'not_found'; end if;
+  insert into dm_messages(sender, recipient, body, reply_to, kind, media, secs) values (auth.uid(), who, b, dm_post.reply_to, dm_post.kind, dm_post.media, dm_post.secs) returning id into mid;
+  perform notify(who, 'dm', auth.uid(), null);
+  perform push_send(who, 'dm', auth.uid(), mid, preview_of(dm_post.kind, b));
+  return mid;
+end $$;
+
+create or replace function public.dm_thread2(who uuid, after timestamptz default null)
+returns table(id uuid, mine boolean, body text, created_at timestamptz, read boolean, kind text, media text, secs int,
+              reply_to uuid, reply_mine boolean, reply_kind text, reply_body text)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if auth.uid() is null or blocked_between(auth.uid(), who) then return; end if;
+  update dm_messages set read = true where recipient = auth.uid() and sender = who and not read;
+  return query select * from (
+    select m.id, m.sender = auth.uid(), m.body, m.created_at, m.read, m.kind, m.media, m.secs,
+      m.reply_to, r.sender = auth.uid(), r.kind, case when r.hidden then null else left(r.body, 120) end
+    from dm_messages m left join dm_messages r on r.id = m.reply_to
+    where ((m.sender = auth.uid() and m.recipient = who) or (m.sender = who and m.recipient = auth.uid())) and not m.hidden
+      and (dm_thread2.after is null or m.created_at > dm_thread2.after)
+    order by m.created_at desc limit 300) x order by x.created_at;
+end $$;
+
+-- deleting my own message removes it for both people (like "delete for everyone")
+create or replace function public.dm_delete(id uuid) returns void language sql security definer set search_path = public as $$
+  delete from dm_messages m where m.id = dm_delete.id and m.sender = auth.uid();
+$$;
+
+-- conversations list (messenger style): last message with its kind, my ticks, unread count
+create or replace function public.dm_chats()
+returns table(other uuid, name text, handle text, avatar text, last_body text, last_kind text, last_at timestamptz, last_mine boolean, last_read boolean, unread bigint)
+language sql security definer set search_path = public stable as $$
+  with t as (
+    select distinct on (case when sender = auth.uid() then recipient else sender end)
+      case when sender = auth.uid() then recipient else sender end as other, body, kind, created_at, sender = auth.uid() as mine, read
+    from dm_messages where auth.uid() in (sender, recipient) and not hidden
+    order by case when sender = auth.uid() then recipient else sender end, created_at desc)
+  select t.other, coalesce(p.display_name, 'Friend'), p.handle, case when linked(auth.uid(), t.other) and p.avatar_vis = 'friends' then p.avatar end,
+    left(t.body, 80), t.kind, t.created_at, t.mine, t.read,
+    (select count(*) from dm_messages m where m.sender = t.other and m.recipient = auth.uid() and not m.read and not m.hidden)
+  from t left join profiles p on p.id = t.other
+  where not blocked_between(auth.uid(), t.other)
+  order by t.created_at desc limit 100;
+$$;
+
+create or replace function public.group_post(id uuid, body text default '', reply_to uuid default null, kind text default 'text', media text default null, secs int default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid; b text := trim(coalesce(group_post.body, '')); gname text; me text; u uuid;
+begin
+  if not in_group(group_post.id, auth.uid()) then raise exception 'not_member'; end if;
+  if daily_count('group_messages', 'author', auth.uid()) >= 300 then raise exception 'too_many_tries'; end if;
+  if not media_ok(group_post.media, group_post.kind) or (group_post.media is not null and split_part(group_post.media, '/', 1) <> auth.uid()::text) then raise exception 'bad_media'; end if;
+  if group_post.reply_to is not null and not exists (select 1 from group_messages m where m.id = group_post.reply_to and m.group_id = group_post.id) then raise exception 'not_found'; end if;
+  insert into group_messages(group_id, author, body, reply_to, kind, media, secs)
+    values (group_post.id, auth.uid(), b, group_post.reply_to, group_post.kind, group_post.media, group_post.secs) returning group_messages.id into mid;
+  select name into gname from groups where groups.id = group_post.id;
+  select coalesce(display_name, 'Friend') into me from profiles where profiles.id = auth.uid();
+  for u in select m.user_id from group_members m where m.group_id = group_post.id and m.user_id <> auth.uid() and not blocked_between(m.user_id, auth.uid()) loop
+    perform push_send(u, 'group_msg', auth.uid(), group_post.id, me || ': ' || preview_of(group_post.kind, b), gname);
+  end loop;
+  return mid;
+end $$;
+
+create or replace function public.group_chat2(gid uuid, after timestamptz default null)
+returns table(id uuid, author uuid, name text, body text, created_at timestamptz, mine boolean, can_delete boolean, kind text, media text, secs int,
+              reply_to uuid, reply_name text, reply_kind text, reply_body text)
+language plpgsql security definer set search_path = public stable as $$
+begin
+  if not in_group(group_chat2.gid, auth.uid()) then raise exception 'not_member'; end if;
+  return query select * from (
+    select m.id, m.author, coalesce(p.display_name, 'Friend'), m.body, m.created_at, m.author = auth.uid(),
+      m.author = auth.uid() or group_role(group_chat2.gid, auth.uid()) in ('owner', 'admin'), m.kind, m.media, m.secs,
+      m.reply_to, coalesce(rp.display_name, 'Friend'), r.kind, case when r.hidden then null else left(r.body, 120) end
+    from group_messages m left join profiles p on p.id = m.author
+      left join group_messages r on r.id = m.reply_to left join profiles rp on rp.id = r.author
+    where m.group_id = group_chat2.gid and not m.hidden and not blocked_between(m.author, auth.uid())
+      and (group_chat2.after is null or m.created_at > group_chat2.after)
+    order by m.created_at desc limit 300) x order by x.created_at;
+end $$;
+
+-- groups in the chats list: last message and how many I haven't read (read marker moves when I open the chat)
+create table if not exists public.group_reads (
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  read_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+alter table public.group_reads enable row level security;
+revoke all on public.group_reads from anon, authenticated;
+create or replace function public.group_read(gid uuid) returns void language sql security definer set search_path = public as $$
+  insert into group_reads(group_id, user_id) select gid, auth.uid() where in_group(gid, auth.uid())
+  on conflict (group_id, user_id) do update set read_at = now();
+$$;
+create or replace function public.group_chats()
+returns table(id uuid, name text, members bigint, role text, last_body text, last_kind text, last_name text, last_at timestamptz, last_mine boolean, unread bigint)
+language sql security definer set search_path = public stable as $$
+  select g.id, g.name, (select count(*) from group_members x where x.group_id = g.id), m.role,
+    left(l.body, 80), l.kind, coalesce(p.display_name, 'Friend'), coalesce(l.created_at, m.joined_at), l.author = auth.uid(),
+    (select count(*) from group_messages x where x.group_id = g.id and x.author <> auth.uid() and not x.hidden and not blocked_between(x.author, auth.uid())
+       and x.created_at > coalesce((select r.read_at from group_reads r where r.group_id = g.id and r.user_id = auth.uid()), m.joined_at))
+  from groups g join group_members m on m.group_id = g.id and m.user_id = auth.uid()
+  left join lateral (select * from group_messages x where x.group_id = g.id and not x.hidden and not blocked_between(x.author, auth.uid()) order by x.created_at desc limit 1) l on true
+  left join profiles p on p.id = l.author
+  order by coalesce(l.created_at, m.joined_at) desc;
+$$;
+
+-- ---------- group invite links ----------
+alter table public.groups add column if not exists invite_code text;
+create unique index if not exists groups_invite_code on public.groups(invite_code);
+create or replace function public.group_link(gid uuid) returns text language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if not in_group(gid, auth.uid()) then raise exception 'not_member'; end if;
+  select invite_code into c from groups where id = gid;
+  if c is null then
+    loop c := new_invite_code(); exit when not exists (select 1 from groups where invite_code = c) and not exists (select 1 from profiles where invite_code = c); end loop;
+    update groups set invite_code = c where id = gid;
+  end if;
+  return c;
+end $$;
+create or replace function public.group_link_new(gid uuid) returns text language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(group_role(gid, auth.uid()), '') not in ('owner', 'admin') then raise exception 'not_allowed'; end if;
+  update groups set invite_code = null where id = gid;
+  return group_link(gid);
+end $$;
+-- look before joining: name, about, members (nothing about the people)
+create or replace function public.group_by_code(code text) returns table(id uuid, name text, about text, members bigint, joined boolean)
+language sql security definer set search_path = public stable as $$
+  select g.id, g.name, g.about, (select count(*) from group_members x where x.group_id = g.id), in_group(g.id, auth.uid())
+  from groups g where g.invite_code = upper(trim(code)) and auth.uid() is not null;
+$$;
+create or replace function public.group_join_code(code text) returns uuid language plpgsql security definer set search_path = public as $$
+declare g uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if (select count(*) from join_attempts where user_id = auth.uid() and at > now() - interval '1 hour') >= 20 then raise exception 'too_many_tries'; end if;
+  insert into join_attempts(user_id) values (auth.uid());
+  select id into g from groups where invite_code = upper(trim(code));
+  if g is null then raise exception 'not_found'; end if;
+  if is_minor(auth.uid()) and not in_group(g, auth.uid()) then raise exception 'young_link'; end if;   -- under-18s: only a personal invitation from a friend
+  insert into group_members(group_id, user_id) values (g, auth.uid()) on conflict do nothing;
+  return g;
+end $$;
+
+do $$ declare f text; begin
+  foreach f in array array['push_status()', 'push_test()', 'dm_post(uuid, text, uuid, text, text, int)', 'dm_thread2(uuid, timestamptz)', 'dm_delete(uuid)', 'dm_chats()',
+    'group_post(uuid, text, uuid, text, text, int)', 'group_chat2(uuid, timestamptz)', 'group_read(uuid)', 'group_chats()', 'group_link(uuid)', 'group_link_new(uuid)', 'group_by_code(text)', 'group_join_code(text)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+  foreach f in array array['has_pg_net()', 'media_ok(text, text)', 'preview_of(text, text)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon, authenticated';
+  end loop;
+end $$;
+grant execute on function public.can_read_media(text) to authenticated;   -- used by the storage read rule
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.12' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.13' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

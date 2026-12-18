@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(StepCounterPlugin.class);
         registerPlugin(AutoDetectPlugin.class);
         registerPlugin(MotionPlugin.class);
+        registerPlugin(CalendarPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
