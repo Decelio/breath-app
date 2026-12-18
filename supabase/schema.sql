@@ -1900,10 +1900,34 @@ do $$ declare f text; begin
 end $$;
 
 -- =====================================================================
+-- 1.0.15: Tiny Tree's AI answers — a daily allowance per person (the "assistant" function asks for one before calling the AI)
+-- =====================================================================
+create table if not exists public.assistant_usage (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  day date not null default current_date,
+  n int not null default 0,
+  primary key (user_id, day)
+);
+alter table public.assistant_usage enable row level security;
+revoke all on public.assistant_usage from anon, authenticated;
+create or replace function public.assistant_take() returns int language plpgsql security definer set search_path = public as $$
+declare left_ int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  insert into assistant_usage(user_id) values (auth.uid()) on conflict (user_id, day) do nothing;
+  update assistant_usage set n = n + 1 where user_id = auth.uid() and day = current_date and n < 20 returning 20 - n into left_;
+  if left_ is null then raise exception 'quota'; end if;
+  delete from assistant_usage where day < current_date - 7;
+  return left_;
+end $$;
+revoke execute on function public.assistant_take() from public, anon;
+grant execute on function public.assistant_take() to authenticated;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.14' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.15' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

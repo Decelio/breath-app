@@ -4,7 +4,7 @@
 // Loaded after app.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, plug } = window.BreathApp;
+const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, plug, onLink, openLink } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {
@@ -76,11 +76,46 @@ Object.assign(ICON, {
   document.head.appendChild(st);
 })();
 
+// ---------- "typing…" over Supabase Realtime (broadcast only: nothing is stored) ----------
+const Live = (() => {
+  let ws = null, ref = 0, hb = null, retry = null; const subs = {};
+  const cfg = window.BREATH_CONFIG || {};
+  const url = () => (cfg.supabaseUrl || '').replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(cfg.supabaseAnonKey || '') + '&vsn=1.0.0';
+  const send = (topic, event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) })); };
+  const join = (topic) => send(topic, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false }, access_token: D.cloud.token || cfg.supabaseAnonKey });
+  function connect() {
+    if (!cfg.supabaseUrl || (ws && ws.readyState < 2) || typeof WebSocket === 'undefined') return;
+    try { ws = new WebSocket(url()); } catch (e) { return; }
+    ws.onopen = () => { clearInterval(hb); hb = setInterval(() => send('phoenix', 'heartbeat', {}), 25000); Object.keys(subs).forEach(join); };
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.event === 'broadcast' && subs[m.topic] && m.payload) subs[m.topic](m.payload.event, m.payload.payload || {}); };
+    ws.onclose = () => { clearInterval(hb); clearTimeout(retry); if (Object.keys(subs).length) retry = setTimeout(connect, 4000); };
+    ws.onerror = () => {};
+  }
+  return {
+    on(topic, fn) { topic = 'realtime:' + topic; subs[topic] = fn; if (ws && ws.readyState === 1) join(topic); else connect(); return topic; },
+    off(topic) { if (!topic) return; send(topic, 'phx_leave', {}); delete subs[topic]; if (!Object.keys(subs).length && ws) { try { ws.close(); } catch (e) {} ws = null; } },
+    say(topic, event, payload) { send(topic, 'broadcast', { type: 'broadcast', event, payload }); }
+  };
+})();
+
 window.Chat = (() => {
   const COLORS = ['#E17076', '#7BC862', '#E5CA77', '#65AADD', '#A695E7', '#EE7AAE', '#6EC9CB', '#FAA774'];
   const colorOf = (id) => { let h = 0; for (const c of String(id || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
   const urls = new Map();   // media path -> object URL (filled as files arrive)
-  let poll = null, audio = null, rec = null, recTimer = null, stick = true;
+  let poll = null, audio = null, rec = null, recTimer = null, stick = true, liveTopic = null, lastSaid = 0, typingTimer = null;
+  // one broadcast room per conversation: the two ids in order (direct) or the group id
+  function listen() {
+    const c = S.cv; if (!c || !D.cloud.uid) return;
+    const room = c.k === 'dm' ? 'typing-' + [D.cloud.uid, c.id].sort().join('-') : 'typing-g-' + c.id;
+    liveTopic = Live.on(room, (ev, p) => {
+      if (S.cv !== c || p.uid === D.cloud.uid) return;
+      if (ev === 'typing') { c.typing = p.name || c.name; showTyping(); clearTimeout(typingTimer); typingTimer = setTimeout(() => { c.typing = null; showTyping(); }, 4500); }
+      if (ev === 'sent') { c.typing = null; showTyping(); pull(); }
+    });
+  }
+  function showTyping() { const el = document.getElementById('cvSub'), c = S.cv; if (!el || !c) return;
+    el.textContent = c.typing ? (c.k === 'g' ? tf('typingG', { n: c.typing }) : t('typing')) : (c.sub || t(c.k === 'g' ? 'gInfoTap' : 'dmInfoTap')); el.style.color = c.typing ? '#34A853' : ''; }
+  function saidTyping() { if (!liveTopic || Date.now() - lastSaid < 2500) return; lastSaid = Date.now(); Live.say(liveTopic, 'typing', { uid: D.cloud.uid, name: (D.profile.name || '').slice(0, 24) }); }
 
   const avatar = (src, name, id, cls) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src || '')
     ? `<img class="tg-av ${cls || ''}" src="${src}" alt="">` : `<div class="tg-av ${cls || ''}" style="background:${colorOf(id)}" aria-hidden="true">${esc((name || '?').trim().slice(0, 1).toUpperCase())}</div>`;
@@ -100,6 +135,8 @@ window.Chat = (() => {
     return d.toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
   }
   const preview = (kind, body) => kind === 'image' ? '📷 ' + (body || t('photo')) : kind === 'voice' ? '🎤 ' + t('voiceMsg') : (body || '');
+  // web addresses in messages become tappable; Breath invite links (decelio.com/join…) open right here in the app
+  const linkify = (txt) => esc(txt).replace(/https?:\/\/[^\s<>"']+/g, (u) => { const raw = u.replace(/&amp;/g, '&'); return `<span role="link" tabindex="0" class="tg-link" data-a="cv-link" data-v="${esc(raw)}" style="color:#1D73D2;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer">${u}</span>`; });
   const fmtSecs = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   // ---------- open / load / close ----------
@@ -107,6 +144,7 @@ window.Chat = (() => {
     extra = extra || {};
     S.cv = { k, id, name: name || '', sub: extra.sub || '', avatar: extra.avatar || '', msgs: null, reply: null, menu: null, rec: null, view: null };
     S.bell = false; S.person = null; stick = true; render(true);
+    listen();
     await load(); start();
   }
   async function load() {
@@ -133,7 +171,7 @@ window.Chat = (() => {
   }
   function start() { clearInterval(poll); poll = setInterval(() => { if (S.cv && !document.hidden) pull(); }, 4000); }
   function close() {
-    clearInterval(poll); poll = null; stopRec(false); if (audio) { audio.pause(); audio = null; } S.cvPlay = null;
+    clearInterval(poll); poll = null; Live.off(liveTopic); liveTopic = null; stopRec(false); if (audio) { audio.pause(); audio = null; } S.cvPlay = null;
     S.cv = null; render(true); if (S.screen === 'together') loadChats();
   }
   async function loadChats() {
@@ -152,7 +190,7 @@ window.Chat = (() => {
     if (Array.isArray(c.msgs)) c.msgs = c.msgs.concat(tmp); stick = true; render(true);
     try {
       if (c.k === 'dm') await Cloud.dmPost(c.id, body, r && r.id, kind, media, secs); else await Cloud.groupPost(c.id, body, r && r.id, kind, media, secs);
-      haptic('light');
+      haptic('light'); if (liveTopic) Live.say(liveTopic, 'sent', { uid: D.cloud.uid });
     } catch (e) {
       const m = String(e.message);
       if (Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
@@ -185,14 +223,27 @@ window.Chat = (() => {
     const c = S.cv; if (!c) return;
     try {
       const url = URL.createObjectURL(file), img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
-      const z = Math.min(1, 1280 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * z); cv.height = Math.round(img.height * z);
+      const z = Math.min(1, 1080 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * z); cv.height = Math.round(img.height * z);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-      const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.78));
-      toast(t('sending'));
-      const path = await Cloud.uploadMedia(blob, 'jpg', 'image/jpeg'); urls.set(path, URL.createObjectURL(blob));
+      const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.72));
       const i = document.getElementById('cvIn'), cap = (i && i.value || '').trim(); if (i) { i.value = ''; toggleSend(); }
-      await post('image', cap, path);
+      await sendMedia('image', blob, 'jpg', 'image/jpeg', cap, null);
     } catch (e) { toast(t(e.network ? 'netErr' : 'mediaErr')); }
+  }
+  // the bubble appears straight away from the phone's own copy; the upload and the message follow in the background
+  async function sendMedia(kind, blob, ext, mime, body, secs) {
+    const c = S.cv; if (!c) return;
+    const r = c.reply; c.reply = null;
+    const key = 'local-' + Date.now(), local = URL.createObjectURL(blob); urls.set(key, local);
+    const tmp = { id: 'tmp' + Date.now(), mine: true, pending: true, body: body || '', kind, media: key, secs, created_at: new Date().toISOString(), reply_to: r && r.id, reply_body: r && r.body, reply_kind: r && r.kind, reply_mine: r && r.mine, reply_name: r && r.name };
+    if (Array.isArray(c.msgs)) c.msgs = c.msgs.concat(tmp); stick = true; render(true);
+    try {
+      const path = await Cloud.uploadMedia(blob, ext, mime); urls.set(path, local);
+      if (c.k === 'dm') await Cloud.dmPost(c.id, body, r && r.id, kind, path, secs); else await Cloud.groupPost(c.id, body, r && r.id, kind, path, secs);
+      haptic('light'); if (liveTopic) Live.say(liveTopic, 'sent', { uid: D.cloud.uid });
+    } catch (e) { toast(t(e.network ? 'netErr' : 'mediaErr')); }
+    if (Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
+    if (S.cv === c) await pull();
   }
   // voice notes: tap the mic to record (up to 2 minutes), then send or throw away
   async function startRec() {
@@ -217,15 +268,14 @@ window.Chat = (() => {
     if (!send) return; await done;
     const secs = (Date.now() - R.t0) / 1000; if (secs < 0.8) { toast(t('recShort')); return; }
     const mime = R.type.split(';')[0], ext = mime === 'audio/mp4' ? 'm4a' : mime === 'audio/ogg' ? 'ogg' : 'webm', blob = new Blob(R.chunks, { type: mime });
-    try { toast(t('sending')); const path = await Cloud.uploadMedia(blob, ext, mime); urls.set(path, URL.createObjectURL(blob)); await post('voice', '', path, Math.min(300, secs)); }
-    catch (e) { toast(t(e.network ? 'netErr' : 'mediaErr')); }
+    await sendMedia('voice', blob, ext, mime, '', Math.min(300, secs));
   }
   async function play(id) {
     const m = (S.cv && Array.isArray(S.cv.msgs) ? S.cv.msgs : []).find((x) => x.id === id); if (!m || !m.media) return;
     if (audio && S.cvPlay === id) { if (audio.paused) audio.play(); else audio.pause(); render(true); return; }
     if (audio) audio.pause();
     try {
-      const url = urls.get(m.media) || await Cloud.mediaUrl(m.media); urls.set(m.media, url);
+      const url = urls.get(m.media) || await Cloud.mediaUrl(m.media); urls.set(m.media, url);   // local copies are in urls already
       audio = new Audio(url); S.cvPlay = id;
       audio.ontimeupdate = () => { const el = document.getElementById('pl-' + id); if (el && audio.duration && isFinite(audio.duration)) el.style.width = (audio.currentTime / audio.duration * 100) + '%'; const tt = document.getElementById('pt-' + id); if (tt) tt.textContent = fmtSecs(audio.currentTime); };
       audio.onended = audio.onpause = () => { render(true); }; audio.onplay = () => render(true);
@@ -245,7 +295,7 @@ window.Chat = (() => {
     if (m.kind === 'image') { const u = urls.get(m.media); content = `<img class="tg-img" data-media="${esc(m.media)}" data-a="cv-view" data-v="${esc(m.id)}" ${u ? `src="${u}"` : ''} alt="${t('photo')}">${m.body ? `<span dir="auto">${esc(m.body)}</span>` : ''}`; }
     else if (m.kind === 'voice') { const on = S.cvPlay === m.id && audio && !audio.paused;
       content = `<span class="tg-v"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-wave"><i id="pl-${esc(m.id)}"></i></span><small id="pt-${esc(m.id)}">${fmtSecs(m.secs)}</small></span>`; }
-    else content = `<span dir="auto">${esc(m.body)}</span>`;
+    else content = `<span dir="auto">${linkify(m.body)}</span>`;
     return `<div class="tg-row ${m.mine ? 'me' : ''}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-a="cv-menu" data-v="${esc(m.id)}" role="button" tabindex="0">${name}${quote}${content}${meta}</div></div>`;
   }
   function vChat() {
@@ -259,7 +309,7 @@ window.Chat = (() => {
     const canDel = mm && !mm.pending && (mm.mine || mm.can_delete);
     return `<div class="ov tg" role="dialog" aria-label="${esc(c.name)}">
      <div class="tg-h"><button class="tg-ic" data-a="cv-close" aria-label="${t('back')}">${ic('back', 22)}</button>
-      <button class="who" data-a="cv-info">${c.k === 'g' ? avatar('', c.name, c.id) : avatar(c.avatar, c.name, c.id)}<span style="min-width:0"><b dir="auto">${esc(c.name || '…')}</b><small dir="auto">${esc(c.sub || (c.k === 'g' ? t('gInfoTap') : t('dmInfoTap')))}</small></span></button>
+      <button class="who" data-a="cv-info">${c.k === 'g' ? avatar('', c.name, c.id) : avatar(c.avatar, c.name, c.id)}<span style="min-width:0"><b dir="auto">${esc(c.name || '…')}</b><small dir="auto" id="cvSub" style="${c.typing ? 'color:#34A853' : ''}">${esc(c.typing ? (c.k === 'g' ? tf('typingG', { n: c.typing }) : t('typing')) : (c.sub || (c.k === 'g' ? t('gInfoTap') : t('dmInfoTap'))))}</small></span></button>
       ${c.k === 'g' ? `<button class="tg-ic" data-a="cv-info" aria-label="${t('gInfo')}">${ic('info', 22)}</button>` : ''}</div>
      <div class="tg-body" id="cvBox">${body}</div>
      ${c.edit ? `<div class="tg-reply">${ic('pencil', 20)}<div class="grow"><b style="color:#1E7E34">${t('editing')}</b><div>${esc(c.edit.body || '')}</div></div><button class="tg-ic" data-a="cv-unedit" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
@@ -275,8 +325,8 @@ window.Chat = (() => {
         ${canDel ? `<button data-a="cv-del" data-v="${esc(mm.id)}" style="color:#D93025">${ic('trash', 20)}${t(mm.mine && c.k === 'dm' ? 'delForAll' : 'del1')}</button>` : ''}
         ${!mm.mine && !mm.pending ? `<button data-a="cv-report" data-v="${esc(mm.id)}">${ic('flag', 20)}${t('reportBtn')}</button>` : ''}
         <button data-a="cv-unmenu">${ic('x', 20)}${t('cancel')}</button></div></div>` : ''}
-     ${c.micAsk ? `<div class="tg-menu" data-a="cv-mic-close"><div class="card" data-a="noop" style="padding:20px;gap:10px"><b style="font-size:17px">${ic('mic', 20)} ${t('micOffT')}</b><div class="mut">${t('micOffHint')}</div>
-        <button class="btn" data-a="open-app-settings" style="justify-content:center">${t('openSettings')}</button><button data-a="cv-mic-close" style="justify-content:center">${t('close')}</button></div></div>` : ''}
+     ${c.micAsk ? `<div class="tg-menu" data-a="cv-mic-close"><div class="card c-green" data-a="noop" style="padding:20px;gap:10px"><b style="font-size:17px">${ic('mic', 20)} ${t('micOffT')}</b><div class="mut">${t('micOffHint')}</div>
+        <button class="btn" data-a="open-app-settings" style="justify-content:center;background:#34A853;color:#fff">${t('openSettings')}</button><button data-a="cv-mic-close" style="justify-content:center">${t('close')}</button></div></div>` : ''}
      ${vm ? `<div class="tg-view" data-a="cv-unview"><img src="${urls.get(vm.media) || ''}" alt="${t('photo')}"></div>` : ''}
     </div>`;
   }
@@ -285,7 +335,7 @@ window.Chat = (() => {
     const b = document.getElementById('cvBox'); if (!b) return;
     if (stick) b.scrollTop = b.scrollHeight;
     b.onscroll = () => { stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
-    b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media;
+    b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media; if (p.startsWith('local-')) return;
       Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; if (stick) b.scrollTop = b.scrollHeight; }).catch(() => { img.alt = t('mediaErr'); }); });
     toggleSend(); swipe(b);
   }
@@ -322,7 +372,7 @@ window.Chat = (() => {
   // new chat: pick a friend, make a group, or join one with its code/link
   function vNew() {
     const F = Array.isArray(S.friends) ? S.friends : [];
-    return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="cv-new-close"><div class="card col" data-a="noop" style="border-radius:28px 28px 0 0;padding:20px;gap:8px;max-height:85%;overflow-y:auto">
+    return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="cv-new-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:20px;gap:8px;max-height:85%;overflow-y:auto">
       <h3>${t('newChat')}</h3>
       <button class="btn soft" data-a="cv-new-group">${ic('users', 18)}${t('groupNew')}</button>
       <div class="row"><input id="gCode" class="txt grow" dir="ltr" maxlength="200" autocapitalize="characters" placeholder="${t('gCodeHint')}" aria-label="${t('gCodeHint')}"><button class="btn" data-a="g-code-look">${t('joinBtn')}</button></div>
@@ -336,6 +386,7 @@ window.Chat = (() => {
     'cv-open': (el) => { S.cvNew = false; const k = el.dataset.k === 'g' ? 'g' : 'dm', x = k === 'dm' ? (Array.isArray(S.dmchats) ? S.dmchats : []).find((d) => d.other === el.dataset.v) || (Array.isArray(S.friends) ? S.friends : []).find((f) => f.user_id === el.dataset.v) : null;
       open(k, el.dataset.v, el.dataset.n, { sub: el.dataset.s || '', avatar: x && x.avatar }); },
     'cv-close': () => close(),
+    'cv-link': (el) => { const u = el.dataset.v || ''; if (/^https:\/\/(www\.)?decelio\.com\/join/.test(u) && /[?&]c=/.test(u)) { close(); onLink(u); return; } openLink(u); },
     'cv-mic-close': () => { if (S.cv) { S.cv.micAsk = false; render(true); } },
     'cv-info': () => { const c = S.cv; if (!c) return; if (c.k === 'dm') { close(); openPerson(c.id, c.name); } else { close(); S.group = c.id; S.gTab = 'members'; S.gMembers = null; render(true); loadGroupTab(); } },
     'cv-send': () => sendText(),
@@ -363,7 +414,7 @@ window.Chat = (() => {
     'cv-new-group': () => { S.cvNew = false; S.togTab = 'groups'; S.gNew = true; render(true); loadGroups(); }
   });
   // typing toggles mic/send without a full redraw; Enter sends (Shift+Enter = new line); search filters the list
-  document.addEventListener('input', (e) => { if (e.target && e.target.id === 'cvIn') toggleSend();
+  document.addEventListener('input', (e) => { if (e.target && e.target.id === 'cvIn') { toggleSend(); saidTyping(); }
     if (e.target && e.target.id === 'chatQ') { S.chatQ = e.target.value; const pos = e.target.selectionStart; render(true); const q = document.getElementById('chatQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } } });
   document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'cvIn' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } });
 

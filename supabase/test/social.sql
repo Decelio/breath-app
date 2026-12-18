@@ -513,6 +513,11 @@ select t.fails($$select accept_inviter('nobody.here')$$, 'not_found');
 select t.ok(accept_inviter('@Noa.K') = 'Noa', 'whoever invited me can be entered by Breath ID');
 select t.ok((select guards_me from my_friends() where user_id = '00000000-0000-0000-0000-0000000000f6'), 'the inviter is my friend and my Guardian');
 select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok(exists (select 1 from my_notifications() where type = 'accepted' and actor = '00000000-0000-0000-0000-0000000000fa'), 'the inviter is told');
+-- 1.0.15: Tiny Tree AI allowance (20 a day)
+select t.as_user('00000000-0000-0000-0000-0000000000f7');
+do $q$ begin for i in 1..20 loop perform assistant_take(); end loop; end $q$;
+select t.fails($$select assistant_take()$$, 'quota');
+select t.as_user('00000000-0000-0000-0000-0000000000f5');
 -- push diagnostics
 select t.ok((push_status()->>'my_phones')::int = 0 and (push_status()->>'configured')::boolean = false, 'push status works without set-up');
 select t.ok(push_test() ? 'my_log', 'push test answers with the status');

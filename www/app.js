@@ -449,7 +449,7 @@ async function trkFinish() {
   D.acts.push(a); addPoints(pts); save(); Cloud.enabled && Cloud.queue(a);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
-  go('summary'); confetti(); haptic('success'); cloudSync(); updateShields(); scheduleReminders(false);
+  go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
 }
 function trkClose() { stopWatch(S.trk); S.trk = null; go('home'); }
 function updateTrack() {
@@ -958,7 +958,7 @@ function goalAdvice() {
 }
 
 // ---------- navigation & render ----------
-function go(screen) { if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
+function go(screen) { if (window.Tree && D.profile.onboarded) setTimeout(() => Tree.greet(screen), 900); if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { checkServer(); Chat.loadChats(); loadPeople(); loadFeed(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadBoard();
@@ -1124,9 +1124,9 @@ function render(keepScroll) {
   const sc = app.querySelector('.scr'), top = keepScroll && sc ? sc.scrollTop : 0;
   killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
-  let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() : '');
+  let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); if (S.cv) html += Chat.vChat(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
+  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); if (S.cv) html += Chat.vChat(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   app.innerHTML = html; paintToast(); refreshLive();
@@ -1368,16 +1368,22 @@ function postSvg(route, kind) {
   const P = (q) => { const m = merc(q[0], q[1]); return (160 + (m[0] - (mnx + mxx) / 2) * k).toFixed(1) + ',' + (80 + (m[1] - (mny + mxy) / 2) * k).toFixed(1); };
   return `<svg viewBox="0 0 320 160" style="width:100%;height:150px;background:var(--line);border-radius:18px" role="img" aria-label="${t('routeLbl')}">${route.map((sg) => `<polyline points="${sg.map(P).join(' ')}" fill="none" stroke="${KIND_HEX[kind] || '#16A34A'}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
 }
+// Feed card, Strava-style: who and when on top, the activity's title, three big numbers, the route, then cheers and comments
 function postCard(p, full) {
-  const K = KINDS[p.kind] || null, when = lastSeen(p.created_at);
-  return `<div class="card col" style="gap:10px"><div class="row"><div class="av sm" style="background:var(--pink)">${esc((p.name || '?')[0])}</div><div class="grow" style="min-width:0"><b>${esc(p.name)}</b><div class="mut">${p.handle ? '<span dir="ltr">@' + esc(p.handle) + '</span> · ' : ''}${when}</div></div>
-    <button class="icon" data-a="post-menu" data-v="${esc(p.id)}" aria-label="${t('moreOpts')}" style="width:40px;height:40px;background:var(--line);color:var(--ink)">⋯</button></div>
+  const K = KINDS[p.kind] || null, when = lastSeen(p.created_at), col = window.Chat ? Chat.colorOf(p.author) : 'var(--pink)';
+  const stat = (v, l) => `<div class="col" style="gap:0;min-width:0"><span class="mut" style="font-size:12px">${l}</span><b style="font-size:18px;line-height:1.2">${v}</b></div>`;
+  return `<div class="card col" style="gap:10px;padding:16px">
+   <div class="row" style="gap:10px"><div class="tg-av" style="background:${col}" aria-hidden="true">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>
+    <div class="grow" style="min-width:0"><b dir="auto">${esc(p.name)}</b><div class="mut" style="font-size:13px">${K ? ic(K.ic, 13) + ' ' + t(p.kind) + ' · ' : ''}${when}${p.commute ? ' · ' + t('commuteTag') : ''}</div></div>
+    <button class="icon" data-a="post-menu" data-v="${esc(p.id)}" aria-label="${t('moreOpts')}" style="width:40px;height:40px;background:none;color:var(--mut)">⋯</button></div>
    ${S.postMenu === p.id ? `<div class="row" style="gap:8px">${p.mine ? `<button class="btn sm c-pink" data-a="post-del" data-v="${esc(p.id)}">${ic('trash', 16)}${t('del1')}</button>` : `<button class="btn sm soft" data-a="post-report" data-v="${esc(p.id)}">${t('reportBtn')}</button>`}</div>` : ''}
-   ${K ? `<div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill c-${K.c}">${ic(K.ic, 14)}${t(p.kind)}</span><b>${p.estimated ? '≈ ' : ''}${num(+p.km, 2)} ${t('km')}</b><span class="mut">${clock(p.seconds || 0)} · ${num(+p.co2_kg || 0, 2)} kg CO₂</span>${p.commute ? `<span class="pill c-sky">${t('commuteTag')}</span>` : ''}</div>` : ''}
+   ${p.body ? `<b dir="auto" style="font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3">${esc(p.body)}</b>` : ''}
+   ${K ? `<div class="g3" style="gap:8px">${stat((p.estimated ? '≈' : '') + num(+p.km, 2) + ' <small>' + t('km') + '</small>', t('distance'))}${stat(clock(p.seconds || 0), t('time'))}${stat(num(+p.co2_kg || 0, 2) + ' <small>kg</small>', 'CO₂')}</div>` : ''}
    ${postSvg(p.route, p.kind)}
-   ${p.body ? `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.body)}</div>` : ''}
-   <div class="row" style="gap:8px"><button class="btn sm ${p.cheered ? '' : 'soft'}" data-a="post-cheer" data-v="${esc(p.id)}" aria-pressed="${!!p.cheered}">${ic('heart', 16)}${num(+p.cheers || 0)}</button>
-    ${full ? '' : `<button class="btn sm soft" data-a="post-open" data-v="${esc(p.id)}">${ic('chat', 16)}${tf('nComments', { n: num(+p.comments || 0) })}</button>`}</div></div>`;
+   <div class="row" style="gap:6px;border-top:1px solid var(--line);padding-top:8px">
+    <button class="btn sm ${p.cheered ? '' : 'soft'}" data-a="post-cheer" data-v="${esc(p.id)}" aria-pressed="${!!p.cheered}" style="${p.cheered ? 'background:#FC5200;color:#fff' : ''}">${ic('heart', 16)}${num(+p.cheers || 0)}</button>
+    ${full ? '' : `<button class="btn sm soft" data-a="post-open" data-v="${esc(p.id)}">${ic('chat', 16)}${num(+p.comments || 0)}</button>`}
+    <span class="grow"></span>${+p.cheers ? `<span class="mut" style="font-size:12.5px">${tf(p.cheered ? 'cheersYouN' : 'cheersN', { n: num(p.cheered ? +p.cheers - 1 : +p.cheers) })}</span>` : ''}</div></div>`;
 }
 function vFeed(gid) {
   const L = gid ? S.gFeed : S.feedList;
@@ -1448,14 +1454,27 @@ function vRemind() { const R = S.remFor, c = R.c, on = R.offs, past = chWhen(c) 
 const openRemind = (c, suggest) => { const have = D.chRem && D.chRem[c.id]; S.remFor = { c, offs: have ? have.offs.slice() : [1440, 120], suggest: !!suggest && !have }; render(true); };
 const findCh = (id) => (Array.isArray(S.chs) ? S.chs : []).find((x) => x.id === id);
 
+// Challenge card, Meetup-style: a calendar tile with the day, title, when and where, who's going, and clear RSVP buttons
 function chCard(c) {
   const K = c.kind ? KINDS[c.kind] : null, left = Math.max(0, Math.ceil((new Date(c.ends_at) - Date.now()) / 864e5)), pct = c.goal_km ? Math.min(100, +c.total_km / +c.goal_km * 100) : 0;
-  return `<div class="card col ${c.type === 'together' ? 'c-sky' : 'c-sun'}" style="gap:8px"><div class="row" style="gap:10px"><div class="icon" style="background:${c.type === 'together' ? 'var(--sky)' : 'var(--sun)'};color:#fff">${ic(c.type === 'together' ? 'users' : 'flag', 20)}</div>
-    <div class="grow"><b>${esc(c.title)}</b><div class="mut">${K ? t(c.kind) + ' · ' : ''}${c.group_name ? esc(c.group_name) + ' · ' : ''}${tf('chBy', { n: esc(c.creator_name) })}</div></div></div>
-   ${c.type === 'together' ? `<div class="tint">${ic('clock', 16)} ${new Date(c.meet_at).toLocaleString(LOC(), { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${c.meet_place ? `<br>${ic('pin', 16)} ${esc(c.meet_place)}` : ''}</div>`
-     : `<div class="row between"><b>${num(+c.total_km, 1)} / ${num(+c.goal_km)} ${t('km')}</b><span class="mut">${tf('chLeft', { n: num(left) })}</span></div><div class="bar"><i style="width:${pct}%;background:linear-gradient(90deg,var(--sun),var(--sun-d))"></i></div><div class="mut">${tf('chMine', { km: num(+c.my_km, 1) })}</div>`}
-   <div class="row" style="gap:8px;flex-wrap:wrap">${c.my_status === 'invited' ? `<button class="btn sm" data-a="chx-yes" data-v="${esc(c.id)}">${t('joinBtn')}</button><button class="btn sm soft" data-a="chx-no" data-v="${esc(c.id)}">${t('decline')}</button>`
-     : `<span class="pill c-green">${ic('check', 14)}${tf('chJoined', { n: num(+c.joined) })}</span><button class="btn sm soft" data-a="chx-open" data-v="${esc(c.id)}">${t('chBoard')}</button>${chWhen(c) > Date.now() ? `<button class="btn sm soft" data-a="rem-open" data-v="${esc(c.id)}" aria-label="${t('remTitle')}">${ic('alarm', 16)}${D.chRem && D.chRem[c.id] ? num(D.chRem[c.id].offs.length) : ''}</button><button class="btn sm soft" data-a="cal-add" data-v="${esc(c.id)}" aria-label="${t('calAdd')}">${ic('cal', 16)}</button>` : ''}`}${c.mine ? `<button class="btn sm soft" data-a="chx-del" data-v="${esc(c.id)}">${t('del1')}</button>` : ''}</div></div>`;
+  const tog = c.type === 'together', d = new Date(tog ? c.meet_at : c.ends_at), future = chWhen(c) > Date.now();
+  const tile = `<div class="col" style="flex:none;width:58px;border-radius:14px;overflow:hidden;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.15);background:var(--card)">
+     <span style="background:${tog ? '#E8453C' : 'var(--sun-d,#B45309)'};color:#fff;font-size:12px;font-weight:800;padding:3px 0;text-transform:uppercase">${esc(d.toLocaleDateString(LOC(), { month: 'short' }))}</span>
+     <b style="font-size:24px;line-height:1.2;padding:2px 0 0">${num(d.getDate())}</b><span class="mut" style="font-size:11px;padding-bottom:4px">${esc(d.toLocaleDateString(LOC(), { weekday: 'short' }))}</span></div>`;
+  const going = +c.joined || 0, dots = Array.from({ length: Math.min(4, going) }, (_, i) => `<span class="tg-av" style="width:26px;height:26px;font-size:11px;margin-inline-start:${i ? -8 : 0}px;border:2px solid var(--card);background:${['#E17076', '#7BC862', '#65AADD', '#A695E7'][i]}">${ic('user', 12)}</span>`).join('');
+  return `<div class="card col" style="gap:10px;padding:16px">
+   <div class="row" style="gap:12px;align-items:flex-start">${tile}
+    <div class="grow" style="min-width:0"><b dir="auto" style="font-size:17px">${esc(c.title)}</b>
+     <div class="mut" style="font-size:13.5px">${tog ? ic('clock', 13) + ' ' + d.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }) : tf('chLeft', { n: num(left) })}${c.meet_place ? ' · ' + ic('pin', 13) + ' ' + esc(c.meet_place) : ''}</div>
+     <div class="mut" style="font-size:13px">${K ? ic(K.ic, 13) + ' ' + t(c.kind) + ' · ' : ''}${c.group_name ? esc(c.group_name) + ' · ' : ''}${tf('chBy', { n: esc(c.creator_name) })}</div></div></div>
+   ${tog ? '' : `<div class="row between"><b>${num(+c.total_km, 1)} / ${num(+c.goal_km)} ${t('km')}</b><span class="mut">${tf('chMine', { km: num(+c.my_km, 1) })}</span></div><div class="bar"><i style="width:${pct}%;background:linear-gradient(90deg,var(--sun),var(--sun-d))"></i></div>`}
+   <div class="row" style="gap:8px;align-items:center"><span class="row" style="gap:0">${dots}</span><span class="mut grow" style="font-size:13px">${tf('chJoined', { n: num(going) })}</span>
+    <button class="btn sm soft" data-a="chx-open" data-v="${esc(c.id)}">${t('chBoard')}</button></div>
+   <div class="row" style="gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px">
+    ${c.my_status === 'invited' ? `<button class="btn sm" data-a="chx-yes" data-v="${esc(c.id)}">${ic('check', 16)}${t(tog ? 'rsvpGoing' : 'joinBtn')}</button><button class="btn sm soft" data-a="chx-no" data-v="${esc(c.id)}">${t(tog ? 'rsvpNo' : 'decline')}</button>`
+      : `<span class="pill c-green">${ic('check', 14)}${t(tog ? 'rsvpYouGo' : 'chYouIn')}</span>`}
+    ${c.my_status !== 'invited' && future ? `<button class="btn sm soft" data-a="rem-open" data-v="${esc(c.id)}" aria-label="${t('remTitle')}">${ic('alarm', 16)}${D.chRem && D.chRem[c.id] ? num(D.chRem[c.id].offs.length) : ''}</button><button class="btn sm soft" data-a="cal-add" data-v="${esc(c.id)}" aria-label="${t('calAdd')}">${ic('cal', 16)}</button>` : ''}
+    ${c.mine ? `<button class="btn sm soft" data-a="chx-del" data-v="${esc(c.id)}">${t('del1')}</button>` : ''}</div></div>`;
 }
 function vChallenges() {
   if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
@@ -1529,7 +1548,8 @@ function vPeople() {
   const F = Array.isArray(S.friends) ? S.friends : [], R = Array.isArray(S.reqs) ? S.reqs : [], inc = R.filter((r) => r.incoming), out = R.filter((r) => !r.incoming);
   const rel = (x) => x.relation === 'friend' ? `<span class="pill c-green">${ic('check', 14)}${t('isFriend')}</span>` : x.relation === 'sent' ? `<span class="pill">${t('reqSent')}</span>`
     : x.relation === 'received' ? `<button class="btn sm" data-a="ppl-open" data-v="${esc(x.user_id)}">${t('reqAnswer')}</button>` : `<button class="btn sm" data-a="ppl-open" data-v="${esc(x.user_id)}">${ic('plus', 16)}${t('add')}</button>`;
-  const who = (x) => `${avHtml(x.avatar, x.name, 'sm')}<div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="mut" dir="ltr" style="text-align:start">${x.handle ? '@' + esc(x.handle) : ''}</div></div>`;
+  // Telegram-style contact rows: round photo or coloured initial, name, @ID
+  const who = (x) => `${Chat.avatar(x.avatar, x.name, x.user_id || x.other)}<div class="grow" style="min-width:0"><b dir="auto">${esc(x.name)}</b><div class="mut" dir="ltr" style="text-align:start;font-size:13.5px">${x.handle ? '@' + esc(x.handle) : ''}</div></div>`;
   return `<div class="card col c-pink"><div class="row" style="gap:6px"><h3>${t('friends')}</h3>${ib('friends')}</div>
    <div class="row between" style="gap:8px;flex-wrap:wrap"><div><div class="mut">${t('myBreathId')}</div><b dir="ltr" style="font-size:18px">@${esc(D.cloud.handle || '…')}</b></div>
     <div class="row" style="gap:6px"><button class="btn sm soft" data-a="id-edit">${ic('edit', 16)}${t('edit')}</button><button class="btn sm" data-a="id-share">${ic('share', 16)}${t('share')}</button></div></div>
@@ -1540,7 +1560,7 @@ function vPeople() {
      <div class="row" style="gap:8px"><button class="btn sm" data-a="req-yes" data-v="${esc(r.id)}">${t('acceptBtn')}</button><button class="btn sm soft" data-a="req-no" data-v="${esc(r.id)}">${t('decline')}</button></div></div>`).join('')}` : ''}
    ${out.length ? `<b style="margin-top:6px">${t('reqOutgoing')}</b>${out.map((r) => `<div class="row" style="padding:6px 0">${who(r)}<span class="mut">${t(REQ_T[r.kind])}</span><button class="icon" data-a="req-cancel" data-v="${esc(r.id)}" aria-label="${t('cancel')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}` : ''}
    <b style="margin-top:6px">${t('myFriends')} (${num(F.length)})</b>
-   ${F.length ? `<div class="col" style="gap:0">${F.map((x) => `<div class="row" data-a="ppl-open" data-v="${esc(x.user_id)}" role="button" tabindex="0" style="padding:8px 0;border-bottom:1.5px solid var(--line);cursor:pointer">${who(x)}${x.guards_me ? `<span class="pill c-purple">${t('tagGuardsMe')}</span>` : ''}${x.i_guard ? `<span class="pill c-sky">${t('tagIGuard')}</span>` : ''}</div>`).join('')}</div>` : `<p class="mut" style="margin:0">${t('noFriends')}</p>`}</div>`;
+   ${F.length ? `<div class="col tg-list" style="gap:0">${F.map((x) => `<div class="r" data-a="ppl-open" data-v="${esc(x.user_id)}" role="button" tabindex="0">${who(x)}${x.guards_me ? `<span class="pill c-purple" style="font-size:12px">${t('tagGuardsMe')}</span>` : ''}${x.i_guard ? `<span class="pill c-sky" style="font-size:12px">${t('tagIGuard')}</span>` : ''}<button class="icon" data-a="dm-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}" aria-label="${t('sendMsg')}" style="width:40px;height:40px;background:none;color:#34A853">${ic('chat', 20)}</button></div>`).join('')}</div>` : `<p class="mut" style="margin:0">${t('noFriends')}</p>`}</div>`;
 }
 // Actions for one person (from search results or the friends list)
 function vPerson() {
@@ -1746,6 +1766,7 @@ function vSettings() {
    <div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div></div>
   <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
+   ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
    ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
    ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
    ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
@@ -2032,6 +2053,7 @@ const A = {
       .then((ok) => { if (!ok) shareText(body); toast(t('thanksFeedback')); S.spMsg = ''; render(true); }); },
   'sp-logs': () => { shareText(deviceInfo() + '\n' + JSON.stringify({ acts: D.acts.length, steps: stepsToday(), auto: S.autoOn, motion: !!S.motionOn, cloud: Cloud.enabled, gps: S.trk ? S.trk.gps : null, stepsState: S.stepsState }, null, 1)); },
   notif: async () => { D.settings.notif = !D.settings.notif; save(); if (D.settings.notif) setupPush(true); else if (Push && D.cloud.pushTok) { Cloud.pushUnregister(D.cloud.pushTok).catch(() => {}); Push.unregister().catch(() => {}); } const ok = await scheduleReminders(true); if (D.settings.notif && !ok && native) toast(t('notifDenied')); render(true); },
+  tree: () => { D.settings.ttOff = !D.settings.ttOff; save(); render(true); },
   autonotify: () => { D.settings.autoNotify = !D.settings.autoNotify; save(); scheduleReminders(false); render(true); },
   fusion: () => { D.settings.fusion = !D.settings.fusion; save(); if (!D.settings.fusion && MotionP && S.motionOn) { MotionP.stop().catch(() => {}); S.motionOn = false; S.motion = null; } else if (D.settings.fusion && S.trk) startMotion(); render(true); },
   hc: async () => { S.hcHelp = false; await connectHealth(); render(true); },
@@ -2121,7 +2143,7 @@ setInterval(() => {
 }, 1000);
 if (AppP) {
   AppP.addListener('backButton', () => {
-    if (S.bell) closeBell(); else if (S.cv) { if (S.cv.view) { S.cv.view = null; render(true); } else if (S.cv.menu) { S.cv.menu = null; render(true); } else Chat.close(); } else if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.chBoard) { S.chBoard = null; render(true); } else if (S.chNew) { S.chNew = null; render(true); } else if (S.posting) { S.posting = null; render(true); } else if (S.post) { S.post = null; render(true); } else if (S.group) { S.group = null; chatPoll(false); render(true); } else if (S.person) { S.person = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
+    if (S.tt) { S.tt = null; render(true); } else if (S.bell) closeBell(); else if (S.cv) { if (S.cv.view) { S.cv.view = null; render(true); } else if (S.cv.menu) { S.cv.menu = null; render(true); } else Chat.close(); } else if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.chBoard) { S.chBoard = null; render(true); } else if (S.chNew) { S.chNew = null; render(true); } else if (S.posting) { S.posting = null; render(true); } else if (S.post) { S.post = null; render(true); } else if (S.group) { S.group = null; chatPoll(false); render(true); } else if (S.person) { S.person = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });
@@ -2131,7 +2153,7 @@ if (AppP) {
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
-window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save };
+window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T };
 if (!native) window.BreathTest = { D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
@@ -2139,5 +2161,8 @@ healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') ren
 if (D.settings.stepsOn) startSteps(); else syncDaily();
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto(false).then(pullAuto);
 if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!r.granted; }).catch(() => {}); scheduleReminders(false); }
+// ask for notifications right at the first start (once), before onboarding — like other messengers
+if (Push && !D.settings.askedNotif) { D.settings.askedNotif = true; save();
+  Push.checkPermissions().then((p) => (p.receive === 'granted' || p.receive === 'denied') ? p : Push.requestPermissions()).then((p) => { S.pushPerm = p.receive; if (p.receive === 'granted' && D.profile.onboarded) setupPush(false); }).catch(() => {}); }
 cloudSync().then(() => Promise.all([loadNotifs(), checkServer(), setupPush(true)])).then(() => { if (unreadN()) render(true); });
 }

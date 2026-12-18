@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.15 — 2026-12-18 (updates keep your data, keyboard, links, all notifications stay, Tiny Tree)
+- **Updates install over the old version** (no more uninstalling, so your history stays): test APKs are now always signed with one fixed key (`android/app/breath-debug.keystore`). Before, every build got a new random key. *One last uninstall is needed to move to 1.0.15; from then on, updates install on top.*
+- **Chat stays above the keyboard:** with Android 15's edge-to-edge screens the page no longer shrank for the keyboard; Breath now follows the keyboard itself.
+- **Links:** web addresses in messages are tappable; Breath invite links (group or Guardian) open inside the app. Invite links on decelio.com now open Breath directly (Android App Links) once `website/.well-known/assetlinks.json` is on the site.
+- **Every notification stays** (they replaced each other before); Android stacks them. Notification permission is asked at the very first start.
+- **Photos and voice messages appear at once** (from the phone's own copy) and upload in the background; photos are smaller (1080 px).
+- **"typing…"** in chats (Supabase Realtime broadcast; nothing stored); the other side fetches a new message right away instead of waiting for the next check.
+- **Redesign:** feed cards like Strava (title, three big numbers, route, cheers bar); challenge cards like Meetup (calendar tile, time and place, who's going, I'm going / Can't go, reminders, calendar); People list like Telegram contacts with a message button.
+- **Tiny Tree assistant:** the tree lives on every main page, sways, greets once a day per page, reacts (activity saved, goal), and opens a chat: your own numbers and the app's explanations answer on the phone in your language; other questions go to an optional AI (`assistant` function, 20 a day). Can be hidden in Settings.
+- Fixed: dialogs where the action button was invisible (no colour), the assistant's input row on small screens.
+
 ## 1.0.14 — 2026-12-18 (notifications really sent, edit messages, first Guardian, microphone)
 - **Why no phone notification arrived:** the push function reads the phones' addresses with Supabase's service role, and new Supabase projects don't give that role access to tables. It saw "no phone" for everyone and sent nothing. `schema.sql` now grants it (`push_tokens` only), and the function says so clearly if it ever can't read them. Found with a live probe in CI.
 - **Notifications off?** If Android blocks Breath's notifications, the bell and Settings show a card with **Open settings** (straight to Breath's notification page); Breath checks again when you come back.

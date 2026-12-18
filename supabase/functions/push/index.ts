@@ -140,8 +140,7 @@ Deno.serve(async (req) => {
   const title = p.type === 'dm' ? name : p.type === 'group_msg' ? (p.title || 'Breath') : 'Breath';
   const body = (p.type === 'dm' || p.type === 'group_msg') && p.preview ? p.preview : (T[p.type] || T.dm || '').replace('{name}', name);
   const data: Record<string, string> = { type: p.type, ref: p.ref || '', actor_id: p.actor_id || '', actor: p.actor || '' };
-  // one notification per conversation / per person and type: new ones replace the old one instead of piling up
-  const tag = p.type === 'dm' ? 'dm-' + (p.actor_id || '') : p.type === 'group_msg' ? 'g-' + (p.ref || '') : p.type + '-' + (p.ref || p.actor_id || '');
+  // every notification stays (no shared tag); Android bundles several from Breath together by itself
 
   let at = '';
   try { at = await accessToken(sa); } catch (e) { return new Response('Google sign-in failed (check FIREBASE_SERVICE_ACCOUNT): ' + String(e).slice(0, 300), { status: 500 }); }
@@ -150,7 +149,7 @@ Deno.serve(async (req) => {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: { token, notification: { title, body }, data,
-        android: { priority: 'HIGH', notification: { channel_id: 'social', tag, sound: 'default' } } } }) });
+        android: { priority: 'HIGH', notification: { channel_id: 'social', sound: 'default', notification_count: 1 } } } }) });
     if (r.ok) { sent++; continue; }
     const e = await r.text();
     // the app was uninstalled or the token changed: forget it

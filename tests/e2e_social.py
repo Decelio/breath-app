@@ -28,6 +28,7 @@ def new_page(p, errs, cloud=None):
     pg.add_init_script("try { Object.defineProperty(navigator, 'canShare', { value: undefined }); } catch (e) {}")   # use the download path
     pg.add_init_script("window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied.push(t); return Promise.resolve(); } } }); } catch (e) {}")
     pg.route('https://**/*.png', lambda r: r.fulfill(status=404, body=''))                                            # never reach real tile servers
+    pg.add_init_script("window.__ws = []; window.WebSocket = class { constructor(u) { this.url = u; this.readyState = 0; window.__ws.push(this); } send(m) { (this.sent = this.sent || []).push(m); } close() { this.readyState = 3; } }")   # "typing…" channel: no real network in tests
     if not cloud: pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'',supabaseAnonKey:''}),writable:true})},get(){return undefined}});")   # offline mode even when config.js has real keys
     if cloud:
         pg.route('https://mock.test/**', cloud)
@@ -478,6 +479,33 @@ def inviter_check(p):
     if pg.evaluate("window.BreathTest.D.profile.inviterDone") is not True: fail(f'{tag} inviter not marked done')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
 
+# ---------------------------------------------------------------- 8. Tiny Tree assistant (1.0.15)
+def tree_check(p):
+    asked = []
+    def h(route):
+        u = route.request.url; path = u.split('.test')[1].split('?')[0]
+        if '/auth/v1/' in u: route.fulfill(status=200, content_type='application/json', body=json.dumps({'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': UID}})); return
+        if path.endswith('/functions/v1/assistant'): asked.append(json.loads(route.request.post_data)); route.fulfill(status=404, content_type='application/json', body='{"code":"NOT_FOUND","message":"Requested function was not found"}'); return
+        route.fulfill(status=200, content_type='application/json', body='[]')
+    for lang in ['en', 'fa']:
+        errs = []; b, pg = new_page(p, errs, h); tag = f'[tree {lang}]'
+        onboard(pg, lang); pg.wait_for_timeout(300)
+        if pg.locator('.tt-fab').count() != 1: fail(f'{tag} Tiny Tree not on the home screen'); b.close(); continue
+        pg.click('.tt-fab'); pg.wait_for_timeout(300); check(pg, tag + ' sheet')
+        T = lambda k: pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", k)
+        pg.locator('[data-a=tt-q]').first.click(); pg.wait_for_timeout(700)
+        last = pg.locator('.tt-msg.tree').last.inner_text()
+        if not any(ch.isdigit() for ch in last) and not any(ch in '۰۱۲۳۴۵۶۷۸۹' for ch in last): fail(f'{tag} steps question got no number: {last}')
+        pg.fill('#ttIn', T('tq_guardian')); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+        if len(pg.locator('.tt-msg.tree').last.inner_text()) < 40: fail(f'{tag} no built-in answer about Guardians')
+        pg.fill('#ttIn', 'Who painted the Mona Lisa?'); pg.keyboard.press('Enter'); pg.wait_for_timeout(900)
+        if not asked or 'stats' not in asked[-1].get('ctx', {}): fail(f'{tag} free question did not go to the assistant function')
+        elif 'Alessandra' in json.dumps(asked[-1]): fail(f'{tag} the name was sent to the AI')
+        if T('ttOffline')[:20] not in pg.locator('.tt-msg.tree').last.inner_text(): fail(f'{tag} no friendly note when the AI is not switched on')
+        pg.click('button[data-a=tt-close]'); pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300)
+        if pg.locator('.tt-fab').count() != 1: fail(f'{tag} Tiny Tree missing on Together')
+        PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 404' not in e); b.close()
+
 # ---------------------------------------------------------------- 6. server still on an older schema.sql (1.0.11)
 def old_server_check(p):
     saved = []
@@ -536,7 +564,7 @@ def session_checks(p):
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 400' not in e and 'ERR_FAILED' not in e); b.close()
 
 with sync_playwright() as p:
-    session_checks(p); old_server_check(p); inviter_check(p); pull_check(p)
+    session_checks(p); old_server_check(p); inviter_check(p); tree_check(p); pull_check(p)
     unit_checks(p)
     for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')
