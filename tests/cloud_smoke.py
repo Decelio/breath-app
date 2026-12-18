@@ -89,6 +89,12 @@ if A and B:
     st, r = call('/rest/v1/rpc/push_status', {}, ta); step('push diagnostics answer', st == 200 and isinstance(r, dict) and 'pg_net' in r, f'{st} {str(r)[:200]}')
     if st == 200 and isinstance(r, dict): print('     push set-up on the server: pg_net=%s configured=%s url_ok=%s secret_set=%s' % (r.get('pg_net'), r.get('configured'), r.get('url_ok'), r.get('secret_set')))
     for t2, g in ((tb, gid), (ta, gid)): call('/rest/v1/rpc/group_leave', {'id': g}, t2)
+    # push probe: a fake phone address goes all the way to Firebase; Firebase's answer shows the whole chain works up to the real phones
+    import time
+    call('/rest/v1/rpc/push_register', {'tok': 'ci-probe-' + 'x' * 40}, ta); call('/rest/v1/rpc/push_test', {}, ta); time.sleep(8)
+    st, r = call('/rest/v1/rpc/push_status', {}, ta)
+    for x in (r.get('function_answers') or [])[:3] if isinstance(r, dict) else []: print('     push function answered: %s %s' % (x.get('status_code'), str(x.get('answer'))[:300]))
+    for x in (r.get('my_log') or [])[:2] if isinstance(r, dict) else []: print('     push log: %s' % x.get('info'))
     for t2 in (ta, tb): call('/rest/v1/rpc/delete_my_data', {}, t2)
     st, r = call('/rest/v1/rpc/my_notifications', {}, ta); step('test people are cleaned up', st == 200 and r == [], f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/delete_my_data', {}, tok); step('delete_my_data() cleans up', st in (200, 204), f'{st} {r}')
