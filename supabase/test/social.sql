@@ -349,6 +349,8 @@ select t.as_user('00000000-0000-0000-0000-0000000000c8'); select answer_request(
 select t.as_user('00000000-0000-0000-0000-0000000000c5');
 select t.fails($$select challenge_create('together', 'Ride', null, null, null, null, null, null, null)$$, 'meet_at_needed');
 select t.fails($$select challenge_create('distance', 'Far', null, 10, null, null, now() + interval '200 days', null, null)$$, 'challenges_check');
+select t.fails($$select challenge_create('together', 'Yesterday ride', null, null, now() - interval '1 day', null, null, null, null)$$, 'past_date');
+select t.fails($$select challenge_create('distance', 'Old goal', null, 10, null, null, now() - interval '2 days', null, null)$$, 'past_date');
 create temp table ch as select challenge_create('together', 'Saturday ride', 'bike', null, now() + interval '2 days', 'Piazza Castello', now() + interval '3 days', null,
   array['00000000-0000-0000-0000-0000000000c6', '00000000-0000-0000-0000-0000000000c7', '00000000-0000-0000-0000-0000000000c8', '00000000-0000-0000-0000-0000000000c9']::uuid[]) as id;
 grant select on ch to authenticated;

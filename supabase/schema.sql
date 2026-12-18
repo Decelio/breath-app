@@ -1135,6 +1135,8 @@ begin
   if (select count(*) from challenges where creator = auth.uid() and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many_tries'; end if;
   if challenge_create.group_id is not null and not in_group(challenge_create.group_id, auth.uid()) then raise exception 'not_member'; end if;
   if challenge_create.type = 'together' and challenge_create.meet_at is null then raise exception 'meet_at_needed'; end if;
+  -- no meetups or goals in the past (5 minutes of grace for slow phones and clocks)
+  if challenge_create.meet_at < now() - interval '5 minutes' or challenge_create.ends_at < now() then raise exception 'past_date'; end if;
   if challenge_create.type = 'distance' and challenge_create.goal_km is null then raise exception 'goal_needed'; end if;
   insert into challenges(creator, group_id, type, title, kind, goal_km, meet_at, meet_place, ends_at)
   values (auth.uid(), challenge_create.group_id, challenge_create.type, trim(challenge_create.title), challenge_create.kind, challenge_create.goal_km,
@@ -1514,10 +1516,53 @@ do $$ declare f text; begin
 end $$;
 
 -- =====================================================================
+-- 1.0.12: phone pushes (Firebase Cloud Messaging through the "push" Edge Function)
+--  * pg_net sends each new notification to the function; the function looks up the person's phone tokens and calls FCM v1
+--  * every direct message is pushed (with a short preview, like Telegram); the bell still groups messages from one person
+--  * the owner sets it up once: insert into push_config (url, secret) ...  (see supabase/functions/push/README.md)
+-- =====================================================================
+do $$ begin create extension if not exists pg_net with schema extensions; exception when others then null; end $$;   -- not available in plain Postgres (CI)
+
+create or replace function public.push_send(u uuid, typ text, actor uuid, ref uuid, preview text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare c push_config;
+begin
+  select * into c from push_config where id = 1;
+  if c.url is null or to_regproc('net.http_post') is null or not exists (select 1 from push_tokens where user_id = u) then return; end if;
+  begin
+    execute 'select net.http_post(url := $1, body := $2, headers := $3)' using c.url,
+      jsonb_build_object('user_id', u, 'type', typ, 'ref', ref, 'actor_id', actor,
+        'actor', (select coalesce(display_name, 'Friend') from profiles where id = actor),
+        'preview', left(preview, 120), 'lang', (select lang from profiles where id = u)),
+      jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', c.secret);
+  exception when others then null;   -- a push problem must never stop the app
+  end;
+end $$;
+
+create or replace function public.notifications_push() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.type <> 'dm' then perform push_send(new.user_id, new.type, new.actor, new.ref); end if;   -- messages are pushed by dm_send
+  return new;
+end $$;
+
+create or replace function public.dm_send(who uuid, body text) returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if blocked_between(auth.uid(), who) or not linked(auth.uid(), who) then raise exception 'not_friend'; end if;
+  if (select count(*) from dm_messages where sender = auth.uid() and created_at > now() - interval '1 day') >= 500 then raise exception 'too_many_tries'; end if;
+  insert into dm_messages(sender, recipient, body) values (auth.uid(), who, trim(dm_send.body)) returning id into mid;
+  perform notify(who, 'dm', auth.uid(), null);
+  perform push_send(who, 'dm', auth.uid(), mid, trim(dm_send.body));
+  return mid;
+end $$;
+revoke execute on function public.push_send(uuid, text, uuid, uuid, text) from public, anon, authenticated;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.11' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.12' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

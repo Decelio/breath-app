@@ -1,0 +1,149 @@
+// Breath "push" Edge Function: sends one phone notification through Firebase Cloud Messaging (HTTP v1).
+// Called only by the database (pg_net, see push_send in schema.sql) with the shared secret header.
+// Secrets (Supabase -> Edge Functions -> Secrets): FIREBASE_SERVICE_ACCOUNT (the whole service-account JSON), PUSH_SECRET.
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
+// Deploy with "Verify JWT" OFF (the database calls it with the secret header, not a user token).
+// Texts below are generated from the app's n_* strings (www/i18n*.js); tests/static.test.js keeps them in sync.
+
+const TEXTS: Record<string, Record<string, string>> = {
+ "en": {
+  "friend": "{name} wants to be your friend",
+  "guard_you": "{name} offers to be your Guardian",
+  "guard_me": "{name} asks you to be their Guardian",
+  "accepted": "{name} accepted your request",
+  "comment": "{name} commented on your post",
+  "post_cheer": "{name} cheered your post",
+  "cheer": "{name} sent you a cheer 💚",
+  "nudge": "{name} nudges you: time for a little walk? 🌿",
+  "dm": "{name} sent you a message",
+  "challenge": "{name} invited you to a challenge",
+  "group": "{name} invited you to a group"
+ },
+ "fa": {
+  "friend": "{name} می‌خواهد دوستت باشد",
+  "guard_you": "{name} پیشنهاد داده نگهبانت باشد",
+  "guard_me": "{name} از تو خواسته نگهبانش باشی",
+  "accepted": "{name} درخواستت را پذیرفت",
+  "comment": "{name} زیر پستت نظر داد",
+  "post_cheer": "{name} پستت را تشویق کرد",
+  "cheer": "{name} برایت تشویق فرستاد 💚",
+  "nudge": "{name} یادت انداخت: وقت یک قدم‌زدن کوتاه است؟ 🌿",
+  "dm": "{name} برایت پیام فرستاد",
+  "challenge": "{name} تو را به یک چالش دعوت کرد",
+  "group": "{name} تو را به یک گروه دعوت کرد"
+ },
+ "it": {
+  "friend": "{name} vuole essere tuo amico",
+  "guard_you": "{name} si offre come tuo Guardiano",
+  "guard_me": "{name} ti chiede di essere il suo Guardiano",
+  "accepted": "{name} ha accettato la tua richiesta",
+  "comment": "{name} ha commentato il tuo post",
+  "post_cheer": "{name} ha applaudito il tuo post",
+  "cheer": "{name} ti ha mandato un incoraggiamento 💚",
+  "nudge": "{name} ti ricorda: che ne dici di una piccola camminata? 🌿",
+  "dm": "{name} ti ha scritto",
+  "challenge": "{name} ti ha invitato a una sfida",
+  "group": "{name} ti ha invitato in un gruppo"
+ },
+ "de": {
+  "friend": "{name} möchte mit dir befreundet sein",
+  "guard_you": "{name} bietet an, dein Guardian zu sein",
+  "guard_me": "{name} bittet dich, Guardian zu sein",
+  "accepted": "{name} hat deine Anfrage angenommen",
+  "comment": "{name} hat deinen Beitrag kommentiert",
+  "post_cheer": "{name} hat deinen Beitrag angefeuert",
+  "cheer": "{name} hat dich angefeuert 💚",
+  "nudge": "{name} erinnert dich: Zeit für einen kleinen Spaziergang? 🌿",
+  "dm": "{name} hat dir geschrieben",
+  "challenge": "{name} hat dich zu einer Challenge eingeladen",
+  "group": "{name} hat dich in eine Gruppe eingeladen"
+ },
+ "nl": {
+  "friend": "{name} wil je vriend zijn",
+  "guard_you": "{name} biedt aan je Guardian te zijn",
+  "guard_me": "{name} vraagt jou Guardian te zijn",
+  "accepted": "{name} heeft je verzoek geaccepteerd",
+  "comment": "{name} reageerde op je bericht",
+  "post_cheer": "{name} moedigde je bericht aan",
+  "cheer": "{name} stuurde je een aanmoediging 💚",
+  "nudge": "{name} herinnert je eraan: tijd voor een korte wandeling? 🌿",
+  "dm": "{name} stuurde je een bericht",
+  "challenge": "{name} nodigde je uit voor een uitdaging",
+  "group": "{name} nodigde je uit voor een groep"
+ }
+};
+
+const env = (k: string) => Deno.env.get(k) ?? '';
+let cached: { token: string; exp: number } | null = null;
+
+function b64url(data: Uint8Array | string): string {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  let s = ''; for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// A short-lived Google access token from the service account (signed JWT, RS256).
+async function accessToken(sa: { client_email: string; private_key: string; token_uri?: string }): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (cached && cached.exp > now + 60) return cached.token;
+  const aud = sa.token_uri || 'https://oauth2.googleapis.com/token';
+  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claims = b64url(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud, iat: now, exp: now + 3600 }));
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(head + '.' + claims)));
+  const r = await fetch(aud, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + claims + '.' + b64url(sig) }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error('google token: ' + JSON.stringify(j));
+  cached = { token: j.access_token, exp: now + (j.expires_in || 3600) };
+  return cached.token;
+}
+
+const db = (path: string, init: RequestInit = {}) => {
+  // older projects get SUPABASE_SERVICE_ROLE_KEY, newer ones may get SUPABASE_SECRET_KEYS ({"default": "sb_secret_..."})
+  let key = env('SUPABASE_SERVICE_ROLE_KEY');
+  if (!key) { try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); key = k.default || Object.values(k)[0] || ''; } catch { key = ''; } }
+  return fetch(env('SUPABASE_URL') + '/rest/v1/' + path, { ...init, headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', ...(init.headers || {}) } });
+};
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return new Response('POST only', { status: 405 });
+  const secret = env('PUSH_SECRET');
+  if (!secret || req.headers.get('x-push-secret') !== secret) return new Response('forbidden', { status: 403 });
+  let p: { user_id: string; type: string; ref?: string | null; actor_id?: string | null; actor?: string | null; preview?: string | null; lang?: string | null };
+  try { p = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
+  if (!p.user_id || !p.type) return new Response('missing fields', { status: 400 });
+
+  const sa = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT') || '{}');
+  if (!sa.client_email || !sa.private_key || !sa.project_id) return new Response('FIREBASE_SERVICE_ACCOUNT secret is missing or not the whole JSON', { status: 500 });
+
+  const tr = await db('push_tokens?select=token&user_id=eq.' + encodeURIComponent(p.user_id));
+  const tokens: { token: string }[] = tr.ok ? await tr.json() : [];
+  if (!tokens.length) return Response.json({ sent: 0 });
+
+  const T = TEXTS[p.lang || 'en'] || TEXTS.en, name = (p.actor || '').slice(0, 40) || 'Breath';
+  // a message shows the sender as title and the text, like a chat app; everything else shows Breath + the bell sentence
+  const title = p.type === 'dm' ? name : 'Breath';
+  const body = p.type === 'dm' && p.preview ? p.preview : (T[p.type] || T.dm || '').replace('{name}', name);
+  const data: Record<string, string> = { type: p.type, ref: p.ref || '', actor_id: p.actor_id || '', actor: p.actor || '' };
+  // one notification per conversation / per person and type: new ones replace the old one instead of piling up
+  const tag = p.type === 'dm' ? 'dm-' + (p.actor_id || '') : p.type + '-' + (p.ref || p.actor_id || '');
+
+  const at = await accessToken(sa);
+  let sent = 0;
+  for (const { token } of tokens) {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token, notification: { title, body }, data,
+        android: { priority: 'HIGH', notification: { channel_id: 'social', tag, sound: 'default' } } } }) });
+    if (r.ok) { sent++; continue; }
+    const e = await r.text();
+    // the app was uninstalled or the token changed: forget it
+    if (r.status === 404 || e.includes('UNREGISTERED') || (r.status === 400 && e.includes('registration token'))) {
+      await db('push_tokens?token=eq.' + encodeURIComponent(token), { method: 'DELETE' });
+    } else console.error('fcm', r.status, e);
+  }
+  return Response.json({ sent });
+});

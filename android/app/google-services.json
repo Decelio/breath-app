@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "296083375332",
+    "project_id": "breath-6faa8",
+    "storage_bucket": "breath-6faa8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:296083375332:android:76318853e6b3195403d8f1",
+        "android_client_info": {
+          "package_name": "com.decelio.breath"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA57-jiuTzE7D3VuzIUQMmRg4g5Ev0mtVY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

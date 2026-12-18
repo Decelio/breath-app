@@ -56,6 +56,10 @@
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>
 
+        <!-- Phone pushes (Firebase): leaf icon and the "Friends and messages" channel the app creates -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_breath" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push_accent" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="social" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -943,6 +943,30 @@ async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { checkServer(); loadPeople(); loadFeed(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadBoard();
 }
+// ---------- phone pushes (Firebase Cloud Messaging) ----------
+// The phone's token goes to Supabase (push_register); the server's "push" function sends to it when the bell gets something new.
+const Push = plug('PushNotifications');
+async function setupPush(ask) {
+  if (!Push || !Cloud.enabled || !D.profile.onboarded || !D.settings.notif || Cloud.needsNew()) return false;
+  try {
+    let p = await Push.checkPermissions();
+    if (p.receive !== 'granted' && p.receive !== 'denied') { if (!ask) return false; p = await Push.requestPermissions(); }
+    S.pushOk = p.receive === 'granted'; if (!S.pushOk) return false;
+    await Push.createChannel({ id: 'social', name: t('pushChannel'), description: t('pushChannelHint'), importance: 4, visibility: 0, vibration: true, lights: true }).catch(() => {});
+    await Push.register(); return true;
+  } catch (e) { return false; }
+}
+if (Push) {
+  Push.addListener('registration', (tk) => { if (tk && tk.value) { D.cloud.pushTok = tk.value; save(); Cloud.pushRegister(tk.value).catch(() => {}); } });
+  Push.addListener('registrationError', () => { S.pushOk = false; });
+  // a push while Breath is open: no system banner, the bell and a toast show it
+  Push.addListener('pushNotificationReceived', () => { const u = unreadN(); loadNotifs().then(() => { if (unreadN() !== u) render(true); }); });
+  // tapping a push opens the right place (chat, request, post, group, challenge)
+  Push.addListener('pushNotificationActionPerformed', (a) => { const d = (a && a.notification && a.notification.data) || {};
+    if (!d.type || !D.profile.onboarded) return; loadNotifs().then(() => render(true));
+    notifGo({ type: d.type, actor: d.actor_id || null, actor_name: d.actor || '', ref: d.ref || null }); });
+}
+
 // ---------- notifications (bell), direct messages, profiles ----------
 const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group' };
 // Is the server's schema.sql as new as this app? ('' = function missing, i.e. older than 1.0.11; null = could not ask)
@@ -1386,8 +1410,8 @@ function vChNew() {
    <div class="mut">${t('chTypeHint_' + N.type)}</div>
    <input id="chTitle" class="txt" maxlength="60" placeholder="${t(tog ? 'chTitleEgT' : 'chTitleEgD')}" aria-label="${t('chName')}" value="${esc(N.title || '')}">
    <select id="chKind" class="txt" aria-label="${t('chKind')}"><option value="">${t('chAnyKind')}</option>${KIND_IDS.map((k) => `<option value="${k}" ${N.kind === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>
-   ${tog ? `<label class="mut" for="chWhen">${t('chWhen')}</label><input id="chWhen" class="txt" type="datetime-local" value="${dt(soon)}"><input id="chPlace" class="txt" maxlength="80" placeholder="${t('chPlaceHint')}" aria-label="${t('chPlace')}"><div class="mut">${t('chPlaceSafety')}</div>`
-     : `<label class="mut" for="chGoal">${t('chGoal')}</label><input id="chGoal" class="txt" type="number" min="1" max="10000" value="50" inputmode="numeric"><label class="mut" for="chEnd">${t('chEnd')}</label><input id="chEnd" class="txt" type="date" value="${dt(new Date(Date.now() + 7 * 864e5)).slice(0, 10)}">`}
+   ${tog ? `<label class="mut" for="chWhen">${t('chWhen')}</label><input id="chWhen" class="txt" type="datetime-local" min="${dt(new Date())}" value="${dt(soon)}"><input id="chPlace" class="txt" maxlength="80" placeholder="${t('chPlaceHint')}" aria-label="${t('chPlace')}"><div class="mut">${t('chPlaceSafety')}</div>`
+     : `<label class="mut" for="chGoal">${t('chGoal')}</label><input id="chGoal" class="txt" type="number" min="1" max="10000" value="50" inputmode="numeric"><label class="mut" for="chEnd">${t('chEnd')}</label><input id="chEnd" class="txt" type="date" min="${dt(new Date()).slice(0, 10)}" value="${dt(new Date(Date.now() + 7 * 864e5)).slice(0, 10)}">`}
    <label class="mut" for="chGroup">${t('chWho')}</label><select id="chGroup" class="txt"><option value="">${t('chFriendsPick')}</option>${G.map((g) => `<option value="${esc(g.id)}" ${N.grp === g.id ? 'selected' : ''}>${t('chWholeGroup')}: ${esc(g.name)}</option>`).join('')}</select>
    ${F.length ? `<div class="col" style="gap:0">${F.map((f) => `<label class="row" style="padding:8px 0;gap:10px;min-height:44px"><input type="checkbox" class="chF" value="${esc(f.user_id)}" ${N.inv && N.inv.includes(f.user_id) ? 'checked' : ''} style="width:22px;height:22px"><b class="grow">${esc(f.name)}</b></label>`).join('')}</div>` : `<div class="mut">${t('noFriends')}</div>`}
    <button class="btn" data-a="chn-go" ${N.busy ? 'disabled' : ''}>${t('chCreate')}</button><button class="btn line" data-a="chn-close">${t('cancel')}</button></div></div>`;
@@ -1787,7 +1811,7 @@ const A = {
   'ppl-search': async () => { S.pplQ = ((document.getElementById('pplQ') || {}).value || '').trim(); if (S.pplQ.length < 2) { S.found = null; render(true); return; }
     S.pplBusy = true; render(true);
     try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } S.pplBusy = false; render(true); const q = document.getElementById('pplQ'); if (q) q.value = S.pplQ; },
-  'cloud-new': async () => { Cloud.startOver(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); checkServer(); toast(t('done')); },
+  'cloud-new': async () => { Cloud.startOver(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); checkServer(); setupPush(true); toast(t('done')); },
   'ppl-open': (el) => { openPerson(el.dataset.v, el.dataset.n); },
   'prof-more': () => { S.personMore = true; render(true); },
   'bell': () => openBell(),
@@ -1865,11 +1889,11 @@ const A = {
   'chn-go': async () => { const N = S.chNew, v = (id) => (document.getElementById(id) || {}).value || '';
     const o = { type: N.type, title: v('chTitle').trim(), kind: v('chKind'), group_id: v('chGroup'), invitees: [...document.querySelectorAll('.chF:checked')].map((x) => x.value) };
     if (o.title.length < 2) { toast(t('chName')); return; }
-    if (N.type === 'together') { const w = v('chWhen'); if (!w) { toast(t('chWhen')); return; } o.meet_at = new Date(w).toISOString(); o.meet_place = v('chPlace').trim(); o.ends_at = new Date(new Date(w).getTime() + 864e5).toISOString(); }
-    else { o.goal_km = Math.max(1, Math.min(10000, +v('chGoal') || 0)); const e = v('chEnd'); if (!e || !o.goal_km) { toast(t('chGoal')); return; } o.ends_at = new Date(e + 'T23:59:00').toISOString(); }
+    if (N.type === 'together') { const w = v('chWhen'); if (!w) { toast(t('chWhen')); return; } if (new Date(w).getTime() < Date.now() + 5 * 6e4) { toast(t('chPast')); return; } o.meet_at = new Date(w).toISOString(); o.meet_place = v('chPlace').trim(); o.ends_at = new Date(new Date(w).getTime() + 864e5).toISOString(); }
+    else { o.goal_km = Math.max(1, Math.min(10000, +v('chGoal') || 0)); const e = v('chEnd'); if (!e || !o.goal_km) { toast(t('chGoal')); return; } if (new Date(e + 'T23:59:00').getTime() < Date.now()) { toast(t('chPast')); return; } o.ends_at = new Date(e + 'T23:59:00').toISOString(); }
     N.busy = true; render(true);
     try { await Cloud.challengeCreate(o); S.chNew = null; toast(t('chMade')); haptic('success'); confetti(); go('together'); S.togTab = 'challenges'; S.chs = null; loadChallenges(); }
-    catch (e) { N.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('challenges_check') ? 'chTooLong' : 'cloudErr')); render(true); } },
+    catch (e) { N.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('challenges_check') ? 'chTooLong' : m.includes('past_date') ? 'chPast' : 'cloudErr')); render(true); } },
   'chx-yes': async (el) => { try { await Cloud.challengeAnswer(el.dataset.v, true); toast(t('reqAccepted')); haptic('success'); } catch (e) { toast(t('cloudErr')); } loadChallenges(); },
   'chx-no': async (el) => { try { await Cloud.challengeAnswer(el.dataset.v, false); } catch (e) {} loadChallenges(); },
   'chx-del': async (el) => { try { await Cloud.challengeDelete(el.dataset.v); } catch (e) { toast(t('cloudErr')); } loadChallenges(); },
@@ -1932,7 +1956,7 @@ const A = {
     openLink('mailto:contact@decelio.com?subject=' + encodeURIComponent('Breath ' + t('sp_' + (S.spKind || 'idea'))) + '&body=' + encodeURIComponent(body))
       .then((ok) => { if (!ok) shareText(body); toast(t('thanksFeedback')); S.spMsg = ''; render(true); }); },
   'sp-logs': () => { shareText(deviceInfo() + '\n' + JSON.stringify({ acts: D.acts.length, steps: stepsToday(), auto: S.autoOn, motion: !!S.motionOn, cloud: Cloud.enabled, gps: S.trk ? S.trk.gps : null, stepsState: S.stepsState }, null, 1)); },
-  notif: async () => { D.settings.notif = !D.settings.notif; save(); const ok = await scheduleReminders(true); if (D.settings.notif && !ok && native) toast(t('notifDenied')); render(true); },
+  notif: async () => { D.settings.notif = !D.settings.notif; save(); if (D.settings.notif) setupPush(true); else if (Push && D.cloud.pushTok) { Cloud.pushUnregister(D.cloud.pushTok).catch(() => {}); Push.unregister().catch(() => {}); } const ok = await scheduleReminders(true); if (D.settings.notif && !ok && native) toast(t('notifDenied')); render(true); },
   autonotify: () => { D.settings.autoNotify = !D.settings.autoNotify; save(); scheduleReminders(false); render(true); },
   fusion: () => { D.settings.fusion = !D.settings.fusion; save(); if (!D.settings.fusion && MotionP && S.motionOn) { MotionP.stop().catch(() => {}); S.motionOn = false; S.motion = null; } else if (D.settings.fusion && S.trk) startMotion(); render(true); },
   hc: async () => { S.hcHelp = false; await connectHealth(); render(true); },
@@ -1986,7 +2010,7 @@ const A = {
   'delete-yes': async () => { if (Cloud.enabled && D.cloud.token) { try { await Cloud.deleteMe(); } catch (e) {} } try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
 function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); } }
-async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); startAuto(true); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync(); }
+async function obFinish() { const first = !D.profile.onboarded; D.profile.onboarded = true; S.obEdit = false; save(); if (first) { S.impactFirst = true; S.slide = 0; go('impact'); startAuto(true); } else go('home'); confetti(); haptic('success'); scheduleReminders(false); cloudSync().then(() => setupPush(true)); }
 app.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
   if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); cloudSync(); return; }
   const f = A[el.dataset.a]; if (f) f(el); });
@@ -2031,5 +2055,5 @@ healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') ren
 if (D.settings.stepsOn) startSteps(); else syncDaily();
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto(false).then(pullAuto);
 if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!r.granted; }).catch(() => {}); scheduleReminders(false); }
-cloudSync().then(() => Promise.all([loadNotifs(), checkServer()])).then(() => { if (unreadN()) render(true); });
+cloudSync().then(() => Promise.all([loadNotifs(), checkServer(), setupPush(true)])).then(() => { if (unreadN()) render(true); });
 }

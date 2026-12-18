@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.12 — 2026-12-18 (phone notifications)
+- **Phone notifications (Firebase Cloud Messaging):** friend and Guardian requests, accepted requests, comments, cheers, nudges, challenge and group invitations, and **every direct message** (sender as title and a short preview, like a chat app) now arrive on the phone even when Breath is closed. One notification per conversation/person is replaced instead of piling up. Tapping opens the right place. Android 13+ asks for notification permission once; turning off Settings → Notifications unregisters the phone.
+- New "Friends and messages" notification channel with a leaf icon.
+- Server: `push_send()` (pg_net → Edge Function), `notifications_push` sends everything except messages, `dm_send` pushes each message. Edge Function `supabase/functions/push` (FCM v1, service-account key only in Supabase secrets, removes dead phone tokens). Setup steps in `supabase/functions/push/README.md`.
+- **Challenges can't be set in the past:** the date pickers start today, the app checks the phone's clock, and the server refuses past dates too.
+- Seeing a friend's profile after a request is accepted needed the 1.0.10 server functions; it works now that the server is updated (checked live in CI).
+
 ## 1.0.11 — 2026-12-18 (friend requests and the bell fixed)
 - **Cause of "friend requests don't work, no notifications":** the Supabase server was still on an older `schema.sql` (the file from `main`/1.0.9 had been run, not the 1.0.10 one). The 1.0.10 app saves new profile fields (language, photo and phone choices); the old server refused them, the app ignored the error, so the profile and Breath ID were never saved, people could not be found or asked, and the bell's functions did not exist.
 - **The app now copes with an older server:** if the profile is refused because of an unknown column, it saves the basic profile again so friends and requests keep working, and a clear card "The Breath server needs an update" appears on Together → People and in the bell.

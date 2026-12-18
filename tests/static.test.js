@@ -32,6 +32,10 @@ function sim(kind, meters, speed, acc) { const mLa = 111320, la0 = 45.07, lo0 = 
 for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['run', 3000, 3, 8], ['bike', 5000, 5.5, 10]]) { const e = sim(k, d, v, a); ok(Math.abs(e) < 5, `distance error ${k} ±${a}m = ${e.toFixed(1)}%`); }
 // two functions with the same name: the later one silently replaces the earlier one (happened with routeSvg in 1.0.9)
 { const seen = {}; for (const m of app.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) { ok(!seen[m[1]], 'function declared twice: ' + m[1]); seen[m[1]] = 1; } }
+// the push function's texts must match the bell's n_* texts in every language
+{ const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'supabase/functions/push/index.ts'), 'utf8');
+  const T = JSON.parse(src.slice(src.indexOf('= {', src.indexOf('const TEXTS')) + 2, src.indexOf('};', src.indexOf('const TEXTS')) + 1));
+  for (const L of ['en', 'fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en).filter((x) => x.startsWith('n_'))) ok(T[L] && T[L][k.slice(2)] === I[L][k], `push text ${L}.${k} differs from the app`); }
 // one version everywhere: the release tag comes from package.json, the phone shows config.js, Android uses build.gradle, the server reports schema.sql
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8');
   const v = JSON.parse(R('package.json')).version, cv = R('www/config.js').match(/version:\s*'([^']+)'/)[1],

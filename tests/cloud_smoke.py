@@ -42,6 +42,8 @@ st, r = call('/rest/v1/rpc/profile_view', {'uid': uid}, tok); step('profile_view
 st, r = call('/rest/v1/rpc/nudge', {'who': uid}, tok); step('only a Guardian can nudge (1.0.10)', st >= 400 and 'not_guardian' in str(r), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/dm_send', {'who': uid, 'body': 'hi'}, tok); step('messages only to friends (1.0.10)', st >= 400 and 'not_friend' in str(r), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/notifications?select=id', None, tok); step('notifications are not readable directly', st in (401, 403) or r == [], f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/push_register', {'tok': 'ci-fake-token-' + 'x' * 30}, tok); step('a phone can register for pushes', st in (200, 204), f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/push_unregister', {'tok': 'ci-fake-token-' + 'x' * 30}, tok); step('a phone can unregister', st in (200, 204), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/join_circle', {'code': 'ZZZZ2222'}, tok); step('join_circle() refuses an unknown code', st == 200 and r is None, f'{st} {r}')
 st, r = call('/rest/v1/rpc/accept_support', {'code': 'ZZZZ2222'}, tok); step('accept_support() is installed (1.0.8)', st == 200 and r is None, f'{st} {r}')
 st, r = call('/rest/v1/rpc/rotate_invite_code', {}, tok); step('rotate_invite_code() gives a new code', st == 200 and r and r != code, f'{st} {r}')
