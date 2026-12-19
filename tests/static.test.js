@@ -36,6 +36,9 @@ for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['r
 { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'supabase/functions/push/index.ts'), 'utf8');
   const T = JSON.parse(src.slice(src.indexOf('= {', src.indexOf('const TEXTS')) + 2, src.indexOf('};', src.indexOf('const TEXTS')) + 1));
   for (const L of ['en', 'fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en).filter((x) => x.startsWith('n_'))) ok(T[L] && T[L][k.slice(2)] === I[L][k], `push text ${L}.${k} differs from the app`); }
+// the Cloudflare worker must carry the current join page and App Links file
+{ const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8'), w = R('website/cloudflare-worker.js');
+  ok(w.includes(JSON.stringify(R('website/join.html'))) && w.includes(JSON.stringify(R('website/.well-known/assetlinks.json'))), 'website/cloudflare-worker.js is out of date: run node website/make-worker.js'); }
 // one version everywhere: the release tag comes from package.json, the phone shows config.js, Android uses build.gradle, the server reports schema.sql
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8');
   const v = JSON.parse(R('package.json')).version, cv = R('www/config.js').match(/version:\s*'([^']+)'/)[1],
