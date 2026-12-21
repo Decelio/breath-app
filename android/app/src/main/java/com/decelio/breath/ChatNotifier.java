@@ -61,12 +61,15 @@ public final class ChatNotifier {
             .setGroup(GROUP).setContentIntent(open(c, chat, one));
         NotificationManagerCompat nm = NotificationManagerCompat.from(c);
         if (!nm.areNotificationsEnabled()) return;
-        nm.notify(chat.hashCode(), b.build());
-        if (chats > 1) {
-            nm.notify(SUMMARY_ID, new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_breath).setColor(0xFF10B981)
-                .setContentTitle("Breath").setGroup(GROUP).setGroupSummary(true).setAutoCancel(true)
-                .setStyle(new NotificationCompat.InboxStyle().setSummaryText(chats + " chats")).build());
-        }
+        try {
+            nm.notify(chat.hashCode(), b.build());
+            if (chats > 1) {
+                nm.notify(SUMMARY_ID, new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_breath).setColor(0xFF10B981)
+                    .setContentTitle("Breath").setGroup(GROUP).setGroupSummary(true).setAutoCancel(true)
+                    .setStyle(new NotificationCompat.InboxStyle().setSummaryText(chats + " chats")).build());
+            }
+        } catch (SecurityException ignored) { }
+    }
     }
 
     /** Tapping opens Breath straight in that chat: breath://open?chat=…&type=…&ref=…&actor=…&name=… */
