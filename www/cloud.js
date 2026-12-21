@@ -168,6 +168,8 @@ window.Cloud = (() => {
     dmList: () => rpc('dm_list'),
     pushRegister: (tok) => rpc('push_register', { tok }),
     pushStatus: () => rpc('push_status'),
+    chatMute: (chat, hours) => rpc('chat_mute', { chat, hours }),
+    myMutes: () => rpc('my_mutes'),
     // Tiny Tree's AI answers: the "assistant" Edge Function (signed-in users, daily limit kept on the server)
     askTree: async (q, ctx) => { await session(); const r = await call('/functions/v1/assistant', { method: 'POST', body: { q, ctx } }); return r && r.answer; },
     pushTest: () => rpc('push_test'),

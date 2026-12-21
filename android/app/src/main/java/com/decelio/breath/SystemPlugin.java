@@ -34,6 +34,18 @@ public class SystemPlugin extends Plugin {
     @PermissionCallback
     private void micDone(PluginCall call) { micState(call); }
 
+    /** The chat was opened in the app: its notification goes away (all of them when chat is missing). */
+    /** Health reminder "time to move" (checked by StepWorker in the background). */
+    @PluginMethod
+    public void setMoveReminder(PluginCall call) {
+        MoveReminder.configure(getContext(), call.getBoolean("on", false), call.getInt("minutes", 60), call.getInt("from", 9), call.getInt("to", 20),
+            call.getString("title", "Time to move"), call.getString("body", "Stand up and walk a little."));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void clearChat(PluginCall call) { ChatNotifier.clear(getContext(), call.getString("chat")); call.resolve(); }
+
     @PluginMethod
     public void openSettings(PluginCall call) {
         String what = call.getString("what", "app");

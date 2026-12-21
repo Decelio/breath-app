@@ -1924,10 +1924,81 @@ revoke execute on function public.assistant_take() from public, anon;
 grant execute on function public.assistant_take() to authenticated;
 
 -- =====================================================================
+-- 1.0.16: mute chats and groups; chat pushes carry what the phone needs to build one Telegram-style notification per chat
+-- =====================================================================
+create table if not exists public.chat_mutes (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  chat text not null check (chat ~ '^(dm|g):[0-9a-f-]{36}$'),     -- 'dm:<other person>' or 'g:<group>'
+  until timestamptz,                                               -- null = until I turn it back on
+  primary key (user_id, chat)
+);
+alter table public.chat_mutes enable row level security;
+revoke all on public.chat_mutes from anon, authenticated;
+
+create or replace function public.chat_mute(chat text, hours int default null) returns void language plpgsql security definer set search_path = public as $$
+#variable_conflict use_variable
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if hours is not null and hours <= 0 then delete from chat_mutes m where m.user_id = auth.uid() and m.chat = chat_mute.chat; return; end if;
+  insert into chat_mutes as m (user_id, chat, until) values (auth.uid(), chat_mute.chat, case when hours is null then null else now() + make_interval(hours => hours) end)
+  on conflict on constraint chat_mutes_pkey do update set until = excluded.until;
+end $$;
+create or replace function public.my_mutes() returns table(chat text, until timestamptz) language sql security definer set search_path = public stable as $$
+  select m.chat, m.until from chat_mutes m where m.user_id = auth.uid() and (m.until is null or m.until > now());
+$$;
+create or replace function public.is_muted(u uuid, chat text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from chat_mutes m where m.user_id = u and m.chat = is_muted.chat and (m.until is null or m.until > now()));
+$$;
+
+-- messages: skip muted chats; the push says which chat it belongs to (the phone groups by it)
+create or replace function public.dm_post(who uuid, body text default '', reply_to uuid default null, kind text default 'text', media text default null, secs int default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid; b text := trim(coalesce(dm_post.body, ''));
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if blocked_between(auth.uid(), who) or not linked(auth.uid(), who) then raise exception 'not_friend'; end if;
+  if (select count(*) from dm_messages where sender = auth.uid() and created_at > now() - interval '1 day') >= 500 then raise exception 'too_many_tries'; end if;
+  if not media_ok(dm_post.media, dm_post.kind) or (dm_post.media is not null and split_part(dm_post.media, '/', 1) <> auth.uid()::text) then raise exception 'bad_media'; end if;
+  if dm_post.reply_to is not null and not exists (select 1 from dm_messages m where m.id = dm_post.reply_to
+       and ((m.sender = auth.uid() and m.recipient = who) or (m.sender = who and m.recipient = auth.uid()))) then raise exception 'not_found'; end if;
+  insert into dm_messages(sender, recipient, body, reply_to, kind, media, secs) values (auth.uid(), who, b, dm_post.reply_to, dm_post.kind, dm_post.media, dm_post.secs) returning id into mid;
+  perform notify(who, 'dm', auth.uid(), null);
+  if not is_muted(who, 'dm:' || auth.uid()) then perform push_send(who, 'dm', auth.uid(), mid, preview_of(dm_post.kind, b)); end if;
+  return mid;
+end $$;
+
+create or replace function public.group_post(id uuid, body text default '', reply_to uuid default null, kind text default 'text', media text default null, secs int default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid; b text := trim(coalesce(group_post.body, '')); gname text; me text; u uuid;
+begin
+  if not in_group(group_post.id, auth.uid()) then raise exception 'not_member'; end if;
+  if daily_count('group_messages', 'author', auth.uid()) >= 300 then raise exception 'too_many_tries'; end if;
+  if not media_ok(group_post.media, group_post.kind) or (group_post.media is not null and split_part(group_post.media, '/', 1) <> auth.uid()::text) then raise exception 'bad_media'; end if;
+  if group_post.reply_to is not null and not exists (select 1 from group_messages m where m.id = group_post.reply_to and m.group_id = group_post.id) then raise exception 'not_found'; end if;
+  insert into group_messages(group_id, author, body, reply_to, kind, media, secs)
+    values (group_post.id, auth.uid(), b, group_post.reply_to, group_post.kind, group_post.media, group_post.secs) returning group_messages.id into mid;
+  select name into gname from groups where groups.id = group_post.id;
+  select coalesce(display_name, 'Friend') into me from profiles where profiles.id = auth.uid();
+  for u in select m.user_id from group_members m where m.group_id = group_post.id and m.user_id <> auth.uid()
+           and not blocked_between(m.user_id, auth.uid()) and not is_muted(m.user_id, 'g:' || group_post.id) loop
+    perform push_send(u, 'group_msg', auth.uid(), group_post.id, me || ': ' || preview_of(group_post.kind, b), gname);
+  end loop;
+  return mid;
+end $$;
+
+do $$ declare f text; begin
+  foreach f in array array['chat_mute(text, int)', 'my_mutes()'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+  execute 'revoke execute on function public.is_muted(uuid, text) from public, anon, authenticated';
+end $$;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.15' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.16' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

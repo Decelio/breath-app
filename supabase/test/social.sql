@@ -518,6 +518,15 @@ select t.as_user('00000000-0000-0000-0000-0000000000f7');
 do $q$ begin for i in 1..20 loop perform assistant_take(); end loop; end $q$;
 select t.fails($$select assistant_take()$$, 'quota');
 select t.as_user('00000000-0000-0000-0000-0000000000f5');
+-- 1.0.16: mute a chat
+select t.as_user('00000000-0000-0000-0000-0000000000f6');
+select chat_mute('dm:00000000-0000-0000-0000-0000000000f5', null);
+select t.ok((select count(*) from my_mutes() where chat = 'dm:00000000-0000-0000-0000-0000000000f5') = 1, 'a chat can be muted');
+select chat_mute('dm:00000000-0000-0000-0000-0000000000f5', 0);
+select t.ok((select count(*) from my_mutes()) = 0, 'and unmuted');
+select t.fails($$select chat_mute('anything', 8)$$, 'chat_mutes_chat_check');
+select t.fails($$select is_muted(auth.uid(), 'x')$$, 'permission denied');
+select t.as_user('00000000-0000-0000-0000-0000000000f5');
 -- push diagnostics
 select t.ok((push_status()->>'my_phones')::int = 0 and (push_status()->>'configured')::boolean = false, 'push status works without set-up');
 select t.ok(push_test() ? 'my_log', 'push test answers with the status');

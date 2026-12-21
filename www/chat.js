@@ -4,7 +4,7 @@
 // Loaded after app.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, plug, onLink, openLink } = window.BreathApp;
+const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, plug, onLink, openLink, shareText } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {
@@ -15,7 +15,8 @@ Object.assign(ICON, {
   link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
-  alarm: '<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 4 2 7M19 4l3 3"/>'
+  alarm: '<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 4 2 7M19 4l3 3"/>',
+  bellOff: '<path d="M6 8a6 6 0 0 1 9.3-5M18 8c0 7 3 9 3 9H9M13.7 21a2 2 0 0 1-3.4 0M3 3l18 18"/>'
 });
 
 (function chatStyles() {
@@ -28,8 +29,9 @@ Object.assign(ICON, {
 .tg-av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px;object-fit:cover}
 .tg-av.lg{width:54px;height:54px;font-size:22px}
 .tg-body{flex:1;overflow-y:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:3px;
-  background-color:#CFE3C2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' viewBox='0 0 90 90'%3E%3Cg fill='none' stroke='%2393BF85' stroke-width='1.4' opacity='.55'%3E%3Cpath d='M15 30c0-9 7-15 16-15 0 9-7 15-16 15zm0 0 9-8'/%3E%3Cpath d='M60 70c0-8 6-13 14-13 0 8-6 13-14 13zm0 0 8-7'/%3E%3Ccircle cx='70' cy='20' r='3'/%3E%3Ccircle cx='25' cy='72' r='2'/%3E%3C/g%3E%3C/svg%3E")}
-.tg-day{align-self:center;background:rgba(0,0,0,.22);color:#fff;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 12px;margin:8px 0}
+  /* Breath wallpaper: route line, bike, footsteps and a leaf on a fresh green gradient */
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.28'%3E%3Cpath d='M-5 120 C 30 95, 45 130, 80 100 S 120 70, 150 85' stroke-dasharray='2 9'/%3E%3Ccircle cx='96' cy='34' r='9'/%3E%3Ccircle cx='122' cy='34' r='9'/%3E%3Cpath d='M96 34l9-14h10l7 14M105 20l-3-5h-5M115 20l3-6h5'/%3E%3Cpath d='M28 30c0-8 6-13 13-13 0 8-6 13-13 13zm0 0 6-6'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.22'%3E%3Cellipse cx='30' cy='72' rx='4' ry='7' transform='rotate(-15 30 72)'/%3E%3Cellipse cx='42' cy='62' rx='4' ry='7' transform='rotate(-15 42 62)'/%3E%3Cellipse cx='66' cy='136' rx='4' ry='7' transform='rotate(-15 66 136)'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(160deg,#58C4A6 0%,#3FAE92 45%,#2E9C86 100%);background-size:140px 140px,cover}
+.tg-day{align-self:center;background:rgba(0,40,30,.35);color:#fff;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 12px;margin:8px 0}
 .tg-row{display:flex;flex-direction:column;align-items:flex-start;transition:transform .15s}
 .tg-row.me{align-items:flex-end}
 .tg-b{max-width:82%;background:#fff;color:#0F1A14;border-radius:16px 16px 16px 6px;padding:7px 10px 5px;box-shadow:0 1px 1px rgba(0,0,0,.12);overflow-wrap:anywhere;white-space:pre-wrap;cursor:pointer;position:relative;text-align:start}
@@ -69,7 +71,7 @@ Object.assign(ICON, {
 .tg-list .un{min-width:24px;height:24px;border-radius:12px;background:#34A853;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 7px}
 .tg-fab{margin:8px 4px 4px;align-self:flex-end;width:58px;height:58px;border-radius:50%;border:0;background:#34A853;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
 [data-theme=dark] .tg{background:#0E1621;color:#E8EEF7}
-[data-theme=dark] .tg-body{background-color:#0E1621;background-image:none}
+[data-theme=dark] .tg-body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.28'%3E%3Cpath d='M-5 120 C 30 95, 45 130, 80 100 S 120 70, 150 85' stroke-dasharray='2 9'/%3E%3Ccircle cx='96' cy='34' r='9'/%3E%3Ccircle cx='122' cy='34' r='9'/%3E%3Cpath d='M96 34l9-14h10l7 14M105 20l-3-5h-5M115 20l3-6h5'/%3E%3Cpath d='M28 30c0-8 6-13 13-13 0 8-6 13-13 13zm0 0 6-6'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.22'%3E%3Cellipse cx='30' cy='72' rx='4' ry='7' transform='rotate(-15 30 72)'/%3E%3Cellipse cx='42' cy='62' rx='4' ry='7' transform='rotate(-15 42 62)'/%3E%3Cellipse cx='66' cy='136' rx='4' ry='7' transform='rotate(-15 66 136)'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(160deg,#123A35,#0E2A2A);background-size:140px 140px,cover}
 [data-theme=dark] .tg-b{background:#182533;color:#E8EEF7}[data-theme=dark] .tg-row.me .tg-b{background:#2B5278}
 [data-theme=dark] .tg-m,[data-theme=dark] .tg-row.me .tg-m{color:#8FA9C4}[data-theme=dark] .tg-q b{color:#6FC27F}
 `;
@@ -144,7 +146,7 @@ window.Chat = (() => {
     extra = extra || {};
     S.cv = { k, id, name: name || '', sub: extra.sub || '', avatar: extra.avatar || '', msgs: null, reply: null, menu: null, rec: null, view: null };
     S.bell = false; S.person = null; stick = true; render(true);
-    listen();
+    listen(); if (Sys) Sys.clearChat({ chat: (k === 'dm' ? 'dm:' : 'g:') + id }).catch(() => {});
     await load(); start();
   }
   async function load() {
@@ -174,9 +176,11 @@ window.Chat = (() => {
     clearInterval(poll); poll = null; Live.off(liveTopic); liveTopic = null; stopRec(false); if (audio) { audio.pause(); audio = null; } S.cvPlay = null;
     S.cv = null; render(true); if (S.screen === 'together') loadChats();
   }
+  const chatKey = (k, id) => (k === 'dm' ? 'dm:' : 'g:') + id;
+  const muted = (k, id) => !!(S.mutes && S.mutes[chatKey(k, id)]);
   async function loadChats() {
     if (!Cloud.enabled) return;
-    try { const [d, g] = await Promise.all([Cloud.dmChats(), Cloud.groupChats()]); S.dmchats = d || []; S.gchats = g || []; } catch (e) { if (!Array.isArray(S.dmchats)) S.dmchats = 'error'; }
+    try { const [d, g, m] = await Promise.all([Cloud.dmChats(), Cloud.groupChats(), Cloud.myMutes().catch(() => [])]); S.dmchats = d || []; S.gchats = g || []; S.mutes = {}; (m || []).forEach((x) => { S.mutes[x.chat] = x.until || true; }); } catch (e) { if (!Array.isArray(S.dmchats)) S.dmchats = 'error'; }
     if (S.screen === 'together') render(true);
   }
   const unreadTotal = () => (Array.isArray(S.dmchats) ? S.dmchats : []).reduce((a, x) => a + (+x.unread || 0), 0) + (Array.isArray(S.gchats) ? S.gchats : []).reduce((a, x) => a + (+x.unread || 0), 0);
@@ -286,7 +290,7 @@ window.Chat = (() => {
   // ---------- view ----------
   function bubble(m, prev) {
     const c = S.cv, g = c.k === 'g', first = !prev || prev.mine !== m.mine || (g && prev.author !== m.author) || dayKey(prev.created_at) !== dayKey(m.created_at);
-    const name = g && !m.mine && first ? `<span class="tg-n" style="color:${colorOf(m.author)}">${esc(m.name)}</span>` : '';
+    const name = g && !m.mine && first ? `<span class="tg-n" role="button" tabindex="0" data-a="cv-person" data-v="${esc(m.author)}" data-n="${esc(m.name)}" style="color:${colorOf(m.author)};cursor:pointer">${esc(m.name)}</span>` : '';
     const qn = m.reply_to ? (g ? (m.reply_name || '') : (m.reply_mine ? t('you') : c.name)) : '';
     const quote = m.reply_to ? `<span class="tg-q" dir="auto"><b>${esc(qn)}</b>${m.reply_body == null && m.reply_kind == null ? esc(t('msgDeleted')) : esc(preview(m.reply_kind, m.reply_body))}</span>` : '';
     const tick = m.mine ? (m.pending ? ic('clock', 12) : g ? '<span>✓</span>' : m.read ? `<span class="rd" aria-label="${t('seen')}">✓✓</span>` : '<span>✓</span>') : '';
@@ -296,7 +300,7 @@ window.Chat = (() => {
     else if (m.kind === 'voice') { const on = S.cvPlay === m.id && audio && !audio.paused;
       content = `<span class="tg-v"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-wave"><i id="pl-${esc(m.id)}"></i></span><small id="pt-${esc(m.id)}">${fmtSecs(m.secs)}</small></span>`; }
     else content = `<span dir="auto">${linkify(m.body)}</span>`;
-    return `<div class="tg-row ${m.mine ? 'me' : ''}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-a="cv-menu" data-v="${esc(m.id)}" role="button" tabindex="0">${name}${quote}${content}${meta}</div></div>`;
+    return `<div class="tg-row ${m.mine ? 'me' : ''}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-mid="${esc(m.id)}" tabindex="0" aria-label="${t('msgHoldHint')}">${name}${quote}${content}${meta}</div></div>`;
   }
   function vChat() {
     const c = S.cv, M = Array.isArray(c.msgs) ? c.msgs : [];
@@ -310,7 +314,9 @@ window.Chat = (() => {
     return `<div class="ov tg" role="dialog" aria-label="${esc(c.name)}">
      <div class="tg-h"><button class="tg-ic" data-a="cv-close" aria-label="${t('back')}">${ic('back', 22)}</button>
       <button class="who" data-a="cv-info">${c.k === 'g' ? avatar('', c.name, c.id) : avatar(c.avatar, c.name, c.id)}<span style="min-width:0"><b dir="auto">${esc(c.name || '…')}</b><small dir="auto" id="cvSub" style="${c.typing ? 'color:#34A853' : ''}">${esc(c.typing ? (c.k === 'g' ? tf('typingG', { n: c.typing }) : t('typing')) : (c.sub || (c.k === 'g' ? t('gInfoTap') : t('dmInfoTap'))))}</small></span></button>
+      <button class="tg-ic" data-a="cv-mute" aria-label="${t(muted(c.k, c.id) ? 'unmute' : 'mute')}" aria-pressed="${muted(c.k, c.id)}">${ic(muted(c.k, c.id) ? 'bellOff' : 'bell', 22)}</button>
       ${c.k === 'g' ? `<button class="tg-ic" data-a="cv-info" aria-label="${t('gInfo')}">${ic('info', 22)}</button>` : ''}</div>
+     ${c.muteAsk ? `<div class="tg-menu" data-a="cv-mute-close" style="align-items:flex-start;padding-top:70px"><div class="card c-green" data-a="noop" style="border-radius:20px;margin:0 12px;width:auto;flex:1">${muted(c.k, c.id) ? `<button data-a="cv-mute-set" data-v="0">${ic('bell', 20)}${t('unmute')}</button>` : [[1, 'mute1h'], [8, 'mute8h'], [24, 'mute1d'], [-1, 'muteAlways']].map(([h, k]) => `<button data-a="cv-mute-set" data-v="${h}">${ic('bellOff', 20)}${t(k)}</button>`).join('')}<button data-a="cv-mute-close">${ic('x', 20)}${t('cancel')}</button></div></div>` : ''}
      <div class="tg-body" id="cvBox">${body}</div>
      ${c.edit ? `<div class="tg-reply">${ic('pencil', 20)}<div class="grow"><b style="color:#1E7E34">${t('editing')}</b><div>${esc(c.edit.body || '')}</div></div><button class="tg-ic" data-a="cv-unedit" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow"><b style="color:#1E7E34">${esc(R.mine ? t('you') : R.name || c.name)}</b><div>${esc(preview(R.kind, R.body))}</div></div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
@@ -345,10 +351,15 @@ window.Chat = (() => {
   // swipe a message sideways to reply (like Telegram)
   function swipe(box) {
     let x0 = null, y0 = 0, row = null, dx = 0;
-    box.ontouchstart = (e) => { row = e.target.closest('.tg-row'); if (!row) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; };
-    box.ontouchmove = (e) => { if (x0 == null || !row) return; const mx = e.touches[0].clientX - x0, my = Math.abs(e.touches[0].clientY - y0); if (my > 30) { x0 = null; row.style.transform = ''; return; }
+    let hold = null;
+    const menuFor = (id) => { if (!S.cv || !id) return; haptic('medium'); S.cv.menu = id; render(true); };
+    box.ontouchstart = (e) => { row = e.target.closest('.tg-row'); if (!row) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0;
+      if (!e.target.closest('[data-a]')) { clearTimeout(hold); hold = setTimeout(() => { hold = null; x0 = null; menuFor(row && row.dataset.mid); }, 450); } };
+    box.oncontextmenu = (e) => { const r2 = e.target.closest('.tg-row'); if (r2) { e.preventDefault(); menuFor(r2.dataset.mid); } };   // mouse: right click; phones: long press
+    box.onkeydown = (e) => { const b2 = e.target.closest && e.target.closest('.tg-b'); if (b2 && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu')) { e.preventDefault(); menuFor(b2.dataset.mid); } };
+    box.ontouchmove = (e) => { if (x0 == null || !row) return; const mx = e.touches[0].clientX - x0, my = Math.abs(e.touches[0].clientY - y0); if (Math.abs(mx) > 8 || my > 8) { clearTimeout(hold); hold = null; } if (my > 30) { x0 = null; row.style.transform = ''; return; }
       dx = document.documentElement.dir === 'rtl' ? Math.max(0, mx) : Math.min(0, mx); row.style.transform = `translateX(${Math.max(-70, Math.min(70, dx))}px)`; };
-    box.ontouchend = () => { if (row) row.style.transform = ''; if (x0 != null && Math.abs(dx) > 60 && row) { setReply(row.dataset.mid); haptic('light'); } x0 = null; row = null; };
+    box.ontouchend = () => { clearTimeout(hold); hold = null; if (row) row.style.transform = ''; if (x0 != null && Math.abs(dx) > 60 && row) { setReply(row.dataset.mid); haptic('light'); } x0 = null; row = null; };
   }
   function setReply(id) { const c = S.cv; const m = c && Array.isArray(c.msgs) && c.msgs.find((x) => x.id === id); if (!m || m.pending) return;
     c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus(); }
@@ -364,8 +375,8 @@ window.Chat = (() => {
       <input id="chatQ" class="txt" style="margin-bottom:6px" placeholder="${t('searchChats')}" aria-label="${t('searchChats')}" value="${esc(S.chatQ || '')}">
       ${S.dmchats == null ? `<div class="mut" style="padding:12px">${t('loading')}</div>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
         ${r.k === 'g' ? `<div class="tg-av lg" style="background:${colorOf(r.id)}">${ic('users', 24)}</div>` : avatar(r.av, r.name, r.id, 'lg')}
-        <div class="mid"><div class="top"><b>${esc(r.name)}</b><small>${r.mine && r.k === 'dm' ? `<span style="color:#34A853">${r.read ? '✓✓' : '✓'}</span> ` : ''}${esc(listTime(r.at))}</small></div>
-         <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.un ? `<b class="un">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t('chatsNone')}</p>`}
+        <div class="mid"><div class="top"><b>${esc(r.name)}${muted(r.k, r.id) ? ` <span style="color:var(--mut)" aria-label="${t('muted')}">${ic('bellOff', 14)}</span>` : ''}</b><small>${r.mine && r.k === 'dm' ? `<span style="color:#34A853">${r.read ? '✓✓' : '✓'}</span> ` : ''}${esc(listTime(r.at))}</small></div>
+         <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.un ? `<b class="un" style="${muted(r.k, r.id) ? 'background:#9AA5B1' : ''}">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t('chatsNone')}</p>`}
       <button class="tg-fab" data-a="cv-new" aria-label="${t('newChat')}">${ic('pencil', 24)}</button></div>
       ${S.cvNew ? vNew() : ''}`;
   }
@@ -381,11 +392,36 @@ window.Chat = (() => {
      </div></div>`;
   }
 
+  // ---------- share: first into a Breath chat (Android's own share list doesn't show Breath), then other apps ----------
+  async function share(text) { S.shareTxt = text; S.shareSent = {}; render(true); if (!Array.isArray(S.dmchats)) await loadChats(); render(true); }
+  function vShare() {
+    const rows = (Array.isArray(S.dmchats) ? S.dmchats : []).map((x) => ({ k: 'dm', id: x.other, name: x.name, av: x.avatar }))
+      .concat((Array.isArray(S.gchats) ? S.gchats : []).map((x) => ({ k: 'g', id: x.id, name: x.name })))
+      .concat((Array.isArray(S.friends) ? S.friends : []).filter((f) => !(S.dmchats || []).some((d) => d.other === f.user_id)).map((f) => ({ k: 'dm', id: f.user_id, name: f.name, av: f.avatar })));
+    return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="shr-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:18px;gap:8px;max-height:80%">
+      <h3>${ic('share', 20)} ${t('shareTo')}</h3><div class="tint mut" dir="auto" style="font-size:13px;overflow-wrap:anywhere">${esc(S.shareTxt)}</div>
+      <b style="margin-top:4px">${t('shareInBreath')}</b>
+      <div class="col tg-list" style="gap:0;overflow-y:auto;min-height:60px">${rows.length ? rows.map((r) => `<div class="r" data-a="shr-send" data-k="${r.k}" data-v="${esc(r.id)}" role="button" tabindex="0">
+        ${r.k === 'g' ? `<div class="tg-av" style="background:${colorOf(r.id)}">${ic('users', 20)}</div>` : avatar(r.av, r.name, r.id)}<b class="grow" dir="auto">${esc(r.name)}</b>${S.shareSent[r.k + r.id] ? `<span class="pill c-green">${ic('check', 14)}${t('sentOk')}</span>` : ic('send', 18)}</div>`).join('') : `<div class="mut">${t('chatsNone')}</div>`}</div>
+      <button class="btn soft" data-a="shr-other">${ic('share', 18)}${t('shareOther')}</button><button class="btn line" data-a="shr-close">${t('close')}</button></div></div>`;
+  }
+
   // ---------- actions ----------
   Object.assign(A, {
     'cv-open': (el) => { S.cvNew = false; const k = el.dataset.k === 'g' ? 'g' : 'dm', x = k === 'dm' ? (Array.isArray(S.dmchats) ? S.dmchats : []).find((d) => d.other === el.dataset.v) || (Array.isArray(S.friends) ? S.friends : []).find((f) => f.user_id === el.dataset.v) : null;
       open(k, el.dataset.v, el.dataset.n, { sub: el.dataset.s || '', avatar: x && x.avatar }); },
     'cv-close': () => close(),
+    'cv-person': (el) => { close(); openPerson(el.dataset.v, el.dataset.n); },
+    'shr-close': () => { S.shareTxt = null; render(true); },
+    'shr-other': () => { const x = S.shareTxt; S.shareTxt = null; render(true); shareText(x); },
+    'shr-send': async (el) => { const k = el.dataset.k, id = el.dataset.v, key = k + id; if (S.shareSent[key]) return;
+      try { if (k === 'dm') await Cloud.dmPost(id, S.shareTxt); else await Cloud.groupPost(id, S.shareTxt); S.shareSent[key] = true; haptic('light'); render(true); }
+      catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } },
+    'cv-mute': () => { if (S.cv) { S.cv.muteAsk = true; render(true); } },
+    'cv-mute-close': () => { if (S.cv) { S.cv.muteAsk = false; render(true); } },
+    'cv-mute-set': async (el) => { const c = S.cv, h = +el.dataset.v, key = chatKey(c.k, c.id); c.muteAsk = false;
+      try { await Cloud.chatMute(key, h === -1 ? null : h); S.mutes = Object.assign({}, S.mutes); if (h === 0) delete S.mutes[key]; else S.mutes[key] = h === -1 ? true : new Date(Date.now() + h * 36e5).toISOString(); toast(t(h === 0 ? 'unmuted' : 'mutedOk')); }
+      catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } render(true); },
     'cv-link': (el) => { const u = el.dataset.v || ''; if (/^https:\/\/(www\.)?decelio\.com\/join/.test(u) && /[?&]c=/.test(u)) { close(); onLink(u); return; } openLink(u); },
     'cv-mic-close': () => { if (S.cv) { S.cv.micAsk = false; render(true); } },
     'cv-info': () => { const c = S.cv; if (!c) return; if (c.k === 'dm') { close(); openPerson(c.id, c.name); } else { close(); S.group = c.id; S.gTab = 'members'; S.gMembers = null; render(true); loadGroupTab(); } },
@@ -418,6 +454,6 @@ window.Chat = (() => {
     if (e.target && e.target.id === 'chatQ') { S.chatQ = e.target.value; const pos = e.target.selectionStart; render(true); const q = document.getElementById('chatQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } } });
   document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'cvIn' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } });
 
-  return { open, close, pull, load, vChat, after, vChats, loadChats, unreadTotal, colorOf, avatar, preview };
+  return { open, close, pull, load, vChat, after, vChats, loadChats, unreadTotal, colorOf, avatar, preview, share, vShare };
 })();
 }

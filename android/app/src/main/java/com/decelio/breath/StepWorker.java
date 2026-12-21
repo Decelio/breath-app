@@ -50,6 +50,7 @@ public class StepWorker extends Worker {
         try {
             float v = readOnce(getApplicationContext());
             if (v >= 0) StepStore.record(getApplicationContext(), v, System.currentTimeMillis());
+            MoveReminder.check(getApplicationContext(), v, System.currentTimeMillis());
             StepsWidget.update(getApplicationContext(), true);
         } catch (SecurityException ignored) { }
         return Result.success();

@@ -45,6 +45,7 @@ st, r = call('/rest/v1/notifications?select=id', None, tok); step('notifications
 st, r = call('/rest/v1/rpc/push_register', {'tok': 'ci-fake-token-' + 'x' * 30}, tok); step('a phone can register for pushes', st in (200, 204), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/push_unregister', {'tok': 'ci-fake-token-' + 'x' * 30}, tok); step('a phone can unregister', st in (200, 204), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/assistant_take', {}, tok); step('Tiny Tree daily allowance works (1.0.15)', st == 200 and isinstance(r, int), f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/chat_mute', {'chat': 'g:00000000-0000-0000-0000-000000000000', 'hours': 1}, tok); step('chats can be muted (1.0.16)', st in (200, 204), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/join_circle', {'code': 'ZZZZ2222'}, tok); step('join_circle() refuses an unknown code', st == 200 and r is None, f'{st} {r}')
 st, r = call('/rest/v1/rpc/accept_support', {'code': 'ZZZZ2222'}, tok); step('accept_support() is installed (1.0.8)', st == 200 and r is None, f'{st} {r}')
 st, r = call('/rest/v1/rpc/rotate_invite_code', {}, tok); step('rotate_invite_code() gives a new code', st == 200 and r and r != code, f'{st} {r}')

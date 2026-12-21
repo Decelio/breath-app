@@ -247,15 +247,16 @@ def cloud_flow(p, lang):
         elif path.endswith('/rpc/dm_thread') or path.endswith('/rpc/dm_thread2'): body = state['dm']
         elif path.endswith('/rpc/dm_post'):
             a = json.loads(body_in); q = next((m for m in state['dm'] if m['id'] == a.get('reply_to')), None)
-            state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'kind': a['kind'], 'media': a['media'], 'secs': a['secs'], 'created_at': '2026-12-17T09:0%d:00Z' % len(state['dm']), 'read': False,
+            state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'kind': a['kind'], 'media': a['media'], 'secs': a['secs'], 'created_at': (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(seconds=len(state['dm']))).strftime('%Y-%m-%dT%H:%M:%SZ'), 'read': False,
                                 'reply_to': a.get('reply_to'), 'reply_mine': q and q['mine'], 'reply_kind': q and q.get('kind', 'text'), 'reply_body': q and q['body']}); body = 'd'
+        elif path.endswith('/rpc/chat_mute'): state['mute'] = json.loads(body_in); body = None
         elif path.endswith('/rpc/dm_edit'): a = json.loads(body_in); [m.update(body=a['body'], edited_at='2026-12-17T09:30:00Z') for m in state['dm'] if m['id'] == a['id']]; body = None
         elif path.endswith('/rpc/dm_chats'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_kind': 'text', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'last_read': False, 'unread': 2}]
         elif path.endswith('/rpc/group_chats'): body = [{'id': g['id'], 'name': g['name'], 'members': 1, 'role': 'owner', 'last_body': None, 'last_kind': None, 'last_name': None, 'last_at': '2026-12-17T07:00:00Z', 'last_mine': False, 'unread': 0} for g in state['groups']]
         elif path.endswith('/rpc/group_chat2'): body = state['chat']
         elif path.endswith('/rpc/group_post'): state['chat'].append({'id': 'm' + str(len(state['chat'])), 'author': 'me', 'name': 'Me', 'body': json.loads(body_in)['body'], 'kind': 'text', 'media': None, 'created_at': '2026-12-17T08:05:00Z', 'mine': True, 'can_delete': True}); body = 'm'
         elif path.endswith('/rpc/group_link'): body = 'ABCD2345'
-        elif path.endswith('/rpc/dm_send'): a = json.loads(body_in); state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'created_at': '2026-12-17T09:0%d:00Z' % len(state['dm']), 'read': False}); body = 'd'
+        elif path.endswith('/rpc/dm_send'): a = json.loads(body_in); state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'created_at': (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(seconds=len(state['dm']))).strftime('%Y-%m-%dT%H:%M:%SZ'), 'read': False}); body = 'd'
         elif path.endswith('/rpc/dm_list'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'unread': 2}]
         elif path.endswith('/rpc/nudge'):
             state['nudges'] += 1
@@ -390,14 +391,21 @@ def cloud_flow(p, lang):
     if pg.locator('[data-a=cv-mic]').count() != 1: fail(f'{tag} empty message box should offer the microphone')
     pg.fill('#cvIn', 'Ciao Ana! Walk at 8?'); pg.click('[data-a=cv-send]'); pg.wait_for_timeout(700)
     if not state['dm'] or 'Walk at 8' not in pg.inner_text('.tg-body'): fail(f'{tag} direct message not sent or not shown')
-    pg.locator('.tg-b').last.click(); pg.wait_for_timeout(200); pg.click('[data-a=cv-reply]'); pg.wait_for_timeout(200)
+    pg.locator('.tg-b').last.click(button='right'); pg.wait_for_timeout(200); pg.click('[data-a=cv-reply]'); pg.wait_for_timeout(200)
     if pg.locator('.tg-reply').count() != 1: fail(f'{tag} reply bar not shown')
     pg.fill('#cvIn', 'Yes, 8 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
     if state['dm'][-1].get('reply_to') != state['dm'][0]['id'] or pg.locator('.tg-q').count() < 1: fail(f'{tag} reply not sent with its quote')
     check(pg, tag + ' messages')
+    # a plain tap does nothing (the menu needs a long press / right click, like Telegram)
+    pg.locator('.tg-b').first.click(); pg.wait_for_timeout(200)
+    if pg.locator('[data-a=cv-reply]').count(): fail(f'{tag} a simple tap opened the message menu'); pg.click('button[data-a=cv-unmenu]')
+    # mute this chat for 8 hours
+    pg.click('[data-a=cv-mute]'); pg.wait_for_timeout(150); pg.click('[data-a=cv-mute-set][data-v="8"]'); pg.wait_for_timeout(300)
+    if (state.get('mute') or {}).get('hours') != 8 or not str((state.get('mute') or {}).get('chat', '')).startswith('dm:'): fail(f"{tag} muting the chat failed: {state.get('mute')}")
+    if pg.locator('[data-a=cv-mute][aria-pressed=true]').count() != 1: fail(f'{tag} muted chat does not show it')
     # edit my last message (Telegram-style): text goes back into the box, Send saves it, "edited" shows
-    pg.locator('.tg-row.me .tg-b').last.click(); pg.wait_for_timeout(200)
-    if pg.locator('[data-a=cv-edit]').count() != 1: fail(f'{tag} no Edit in the menu of my own message')
+    pg.locator('.tg-row.me .tg-b').last.click(button='right'); pg.wait_for_timeout(200)
+    if pg.locator('[data-a=cv-edit]').count() != 1: fail(f'{tag} no Edit in the menu of my own message'); pg.click('button[data-a=cv-unmenu]')
     else:
         pg.click('[data-a=cv-edit]'); pg.wait_for_timeout(200)
         if pg.input_value('#cvIn') != 'Yes, 8 is fine': fail(f'{tag} edit did not put the text back in the box')
@@ -502,7 +510,14 @@ def tree_check(p):
         if not asked or 'stats' not in asked[-1].get('ctx', {}): fail(f'{tag} free question did not go to the assistant function')
         elif 'Alessandra' in json.dumps(asked[-1]): fail(f'{tag} the name was sent to the AI')
         if T('ttOffline')[:20] not in pg.locator('.tt-msg.tree').last.inner_text(): fail(f'{tag} no friendly note when the AI is not switched on')
-        pg.click('button[data-a=tt-close]'); pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300)
+        pg.click('button[data-a=tt-close]')
+        # first steps card on Home, and the guide marks one of them done
+        if pg.locator('[data-a=st-hide]').count() != 1: fail(f'{tag} no "first steps" card for a new person')
+        pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=guide]'); pg.wait_for_timeout(300); check(pg, tag + ' guide')
+        if pg.locator('.scr .card h3').count() < 8: fail(f'{tag} the guide is incomplete')
+        if not pg.evaluate("window.BreathTest.D.guideSeen"): fail(f'{tag} reading the guide was not noted')
+        pg.click('[data-a=me-back]')
+        pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300)
         if pg.locator('.tt-fab').count() != 1: fail(f'{tag} Tiny Tree missing on Together')
         PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 404' not in e); b.close()
 

@@ -146,10 +146,14 @@ Deno.serve(async (req) => {
   try { at = await accessToken(sa); } catch (e) { return new Response('Google sign-in failed (check FIREBASE_SERVICE_ACCOUNT): ' + String(e).slice(0, 300), { status: 500 }); }
   let sent = 0, lastError = '';
   for (const { token } of tokens) {
+    // chat messages go as data only: the app (BreathMessagingService) builds one Telegram-style notification per chat
+    // with the last lines and a count; everything else is a normal notification
+    const chat = p.type === 'dm' ? 'dm:' + (p.actor_id || '') : p.type === 'group_msg' ? 'g:' + (p.ref || '') : '';
+    const message = chat
+      ? { token, data: { ...data, chat, title, sender: name, text: p.type === 'group_msg' ? (p.preview || '').replace(/^[^:]*:\s*/, '') : (p.preview || body) }, android: { priority: 'HIGH' } }
+      : { token, notification: { title, body }, data, android: { priority: 'HIGH', notification: { channel_id: 'social', sound: 'default' } } };
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-      method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token, notification: { title, body }, data,
-        android: { priority: 'HIGH', notification: { channel_id: 'social', sound: 'default', notification_count: 1 } } } }) });
+      method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
     if (r.ok) { sent++; continue; }
     const e = await r.text();
     // the app was uninstalled or the token changed: forget it

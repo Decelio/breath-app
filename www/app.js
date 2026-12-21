@@ -40,7 +40,7 @@ function defaults() {
   return {
     lang: (['fa', 'it', 'de', 'nl'].find((l) => (navigator.language || '').startsWith(l))) || 'en',
     profile: { name: '', sex: '', age: '', goalSteps: 6000, focus: '', offer: null, want: null, onboarded: false },
-    settings: { health: false, notif: true, autoNotify: false, fusion: true, auto: true, autoSave: false, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
+    settings: { health: false, notif: true, autoNotify: false, fusion: true, auto: true, autoSave: true, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, moveOn: false, moveMins: 60, waterEvery: 3, wakeH: 8, sleepH: 22, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
     acts: [], stepHist: {}, guardians: [], supported: [], photos: [], avatar: 0, inbox: [], autoSeen: 0, shields: 0, shielded: {}, goalHint: '', checkins: [], steps: { date: '', base: 0, last: 0, today: 0 },
     points: 0, breaths: [], missionsDone: {}, goalDays: {}, cheersSent: [], reports: [], badges: {},
     cloud: { token: '', refresh: '', exp: 0, uid: '', code: '', queue: [] }
@@ -52,6 +52,8 @@ const D = (() => {
   for (const k of Object.keys(b)) if (d[k] === undefined) d[k] = b[k];
   if (d.settings) { if (d.settings.theme === 'happy') d.settings.theme = 'rainbow'; if (d.settings.theme === 'calm') d.settings.theme = 'ocean'; }
   d.profile = Object.assign(b.profile, d.profile); d.settings = Object.assign(b.settings, d.settings); d.cloud = Object.assign(b.cloud, d.cloud);
+  // 1.0.16: walks and rides that Breath detects are saved by themselves (no question each time); can be turned off in Settings
+  if (!d.settings.autoSave16) { d.settings.autoSave16 = true; d.settings.autoSave = true; }
   return d;
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { pruneRoutes(); try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e2) {} } };
@@ -264,14 +266,16 @@ async function startSteps() {
 
 // ---------- reminders ----------
 async function scheduleReminders(ask) {
-  if (AutoDet) AutoDet.setNotify({ on: !!(D.settings.notif && D.settings.autoNotify), title: t('nAutoTitle'), body: t('nAutoBody'), walk: t('walk'), run: t('run'), bike: t('bike'), lang: D.lang, gpsTitle: t('gpsTitle'), gpsBody: t('gpsBody'), gpsChannel: t('gpsChannel') }).catch(() => {});
+  if (AutoDet) AutoDet.setNotify({ on: !!(D.settings.notif && D.settings.autoNotify), title: t('nAutoTitle'), body: t(D.settings.autoSave ? 'nAutoSavedBody' : 'nAutoBody'), walk: t('walk'), run: t('run'), bike: t('bike'), lang: D.lang, gpsTitle: t('gpsTitle'), gpsBody: t('gpsBody'), gpsChannel: t('gpsChannel') }).catch(() => {});
   if (!Notif) return false;
   try {
-    await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303].map((id) => ({ id })) }).catch(() => {});
+    await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303, 210, 211, 212, 213, 214, 215, 216, 217].map((id) => ({ id })) }).catch(() => {});
+    // health: "time to move" is checked on the phone by the step worker (it knows when you sat still); water is a plain schedule
+    const Sy = plug('BreathSystem'); if (Sy) Sy.setMoveReminder({ on: !!(D.settings.notif && D.settings.moveOn), minutes: D.settings.moveMins, from: D.settings.wakeH, to: D.settings.sleepH, title: t('nSitTitle'), body: t('nSitBody') }).catch(() => {});
     const list = [];
     if (!D.settings.notif) { return true; }
     if (D.settings.remind) { const [h, m] = D.settings.remindAt.split(':').map(Number); list.push({ id: 101, title: t('nMoveTitle'), body: t('nMoveBody'), schedule: { on: { hour: h, minute: m } } }); }
-    if (D.settings.water) [10, 14, 18].forEach((h, i) => list.push({ id: 201 + i, title: t('nWaterTitle'), body: t('nWaterBody'), schedule: { on: { hour: h, minute: 0 } } }));
+    if (D.settings.water) { const ev = D.settings.waterEvery || 3; for (let h = D.settings.wakeH + 1, i = 0; h < D.settings.sleepH && i < 8; h += ev, i++) list.push({ id: 210 + i, title: t('nWaterTitle'), body: t('nWaterBody'), schedule: { on: { hour: h, minute: 0 } } }); }
     const ck = D.settings.checkin; if (ck.on) { const [h, m] = ck.time.split(':').map(Number); list.push({ id: 302, title: t('nCheckTitle'), body: D.guardians[0] ? tf('nCheckBody', { n: D.guardians[0].name }) : t('nCheckBody0'), schedule: { on: { weekday: ck.day + 1, hour: h, minute: m } } }); }
     if (D.settings.quiet) { const last = D.acts.length ? D.acts[D.acts.length - 1].ts : Date.now(); const at = new Date(last + D.settings.quiet * 864e5); at.setHours(18, 0, 0, 0);
       if (at.getTime() > Date.now()) list.push({ id: 303, title: t('nQuietTitle'), body: D.guardians[0] ? tf('nQuietBody', { n: D.guardians[0].name }) : t('nQuietBody0'), schedule: { at } }); }
@@ -821,7 +825,7 @@ async function pullAuto() {
     else if (!D.inbox.some((x) => x.id === f.id)) D.inbox.push(f);
   }
   D.autoSeen = r.seen;
-  if (D.settings.autoSave && D.inbox.length) { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); }
+  if (D.settings.autoSave && D.inbox.length) { const n = D.inbox.length; D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); S.autoSavedN = (S.autoSavedN || 0) + n; if (window.Tree) setTimeout(() => Tree.react('saved'), 800); }
   save(); if (r.seen) AutoDet.clearBefore({ t: r.seen - 864e5 }).catch(() => {});
   if (r.found.length && S.screen === 'home') render(true);
 }
@@ -854,9 +858,26 @@ async function listen() {
     const av = await Speech.available(); if (!av.available) { toast(t('voiceNA')); return; }
     let p = await Speech.checkPermissions(); if (p.speechRecognition !== 'granted') p = await Speech.requestPermissions();
     if (p.speechRecognition !== 'granted') { toast(t('voiceDenied')); return; }
-    const r = await Speech.start({ language: LOC(), maxResults: 3, prompt: t('voicePrompt'), partialResults: false, popup: true });
-    handleVoice(((r && r.matches) || []).join(' | '));
-  } catch (e) { /* cancelled */ }
+    // Breath's own listening sheet (Google's pop-up gave up after 2–3 seconds on some phones): words appear while you speak,
+    // it stops by itself after a pause (or after 10 s), and if nothing was heard it offers to try again or type
+    let last = '', done = false, h1 = null, h2 = null, timer = null;
+    const finish = () => { if (done) return; done = true; clearTimeout(timer); if (h1) h1.remove(); if (h2) h2.remove(); S.listening = null;
+      if (last.trim()) { render(true); handleVoice(last); } else { S.voiceFail = true; render(true); } };
+    S.listening = { text: '', stop: () => { Speech.stop().catch(() => {}); setTimeout(finish, 600); } }; S.voiceFail = false; render(true);
+    h1 = await Speech.addListener('partialResults', (d) => { const m = (d && d.matches) || []; if (m[0]) last = m[0]; const el = document.getElementById('lsT'); if (el) el.textContent = last; });
+    try { h2 = await Speech.addListener('listeningState', (d) => { if (d && d.status === 'stopped') setTimeout(finish, 400); }); } catch (e) {}
+    timer = setTimeout(() => { Speech.stop().catch(() => {}); setTimeout(finish, 600); }, 10000);
+    try { const r = await Speech.start({ language: LOC(), maxResults: 3, partialResults: true, popup: false }); if (r && r.matches && r.matches[0]) { last = r.matches[0]; finish(); } }
+    catch (e) { if (!last) setTimeout(finish, 300); }
+  } catch (e) { S.listening = null; render(true); }
+}
+function vListening() {
+  if (S.listening) return `<div class="ov" style="background:rgba(17,24,39,.6);justify-content:flex-end" data-a="ls-stop"><div class="card col c-teal" style="border-radius:28px 28px 0 0;padding:28px;gap:14px;align-items:center;text-align:center">
+    <div style="width:84px;height:84px;border-radius:50%;background:var(--teal,#14B8A6);color:#fff;display:flex;align-items:center;justify-content:center;animation:pulse 1.2s ease-in-out infinite">${ic('mic', 38)}</div>
+    <b style="font-size:18px">${t('listening')}</b><div id="lsT" dir="auto" style="min-height:24px;font-size:17px">${esc(S.listening.text || '')}</div><div class="mut">${t('tapToStop')}</div></div></div>`;
+  if (S.voiceFail) return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="vf-close"><div class="card col c-teal" data-a="noop" style="border-radius:28px 28px 0 0;padding:24px;gap:10px">
+    <b style="font-size:17px">${ic('mic', 20)} ${t('voiceRetry')}</b><button class="btn" data-a="vf-retry">${ic('mic', 18)}${t('tryAgain')}</button><button class="btn soft" data-a="vf-type">${t('voiceType')}</button><button class="btn line" data-a="vf-close">${t('close')}</button></div></div>`;
+  return '';
 }
 function handleVoice(raw) {
   const txt = (raw || '').toLowerCase().trim(); if (!txt) return;
@@ -880,6 +901,13 @@ function handleVoice(raw) {
 // t = 's': "support me" (whoever taps joins my circle as a supporter); t = 'g': "I'll be your Guardian".
 function joinLink(kind) { return JOIN_URL + '?c=' + encodeURIComponent(D.cloud.code || '') + '&t=' + kind + '&l=' + D.lang; }
 function onLink(url) {
+  // a tapped chat notification: breath://open?chat=dm:<id>|g:<id>&name=…
+  if (/^breath:\/\/open/.test(String(url))) { let q; try { q = new URL(String(url).replace(/^breath:\/\//, 'https://breath/')).searchParams; } catch (e) { return; }
+    const chat = q.get('chat') || '', id = chat.slice(chat.indexOf(':') + 1), name = q.get('name') || '';
+    if (!D.profile.onboarded || !/^[0-9a-f-]{36}$/.test(id)) return;
+    S.bell = false; go('together'); S.togTab = 'chats';
+    if (chat.startsWith('g:')) Chat.open('g', id, name); else openDm(id, name);
+    return; }
   let u; try { u = new URL(String(url).replace(/^breath:\/\//, 'https://breath/')); } catch (e) { return; }
   const c = (u.searchParams.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), k = u.searchParams.get('t') === 'g' ? 'g' : u.searchParams.get('t') === 'gr' ? 'gr' : 's';
   if (c.length < 4) return;
@@ -1126,7 +1154,7 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); if (S.cv) html += Chat.vChat(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
+  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   app.innerHTML = html; paintToast(); refreshLive();
@@ -1162,7 +1190,7 @@ function vOb() {
     body = `<h2>${t('qInvited')}</h2><p style="margin:0">${t('qInvitedHint')}</p><label class="mut" for="obInv">${t('qInvitedLabel')}</label><input id="obInv" class="txt" dir="ltr" maxlength="40" autocapitalize="none" value="${esc(pre)}" placeholder="@sara.k / ABCD2345">${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}<div class="mut">${t('qInvitedLater')}</div>`; }
   if (step === 'want') { body = `<h2>${t('qWant')}</h2><p style="margin:0">${t('qWantHint')}</p><div class="col">${opt('want', true, t('yesPlease'))}${opt('want', false, t('notNow'))}</div>${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}`; }
   if (step === 'perms') { const r = (id, icon, c, title, hint, ok) => `<div class="card row c-${c}"><div class="icon">${ic(icon)}</div><div class="grow"><b>${title}</b><div class="mut">${hint}</div></div>${ok ? `<span class="pill">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="${id}">${t('turnOn')}</button>`}</div>`;
-    body = `<h2>${t('qPerms')}</h2><p class="mut" style="margin:0">${native ? t('qPermsHint') : t('webPerms')}</p>${r('perm-loc', 'pin', 'green', t('permLoc'), t('permLocHint'), S.permLoc)}${r('perm-steps', 'walk', 'purple', t('permSteps'), t('permStepsHint'), S.stepsState === 'on')}${r('perm-notif', 'bell', 'pink', t('permNotif'), t('permNotifHint'), S.permNotif)}`; }
+    body = `<h2>${t('qPerms')}</h2><p class="mut" style="margin:0">${native ? t('qPermsHint') : t('webPerms')}</p><div class="card row c-teal"><div class="icon">${ic('check')}</div><div class="grow"><b>${t('permAuto')}</b><div class="mut">${t('permAutoHint')}</div></div>${sw2('ob-autosave', D.settings.autoSave, t('permAuto'))}</div>${r('perm-loc', 'pin', 'green', t('permLoc'), t('permLocHint'), S.permLoc)}${r('perm-steps', 'walk', 'purple', t('permSteps'), t('permStepsHint'), S.stepsState === 'on')}${r('perm-notif', 'bell', 'pink', t('permNotif'), t('permNotifHint'), S.permNotif)}`; }
   if (step === 'done') { mood = 'cheer'; body = `<h1 style="font-size:34px;text-align:center">${P.name ? tf('allSetName', { n: esc(P.name) }) : t('allSet')}</h1><p style="text-align:center;margin:0">${t('allSetHint')}</p>`; }
   const first = S.ob === 0, last = step === 'done';
   return `<div class="scr s-${col}" style="padding:22px 22px 22px">
@@ -1174,6 +1202,17 @@ function vOb() {
 }
 
 function nextTier() { for (const [id, v] of TIERS) if (D.points < v) return { id, v }; return null; }
+const sw2 = (a, on, label) => `<button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label || '')}" data-a="${a}"><i></i></button>`;
+function vStarter() {
+  if (D.starterHidden) return '';
+  const steps = [[!!(D.acts && D.acts.length), 'st1', 'start'], [!!D.invitedOnce, 'st2', 'invite'], [!!D.chJoinedOnce, 'st3', 'st-ch'], [!!D.guideSeen, 'st4', 'st-guide']];
+  const done = steps.filter((x) => x[0]).length;
+  if (done === steps.length) { return D.starterCelebrated ? '' : `<div class="card row c-green" style="gap:10px">${Nafi('cheer', 56, level())}<b class="grow">${t('st_done')}</b><button class="btn sm soft" data-a="st-hide">${t('close')}</button></div>`; }
+  return `<div class="card col c-green" style="gap:8px"><div class="row between"><h3>${ic('sparkle', 20)} ${t('st_T')}</h3><span class="pill">${num(done)}/${num(steps.length)}</span></div>
+   <div class="bar"><i style="width:${done / steps.length * 100}%"></i></div>
+   ${steps.map(([ok, k, a]) => `<button class="lrow" data-a="${ok ? 'noop' : a}" data-v="walk" style="${ok ? 'opacity:.6' : ''}"><span style="width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;${ok ? 'background:var(--green);color:#fff' : 'border:2px solid var(--line)'}">${ok ? ic('check', 14) : ''}</span><span class="grow" style="text-align:start;${ok ? 'text-decoration:line-through' : ''}">${t(k)}</span>${ok ? '' : ic('chev', 18)}</button>`).join('')}
+   <button class="mut" data-a="st-hide" style="background:none;border:0;align-self:flex-end;min-height:44px;min-width:64px;font-size:13px">${t('st_hide')}</button></div>`;
+}
 function vHome() {
   const P = D.profile, st = stepsToday(), goal = P.goalSteps, pct = Math.min(1, st / goal), C = 2 * Math.PI * 54, E = earth(), lv = level(), sk = streak();
   const mood = pct >= 1 ? 'cheer' : pct >= 0.5 ? 'walk' : new Date().getHours() < 9 ? 'sleepy' : 'wave';
@@ -1198,6 +1237,8 @@ function vHome() {
   </div>
   ${native && S.hcAvail && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : ''}
   ${S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : ''}
+  ${vStarter()}
+  ${S.autoSavedN ? `<div class="card row c-green" style="gap:10px;align-items:center" role="status">${ic('check', 20)}<div class="grow"><b>${tf('autoSavedN', { n: num(S.autoSavedN) })}</b><div class="mut" style="font-size:13px">${t('autoSavedHint')}</div></div><button class="btn sm soft" data-a="auto-seen">${t('autoSavedSee')}</button></div>` : ''}
   ${D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')} (${num(D.inbox.length)})</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
    <div class="col" style="gap:10px;max-height:340px;overflow-y:auto">${D.inbox.slice().reverse().map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${f.gps ? ic('pin', 12) + ' ' : '≈ '}${num(autoKm(f), 1)} ${t('km')}${f.commute ? ` · <span class="pill c-sky" style="padding:2px 8px">${t('commuteTag')}</span>` : ''}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}</div>
    <div class="mut">${t('detectedHint')}</div></div>` : ''}
@@ -1373,8 +1414,8 @@ function postCard(p, full) {
   const K = KINDS[p.kind] || null, when = lastSeen(p.created_at), col = window.Chat ? Chat.colorOf(p.author) : 'var(--pink)';
   const stat = (v, l) => `<div class="col" style="gap:0;min-width:0"><span class="mut" style="font-size:12px">${l}</span><b style="font-size:18px;line-height:1.2">${v}</b></div>`;
   return `<div class="card col" style="gap:10px;padding:16px">
-   <div class="row" style="gap:10px"><div class="tg-av" style="background:${col}" aria-hidden="true">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>
-    <div class="grow" style="min-width:0"><b dir="auto">${esc(p.name)}</b><div class="mut" style="font-size:13px">${K ? ic(K.ic, 13) + ' ' + t(p.kind) + ' · ' : ''}${when}${p.commute ? ' · ' + t('commuteTag') : ''}</div></div>
+   <div class="row" style="gap:10px"><button class="row grow" data-a="${p.mine ? 'noop' : 'ppl-open'}" data-v="${esc(p.author)}" data-n="${esc(p.name)}" style="gap:10px;background:none;border:0;padding:0;text-align:start;color:inherit;min-width:0;font:inherit" aria-label="${esc(tf('openProfileOf', { n: p.name }))}"><div class="tg-av" style="background:${col}" aria-hidden="true">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>
+    <div class="grow" style="min-width:0"><b dir="auto">${esc(p.name)}</b><div class="mut" style="font-size:13px">${K ? ic(K.ic, 13) + ' ' + t(p.kind) + ' · ' : ''}${when}${p.commute ? ' · ' + t('commuteTag') : ''}</div></div></button>
     <button class="icon" data-a="post-menu" data-v="${esc(p.id)}" aria-label="${t('moreOpts')}" style="width:40px;height:40px;background:none;color:var(--mut)">⋯</button></div>
    ${S.postMenu === p.id ? `<div class="row" style="gap:8px">${p.mine ? `<button class="btn sm c-pink" data-a="post-del" data-v="${esc(p.id)}">${ic('trash', 16)}${t('del1')}</button>` : `<button class="btn sm soft" data-a="post-report" data-v="${esc(p.id)}">${t('reportBtn')}</button>`}</div>` : ''}
    ${p.body ? `<b dir="auto" style="font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3">${esc(p.body)}</b>` : ''}
@@ -1574,10 +1615,11 @@ function vPerson() {
   const tags = [isF ? `<span class="pill c-green">${ic('check', 14)}${t('isFriend')}</span>` : '', guardsMe ? `<span class="pill c-purple">${t('tagGuardsMe')}</span>` : '', iGuard ? `<span class="pill c-sky">${t('tagIGuard')}</span>` : ''].join('');
   const tile = (v, l) => v == null ? '' : `<div class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:18px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`;
   const hasStats = Pv && (Pv.total_pts != null || Pv.activities != null);
-  const stats = !linked ? '' : !S.prof ? '<div class="mut">…</div>' : hasStats ? `<b>${t('pStats')}</b><div class="g3" style="gap:8px">${[
+  const profErr = S.prof && S.prof.err ? `<div class="tint c-sun row" style="gap:8px"><span class="grow">${t('profErr')}</span><button class="btn sm" data-a="ppl-open" data-v="${esc(id)}" data-n="${esc(p.name)}">${t('tryAgain')}</button></div>` : '';
+  const stats = !linked ? profErr : !S.prof ? '<div class="mut">…</div>' : hasStats ? `<b>${t('pStats')}</b><div class="g3" style="gap:8px">${[
       tile(Pv.week_km != null ? num(+Pv.week_km, 1) : null, t('pWeek')), tile(Pv.total_km != null ? num(+Pv.total_km, 1) : null, t('pTotal')), tile(num(+Pv.total_pts || 0), t('pPts')),
       tile(num(+Pv.total_co2 || 0, 1), t('pCo2')), tile(num(+Pv.active_days_30 || 0), t('pDays')), tile(num(+Pv.activities || 0), t('pActs'))].join('')}</div>`
-    : Pv ? `<div class="mut">${tf('statsHidden', { name: esc(p.name) })}</div>` : '';
+    : Pv ? `<div class="mut">${tf('statsHidden', { name: esc(p.name) })}</div>` : profErr;
   const posts = !linked ? '' : `<b>${t('theirPosts')}</b>${S.profPosts == null ? '<div class="mut">…</div>' : S.profPosts.length ? S.profPosts.map((x) => postCard(x)).join('') : `<div class="mut">${t('noPostsYet')}</div>`}`;
   const contact = linked ? `<div class="row" style="gap:8px;flex-wrap:wrap">
       <button class="btn grow" data-a="dm-open" data-v="${esc(id)}" data-n="${esc(p.name)}">${ic('chat', 18)}${t('sendMsg')}</button>
@@ -1674,7 +1716,7 @@ const THEMES = [['rainbow', 'linear-gradient(135deg,#10B981,#8B5CF6,#EC4899,#3B8
   ['blossom', 'linear-gradient(135deg,#F472B6,#BE185D)'], ['lavender', 'linear-gradient(135deg,#A78BFA,#5B21B6)'], ['dark', 'linear-gradient(135deg,#1F2937,#0B1220)']];
 function subHead(title, info) { return `<div class="row" style="gap:10px"><button class="icon" data-a="me-back" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 style="font-size:24px">${title}</h2>${info ? ib(info) : ''}</div>`; }
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -1695,6 +1737,7 @@ function vMe() {
   </div>
   <div class="card" style="padding:4px 18px">
    ${row('support', 'var(--pink)', t('support'))}
+   ${row('guide', 'var(--green)', t('guide'))}
    ${row('about', 'var(--purple)', t('about'))}
   </div>
   <p class="mut" style="text-align:center;margin:0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
@@ -1733,6 +1776,15 @@ function vSupport() {
    <button class="btn soft" data-a="sp-logs">${t('copyDiag')}</button></div>
   <div class="card col"><b>${t('contactUs')}</b><a class="btn soft" href="mailto:contact@decelio.com">contact@decelio.com</a></div>`;
 }
+// "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
+function vGuide() { D.guideSeen = true; save();
+  const moods = ['calm', 'wave', 'walk', 'happy', 'cheer', 'wow', 'calm', 'cheer'];
+  return `${subHead(t('guide'))}
+  <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 120, level(), true)}<h2 style="font-size:24px">${t('imp2T')}</h2><p style="margin:0">${t('g_intro')}</p></div>
+  ${[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<div class="card col ${['c-green', 'c-teal', 'c-sky', 'c-purple', 'c-pink', 'c-sun', 'c-green', 'c-pink'][i - 1]}" style="gap:8px">
+    <div class="row" style="gap:12px;align-items:center">${Nafi(moods[i - 1], 56, level())}<h3 class="grow">${t('g' + i + 'T')}</h3></div><p style="margin:0;line-height:1.55">${t('g' + i + 'P')}</p>
+    ${i === 8 ? `<button class="btn" data-a="invite">${ic('share', 18)}${t('inviteTitle')}</button>` : ''}</div>`).join('')}`;
+}
 function vAbout() {
   const yr = new Date().getFullYear();
   return `${subHead(t('about'))}
@@ -1770,7 +1822,12 @@ function vSettings() {
    ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
    ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
    ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
-   ${SE.notif ? sw('water', SE.water, t('water'), t('waterHint')) : ''}
+   ${SE.notif ? `<div class="tint col" style="gap:6px;margin:8px 0"><b>${ic('heart', 18)} ${t('hlTitle')}</b><div class="mut" style="font-size:13px">${t('hlHint')}</div>
+     <div class="set"><b class="grow">${t('hlAwake')}</b><select class="txt" data-a="hl-wake" aria-label="${t('hlWake')}" style="width:auto;min-height:44px">${[6, 7, 8, 9, 10].map((h) => `<option value="${h}" ${SE.wakeH === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select>–<select class="txt" data-a="hl-sleep" aria-label="${t('hlSleep')}" style="width:auto;min-height:44px">${[20, 21, 22, 23].map((h) => `<option value="${h}" ${SE.sleepH === h ? 'selected' : ''}>${h}:00</option>`).join('')}</select></div>
+     ${sw('move-on', SE.moveOn, t('hlMove'), t('hlMoveHint'))}
+     ${SE.moveOn ? `<div class="set"><b class="grow">${t('hlMoveAfter')}</b><select class="txt" data-a="hl-move" style="width:auto;min-height:44px">${[45, 60, 90, 120].map((m) => `<option value="${m}" ${SE.moveMins === m ? 'selected' : ''}>${tf('hlMin', { n: num(m) })}</option>`).join('')}</select></div>` : ''}
+     ${sw('water', SE.water, t('water'), t('hlWaterHint'))}
+     ${SE.water ? `<div class="set"><b class="grow">${t('hlWaterEvery')}</b><select class="txt" data-a="hl-water" style="width:auto;min-height:44px">${[2, 3, 4].map((h) => `<option value="${h}" ${SE.waterEvery === h ? 'selected' : ''}>${tf('hlHours', { n: num(h) })}</option>`).join('')}</select></div>` : ''}</div>` : ''}
    <p class="mut" style="padding:8px 0">${t('notifNote')}</p>${notifOffCard()}${Cloud.enabled ? `<button class="btn soft" data-a="push-check" ${S.pushDiag === 'busy' ? 'disabled' : ''}>${ic('bell', 18)}${t('pushCheck')}</button>${vPushDiag()}` : ''}</div>
   <div class="row" style="gap:6px"><h3>${t('setPrivacy')}</h3>${ib('privacy')}</div><div class="card" style="padding:4px 18px">
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
@@ -1954,7 +2011,7 @@ const A = {
     try { const id = await Cloud.groupCreate(name, (document.getElementById('gAbout') || {}).value || '', (document.getElementById('gVis') || {}).value || 'invite'); S.gNew = false; await loadGroups(); S.group = id; S.gTab = 'members'; loadGroupTab(); toast(t('groupMade')); }
     catch (e) { toast(t(String(e.message).includes('too_many') ? 'tooManyTries' : 'cloudErr')); } render(true); },
   'g-code-look': () => lookGroupCode((document.getElementById('gCode') || {}).value || ''),
-  'g-link-share': () => { const c = S.gLink && S.gLink[S.group]; const g = (S.groups || []).find((x) => x.id === S.group); if (c) shareText(tf('gLinkShareText', { g: g ? g.name : '', url: groupLinkUrl(c) })); },
+  'g-link-share': () => { const c = S.gLink && S.gLink[S.group]; const g = (S.groups || []).find((x) => x.id === S.group); if (c) Chat.share(tf('gLinkShareText', { g: g ? g.name : '', url: groupLinkUrl(c) })); },
   'g-link-copy': async () => { const c = S.gLink && S.gLink[S.group]; try { await navigator.clipboard.writeText(groupLinkUrl(c)); toast(t('copied')); } catch (e) { toast(t('cloudErr')); } },
   'g-link-new': async () => { try { const c = await Cloud.groupLinkNew(S.group); S.gLink = Object.assign({}, S.gLink, { [S.group]: c }); toast(t('gLinkRenewed')); } catch (e) { toast(t('cloudErr')); } render(true); },
   'g-search': async () => { const q = ((document.getElementById('gQ') || {}).value || '').trim(); if (looksLikeCode(q)) return lookGroupCode(q); if (q.length < 2) return; try { S.gFound = await Cloud.groupSearch(q); } catch (e) { toast(t('cloudErr')); } render(true); },
@@ -1988,9 +2045,9 @@ const A = {
     if (N.type === 'together') { const w = v('chWhen'); if (!w) { toast(t('chWhen')); return; } if (new Date(w).getTime() < Date.now() + 5 * 6e4) { toast(t('chPast')); return; } o.meet_at = new Date(w).toISOString(); o.meet_place = v('chPlace').trim(); o.ends_at = new Date(new Date(w).getTime() + 864e5).toISOString(); }
     else { o.goal_km = Math.max(1, Math.min(10000, +v('chGoal') || 0)); const e = v('chEnd'); if (!e || !o.goal_km) { toast(t('chGoal')); return; } if (new Date(e + 'T23:59:00').getTime() < Date.now()) { toast(t('chPast')); return; } o.ends_at = new Date(e + 'T23:59:00').toISOString(); }
     N.busy = true; render(true);
-    try { const nid = await Cloud.challengeCreate(o); S.chNew = null; toast(t('chMade')); haptic('success'); confetti(); go('together'); S.togTab = 'challenges'; S.chs = null; await loadChallenges(); const c = findCh(nid); if (c && c.type === 'together') openRemind(c, true); }
+    try { const nid = await Cloud.challengeCreate(o); D.chJoinedOnce = true; save(); S.chNew = null; toast(t('chMade')); haptic('success'); confetti(); go('together'); S.togTab = 'challenges'; S.chs = null; await loadChallenges(); const c = findCh(nid); if (c && c.type === 'together') openRemind(c, true); }
     catch (e) { N.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('challenges_check') ? 'chTooLong' : m.includes('past_date') ? 'chPast' : 'cloudErr')); render(true); } },
-  'chx-yes': async (el) => { const id = el.dataset.v; try { await Cloud.challengeAnswer(id, true); toast(t('reqAccepted')); haptic('success'); } catch (e) { toast(t('cloudErr')); } await loadChallenges(); const c = findCh(id); if (c && c.my_status !== 'invited' && chWhen(c) > Date.now()) openRemind(c, true); },
+  'chx-yes': async (el) => { const id = el.dataset.v; try { await Cloud.challengeAnswer(id, true); D.chJoinedOnce = true; save(); toast(t('reqAccepted')); haptic('success'); } catch (e) { toast(t('cloudErr')); } await loadChallenges(); const c = findCh(id); if (c && c.my_status !== 'invited' && chWhen(c) > Date.now()) openRemind(c, true); },
   'chx-no': async (el) => { try { await Cloud.challengeAnswer(el.dataset.v, false); } catch (e) {} loadChallenges(); },
   'chx-del': async (el) => { const c = findCh(el.dataset.v); if (c) setReminders(c, []).catch(() => {}); try { await Cloud.challengeDelete(el.dataset.v); } catch (e) { toast(t('cloudErr')); } loadChallenges(); },
   'chx-open': async (el) => { S.chBoard = 'loading'; render(true); try { S.chBoard = await Cloud.challengeBoard(el.dataset.v); } catch (e) { S.chBoard = null; toast(t('cloudErr')); } render(true); },
@@ -1999,7 +2056,7 @@ const A = {
   'race-share': () => { const r = (S.week || []).slice().sort((a, b) => b.steps - a.steps), i = r.findIndex((x) => x.is_me); shareText(tf('raceShareText', { n: num(myWeekSteps()), p: num(i >= 0 ? i + 1 : 1) })); },
   redeem: async (el) => { const id = +el.dataset.v; try { const code = await Cloud.redeem(id); D.codes = D.codes || {}; D.codes[id] = code; save(); haptic('success'); confetti(); }
     catch (e) { toast(t(String(e.message).includes('not_enough_km') ? 'rewardNotYet' : String(e.message).includes('used_up') ? 'rewardGone' : 'netError')); } render(true); },
-  invite: async () => { if (Cloud.enabled && !D.cloud.code) { try { await cloudSync(); } catch (e) {} } shareText(D.cloud.code ? tf('inviteFirst', { url: DOWNLOAD_URL, link: joinLink('g'), id: '@' + (D.cloud.handle || '') }) : tf('inviteText', { url: DOWNLOAD_URL })); },
+  invite: async () => { D.invitedOnce = true; save(); if (Cloud.enabled && !D.cloud.code) { try { await cloudSync(); } catch (e) {} } shareText(D.cloud.code ? tf('inviteFirst', { url: DOWNLOAD_URL, link: joinLink('g'), id: '@' + (D.cloud.handle || '') }) : tf('inviteText', { url: DOWNLOAD_URL })); },
   join: async () => { const c = (document.getElementById('joinCode') || {}).value || ''; if (c.trim().length < 4) return;
     try { const name = await Cloud.join(c.trim()); S.joinMsg = tf('joined', { n: name }); haptic('success'); S.circle = await Cloud.circle(); }
     catch (e) { const m = String(e.message); S.joinMsg = m.includes('own_code') ? t('ownCode') : m.includes('not_found') ? t('codeNotFound') : m.includes('too_many') ? t('tooManyTries') : m.includes('circle_full') ? t('circleFull') : t('cloudErr'); } render(true); },
@@ -2067,6 +2124,15 @@ const A = {
   'ph-main': (el) => { D.avatar = +el.dataset.v; save(); render(true); },
   'ph-del': (el) => { const i = +el.dataset.v; D.photos.splice(i, 1); if (D.avatar >= D.photos.length) D.avatar = 0; else if (i < D.avatar) D.avatar--; save(); render(true); },
   auto: async () => { D.settings.auto = !D.settings.auto; save(); if (D.settings.auto) { const ok = await startAuto(true); if (!ok && native) toast(t('autoDenied')); } else if (AutoDet) { AutoDet.stop().catch(() => {}); S.autoOn = false; } render(true); },
+  'ob-autosave': () => { D.settings.autoSave = !D.settings.autoSave; save(); render(true); },
+  'st-hide': () => { if (D.acts.length && D.invitedOnce && D.chJoinedOnce && D.guideSeen) D.starterCelebrated = true; else D.starterHidden = true; save(); render(true); },
+  'st-ch': () => { go('together'); S.togTab = 'challenges'; render(true); },
+  'st-guide': () => { go('me'); S.meSub = 'guide'; render(true); },
+  'ls-stop': () => { if (S.listening) S.listening.stop(); },
+  'vf-close': () => { S.voiceFail = false; render(true); },
+  'vf-retry': () => { S.voiceFail = false; listen(); },
+  'vf-type': () => { S.voiceFail = false; S.voiceText = true; render(true); },
+  'auto-seen': () => { S.autoSavedN = 0; S.insTab = 'history'; go('insights'); },
   autosave: () => { D.settings.autoSave = !D.settings.autoSave; save(); render(true); },
   autogps: async () => { if (!AutoDet) return; const on = !D.settings.autoGps;
     try { const r = await AutoDet.setGps({ on }); S.gpsOk = !!r.granted; D.settings.autoGps = on && !!r.granted; if (on && !r.granted) { toast(t('autoGpsDenied')); AutoDet.setGps({ on: false }).catch(() => {}); } else if (on) toast(t('autoGpsOn')); }
@@ -2091,6 +2157,7 @@ const A = {
   theme: (el) => { D.settings.theme = el.dataset.v; save(); render(true); },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
   remind: async () => { D.settings.remind = !D.settings.remind; save(); const ok = await scheduleReminders(true); if (D.settings.remind && !ok && native) toast(t('notifDenied')); render(true); },
+  'move-on': async () => { D.settings.moveOn = !D.settings.moveOn; save(); const ok = await scheduleReminders(true); if (D.settings.moveOn && !ok && native) toast(t('notifDenied')); render(true); },
   water: async () => { D.settings.water = !D.settings.water; save(); const ok = await scheduleReminders(true); if (D.settings.water && !ok && native) toast(t('notifDenied')); render(true); },
   saver: () => { D.settings.saver = !D.settings.saver; save(); render(true); },
   showlb: () => { D.settings.showLb = !showLb(); save(); cloudSync(); render(true); },
@@ -2123,6 +2190,8 @@ function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { cons
   if (g('gfName') !== undefined) F.name = g('gfName'); if (g('gfPhone') !== undefined) F.phone = g('gfPhone'); if (g('gfEmail') !== undefined) F.email = g('gfEmail'); }
 app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'remind-at') { D.settings.remindAt = el.value; save(); scheduleReminders(true); }
+  const hl = { 'hl-wake': 'wakeH', 'hl-sleep': 'sleepH', 'hl-move': 'moveMins', 'hl-water': 'waterEvery' }[a];
+  if (hl) { D.settings[hl] = +el.value; save(); scheduleReminders(true); render(true); }
   if (a === 'lang-sel') { D.lang = el.value; save(); render(true); scheduleReminders(false); pushWidget(); }
   if (a === 'ck-day') { D.settings.checkin.day = +el.value; save(); scheduleReminders(true); }
   if (a === 'ck-time') { D.settings.checkin.time = el.value; save(); scheduleReminders(true); }
@@ -2153,7 +2222,7 @@ if (AppP) {
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
-window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T };
+window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText };
 if (!native) window.BreathTest = { D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();

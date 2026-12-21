@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.16 — 2026-12-21 (Telegram-style notifications, mute, long press, automatic saving, guide, new website)
+- **Walks and rides are saved automatically** (no question each time) — on by default, chosen at the start (Permissions step), switchable in Settings; Home says how many were saved and links to History.
+- **Chat notifications like Telegram:** one notification per chat with its last lines and the number of new messages ("Sara (3)"), group name as title; several chats are bundled. Opening the chat clears it; tapping opens that chat. (Chat pushes are now data messages built by `BreathMessagingService` / `ChatNotifier`.)
+- **Mute chats and groups** (1 h, 8 h, 1 day, until turned on) from the bell in the chat header; muted chats show a crossed bell and a grey counter; the server sends no push for them (`chat_mutes`).
+- **Health reminders** (Settings → Health reminders): your waking hours; "time to move" after 45/60/90/120 min without movement during those hours (native check in the background step worker, needs ~30 steps to count as moving); a water reminder every 2/3/4 h. Off until you turn them on.
+- **Website in all app languages** (English, فارسی, Italiano, Deutsch, Nederlands): language menu in the header, `?lang=xx`, browser language by default, remembered; RTL for Persian.
+- **Message menu on long press** (and right click), not on a simple tap — like Telegram.
+- **Share a group link inside Breath:** "Send in Breath" lists your chats and groups first, then "Other apps…".
+- **New chat wallpaper:** fresh green Breath gradient with a route line, bike, footsteps and a leaf.
+- **Voice commands:** Breath's own listening sheet with live words, stops after a pause (max 10 s); if nothing was heard it offers Try again or Type instead (Google's pop-up gave up after 2–3 s on some phones).
+- **Profiles:** tap a name in the feed or in a group chat to open that person; a profile that can't load says so and offers to retry.
+- **Philosophy and role:** new "How Breath works" guide (Me → How Breath works): Earth first, you are a Tiny Tree (ambassador of the Earth), your first week, Guardians, together, what's coming, how Breath helps the Earth, pass it on. The four intro screens after onboarding now tell the same story. Home shows "Your first steps as a Tiny Tree" (walk, invite, challenge, guide) until done.
+- **Website** (`website/index.html`) rewritten around the philosophy, the Tiny Tree role, the first week, Guardians, rewards, cities and an FAQ. The Cloudflare Worker now serves the whole site from the `site` branch, so future site updates need no Cloudflare edits.
+
 ## 1.0.15 — 2026-12-18 (updates keep your data, keyboard, links, all notifications stay, Tiny Tree)
 - **Updates install over the old version** (no more uninstalling, so your history stays): test APKs are now always signed with one fixed key (`android/app/breath-debug.keystore`). Before, every build got a new random key. *One last uninstall is needed to move to 1.0.15; from then on, updates install on top.*
 - **Chat stays above the keyboard:** with Android 15's edge-to-edge screens the page no longer shrank for the keyboard; Breath now follows the keyboard itself.

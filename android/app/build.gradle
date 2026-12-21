@@ -7,8 +7,8 @@ android {
         applicationId "com.decelio.breath"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 19
-        versionName "1.0.15"
+        versionCode 20
+        versionName "1.0.16"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -55,6 +55,8 @@ dependencies {
     implementation project(":capacitor-android")
     implementation "com.google.android.gms:play-services-location:21.3.0"
     implementation "androidx.work:work-runtime:2.9.1"
+    implementation "com.google.firebase:firebase-messaging:24.1.0"   // BreathMessagingService (same version as the push plugin)
+    implementation project(":capacitor-push-notifications")         // extends its MessagingService
     implementation "com.google.guava:guava:33.3.1-android"  // ListenableFuture for WorkManager (a plugin pulls in the empty stub)
     testImplementation "org.json:json:20240303"
     implementation "androidx.core:core:$androidxCoreVersion"
