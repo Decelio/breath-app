@@ -70,7 +70,6 @@ public final class ChatNotifier {
             }
         } catch (SecurityException ignored) { }
     }
-    }
 
     /** Tapping opens Breath straight in that chat: breath://open?chat=…&type=…&ref=…&actor=…&name=… */
     private static PendingIntent open(Context c, String chat, JSONObject one) {
