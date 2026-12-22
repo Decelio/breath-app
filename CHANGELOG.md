@@ -6,6 +6,9 @@
 - **Missions:** finished ones get a green tick and a "Done" tag instead of a strike-through.
 - **Chat like Telegram:** tap your own message for *Message info* (seen time in a private chat; who has seen it, and when, in a group); emoji reactions (👍 ❤️ 🌿 👏 😂 🔥) from the long-press menu; forward; pin a message in a group (admins); search inside a chat; tap a quote to jump to the original.
 - **Read receipts** (Settings → Notifications): on by default; turning them off hides your "seen" from others and theirs from you, like WhatsApp. Server: `read_receipts`, `dm_messages.read_at`, `msg_info`, `msg_reactions` + `msg_react`/`msg_reactions_of`, `groups.pinned_msg` + `group_pin`/`group_pinned`.
+- **Guardians on Breath accounts are real people:** "Add Guardian" now searches Breath users (name or Breath ID) and sends a request they must accept; a made-up name finds nobody. A phone-only contact (WhatsApp/SMS/email) is still possible but clearly labelled as such.
+- **History shows your gift to Mother Earth:** CO₂ spared this month and in total, km on your own power, a trees-per-day comparison, and CO₂ for every day in the list.
+- The saved-activity refrain is now "Mother Earth thanks you 🌍".
 - **New look:** one design layer for the whole app — calmer type scale and weights, 8-pt spacing, softer cards with hairline borders, Material 3 nav, bottom sheets with a drag handle, skeleton loaders instead of "…", focus rings on inputs.
 
 ## 1.0.17 — 2026-12-22 (friend profiles, history by day, sharing)

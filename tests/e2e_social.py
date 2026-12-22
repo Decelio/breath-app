@@ -336,6 +336,16 @@ def cloud_flow(p, lang):
     if 'Ciao a tutti' not in pg.inner_text('.tg-body'): fail(f'{tag} chat message not shown after sending')
     pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
 
+    # 1.0.19: adding a Guardian on a Breath account means finding a real person — a made-up name is not accepted as a Guardian
+    pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300)
+    if pg.locator('[data-a=g-add][data-k=g]').count():
+        pg.locator('[data-a=g-add][data-k=g]').first.click(); pg.wait_for_timeout(200)
+        if pg.locator('#gfName').count(): fail(f'{tag} Guardian form still takes a free name on a Breath account')
+        pg.fill('#gfQ', 'zzqq-nobody'); pg.click('[data-a=gf-search]'); pg.wait_for_timeout(400)
+        if pg.locator('[data-a=ppl-req-guardme]').count(): fail(f'{tag} a made-up name found someone')
+        check(pg, tag + ' guardian search'); pg.click('[data-a=gf-close]'); pg.wait_for_timeout(200)
+    pg.click('[data-a=nav][data-v=insights]'); pg.wait_for_timeout(200); pg.click('[data-a=ins][data-v=history]'); pg.wait_for_timeout(300)
+    if pg.locator('text=CO₂').count() < 1: fail(f'{tag} history does not show the CO2 spared')
     # --- posting an activity sends only the privacy-trimmed route
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pa1', kind: 'walk', km: 3.1, secs: 2400, co2: .53, ts: Date.now() - 3600e3, steps: 4000, gain: 0, pts: r }); T.save(); T.S.detail = 'pa1'; T.render(true); }", ROUTE)
     # 1.0.17: send the activity as a card to a friend inside Breath

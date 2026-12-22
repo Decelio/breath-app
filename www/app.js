@@ -1172,7 +1172,7 @@ async function refreshNow() {
     ind.classList.add('spin'); ind.style.transform = 'translate(-50%, 24px)'; ind.style.opacity = 1; haptic('light');
     try { await refreshNow(); } finally { ind.classList.remove('spin'); ind.style.transform = 'translate(-50%,-50px)'; ind.style.opacity = 0; } });
 })();
-async function peopleReq(id, kind) {
+async function peopleReq(id, kind) { if (S.gForm) S.gForm = null;
   try { const r = await Cloud.request(id, kind); toast(t(r === 'accepted' ? 'reqAccepted' : r === 'already' ? 'isFriend' : 'reqSentToast')); haptic('success'); }
   catch (e) { const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('not_found') ? 'reqNotFound' : e.network ? 'netErr' : 'cloudErr')); }
   S.person = null; if (S.found) S.found = await Cloud.search(S.pplQ).catch(() => S.found); refreshPeople();
@@ -1404,9 +1404,14 @@ function vHistory() {
   const from = Date.now() - S.histDays * 864e5, list = D.acts.filter((a) => a.ts >= from && (S.histKind === 'all' || a.kind === S.histKind)).sort((x, y) => y.ts - x.ts);
   const days = []; list.forEach((a) => { const k = dk(a.ts); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, ts: a.ts, acts: [] }); d.acts.push(a); });
   const older = D.acts.some((a) => a.ts < from);
-  return `${vCalendar()}<div class="row wrap" style="gap:8px">${chips}</div>
+  const real = D.acts.filter((a) => !a.est), mFrom = new Date(); mFrom.setDate(1); mFrom.setHours(0, 0, 0, 0);
+  const mon = real.filter((a) => a.ts >= mFrom.getTime()), co2All = sum(real, (a) => a.co2 || 0), co2M = sum(mon, (a) => a.co2 || 0);
+  const earth = `<div class="card col c-green" style="gap:12px;background:linear-gradient(135deg,var(--green-t),var(--card))"><div class="row" style="gap:10px">${Nafi('cheer', 56, level())}<div class="grow"><b style="font-size:17px">${t('earthGift')}</b><div class="mut">${t('earthGiftHint')}</div></div></div>
+    <div class="g3" style="gap:8px">${[[num(co2M, 1), t('co2Month')], [num(co2All, 1), t('co2All')], [num(sum(real, (a) => a.km), 0), t('kmAll')]].map(([v, l]) => `<div class="tint col" style="gap:2px;align-items:center;padding:12px 6px;background:var(--card)"><b style="font-size:20px;color:var(--green-d)">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`).join('')}</div>
+    <div class="mut" style="font-size:13px">${tf('treesEq', { n: num(Math.max(0, co2All / 0.06), 0) })}</div></div>`;
+  return `${earth}${vCalendar()}<div class="row wrap" style="gap:8px">${chips}</div>
   ${days.length ? days.map((d) => { const km = sum(d.acts.filter((a) => !a.est), (a) => a.km), est = d.acts.some((a) => a.est);
-    return `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</b><span class="mut">${num(d.acts.length)} · ${est && !km ? '≈ ' : ''}${num(km || sum(d.acts, (a) => a.km), 1)} ${t('km')} · +${num(Math.round(sum(d.acts, actPts)))}</span></div>
+    return `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</b><span class="mut">${num(d.acts.length)} · ${est && !km ? '≈ ' : ''}${num(km || sum(d.acts, (a) => a.km), 1)} ${t('km')} · 🌿 ${num(sum(d.acts.filter((a) => !a.est), (a) => a.co2 || 0), 2)} kg CO₂</span></div>
      <div class="card col" style="padding:6px 16px;gap:0">${d.acts.map(actRow).join('')}</div></div>`; }).join('')
    : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('histNone')}</div></div>`}
   ${older ? `<button class="btn soft" data-a="hist-more">${t('histMore')}</button>` : ''}`;
@@ -1788,14 +1793,19 @@ function vTogether() {
 function vGForm() { const F = S.gForm;
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-pink" style="background:transparent">
   <div class="row between"><h2>${F.id ? t('edit') : F.k === 'g' ? t('addGuardian') : t('addSupported')}</h2><button class="icon" data-a="gf-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button></div>
-  <div class="row"><button data-a="gf-photo" style="flex:none" aria-label="${t('addPhoto')}">${F.photo ? `<img class="av" src="${F.photo}" alt="">` : `<div class="av" style="background:var(--pink-t);color:var(--pink-d)">${ic('camera', 28)}</div>`}</button><p class="mut grow" style="margin:0">${t('gPhotoHint')}</p></div>
+  ${Cloud.enabled && D.cloud && D.cloud.uid && !F.id && !F.contact ? `<div class="card col" style="gap:10px"><b>${t(F.k === 'g' ? 'gFindT' : 'sFindT')}</b><div class="mut">${t('gFindHint')}</div>
+    <div class="row"><input id="gfQ" class="txt grow" dir="auto" autocapitalize="none" placeholder="${t(isYoung() ? 'searchHintYoung' : 'searchHint')}" value="${esc(S.gfQ || '')}" aria-label="${t('searchPeople')}"><button class="btn" data-a="gf-search" aria-label="${t('searchPeople')}">${ic('search', 18)}</button></div>
+    ${S.gFound ? (S.gFound.length ? S.gFound.map((x) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)">${avHtml(x.avatar, x.name, 'sm')}<div class="grow" style="min-width:0"><b dir="auto">${esc(x.name)}</b><div class="mut" dir="ltr" style="text-align:start">@${esc(x.handle || '')}</div></div><button class="btn sm" data-a="${F.k === 'g' ? 'ppl-req-guardme' : 'ppl-req-guardyou'}" data-v="${esc(x.user_id || x.id)}">${t(F.k === 'g' ? 'reqGuardMe' : 'reqGuardYou')}</button></div>`).join('') : `<div class="mut">${t('gNoMatch')}</div>`) : ''}
+    <button class="btn soft" data-a="invite">${ic('share', 18)}${t('gInviteNew')}</button>
+    <button class="btn line" data-a="gf-contact">${t('gContactOnly')}</button></div>` : ''}
+  ${Cloud.enabled && D.cloud && D.cloud.uid && !F.id && !F.contact ? '' : `<div class="row"><button data-a="gf-photo" style="flex:none" aria-label="${t('addPhoto')}">${F.photo ? `<img class="av" src="${F.photo}" alt="">` : `<div class="av" style="background:var(--pink-t);color:var(--pink-d)">${ic('camera', 28)}</div>`}</button><p class="mut grow" style="margin:0">${t('gPhotoHint')}</p></div>
   <label for="gfName"><b>${t('gName')}</b></label><input id="gfName" class="txt" maxlength="30" value="${esc(F.name || '')}" placeholder="${t('gNamePh')}">
   <b>${t('gRel')}</b><div class="row wrap" style="gap:8px">${['parent', 'partner', 'friend', 'sibling', 'child', 'coach', 'other'].map((r) => `<button class="chip${F.rel === r ? ' on' : ''}" data-a="gf-rel" data-v="${r}">${t('rel_' + r)}</button>`).join('')}</div>
   <b>${t('gVia')}</b><div class="row wrap" style="gap:8px">${['whatsapp', 'sms', 'email', 'share'].map((r) => `<button class="chip${F.via === r ? ' on' : ''}" data-a="gf-via" data-v="${r}">${t('via_' + r)}</button>`).join('')}</div>
   ${F.via === 'whatsapp' || F.via === 'sms' ? `<label for="gfPhone"><b>${t('gPhone')}</b></label><input id="gfPhone" class="txt" type="tel" dir="ltr" value="${esc(F.phone || '')}" placeholder="+39 351 000 0000">` : ''}
   ${F.via === 'email' ? `<label for="gfEmail"><b>${t('gEmail')}</b></label><input id="gfEmail" class="txt" type="email" dir="ltr" value="${esc(F.email || '')}" placeholder="name@example.com">` : ''}
   <p class="mut" style="margin:0">${t('gPrivacy')}</p>
-  <button class="btn" data-a="gf-save">${t('save')}</button>${F.id ? `<button class="btn line c-pink" data-a="gf-del">${t('remove')}</button>` : ''}</div></div>`; }
+  ${F.contact ? `<p class="mut" style="margin:0">${t('gContactNote')}</p>` : ''}<button class="btn" data-a="gf-save">${t('save')}</button>${F.id ? `<button class="btn line c-pink" data-a="gf-del">${t('remove')}</button>` : ''}`}</div></div>`; }
 function vCheerPick() { const x = S.cheerPick; return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-pink" style="border-radius:32px 32px 0 0;padding:24px">
   <h3>${tf('cheerTo', { n: esc(x.name) })}</h3>${[1, 2, 3, 4].map((k) => `<button class="chip" data-a="cheer-pick" data-v="${k}" style="text-align:start">${t('cheer' + k)}</button>`).join('')}<button class="btn line" data-a="cheerpick-close">${t('close')}</button></div></div>`; }
 function vVoiceText() { return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-sky" style="border-radius:32px 32px 0 0;padding:24px">
@@ -2182,7 +2192,7 @@ const A = {
   'goal-set': (el) => { D.profile.goalSteps = +el.dataset.v; setTimeout(pushWidget, 0); D.goalHint = el.dataset.w; save(); toast(t('goalUpdated')); render(true); },
   'goal-keep': (el) => { D.goalHint = el.dataset.w; save(); render(true); },
   milestone: () => { const s2 = S.sum; sendTo(D.guardians[0], tf('milestoneText', { what: s2.levelUp ? t('lv' + s2.levelUp) : s2.fresh.map((b) => t('b_' + b)).join(', ') })); },
-  'g-add': (el) => { S.gForm = { k: el.dataset.k || 'g', name: '', rel: 'friend', via: 'whatsapp', phone: '', email: '', photo: null }; render(true); },
+  'g-add': (el) => { S.gFound = null; S.gfQ = ''; S.gForm = { k: el.dataset.k || 'g', name: '', rel: 'friend', via: 'whatsapp', phone: '', email: '', photo: null }; render(true); },
   'g-edit': (el) => { const list = el.dataset.k === 's' ? D.supported : D.guardians, g = list.find((x) => x.id === el.dataset.v); if (g) { S.gForm = Object.assign({ k: el.dataset.k }, g); render(true); } },
   'g-send': (el) => { const g = D.guardians.find((x) => x.id === el.dataset.v); if (g) sendTo(g, weekSummary()); },
   'send-all': () => { const g = D.guardians[0]; if (D.guardians.length === 1) sendTo(g, weekSummary()); else shareText(weekSummary()); },
@@ -2193,6 +2203,9 @@ const A = {
   'gf-photo': () => { gfStore(); oneIn.click(); },
   'gf-rel': (el) => { gfStore(); S.gForm.rel = el.dataset.v; render(true); },
   'gf-via': (el) => { gfStore(); S.gForm.via = el.dataset.v; render(true); },
+  'gf-search': async () => { S.gfQ = ((document.getElementById('gfQ') || {}).value || '').trim(); if (S.gfQ.length < 2) { S.gFound = null; render(true); return; }
+    try { S.gFound = await Cloud.search(S.gfQ); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } render(true); const q = document.getElementById('gfQ'); if (q) q.value = S.gfQ; },
+  'gf-contact': () => { S.gForm.contact = true; render(true); },
   'gf-save': () => { gfStore(); const F = S.gForm; if (!F.name.trim()) { toast(t('gNameNeeded')); return; } const list = F.k === 's' ? D.supported : D.guardians;
     const rec = { id: F.id || Date.now().toString(36), name: F.name.trim().slice(0, 30), rel: F.rel, via: F.via, phone: F.phone, email: F.email, photo: F.photo };
     const i = list.findIndex((x) => x.id === rec.id); if (i >= 0) list[i] = rec; else list.push(rec); if (F.k !== 's') D.profile.want = true; else D.profile.offer = true;
@@ -2295,7 +2308,7 @@ async function obFinish() { const first = !D.profile.onboarded; D.profile.onboar
 app.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
   if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); cloudSync(); return; }
   const f = A[el.dataset.a]; if (f) f(el); });
-app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.id === 'pplQ') A['ppl-search'](); if (e.key === 'Enter' && e.target.id === 'chatIn') A['chat-send'](); if (e.key === 'Enter' && e.target.id === 'cmtIn') A['cmt-send'](); if (e.key === 'Enter' && e.target.id === 'gQ') A['g-search'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
+app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.id === 'gfQ') A['gf-search'](); if (e.key === 'Enter' && e.target.id === 'pplQ') A['ppl-search'](); if (e.key === 'Enter' && e.target.id === 'chatIn') A['chat-send'](); if (e.key === 'Enter' && e.target.id === 'cmtIn') A['cmt-send'](); if (e.key === 'Enter' && e.target.id === 'gQ') A['g-search'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
 function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
   if (g('gfName') !== undefined) F.name = g('gfName'); if (g('gfPhone') !== undefined) F.phone = g('gfPhone'); if (g('gfEmail') !== undefined) F.email = g('gfEmail'); }
 app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
