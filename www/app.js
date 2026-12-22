@@ -1562,7 +1562,7 @@ function vSummary() {
 }
 
 function vInsights() {
-  const tab = (k) => `<button class="${S.insTab === k ? 'on' : ''}" data-a="ins" data-v="${k}" style="color:${S.insTab === k ? '#5B21B6' : '#fff'}">${t(k)}</button>`;
+  const tab = (k) => `<button class="${S.insTab === k ? 'on' : ''}" data-a="ins" data-v="${k}" style="color:${S.insTab === k ? 'var(--cd)' : '#fff'}">${t(k)}</button>`;
   return `<div class="scr s-purple c-purple"><div class="band b-purple"><div class="row" style="gap:8px"><h2>${t('scrHistory')}</h2>${ib(S.insTab === 'mapTab' ? 'map' : S.insTab)}</div><p class="mut" style="margin:4px 0 14px">${t('insightsSub')}</p>
   <div class="seg" style="background:rgba(255,255,255,.18)">${tab('history')}${tab('ranks')}${tab('patterns')}${tab('mapTab')}</div></div>
   ${S.insTab === 'history' ? vHistory() : S.insTab === 'ranks' ? vRanks() : S.insTab === 'patterns' ? vPatterns() : vMapTab()}</div>`;
