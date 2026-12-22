@@ -18,7 +18,7 @@ def back_checks(p):
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.day') or pg.evaluate('window.BreathTest.S.screen') != 'insights': fail(f'{tag} back from a day in History must stay in History')
     pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
     if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'out']: fail(f'{tag} back does not walk through the visited pages')
-    ov = {'day': "S.day = new Date().toISOString().slice(0, 10)", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
+    ov = {'day': "S.day = new Date().toISOString().slice(0, 10)", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
     for k, js in ov.items():
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
@@ -129,6 +129,16 @@ def unit_checks(p):
         if lang == 'fa' and (q.get_attribute('html', 'dir') != 'rtl' or 'نگهبان' not in title): fail('[join page fa] not in Persian / not RTL')
         if 'ABCD2345' not in q.inner_text('#code'): fail(f'[join page {lang}] code not shown')
         ctx.close()
+    # 1.0.21: the recorder reads its file after sleeping or being closed; a half-measured walk keeps its map; long routes get lighter but keep their shape
+    r = pg.evaluate("""() => { const T = window.BreathTest, S = T.S, out = {}, base = 1.7e12;
+      S.trk = { kind: 'walk', state: 'run', acc: 0, since: base, start: base, m: 0, pts: [], skipped: 0, gps: 'wait', brk: true, gain: 0, alt: null, kf: null, stepBase: null, steps: 0, lastGood: base, gapMs: 0, hist: [], line: 0 };
+      for (let i = 0; i <= 300; i++) { const f = T.parseLine(`F,${base + i * 1000},${(45.06 + i * 1.4 / 110540).toFixed(6)},7.660000,${i % 50 === 7 ? 180 : 6}.0,1.40,220.0`); T.feed(f); }
+      out.m = Math.round(S.trk.m); out.pts = S.trk.pts.length; S.trk.lastGood = base + 3e5; T.feed(T.parseLine(`F,${base + 4e5},45.063900,7.660000,6.0,1.4,220.0`)); out.gap = Math.round(S.trk.gapMs / 1000); out.bad = T.parseLine('F,12,45.1'); S.trk = null;
+      const P = []; for (let i = 0; i < 4000; i++) P.push([45 + Math.sin(i / 300) * .01, 7 + i * .00001, 1.4]); const Q = T.simplify(P); out.simple = Q.length; out.ends = Q[0] === P[0] && Q[Q.length - 1] === P[3999];
+      return out; }""")
+    if not 385 <= r['m'] <= 450: fail(f"recorder: 420 m walked, {r['m']} m measured")
+    if r['gap'] != 100: fail(f"recorder: a silence of 100 s was counted as {r['gap']}")
+    if r['simple'] > 700 or not r['ends']: fail(f"simplify: {r['simple']} points")
     PROBLEMS.extend('[unit] ' + e for e in errs); b.close()
 
 PHOTO = str(pathlib.Path(__file__).resolve().parent.parent / 'website' / 'img' / 'photos' / 'basket.webp')
@@ -196,6 +206,19 @@ def share_flow(p, lang, age='25-34'):
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
 
 # ---------------------------------------------------------------- 3. local Guardians and supporters
+def photos_flow(p, lang):
+    errs = []; b, pg = new_page(p, errs); tag = f'[photos {lang}]'; onboard(pg, lang)
+    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=photos]'); pg.set_input_files('input[type=file][multiple]', PHOTO); pg.wait_for_selector('#crImg'); pg.wait_for_timeout(400); check(pg, tag + ' crop')
+    box = pg.locator('#crBox').bounding_box(); pg.mouse.move(box['x'] + 100, box['y'] + 100); pg.mouse.down(); pg.mouse.move(box['x'] + 40, box['y'] + 100, steps=4); pg.mouse.up(); pg.click('[data-a=crop-ok]'); pg.wait_for_timeout(700)
+    z = pg.evaluate("async () => { const D = window.BreathTest.D, i = new Image(); i.src = D.photos[0]; await i.decode(); return [D.photos.length, i.width, i.height]; }")
+    if z != [1, 560, 560]: fail(f'{tag} the cropped photo is wrong: {z}')
+    check(pg, tag + ' my photos'); pg.click('.phero'); check(pg, tag + ' viewer'); pg.click('[data-a=view-x]')
+    # a photo on an activity, kept on the phone, comes along into a picture
+    pg.evaluate("() => { const T = window.BreathTest; T.D.acts.push({ id: 'ph1', kind: 'walk', km: 1.6, secs: 1200, co2: 0.27, ts: Date.now() - 7200e3, steps: 2100, pts: [] }); T.save(); T.S.screen = 'home'; T.S.meSub = null; T.S.detail = 'ph1'; T.render(); }")
+    pg.evaluate("document.querySelector('[data-a=act-photo]').click()"); pg.set_input_files('#onePic', PHOTO); pg.wait_for_function("() => (window.BreathTest.D.acts.find((a) => a.id === 'ph1').photos || []).length === 1", timeout=8000); pg.wait_for_timeout(400); check(pg, tag + ' activity photo')
+    pg.locator('[data-a=detail-share]').first.click(); pg.wait_for_function("() => { const s = window.BreathTest.S.share; return s && s.photo && s.tpl === 'photo' && s.img.photo; }", timeout=20000)
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
+
 def guardians_flow(p, lang):
     errs = []; b, pg = new_page(p, errs); tag = f'[guardians {lang}]'
     onboard(pg, lang); pg.evaluate("window.open = () => null")   # links to WhatsApp/SMS/mail open nothing in the test
@@ -731,6 +754,7 @@ with sync_playwright() as p:
     unit_checks(p); back_checks(p)
     for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')
+    for lang in ['en', 'fa']: photos_flow(p, lang)
     for lang in ['en', 'fa', 'de']: guardians_flow(p, lang)
     for lang in ['en', 'fa', 'it']: cloud_flow(p, lang)
 for x in PROBLEMS: print(x)

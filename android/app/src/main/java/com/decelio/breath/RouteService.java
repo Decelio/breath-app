@@ -38,10 +38,10 @@ public class RouteService extends Service {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     static File file(Context c) { return new File(c.getFilesDir(), "route_live.csv"); }
 
-    static void begin(Context c, String kind, long start, String title, String text) {
+    static void begin(Context c, String kind, long start, String title, String text, long every) {
         file(c).delete(); lines = 0;
         prefs(c).edit().putBoolean("active", true).putString("kind", kind).putLong("start", start).putBoolean("paused", false).putLong("base", start)
-            .putString("title", title).putString("text", text).apply();
+            .putLong("every", every).putString("title", title).putString("text", text).apply();
         RouteLog.append(file(c), "R," + start); lines = 1;
         c.startForegroundService(new Intent(c, RouteService.class).setAction("go"));
     }
@@ -70,7 +70,7 @@ public class RouteService extends Service {
         if (engine == null) {
             lines = RouteLog.read(file(this), 0).size();   // after a restart by Android
             engine = new RouteEngine(this, this::write);
-            if (!engine.start(1000)) { lastError = "permission"; stopSelf(); return START_NOT_STICKY; }
+            if (!engine.start(Math.max(1000, prefs(this).getLong("every", 1000)))) { lastError = "permission"; stopSelf(); return START_NOT_STICKY; }
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null) { wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "breath:route"); wake.acquire(); }
             running = true; lastError = "";

@@ -65,7 +65,7 @@ public class RoutePlugin extends Plugin {
         if (!RouteEngine.coarse(getContext())) { call.reject("permission"); return; }
         try {
             RouteService.lastError = "";
-            RouteService.begin(getContext(), call.getString("kind", "walk"), call.getLong("start", System.currentTimeMillis()), call.getString("title", "Breath"), call.getString("text", ""));
+            RouteService.begin(getContext(), call.getString("kind", "walk"), call.getLong("start", System.currentTimeMillis()), call.getString("title", "Breath"), call.getString("text", ""), call.getLong("every", 1000L));
             getActivity().runOnUiThread(() -> { if (warm != null) { warm.stop(); warm = null; } });
             call.resolve();
         } catch (Exception e) { RouteService.lastError = "start:" + e.getClass().getSimpleName(); call.reject(RouteService.lastError); }
