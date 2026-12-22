@@ -18,7 +18,7 @@ const state0 = () => js('const T=B.S.trk;return T?{st:T.state,gps:T.gps,acc:T.ac
 
 const finish = (e) => { moving = false; if (e) { bad++; say('STOPPED ' + (e.stack || e)); shot('99-stopped'); } fs.writeFileSync(`${OUT}/log.txt`, log.join('\n')); fs.writeFileSync(`${OUT}/crash.txt`, adb('logcat -d -b crash -v time')); fs.writeFileSync(`${OUT}/logcat.txt`, adb('logcat -d -v time').split('\n').filter((l) => /breath|Capacitor|AndroidRuntime|DEBUG|libc|chromium|Recogni|Speech|ActivityManager|lowmem/i.test(l)).slice(-1500).join('\n')); say(bad ? bad + ' problem(s)' : 'ALL GOOD'); say(adb('logcat -d -b crash -v time').split('\n').slice(0, 60).join('\n')); process.exit(bad ? 1 : 0); };
 process.on('unhandledRejection', finish); process.on('uncaughtException', finish);
-adb('root'); await wait(3000); adb('wait-for-device'); await wait(100000);   // a fresh emulator is very busy at first say(adb(`install -r -g android/app/build/outputs/apk/debug/app-debug.apk`).trim());
+adb('root'); await wait(3000); adb('wait-for-device'); await wait(70000); /* a fresh emulator is very busy at first */ say(adb(`install -r -g android/app/build/outputs/apk/debug/app-debug.apk`).trim());
 for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_BACKGROUND_LOCATION', 'POST_NOTIFICATIONS', 'RECORD_AUDIO', 'ACTIVITY_RECOGNITION']) adb(`shell pm grant ${PKG} android.permission.${p}`);
 adb('shell settings put secure location_mode 3'); adb('shell svc power stayon true'); adb('logcat -c');
 const start = () => adb(`shell am start -W -n ${PKG}/.MainActivity`); start(); await wait(6000);
