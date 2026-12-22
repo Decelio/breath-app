@@ -254,6 +254,11 @@ def cloud_flow(p, lang):
             state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'kind': a['kind'], 'media': a['media'], 'secs': a['secs'], 'created_at': (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(seconds=len(state['dm']))).strftime('%Y-%m-%dT%H:%M:%SZ'), 'read': False,
                                 'reply_to': a.get('reply_to'), 'reply_mine': q and q['mine'], 'reply_kind': q and q.get('kind', 'text'), 'reply_body': q and q['body']}); body = 'd'
         elif path.endswith('/rpc/chat_mute'): state['mute'] = json.loads(body_in); body = None
+        elif path.endswith('/rpc/msg_info'): body = [{'user_id': 'p-ana', 'name': 'Ana', 'seen_at': _dt.datetime.now(_dt.timezone.utc).isoformat()}]
+        elif path.endswith('/rpc/msg_react'): a = json.loads(body_in); state['react'] = a; body = None
+        elif path.endswith('/rpc/msg_reactions_of'): a = state.get('react'); body = [{'msg_id': a['msg'], 'emoji': a['emoji'], 'n': 1, 'mine': True}] if a and a.get('emoji') else []
+        elif path.endswith('/rpc/group_pinned'): body = []
+        elif path.endswith('/rpc/set_read_receipts'): state['rr'] = json.loads(body_in); body = None
         elif path.endswith('/rpc/dm_edit'): a = json.loads(body_in); [m.update(body=a['body'], edited_at='2026-12-17T09:30:00Z') for m in state['dm'] if m['id'] == a['id']]; body = None
         elif path.endswith('/rpc/dm_chats'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_kind': 'text', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'last_read': False, 'unread': 2}]
         elif path.endswith('/rpc/group_chats'): body = [{'id': g['id'], 'name': g['name'], 'members': 1, 'role': 'owner', 'last_body': None, 'last_kind': None, 'last_name': None, 'last_at': '2026-12-17T07:00:00Z', 'last_mine': False, 'unread': 0} for g in state['groups']]
@@ -416,6 +421,22 @@ def cloud_flow(p, lang):
     # a plain tap does nothing (the menu needs a long press / right click, like Telegram)
     pg.locator('.tg-b').first.click(); pg.wait_for_timeout(200)
     if pg.locator('[data-a=cv-reply]').count(): fail(f'{tag} a simple tap opened the message menu'); pg.click('button[data-a=cv-unmenu]')
+    if pg.locator('button[data-a=cv-info-x]').count(): pg.click('button[data-a=cv-info-x]'); pg.wait_for_timeout(150)
+    # 1.0.18: tap my own message → message info; reactions from the menu; search in the chat
+    pg.locator('.tg-row.me .tg-b .tg-m').last.click(); pg.wait_for_timeout(500)
+    if pg.locator('button[data-a=cv-info-x]').count() < 1: fail(f'{tag} tapping my message did not open message info')
+    else:
+        if 'Ana' not in pg.inner_text('.tg-menu'): fail(f'{tag} message info does not say who has seen it')
+        check(pg, tag + ' message info'); pg.click('button[data-a=cv-info-x]'); pg.wait_for_timeout(150)
+    pg.locator('.tg-row .tg-b').last.click(button='right'); pg.wait_for_timeout(200)
+    if pg.locator('.tg-emo button').count() != 6: fail(f'{tag} reaction row missing in the menu')
+    else:
+        pg.locator('.tg-emo button').nth(2).click(); pg.wait_for_timeout(500)
+        if not state.get('react') or pg.locator('.tg-rx button').count() < 1: fail(f'{tag} reaction not sent or not shown')
+    pg.click('[data-a=cv-search]'); pg.fill('#cvQ', 'Walk at'); pg.wait_for_timeout(500)
+    if pg.locator('.tg-found [data-a=cv-jump]').count() < 1: fail(f'{tag} chat search finds nothing')
+    else: check(pg, tag + ' chat search'); pg.locator('.tg-found [data-a=cv-jump]').first.click(); pg.wait_for_timeout(300)
+    if pg.locator('[data-a=cv-search-x]').count(): pg.click('[data-a=cv-search-x]')
     # mute this chat for 8 hours
     pg.click('[data-a=cv-mute]'); pg.wait_for_timeout(150); pg.click('[data-a=cv-mute-set][data-v="8"]'); pg.wait_for_timeout(300)
     if (state.get('mute') or {}).get('hours') != 8 or not str((state.get('mute') or {}).get('chat', '')).startswith('dm:'): fail(f"{tag} muting the chat failed: {state.get('mute')}")

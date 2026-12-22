@@ -534,6 +534,31 @@ select t.as_user('00000000-0000-0000-0000-0000000000f7'); select t.ok((select co
 select t.as_user('00000000-0000-0000-0000-0000000000fa'); update profiles set stats_vis = 'nobody' where id = auth.uid();
 select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from friend_activities('00000000-0000-0000-0000-0000000000fa', 30)) = 0, 'hidden stats hide the activities too');
 select t.as_user('00000000-0000-0000-0000-0000000000f5');
+-- 1.0.18: message info, read receipts, reactions, pinned message
+select t.as_user('00000000-0000-0000-0000-0000000000f6');
+create temp table m9 as select dm_post('00000000-0000-0000-0000-0000000000f5', 'Seen?') as id; grant select on m9 to authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); select count(*) from dm_thread2('00000000-0000-0000-0000-0000000000f6');
+select t.as_user('00000000-0000-0000-0000-0000000000f6');
+select t.ok((select count(*) from msg_info('dm', (select id from m9))) = 1 and (select seen_at from msg_info('dm', (select id from m9))) is not null, 'the sender sees when the friend read it');
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); select t.fails($$select * from msg_info('dm', (select id from m9))$$, 'not_allowed');
+select set_read_receipts(false);
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from msg_info('dm', (select id from m9))) = 0, 'no seen time when the reader turned receipts off');
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); select set_read_receipts(true);
+select msg_react('dm', (select id from m9), '🌿');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select n from msg_reactions_of('dm', array[(select id from m9)])) = 1, 'a reaction is shown to both');
+select t.fails($$select msg_react('dm', (select id from m9), '💩')$$, 'msg_reactions_emoji_check');
+select t.as_user('00000000-0000-0000-0000-0000000000f7'); select t.fails($$select msg_react('dm', (select id from m9), '👍')$$, 'not_allowed');
+select t.ok((select count(*) from msg_reactions_of('dm', array[(select id from m9)])) = 0, 'outsiders see no reactions');
+select t.as_user('00000000-0000-0000-0000-0000000000c5');
+create temp table gm as select group_post((select id from cg), 'Pin me') as id; grant select on gm to authenticated;
+select group_pin((select id from cg), (select id from gm));
+select t.as_user('00000000-0000-0000-0000-0000000000c6');
+select t.ok((select body from group_pinned((select id from cg))) = 'Pin me', 'members see the pinned message');
+select t.fails($$select group_pin((select id from cg), null)$$, 'not_admin');
+select group_read((select id from cg));
+select t.as_user('00000000-0000-0000-0000-0000000000c5');
+select t.ok((select count(*) from msg_info('g', (select id from gm))) = 1, 'the author sees who in the group has seen it');
+select t.as_user('00000000-0000-0000-0000-0000000000f5');
 -- push diagnostics
 select t.ok((push_status()->>'my_phones')::int = 0 and (push_status()->>'configured')::boolean = false, 'push status works without set-up');
 select t.ok(push_test() ? 'my_log', 'push test answers with the status');

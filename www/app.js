@@ -94,6 +94,10 @@ function confetti() { const c = document.createElement('div'); c.className = 'co
   app.appendChild(c); setTimeout(() => c.remove(), 3400); }
 
 const ICON = {
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
@@ -456,7 +460,13 @@ async function trkFinish() {
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
   go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
 }
-function trkClose() { stopWatch(S.trk); S.trk = null; go('home'); }
+const recording = () => !!(S.trk && S.trk.start && S.trk.state !== 'idle');
+// While recording, closing the tracker only minimises it: the walk goes on and a live bar stays on top of every screen (1.0.18)
+function trkClose() { if (recording()) { go('home'); return; } stopWatch(S.trk); S.trk = null; go('home'); }
+function vMini() { if (!recording() || S.screen === 'track' || S.screen === 'ob') return ''; const T = S.trk, K = KINDS[T.kind], run = T.state === 'run';
+  return `<div class="mini c-${K.c}" role="region" aria-label="${t('trkBack')}"><button class="mini-open" data-a="trk-open"><span class="mini-dot${run ? ' on' : ''}"></span>${ic(K.ic, 18)}<b id="miniT">${clock(trkSecs())}</b><span id="miniK">${num(trkMeters() / 1000, 2)} ${t('km')}</span></button>
+   <button class="mini-btn" data-a="trk-go" aria-label="${t(run ? 'pause' : 'resume')}">${ic(run ? 'pause' : 'play', 18)}</button></div>`; }
+function updateMini() { const a = document.getElementById('miniT'), b = document.getElementById('miniK'); if (!a || !recording()) return; a.textContent = clock(trkSecs()); b.textContent = num(trkMeters() / 1000, 2) + ' ' + t('km'); }
 function updateTrack() {
   const T = S.trk; if (!T || S.screen !== 'track') return;
   const secs = trkSecs(), m = trkMeters(), km = m / 1000, ride = isRide(T.kind);
@@ -1109,7 +1119,7 @@ function vBell() {
   const N = Array.isArray(S.notifs) ? S.notifs : null;
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="bell-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:8px;max-height:80vh;overflow-y:auto">
    <div class="row between"><h3>${ic('bell', 20)} ${t('notifsTitle')}</h3><button class="icon" data-a="bell-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
-   ${serverCard()}${notifOffCard()}${N == null ? `<div class="mut">…</div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
+   ${serverCard()}${notifOffCard()}${N == null ? `<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div></div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
      <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users' }[n.type] || 'user', 18)}</div>
      <div class="grow" style="min-width:0"><div style="${n.read ? '' : 'font-weight:800'}">${esc(tf(NOTIF_T[n.type] || 'n_dm', { name: n.actor_name }))}</div><div class="mut" style="font-size:12px">${lastSeen(n.created_at)}</div></div>
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
@@ -1192,7 +1202,7 @@ function render(keepScroll) {
   const sc = app.querySelector('.scr'), top = keepScroll && sc ? sc.scrollTop : 0;
   killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
-  let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
+  let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
@@ -1250,7 +1260,7 @@ function vStarter() {
   if (done === steps.length) { return D.starterCelebrated ? '' : `<div class="card row c-green" style="gap:10px">${Nafi('cheer', 56, level())}<b class="grow">${t('st_done')}</b><button class="btn sm soft" data-a="st-hide">${t('close')}</button></div>`; }
   return `<div class="card col c-green" style="gap:8px"><div class="row between"><h3>${ic('sparkle', 20)} ${t('st_T')}</h3><span class="pill">${num(done)}/${num(steps.length)}</span></div>
    <div class="bar"><i style="width:${done / steps.length * 100}%"></i></div>
-   ${steps.map(([ok, k, a]) => `<button class="lrow" data-a="${ok ? 'noop' : a}" data-v="walk" style="${ok ? 'opacity:.6' : ''}"><span style="width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;${ok ? 'background:var(--green);color:#fff' : 'border:2px solid var(--line)'}">${ok ? ic('check', 14) : ''}</span><span class="grow" style="text-align:start;${ok ? 'text-decoration:line-through' : ''}">${t(k)}</span>${ok ? '' : ic('chev', 18)}</button>`).join('')}
+   ${steps.map(([ok, k, a]) => `<button class="lrow" data-a="${ok ? 'noop' : a}" data-v="walk" style=""><span style="width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;${ok ? 'background:var(--green);color:#fff' : 'border:2px solid var(--line)'}">${ok ? ic('check', 14) : ''}</span><span class="grow" style="text-align:start;${ok ? 'color:var(--green-d,#047857);font-weight:800' : ''}">${t(k)}</span>${ok ? '' : ic('chev', 18)}</button>`).join('')}
    <button class="mut" data-a="st-hide" style="background:none;border:0;align-self:flex-end;min-height:44px;min-width:64px;font-size:13px">${t('st_hide')}</button></div>`;
 }
 function vHome() {
@@ -1285,7 +1295,7 @@ function vHome() {
   ${!D.acts.length ? `<button class="banner b-green" data-a="start" data-v="walk"><div class="icon" style="width:56px;height:56px;background:rgba(255,255,255,.22);color:#fff">${ic('play', 26)}</div><div class="grow"><b style="font-size:18px">${t('firstWalk')}</b><div style="font-size:14px;opacity:.95">${t('firstWalkHint')}</div></div></button>` : ''}
   ${(() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })()}
   <div class="card c-sun col"><div class="row between"><div class="row" style="gap:6px"><h3>${t('missions')}</h3>${ib('missions')}</div><span class="pill">${num(ms.filter((m) => m.done).length)}/${num(3)}</span></div>
-   ${ms.map((m) => `<div class="row"><div class="icon" style="width:36px;height:36px;${m.done ? 'background:var(--green);color:#fff' : ''}">${m.done ? ic('check', 18) : ic('target', 18)}</div><div class="grow" style="font-weight:700;${m.done ? 'text-decoration:line-through;opacity:.6' : ''}">${t('m_' + m.id)}</div><span class="mut">+${num(5)}</span></div>`).join('')}</div>
+   ${ms.map((m) => `<div class="row"><div class="icon" style="width:36px;height:36px;${m.done ? 'background:var(--green);color:#fff' : ''}">${m.done ? ic('check', 18) : ic('target', 18)}</div><div class="grow" style="font-weight:700;${m.done ? 'color:var(--green-d,#047857)' : ''}">${t('m_' + m.id)}</div>${m.done ? `<span class="pill c-green" style="font-size:12px">${ic('check', 12)}${t('doneTag')}</span>` : `<span class="mut">+${num(5)}</span>`}</div>`).join('')}</div>
   <div class="row" style="gap:6px"><h3>${t('startMoving')}</h3>${ib('moving')}</div>
   <div class="g3">${KIND_IDS.map((k) => `<button class="kind k-${k}" data-a="start" data-v="${k}"><span class="ki">${ic(KINDS[k].ic, 26)}</span>${t(k)}</button>`).join('')}</div>
   <button class="banner b-purple" data-a="impact"><div class="icon" style="background:rgba(255,255,255,.2);color:#fff">${ic('trophy')}</div><div class="grow col" style="gap:6px"><b style="font-size:16px">${t('impactBanner')}</b>
@@ -1306,7 +1316,7 @@ function actRow(a) { const K = KINDS[a.kind] || KINDS.walk;
 function vTrack() {
   const T = S.trk || newTrack('walk'), K = KINDS[T.kind], climb = T.kind === 'hike' || T.kind === 'mtb';
   return `<div class="scr s-${K.c}" style="padding-bottom:20px">
-  <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}" style="background:var(--card);font-size:15px">${ic(K.ic, 18)}${t(T.kind)}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div>
+  <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill c-${K.c}" style="background:var(--card);font-size:15px">${ic(K.ic, 18)}${t(T.kind)}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div>
   <div style="text-align:center"><span class="pill" id="tGps" style="white-space:normal">${t('gps_wait')}</span></div>
   <div class="row wrap" id="tKinds" style="gap:8px">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:1 1 30%">${t(k)}</button>`).join('')}</div>
   ${FOOT[T.kind] ? `<div class="card row" style="background:var(--b1);color:#fff;gap:16px">
@@ -1345,7 +1355,7 @@ function vSummary() {
 
 function vInsights() {
   const tab = (k) => `<button class="${S.insTab === k ? 'on' : ''}" data-a="ins" data-v="${k}" style="color:${S.insTab === k ? '#5B21B6' : '#fff'}">${t(k)}</button>`;
-  return `<div class="scr s-purple c-purple"><div class="band b-purple"><div class="row" style="gap:8px"><h2>${t('insights')}</h2>${ib(S.insTab === 'mapTab' ? 'map' : S.insTab)}</div><p class="mut" style="margin:4px 0 14px">${t('insightsSub')}</p>
+  return `<div class="scr s-purple c-purple"><div class="band b-purple"><div class="row" style="gap:8px"><h2>${t('scrHistory')}</h2>${ib(S.insTab === 'mapTab' ? 'map' : S.insTab)}</div><p class="mut" style="margin:4px 0 14px">${t('insightsSub')}</p>
   <div class="seg" style="background:rgba(255,255,255,.18)">${tab('history')}${tab('ranks')}${tab('patterns')}${tab('mapTab')}</div></div>
   ${S.insTab === 'history' ? vHistory() : S.insTab === 'ranks' ? vRanks() : S.insTab === 'patterns' ? vPatterns() : vMapTab()}</div>`;
 }
@@ -1371,7 +1381,7 @@ function vCalendar() {
     cells.push(fut ? `<span class="cal-d" style="opacity:.35"><b>${num(d)}</b></span>`
       : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(new Date(y, m, d).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i>${x.acts.length ? `<em>${num(x.km || sum(x.acts, (a) => a.km), 1)}</em>` : '<em></em>'}</button>`); }
   return `<div class="card col" style="gap:10px"><div class="row between"><button class="icon" data-a="cal-m" data-v="-1" aria-label="${t('prevMonth')}">${ic('back', 18)}</button>
-    <b>${base.toLocaleDateString(LOC(), { month: 'long', year: 'numeric' })}</b>
+    <b>${base.toLocaleDateString(LOC(), { month: 'long', year: 'numeric', calendar: 'gregory' })}</b>
     <button class="icon" data-a="cal-m" data-v="1" aria-label="${t('nextMonth')}" ${(S.calM || 0) >= 0 ? 'disabled style="opacity:.3"' : ''}><span style="display:inline-block;transform:scaleX(-1)">${ic('back', 18)}</span></button></div>
     <div class="cal">${wd.map((w) => `<span class="cal-w">${w}</span>`).join('')}${cells.join('')}</div><div class="mut" style="font-size:13px">${t('calHint')}</div></div>`;
 }
@@ -1636,7 +1646,7 @@ function vGroups() {
 function vGroupLink(g) { const c = S.gLink && S.gLink[g.id];
   return `<div class="card col c-sky" style="gap:8px"><h3>${ic('link', 20)} ${t('gLinkT')}</h3><p class="mut" style="margin:0">${t(isYoung() ? 'gLinkHintYoung' : 'gLinkHint')}</p>
    ${c ? `<div class="tint" dir="ltr" style="font-weight:800;overflow-wrap:anywhere;text-align:start">${esc(groupLinkUrl(c))}</div><div class="mut">${t('gCodeIs')} <b dir="ltr">${esc(c)}</b></div>
-   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="g-link-share">${ic('share', 16)}${t('share')}</button><button class="btn sm soft" data-a="g-link-copy">${ic('copy', 16)}${t('copy')}</button>${g.role !== 'member' ? `<button class="btn sm soft" data-a="g-link-new">${t('gLinkRenew')}</button>` : ''}</div>` : `<div class="mut">…</div>`}</div>`; }
+   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="g-link-share">${ic('share', 16)}${t('share')}</button><button class="btn sm soft" data-a="g-link-copy">${ic('copy', 16)}${t('copy')}</button>${g.role !== 'member' ? `<button class="btn sm soft" data-a="g-link-new">${t('gLinkRenew')}</button>` : ''}</div>` : `<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div></div>`}</div>`; }
 function vGroup() {
   const g = (Array.isArray(S.groups) ? S.groups : []).find((x) => x.id === S.group); if (!g) return '';
   const tab = (k) => `<button class="${S.gTab === k ? 'on' : ''}" data-a="g-tab" data-v="${k}">${t('gTab_' + k)}</button>`, admin = g.role !== 'member';
@@ -1688,11 +1698,11 @@ function vPerson() {
   const tile = (v, l) => v == null ? '' : `<div class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:18px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`;
   const hasStats = Pv && (Pv.total_pts != null || Pv.activities != null);
   const profErr = S.prof && S.prof.err ? `<div class="tint c-sun row" style="gap:8px"><span class="grow">${t('profErr')}</span><button class="btn sm" data-a="ppl-open" data-v="${esc(id)}" data-n="${esc(p.name)}">${t('tryAgain')}</button></div>` : '';
-  const stats = !linked ? profErr : !S.prof ? '<div class="mut">…</div>' : hasStats ? `<b>${t('pStats')}</b><div class="g3" style="gap:8px">${[
+  const stats = !linked ? profErr : !S.prof ? '<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div>' : hasStats ? `<b>${t('pStats')}</b><div class="g3" style="gap:8px">${[
       tile(Pv.week_km != null ? num(+Pv.week_km, 1) : null, t('pWeek')), tile(Pv.total_km != null ? num(+Pv.total_km, 1) : null, t('pTotal')), tile(num(+Pv.total_pts || 0), t('pPts')),
       tile(num(+Pv.total_co2 || 0, 1), t('pCo2')), tile(num(+Pv.active_days_30 || 0), t('pDays')), tile(num(+Pv.activities || 0), t('pActs'))].join('')}</div>`
     : Pv ? `<div class="mut">${tf('statsHidden', { name: esc(p.name) })}</div>` : profErr;
-  const posts = !linked ? '' : `<b>${t('theirPosts')}</b>${S.profPosts == null ? '<div class="mut">…</div>' : S.profPosts.length ? S.profPosts.map((x) => postCard(x)).join('') : `<div class="mut">${t('noPostsYet')}</div>`}`;
+  const posts = !linked ? '' : `<b>${t('theirPosts')}</b>${S.profPosts == null ? '<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div>' : S.profPosts.length ? S.profPosts.map((x) => postCard(x)).join('') : `<div class="mut">${t('noPostsYet')}</div>`}`;
   const contact = linked ? `<div class="row" style="gap:8px;flex-wrap:wrap">
       <button class="btn grow" data-a="dm-open" data-v="${esc(id)}" data-n="${esc(p.name)}">${ic('chat', 18)}${t('sendMsg')}</button>
       ${phone ? `<a class="btn soft" href="tel:${esc(phone.replace(/[^0-9+]/g, ''))}">${ic('call', 18)}${t('callBtn')}</a>${digits.length >= 8 ? `<a class="btn soft" href="https://wa.me/${digits}" target="_blank" rel="noopener">${ic('chat', 18)}WhatsApp</a>` : ''}` : ''}
@@ -1747,7 +1757,7 @@ function vTogether() {
      <div class="col" style="gap:0"><b style="margin-top:6px">${t('guardSees')}</b>${['km', 'last'].map((k) => `<div class="set"><span>${t('sees_' + k)}</span>${sw('sees-' + k, SE.sees[k], t('sees_' + k))}</div>`).join('')}</div></div>`;
   }
   return `<div class="scr s-pink c-pink">
-  <div class="band b-pink"><div class="row between"><div class="grow"><div class="row between" style="gap:8px"><h2>${t('together')}</h2>${bellBtn()}</div><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
+  <div class="band b-pink"><div class="row between"><div class="grow"><div class="row between" style="gap:8px"><h2>${t('scrSocial')}</h2>${bellBtn()}</div><p class="mut" style="margin:6px 0 0">${t('togetherSub')}</p></div>${playful() ? Nafi('cheer', 84, level(), true) : `<div class="icon" style="width:64px;height:64px;background:rgba(255,255,255,.2);color:#fff">${ic('users', 30)}</div>`}</div>
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(D.guardians.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.guards_me).length : 0)), t('statGuardians')], [num(D.supported.length + (Array.isArray(S.friends) ? S.friends.filter((x) => x.i_guard).length : 0)), t('statSupport')], [num(D.checkins.filter((x) => x > Date.now() - 30 * 864e5).length), t('statUpdates')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:22px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
 
   <div class="seg" role="tablist">${['feed', 'chats', 'people', 'groups', 'challenges'].map((k) => { const n = k === 'chats' ? Chat.unreadTotal() : 0; return `<button class="${S.togTab === k ? 'on' : ''}" data-a="tog-tab" data-v="${k}">${t('tog_' + k)}${n ? ` <b class="badge" style="position:static;display:inline-flex">${n > 99 ? '99+' : num(n)}</b>` : ''}</button>`; }).join('')}</div>
@@ -1904,6 +1914,7 @@ function vSettings() {
   <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
    ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
+   ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) : ''}
    ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
    ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
    ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
@@ -1953,7 +1964,8 @@ function vDetail() { const a = D.acts.find((x) => x.id === S.detail); if (!a) re
 
 function vNav() {
   const b = (k, n, c) => `<button data-a="nav" data-v="${k}" class="c-${c}${S.screen === k ? ' on' : ''}">${ic(n, 24)}${t('nav_' + k)}</button>`;
-  return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go" data-a="start" data-v="walk" aria-label="${t('startActivity')}">${ic('play', 28)}</button>${b('together', 'heart', 'pink')}${b('me', 'user', 'sky')}</nav>`;
+  const rec = S.trk && S.trk.state !== 'idle';
+  return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go${rec ? ' rec' : ''}" data-a="${rec ? 'trk-open' : 'start'}" data-v="walk" aria-label="${t(rec ? 'trkBack' : 'startActivity')}">${ic(rec ? 'pulse' : 'play', 28)}</button>${b('together', 'users', 'pink')}${b('me', 'settings', 'sky')}</nav>`;
 }
 function vBreathe() { const ph = Math.floor(S.bt / 4) % 2;
   return `<div class="ov" style="background:var(--b4);color:#fff;align-items:center;justify-content:center;gap:30px;padding:30px">
@@ -2009,7 +2021,7 @@ const A = {
   nav: (el) => go(el.dataset.v),
   start: (el) => openTrack(el.dataset.v),
   'trk-kind': (el) => { if (S.trk && !S.trk.start) { S.trk.kind = el.dataset.v; render(); } },
-  'trk-go': () => trkStart(), 'trk-fin': () => trkFinish(), 'trk-close': () => trkClose(),
+  'trk-go': () => { trkStart(); if (S.screen !== 'track') render(true); }, 'trk-fin': () => trkFinish(), 'trk-close': () => trkClose(), 'trk-open': () => go('track'),
   'share-act': () => openShare(S.sum.a.id),
   'sh-close': () => { S.share = null; shareSeq++; render(true); },
   'sh-tpl': (el) => { const s = S.share; if (el.dataset.v === 'map' && (isYoung() || !native)) return; s.tpl = el.dataset.v; saveShareOpts(); s.url = null; render(true); paintShare(); },
@@ -2254,6 +2266,7 @@ const A = {
   theme: (el) => { D.settings.theme = el.dataset.v; save(); render(true); },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
   remind: async () => { D.settings.remind = !D.settings.remind; save(); const ok = await scheduleReminders(true); if (D.settings.remind && !ok && native) toast(t('notifDenied')); render(true); },
+  'rr': async () => { const on = D.settings.readReceipts === false; D.settings.readReceipts = on; save(); render(true); try { await Cloud.setReceipts(on); } catch (e) { D.settings.readReceipts = !on; save(); render(true); toast(t('cloudErr')); } },
   'move-on': async () => { D.settings.moveOn = !D.settings.moveOn; save(); const ok = await scheduleReminders(true); if (D.settings.moveOn && !ok && native) toast(t('notifDenied')); render(true); },
   water: async () => { D.settings.water = !D.settings.water; save(); const ok = await scheduleReminders(true); if (D.settings.water && !ok && native) toast(t('notifDenied')); render(true); },
   saver: () => { D.settings.saver = !D.settings.saver; save(); render(true); },
@@ -2300,7 +2313,7 @@ let tickN = 0;
 setInterval(() => {
   tickN++;
   if (S.trk && S.trk.state === 'run') { trkTick(); if (!native) S.demoSteps = (S.demoSteps || 0) + 2; }
-  if (S.screen === 'track') updateTrack();
+  if (S.screen === 'track') updateTrack(); else updateMini();
   if (tickN % 5 === 0) refreshLive();
   if (tickN % 45 === 0 && !document.hidden && Cloud.enabled) { const u = unreadN(); loadNotifs().then(() => { if (unreadN() !== u) render(true); }); }
   if (tickN % 300 === 0 && D.settings.health) syncDaily();

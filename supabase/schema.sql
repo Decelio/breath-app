@@ -2014,10 +2014,107 @@ do $$ begin
 end $$;
 
 -- =====================================================================
+-- 1.0.18: message info (who has seen it, and when), read receipts you can turn off, reactions, pinned group message
+-- =====================================================================
+alter table public.profiles add column if not exists read_receipts boolean not null default true;
+alter table public.dm_messages add column if not exists read_at timestamptz;
+create or replace function public.dm_read_at() returns trigger language plpgsql as $$
+begin
+  if new.read and not old.read and new.read_at is null then new.read_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists dm_read_at on public.dm_messages;
+create trigger dm_read_at before update of read on public.dm_messages for each row execute function public.dm_read_at();
+
+-- read receipts work both ways, like WhatsApp: if either person turned them off, neither sees "seen"
+create or replace function public.receipts_on(u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select read_receipts from profiles where id = u), true);
+$$;
+create or replace function public.set_read_receipts(on_ boolean) returns void language sql security definer set search_path = public as $$
+  update profiles set read_receipts = coalesce(set_read_receipts.on_, true) where id = auth.uid();
+$$;
+
+-- Message info: only the author asks. dm → the friend's seen time; group → who has seen it and when.
+create or replace function public.msg_info(chat text, msg uuid)
+returns table(user_id uuid, name text, seen_at timestamptz)
+language plpgsql security definer set search_path = public stable as $$
+declare d dm_messages; g group_messages;
+begin
+  if not receipts_on(auth.uid()) then return; end if;
+  if chat = 'dm' then
+    select * into d from dm_messages where id = msg_info.msg and sender = auth.uid() and not hidden;
+    if d.id is null then raise exception 'not_allowed'; end if;
+    if d.read and receipts_on(d.recipient) then
+      return query select d.recipient, coalesce((select display_name from profiles where id = d.recipient), 'Friend'), coalesce(d.read_at, d.created_at);
+    end if;
+  elsif chat = 'g' then
+    select * into g from group_messages where id = msg_info.msg and author = auth.uid() and not hidden;
+    if g.id is null then raise exception 'not_allowed'; end if;
+    return query select r.user_id, coalesce(p.display_name, 'Friend'), r.read_at
+      from group_reads r join group_members m on m.group_id = r.group_id and m.user_id = r.user_id left join profiles p on p.id = r.user_id
+      where r.group_id = g.group_id and r.user_id <> auth.uid() and r.read_at >= g.created_at and receipts_on(r.user_id)
+      order by r.read_at;
+  else raise exception 'bad_chat';
+  end if;
+end $$;
+
+-- Reactions (👍 ❤️ 🌿 👏 😂 🔥), one per person per message
+create table if not exists public.msg_reactions (
+  chat text not null check (chat in ('dm', 'g')),
+  msg_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  emoji text not null check (emoji in ('👍', '❤️', '🌿', '👏', '😂', '🔥')),
+  created_at timestamptz not null default now(),
+  primary key (msg_id, user_id)
+);
+alter table public.msg_reactions enable row level security;
+revoke all on public.msg_reactions from anon, authenticated;
+create or replace function public.can_see_msg(chat text, msg uuid, u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select case when chat = 'dm' then exists (select 1 from dm_messages m where m.id = msg and not m.hidden and (m.sender = u or m.recipient = u) and not blocked_between(m.sender, m.recipient))
+              when chat = 'g' then exists (select 1 from group_messages m where m.id = msg and not m.hidden and in_group(m.group_id, u)) else false end;
+$$;
+create or replace function public.msg_react(chat text, msg uuid, emoji text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not can_see_msg(msg_react.chat, msg_react.msg, auth.uid()) then raise exception 'not_allowed'; end if;
+  if msg_react.emoji is null or msg_react.emoji = '' then delete from msg_reactions r where r.msg_id = msg_react.msg and r.user_id = auth.uid(); return; end if;
+  insert into msg_reactions as r (chat, msg_id, user_id, emoji) values (msg_react.chat, msg_react.msg, auth.uid(), msg_react.emoji)
+  on conflict (msg_id, user_id) do update set emoji = excluded.emoji, created_at = now();
+end $$;
+create or replace function public.msg_reactions_of(chat text, ids uuid[])
+returns table(msg_id uuid, emoji text, n bigint, mine boolean)
+language sql security definer set search_path = public stable as $$
+  select r.msg_id, r.emoji, count(*), bool_or(r.user_id = auth.uid())
+  from msg_reactions r where r.msg_id = any(msg_reactions_of.ids[1:400]) and r.chat = msg_reactions_of.chat and can_see_msg(r.chat, r.msg_id, auth.uid())
+  group by r.msg_id, r.emoji;
+$$;
+
+-- One pinned message per group (owner or admins)
+alter table public.groups add column if not exists pinned_msg uuid;
+create or replace function public.group_pin(gid uuid, msg uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from group_members m where m.group_id = gid and m.user_id = auth.uid() and m.role in ('owner', 'admin')) then raise exception 'not_admin'; end if;
+  if msg is not null and not exists (select 1 from group_messages x where x.id = msg and x.group_id = gid and not x.hidden) then raise exception 'not_found'; end if;
+  update groups set pinned_msg = msg where id = gid;
+end $$;
+create or replace function public.group_pinned(gid uuid) returns table(id uuid, name text, body text, kind text)
+language sql security definer set search_path = public stable as $$
+  select m.id, coalesce(p.display_name, 'Friend'), case when m.kind = 'text' then left(m.body, 200) else null end, m.kind
+  from groups g join group_messages m on m.id = g.pinned_msg left join profiles p on p.id = m.author
+  where g.id = gid and in_group(gid, auth.uid()) and not m.hidden;
+$$;
+do $$ declare f text; begin
+  foreach f in array array['set_read_receipts(boolean)', 'msg_info(text, uuid)', 'msg_react(text, uuid, text)', 'msg_reactions_of(text, uuid[])', 'group_pin(uuid, uuid)', 'group_pinned(uuid)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+  execute 'revoke execute on function public.can_see_msg(text, uuid, uuid) from public, anon, authenticated';
+end $$;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.17' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.18' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.18 — 2026-12-22 (new navigation, live recording bar, Telegram-style chat, new look)
+- **Navigation:** Home · History · ● · Social · Settings ("Insights" is now "My activity history", "Together" is "Social", "Me" is "Settings"). Material 3 bottom bar with a pill behind the active tab.
+- **Recording never locks the app:** closing the tracker (or the back button) only minimises it — the walk goes on, a live bar (time, km, pause) stays on top of every screen, the centre button turns red and brings you back.
+- **Missions:** finished ones get a green tick and a "Done" tag instead of a strike-through.
+- **Chat like Telegram:** tap your own message for *Message info* (seen time in a private chat; who has seen it, and when, in a group); emoji reactions (👍 ❤️ 🌿 👏 😂 🔥) from the long-press menu; forward; pin a message in a group (admins); search inside a chat; tap a quote to jump to the original.
+- **Read receipts** (Settings → Notifications): on by default; turning them off hides your "seen" from others and theirs from you, like WhatsApp. Server: `read_receipts`, `dm_messages.read_at`, `msg_info`, `msg_reactions` + `msg_react`/`msg_reactions_of`, `groups.pinned_msg` + `group_pin`/`group_pinned`.
+- **New look:** one design layer for the whole app — calmer type scale and weights, 8-pt spacing, softer cards with hairline borders, Material 3 nav, bottom sheets with a drag handle, skeleton loaders instead of "…", focus rings on inputs.
+
 ## 1.0.17 — 2026-12-22 (friend profiles, history by day, sharing)
 - **Full friend profile:** a whole page instead of a small sheet — large photo (tap to open it big), stats, their last 14 days (tap a day for that day's walks and rides), recent activities and posts. Group members open it too. Server: `friend_activities(uid, days)` — only for friends/Guardians who share stats with friends, never routes.
 - **History by day:** a month calendar in Insights → History (green ring = share of the step goal, km under each day). Tap any day — or a bar of "This week" on Home — for that day's page: steps, km, CO₂, points, every activity, previous/next day.
