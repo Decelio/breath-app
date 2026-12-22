@@ -3,320 +3,280 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Decelio | Decide Brilliantly</title>
-<meta name="description" content="Decelio builds privacy-first apps that turn everyday data into better choices. Meet Breath: walk, ride and help the planet — now in Android beta.">
+<title>Decelio — technology that moves like the wind</title>
+<meta name="description" content="Decelio builds three privacy-first apps — Breath, Offerio and TravelBest — that turn scattered information into clear, honest everyday decisions, and make the green choice the easy one.">
 <link rel="canonical" href="https://decelio.com/">
-<meta name="theme-color" content="#0B1120">
+<meta name="theme-color" content="#0E3B2E">
 <link rel="icon" type="image/png" href="img/breath-favicon.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://decelio.com/">
-<meta property="og:title" content="Decelio — Breath: move more, breathe cleaner">
-<meta property="og:description" content="A privacy-first app that turns your steps into a cleaner city. Android beta now open.">
+<meta property="og:title" content="Decelio — technology that moves like the wind">
+<meta property="og:description" content="Breath, Offerio and TravelBest: three quiet helpers for a better, faster, simpler life — and a city that breathes easier.">
 <meta property="og:image" content="https://decelio.com/img/og-breath.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-:root{--bg:#0B1120;--bg2:#0F172A;--card:#1E293B;--text:#E2E8F0;--muted:#94A3B8;--accent:#F59E0B;--accent2:#FBBF24;--green:#10B981;--line:rgba(255,255,255,.08);--glow:rgba(245,158,11,.35)}
+:root{--forest:#0E3B2E;--moss:#1F6B4E;--leaf:#34C38F;--mint:#D8F3E6;--cream:#FBF8F1;--sand:#F1EADB;--ink:#17241F;--mut:#55665E;--sun:#E9A23B;--sky:#6CB6D9;--line:rgba(23,36,31,.1);--r:26px}
 *{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:80px}
-body{background:var(--bg);color:var(--text);font:16px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
-a{color:inherit}
-img{max-width:100%;display:block}
-.wrap{max-width:1200px;margin:0 auto;padding:0 5%}
-.reveal{opacity:1;transform:none}
-.js .reveal{opacity:0;transform:translateY(28px);transition:opacity .7s ease-out,transform .7s ease-out}
-.js .reveal.active{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .reveal{opacity:1;transform:none;transition:none}*{animation:none!important}}
-:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
-
-/* nav */
-nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(11,17,32,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.nav-in{display:flex;justify-content:space-between;align-items:center;padding:1rem 5%;max-width:1300px;margin:0 auto}
-.logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.35rem;color:#fff;text-decoration:none}
-.logo svg{width:36px;height:36px}
-.links{display:flex;gap:2rem;align-items:center}
-.links a{color:var(--muted);text-decoration:none;font-size:.95rem;transition:color .2s}
-.links a:hover{color:var(--accent)}
-.pill-btn{padding:9px 20px;border:1px solid rgba(255,255,255,.2);border-radius:999px;color:#fff;text-decoration:none;font-size:.9rem;background:rgba(255,255,255,.08);transition:.2s}
-.pill-btn:hover{background:var(--accent);border-color:var(--accent);color:#0B1120}
-.menu{display:none;background:none;border:0;color:#fff;width:44px;height:44px;border-radius:12px;cursor:pointer}
-
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{background:var(--cream);color:var(--ink);font:17px/1.7 Inter,Vazirmatn,Tahoma,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
+a{color:inherit}img{max-width:100%;display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+h1,h2,h3{line-height:1.18;letter-spacing:-.015em}
+h2{font-size:clamp(28px,4.2vw,46px);margin-bottom:14px;font-family:Georgia,"Times New Roman",Vazirmatn,serif;font-weight:700}
+[dir=rtl] h1,[dir=rtl] h2{font-family:Vazirmatn,Tahoma,sans-serif;letter-spacing:0}
+.lead{font-size:clamp(17px,2vw,20px);color:var(--mut);max-width:720px}
+.kick{display:inline-block;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--moss);margin-bottom:10px}
+[dir=rtl] .kick{letter-spacing:0}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border-radius:999px;font-weight:800;text-decoration:none;border:0;cursor:pointer;font-size:16px;font-family:inherit;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}
+.b-main{background:var(--leaf);color:#06281D;box-shadow:0 10px 26px rgba(52,195,143,.35)}
+.b-ghost{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.4)}
+.b-line{background:#fff;color:var(--moss);border:1.5px solid var(--line)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:8px}
+section{padding:100px 0}
+.js .rv{opacity:0;transform:translateY(22px);transition:opacity .8s ease-out,transform .8s ease-out}
+.js .rv.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .rv{opacity:1;transform:none;transition:none}*{animation:none!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* header */
+header{position:fixed;inset:0 0 auto;z-index:50;background:rgba(14,59,46,.86);backdrop-filter:blur(12px);color:#fff}
+header .wrap{display:flex;align-items:center;gap:14px;height:68px}
+.logo{display:flex;gap:10px;align-items:center;font-weight:900;font-size:20px;text-decoration:none;margin-inline-end:auto}
+.logo svg{width:34px;height:34px}
+nav ul{display:flex;gap:24px;list-style:none;align-items:center}
+nav a{text-decoration:none;font-weight:700;font-size:15px;opacity:.9}
+#lang{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;min-height:40px;padding:0 10px;font:inherit;font-weight:700}
+#lang option{color:var(--ink)}
+#menu{display:none;background:none;border:0;color:#fff;width:46px;height:46px}
+@media (max-width:900px){#menu{display:block}nav ul{display:none;position:absolute;top:68px;inset-inline:0;background:var(--forest);flex-direction:column;padding:18px 22px 26px;gap:16px;align-items:flex-start}nav.open ul{display:flex}.hide-s{display:none}}
 /* hero */
-.hero{min-height:92vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:120px 20px 60px;position:relative;overflow:hidden}
-.hero::before{content:'';position:absolute;width:640px;height:640px;background:radial-gradient(circle,var(--glow) 0%,transparent 70%);top:50%;left:50%;transform:translate(-50%,-50%);opacity:.35;z-index:-1;animation:float 6s ease-in-out infinite}
-@keyframes float{50%{transform:translate(-50%,-53%)}}
-h1{font-size:4rem;line-height:1.08;font-weight:800;letter-spacing:-1px;margin-bottom:1.4rem;background:linear-gradient(135deg,#fff 0%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.tagline{font-size:1.45rem;color:var(--muted);font-weight:300;margin-bottom:1.6rem}
-.story{font-size:1.1rem;color:#CBD5E1;max-width:660px;margin-bottom:2.6rem}
-.btns{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}
-.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 30px;border-radius:999px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-size:1rem;transition:transform .2s,box-shadow .2s,background .2s}
-.btn-primary{background:var(--accent);color:#0B1120}
-.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(245,158,11,.3)}
-.btn-ghost{border:1px solid rgba(255,255,255,.22);color:#fff;background:transparent}
-.btn-ghost:hover{background:rgba(255,255,255,.06)}
-.badge{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;padding:6px 14px;border-radius:999px;background:rgba(16,185,129,.12);color:#6EE7B7;margin-bottom:1.6rem;border:1px solid rgba(16,185,129,.3)}
-.badge i{width:8px;height:8px;border-radius:50%;background:var(--green);display:block}
-
-/* sections */
-section{padding:6rem 0}
-.sec-title{text-align:center;font-size:2.4rem;color:#fff;margin-bottom:1rem;line-height:1.2}
-.sec-sub{text-align:center;color:var(--muted);max-width:640px;margin:0 auto 3.5rem;font-size:1.08rem}
-.features{background:var(--bg2)}
-.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2.4rem}
-.ico{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,.12);color:var(--accent);margin-bottom:1rem}
-.ico svg{width:26px;height:26px}
-.feat h3{color:#fff;margin-bottom:.6rem;font-size:1.2rem}
-.feat p{color:var(--muted);font-size:.97rem}
-
-/* products */
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:2rem}
-.card{background:var(--card);padding:2.6rem 2rem;border-radius:22px;border:1px solid var(--line);position:relative;overflow:hidden;transition:transform .35s,border-color .35s,box-shadow .35s;display:flex;flex-direction:column}
-.card:hover{transform:translateY(-8px);border-color:rgba(245,158,11,.4);box-shadow:0 20px 40px -12px rgba(0,0,0,.5)}
-.card h3{font-size:1.7rem;color:#fff;margin:1rem 0 .6rem}
-.card p{color:var(--muted);margin-bottom:1.6rem;flex:1}
-.status{display:inline-flex;align-items:center;gap:8px;font-size:.82rem;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);align-self:flex-start}
-.status i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
-.status.live{background:rgba(16,185,129,.14);color:#6EE7B7}.status.live i{background:var(--green)}
-.card .more{margin-top:1.2rem;color:var(--accent);font-weight:600;text-decoration:none}
-.card-breath{background:linear-gradient(160deg,#0F3D2E 0%,#1E293B 60%);border-color:rgba(16,185,129,.35)}
-.card-breath img{width:64px;height:64px;border-radius:16px}
-
-/* breath */
-.breath{background:linear-gradient(180deg,var(--bg) 0%,#06281F 100%)}
-.breath-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:4rem;align-items:center}
-.phones{display:flex;gap:18px;justify-content:center;align-items:flex-end}
-.phone{flex:none;width:200px;border-radius:34px;padding:8px;background:#0b0f19;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 60px -20px rgba(0,0,0,.7)}
-.phone img{border-radius:27px;width:100%;height:auto}
-.phone.big{width:236px;transform:translateY(-18px)}
-.blist{list-style:none;display:grid;gap:1.2rem;margin:2rem 0 2.4rem}
-.blist li{display:flex;gap:14px;align-items:flex-start}
-.blist .ico{width:42px;height:42px;border-radius:12px;margin:0;flex:none;background:rgba(16,185,129,.14);color:#6EE7B7}
-.blist .ico svg{width:22px;height:22px}
-.blist b{color:#fff;display:block}
-.blist span{color:var(--muted);font-size:.95rem}
-.kicker{color:#6EE7B7;font-weight:600;letter-spacing:.02em;margin-bottom:.8rem}
-.breath h2{font-size:2.6rem;line-height:1.15;color:#fff}
-.breath .lead{color:#CBD5E1;font-size:1.1rem;margin-top:1rem}
-
-/* rewards */
-.rewards{background:var(--bg2)}
-.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.4rem;max-width:900px;margin:0 auto}
-.tier{border-radius:22px;padding:2rem 1.6rem;text-align:center;border:1px solid var(--line);background:var(--card)}
-.tier .pts{font-size:2.2rem;font-weight:800;color:#fff}
-.tier .name{font-weight:700;margin-bottom:.4rem}
-.tier p{color:var(--muted);font-size:.93rem}
-.t-b .name{color:#FDBA74}.t-s .name{color:#E2E8F0}.t-g .name{color:var(--accent2)}
-.note{text-align:center;color:var(--muted);font-size:.88rem;margin-top:1.6rem}
-
-/* cities */
-.cities-box{background:linear-gradient(135deg,#1E293B,#172036);border:1px solid var(--line);border-radius:28px;padding:3.2rem;display:grid;grid-template-columns:1.2fr 1fr;gap:3rem;align-items:center}
-.steps{display:grid;gap:1rem}
-.step{display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
-.step .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#0B1120;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
-.cities-box h2{font-size:2.2rem;color:#fff;line-height:1.2;margin-bottom:1rem}
-.cities-box p{color:var(--muted);margin-bottom:1.6rem}
-
-/* contact */
-.contact{text-align:center;background:linear-gradient(180deg,var(--bg) 0%,#151e32 100%)}
-.contact h2{font-size:2.2rem;color:#fff}
-.form{max-width:560px;margin:2rem auto 0;display:grid;gap:12px}
-.form .row{display:flex;gap:10px}
-.form input,.form select{flex:1;min-height:52px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;font:inherit;outline:none}
-.form select option{color:#0B1120}
-.form input:focus,.form select:focus{border-color:var(--accent)}
-.form-msg{color:#6EE7B7;min-height:1.4em;font-size:.95rem}
-.direct{margin-top:2rem;color:var(--muted);font-size:.95rem}
-.direct a{color:var(--accent);font-weight:600;text-decoration:none;font-size:1.08rem}
-
-/* footer */
-footer{border-top:1px solid var(--line);padding:4rem 0 2rem;font-size:.92rem;background:#080C17}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2.4rem;margin-bottom:2.6rem}
-.fcol h4{color:#fff;margin-bottom:1rem}
-.fcol a{display:block;color:var(--muted);text-decoration:none;margin-bottom:.7rem}
-.fcol a:hover{color:var(--accent)}
-.copy{text-align:center;color:#64748B;padding-top:2rem;border-top:1px solid var(--line)}
-
-@media (max-width:1100px){.phone{width:160px}.phone.big{width:190px}}
-@media (max-width:900px){.breath-grid,.cities-box{grid-template-columns:1fr}.cities-box{padding:2rem}}
-@media (max-width:768px){
- h1{font-size:2.6rem}.tagline{font-size:1.2rem}.sec-title,.breath h2{font-size:2rem}
- .menu{display:flex;align-items:center;justify-content:center}
- .links{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:#0B1120;border-bottom:1px solid var(--line);padding:.5rem 5% 1rem}
- .links.open{display:flex}.links a{padding:.8rem 0;width:100%;font-size:1.05rem}
- .nav-in>.pill-btn{display:none}
- .btns{flex-direction:column;width:100%}.btn{justify-content:center}
- .form .row{flex-direction:column}
- .phone{width:42%;max-width:170px;border-radius:24px;padding:5px}.phone img{border-radius:20px}.phone.big{width:48%;max-width:190px}.phone.p3{display:none}
- .phones{gap:12px}
-}
+.hero{min-height:100vh;display:flex;align-items:center;padding:130px 0 90px;color:#fff;position:relative;overflow:hidden;
+ background:radial-gradient(900px 520px at 85% 15%,rgba(52,195,143,.38),transparent 60%),radial-gradient(800px 500px at 5% 100%,rgba(108,182,217,.25),transparent 60%),linear-gradient(165deg,#0E3B2E,#0B2C23 70%)}
+.hero h1{font-size:clamp(38px,6vw,70px);margin:14px 0 22px;max-width:900px;font-family:Georgia,"Times New Roman",serif;font-weight:700}
+.hero h1 em{font-style:italic;color:#9BE7C4}
+.hero p{font-size:clamp(18px,2.1vw,21px);opacity:.9;max-width:680px}
+.badge{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:7px 14px;border-radius:999px;font-weight:700;font-size:14px}
+.ctas{display:flex;gap:14px;flex-wrap:wrap;margin-top:32px}
+.quote{margin-top:46px;font-family:Georgia,serif;font-style:italic;font-size:19px;opacity:.85;max-width:620px;border-inline-start:3px solid var(--leaf);padding-inline-start:16px}
+[dir=rtl] .quote{font-family:Vazirmatn,Tahoma,sans-serif;font-style:normal}
+.leaves{position:absolute;inset:0;pointer-events:none}
+.leaves i{position:absolute;top:-40px;width:18px;height:18px;border-radius:0 80% 0 80%;background:rgba(155,231,196,.55);animation:fall linear infinite}
+@keyframes fall{to{transform:translate(-60px,110vh) rotate(540deg)}}
+.hills{position:absolute;bottom:-2px;inset-inline:0;width:100%;height:120px}
+/* why */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:28px;box-shadow:0 10px 30px rgba(14,59,46,.05)}
+.card h3{font-size:21px;margin-bottom:8px}
+.card p{color:var(--mut)}
+/* ecosystem */
+.eco{background:linear-gradient(180deg,var(--sand),var(--cream))}
+.day{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:40px;position:relative}
+.day .card{border-top:6px solid var(--leaf)}
+.day .card:nth-child(2){border-top-color:var(--sun)}.day .card:nth-child(3){border-top-color:var(--sky)}
+.ico{font-size:34px;margin-bottom:8px}
+.roots{margin:34px auto 0;max-width:760px}
+.note{font-size:14px;color:var(--mut);margin-top:18px;text-align:center}
+/* apps */
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:40px}
+.app{display:flex;flex-direction:column;gap:12px}
+.app .top{display:flex;align-items:center;gap:12px}
+.app .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px;flex:none}
+.app h3{font-size:24px;margin:0}
+.pill{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;background:var(--mint);color:var(--moss)}
+.pill.dev{background:#FCEFD9;color:#8A5A12}.pill.res{background:#E3F1F8;color:#1F5E7A}
+.q{font-family:Georgia,serif;font-style:italic;font-size:19px;color:var(--ink)}
+[dir=rtl] .q{font-family:Vazirmatn,Tahoma,sans-serif;font-style:normal;font-weight:700}
+.app ul{padding-inline-start:20px;color:var(--mut)}.app li{margin:4px 0}
+.app .more{margin-top:auto;font-weight:800;color:var(--moss);text-decoration:none}
+/* breath deep */
+.deep{background:var(--forest);color:#EAF6EF}
+.deep .kick{color:#9BE7C4}.deep .lead{color:#BFD9CC}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:40px}
+.dark{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:var(--r);padding:28px}
+.dark h3{font-size:20px;margin-bottom:10px}
+.dark ul{padding-inline-start:20px}.dark li{margin:8px 0;color:#D3E8DD}
+.dark.new{background:rgba(52,195,143,.12);border-color:rgba(52,195,143,.4)}
+.helps{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.helps span{background:rgba(255,255,255,.1);border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px}
+.phone{width:min(260px,70vw);border-radius:34px;overflow:hidden;border:7px solid #08221A;box-shadow:0 30px 60px rgba(0,0,0,.35);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+.deep-top{display:grid;grid-template-columns:1.3fr .7fr;gap:40px;align-items:center}
+.order{margin:30px auto 0;max-width:820px;text-align:center;font-size:19px;background:var(--mint);border-radius:var(--r);padding:22px 26px;color:var(--forest)}
+/* promises */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:40px}
+/* cities + form */
+.band{background:linear-gradient(135deg,#1F6B4E,#0E3B2E);color:#fff;border-radius:32px;padding:48px;display:grid;grid-template-columns:1.4fr .6fr;gap:30px;align-items:center}
+.band p{opacity:.9}
+.form{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px;justify-content:center}
+.form input,.form select{min-height:52px;border-radius:999px;border:1.5px solid var(--line);padding:0 18px;font:inherit;background:#fff;min-width:240px}
+.msg{margin-top:12px;font-weight:700;color:var(--moss);min-height:1.6em;text-align:center}
+footer{background:#0A2B21;color:#A9C6B9;padding:56px 0 30px;margin-top:100px}
+footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px}
+footer .cols>*{min-width:0;overflow-wrap:anywhere}
+footer h4{color:#fff;margin-bottom:10px}footer a{display:block;text-decoration:none;margin:6px 0}
+.copy{border-top:1px solid rgba(255,255,255,.1);margin-top:36px;padding-top:20px;font-size:14px}
+@media (max-width:900px){.grid3,.day,.apps,.two,.deep-top,.band{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}.band{padding:30px}footer .cols{grid-template-columns:1fr 1fr}section{padding:72px 0}.phone{margin:0 auto}}
+@media (max-width:520px){.grid4{grid-template-columns:1fr}.form input,.form select{min-width:0;width:100%}}
 </style>
 </head>
 <body>
 <script>document.documentElement.classList.add('js')</script>
+<header><div class="wrap">
+ <a class="logo" href="#top" aria-label="Decelio"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#34C38F"/><path d="M32 50V30M32 34c-8 0-13-6-13-14 8 0 13 6 13 14Zm0-4c0-8 5-14 13-14 0 8-5 14-13 14Z" stroke="#0E3B2E" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Decelio</a>
+ <nav id="nav" aria-label="Main"><ul>
+  <li><a href="#why" data-t="n_why">Why</a></li><li><a href="#mutual" data-t="n_mut">Mutualism</a></li><li><a href="#eco" data-t="n_eco">Ecosystem</a></li><li><a href="#apps" data-t="n_apps">Apps</a></li><li><a href="#promise" data-t="n_promise">Promises</a></li><li><a href="#contact" data-t="n_contact">Contact</a></li>
+ </ul></nav>
+ <select id="lang" aria-label="Language"><option value="en">English</option><option value="fa">فارسی</option><option value="it">Italiano</option><option value="de">Deutsch</option><option value="nl">Nederlands</option></select>
+ <a class="btn b-main hide-s" style="min-height:42px;padding:0 18px;font-size:15px" href="breath.html" data-t="n_cta">Meet Breath</a>
+ <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></header>
 
-<nav aria-label="Main">
- <div class="nav-in">
-  <a href="#" class="logo" aria-label="Decelio home">
-   <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="url(#lg)"/><path d="M22 18H34C41.7 18 48 24.3 48 32C48 39.7 41.7 46 34 46H22V18Z" stroke="#fff" stroke-width="4"/><path d="M28 28L42 42" stroke="#0B1120" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="35" r="3" fill="#0B1120"/><defs><linearGradient id="lg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#F59E0B"/><stop offset="1" stop-color="#D97706"/></linearGradient></defs></svg>
-   <span>Decelio</span>
-  </a>
-  <div class="links" id="links">
-   <a href="#vision">Vision</a><a href="#products">Products</a><a href="breath.html">Breath</a><a href="#cities">For cities</a><a href="#contact">Contact</a>
-  </div>
-  <a href="#contact" class="pill-btn">Join the beta</a>
-  <button class="menu" id="menu" aria-label="Open menu" aria-expanded="false" aria-controls="links"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
- </div>
-</nav>
-
-<header class="hero">
- <div class="badge reveal"><i></i>Breath for Android — beta testing in Turin</div>
- <h1 class="reveal">Decide Brilliantly.</h1>
- <p class="tagline reveal">Illuminating the hidden value in your daily choices.</p>
- <p class="story reveal">Decelio builds privacy-first apps that turn everyday data into clear, better decisions — for your health, your city and your wallet. Our first app, Breath, turns every step you take into cleaner air.</p>
- <div class="btns reveal">
-  <a href="#breath" class="btn btn-primary">Meet Breath</a>
-  <a href="#vision" class="btn btn-ghost">Our philosophy</a>
- </div>
-</header>
-
-<section id="vision" class="features">
+<main id="top">
+<section class="hero">
+ <div class="leaves" aria-hidden="true"></div>
  <div class="wrap">
-  <h2 class="sec-title reveal">The Decelio Standard</h2>
-  <p class="sec-sub reveal">Three promises behind every app we build.</p>
-  <div class="grid3">
-   <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></div><h3>Data clarity</h3><p>We filter out the noise and show only the numbers that change what you do next — like how much CO₂ your walk just saved.</p></div>
-   <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Real-time intelligence</h3><p>Decisions happen now. Live tracking, instant feedback and timely nudges when they actually help.</p></div>
-   <div class="feat reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Privacy first</h3><p>European by design. Your routes stay on your phone, city insights are anonymised, and you can export or delete everything anytime.</p></div>
-  </div>
+  <span class="badge" data-t="h_kicker">🌿 Made in Turin · privacy-first, European by design</span>
+  <h1 data-t="h_title">Technology that moves <em>like the wind</em> — quiet, light, and on your side.</h1>
+  <p data-t="h_lead">Every day is made of small choices: how to get there, what to buy, where to go. Decelio builds three quiet helpers that turn scattered information into clear, honest decisions — so the Earth breathes a little easier first, and life feels better, faster and simpler with it.</p>
+  <div class="ctas"><a class="btn b-main" href="#eco" data-t="h_b1">See the ecosystem</a><a class="btn b-ghost" href="breath.html" data-t="n_cta">Meet Breath</a></div>
+  <p class="quote" data-t="h_quote">“A city is a forest of people. Every short trip on foot is a breath you give back.”</p>
  </div>
+ <svg class="hills" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 80C200 30 380 40 560 70s400 40 600-10 280-30 280-30v90H0Z" fill="#F1EADB" opacity=".5"/><path d="M0 100c240-40 480-30 720 0s480 20 720-10v30H0Z" fill="#FBF8F1"/></svg>
 </section>
 
-<section id="products">
- <div class="wrap">
-  <h2 class="sec-title reveal">Our Ecosystem</h2>
-  <p class="sec-sub reveal">One philosophy, three everyday decisions.</p>
-  <div class="cards">
-   <article class="card card-breath reveal">
-    <img src="img/breath-icon.png" alt="Breath app icon" width="64" height="64">
-    <h3>Breath</h3>
-    <p>Walk, run, hike or ride — and see your real impact. Steps for the Earth, an Earth Score, Guardians who cheer you on, and photo reports that help your city fix what's broken.</p>
-    <span class="status live"><i></i>Android beta</span>
-    <a class="more" href="breath.html">Discover Breath →</a>
-   </article>
-   <article class="card reveal">
-    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3l3 18 3-18"/></svg></div>
-    <h3>Offerio</h3>
-    <p>The smart shopping companion. Offerio calculates the "True Value" of products over time, so you buy at the right moment.</p>
-    <span class="status"><i></i>In development</span>
-   </article>
-   <article class="card reveal">
-    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-8-7 13-3-6z"/><path d="M12 15l3-3"/></svg></div>
-    <h3>TravelBest</h3>
-    <p>Journey intelligence. AI-curated itineraries and dining based on your taste — without the endless tabs.</p>
-    <span class="status"><i></i>Coming soon</span>
-   </article>
-  </div>
+<section id="why"><div class="wrap">
+ <span class="kick" data-t="w_k">Why Decelio</span><h2 class="rv" data-t="w_t">Too many tabs. Too little clarity.</h2><p class="lead rv" data-t="w_l">The information we need for everyday choices already exists — it is just scattered, contradictory and often sold back to us with our privacy as the price.</p>
+ <div class="grid3">
+  <div class="card rv"><div class="ico">🍂</div><h3 data-t="w1t">Scattered</h3><p data-t="w1p">Ten apps, five brochures, a hundred reviews — and you still have to compare everything yourself.</p></div>
+  <div class="card rv"><div class="ico">⏳</div><h3 data-t="w2t">Costly in time</h3><p data-t="w2p">Small decisions eat the hours we could spend walking, resting or with the people we love.</p></div>
+  <div class="card rv"><div class="ico">🌫️</div><h3 data-t="w3t">Blind to the Earth</h3><p data-t="w3p">Most tools optimise a single number — price or rating — and forget the air, the street and the body that carries us.</p></div>
  </div>
-</section>
+</div></section>
 
-<section id="breath" class="breath">
- <div class="wrap breath-grid">
-  <div>
-   <div class="kicker reveal">Breath · Android beta</div>
-   <h2 class="reveal">Every step is your help to the Earth.</h2>
-   <p class="lead reveal">Breath counts your steps and tracks your walks, runs, hikes and rides — then shows the CO₂ you saved compared with driving. Kind to the planet, kind to yourself.</p>
-   <ul class="blist">
-    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10 22l2-6 3 3v3M8 12l3-4 4 2 2 3M11 8l-1 6"/></svg></div><div><b>Accurate tracking, even in your pocket</b><span>GPS smoothed with a Kalman filter, plus your phone's step sensor — walk, run, hike, bike, mountain bike and wheelchair.</span></div></li>
-    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div><div><b>Earth Score & Green Points</b><span>Distance, CO₂ saved, active days and community — one score that shows your weekly impact.</span></div></li>
-    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></div><div><b>Guardians</b><span>Share your weekly progress with someone you trust, or become someone's Guardian. Only with your consent.</span></div></li>
-    <li class="reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div><div><b>Fix your city</b><span>Snap a photo of broken equipment or an unsafe crossing — follow it from "received" to "fixed".</span></div></li>
-   </ul>
-   <div class="btns reveal" style="justify-content:flex-start"><a href="breath.html" class="btn btn-primary">Discover Breath →</a><a href="#contact" class="btn btn-ghost">Join the beta</a><a href="privacy.html" class="btn btn-ghost">How we protect your data</a></div>
-  </div>
-  <div class="phones reveal" aria-label="Breath app screens">
-   <div class="phone"><img src="img/app-tracking.webp" alt="Breath tracking a hike: steps for the Earth, live map, distance, pace and CO2 saved" width="390" height="844"></div>
-   <div class="phone big"><img src="img/app-home.webp" alt="Breath home screen: steps for the Earth today, Earth Score and daily missions" width="390" height="844"></div>
-   <div class="phone p3"><img src="img/app-rewards.webp" alt="Breath rewards: Bronze, Silver and Gold tiers for Green Points" width="390" height="844"></div>
-  </div>
+<section id="mutual"><div class="wrap">
+ <span class="kick" data-t="m_k">Our foundation: mutualism</span><h2 class="rv" data-t="m_t">Like roots and fungi beneath a forest — everyone gives, everyone receives.</h2><p class="lead rv" data-t="m_l">Under every forest runs a hidden network: trees give fungi sugar, fungi give trees water and minerals, and neither thrives alone. Decelio is building the same kind of network between people, cities, local businesses and the Earth — a structure of mutualism and cooperation, where every good choice feeds the others.</p>
+ <div class="grid4">
+  <div class="card rv" data-t="m1"><div class="ico">🧍</div><h3>People</h3><p><b>Give:</b> steps, rides, honest reports about their street.<br><b>Receive:</b> health, calm, savings and real rewards.</p></div><div class="card rv" data-t="m2"><div class="ico">🏙️</div><h3>Cities</h3><p><b>Give:</b> safer paths, crossings and good public transport.<br><b>Receive:</b> anonymous insight into where people walk and what needs fixing.</p></div><div class="card rv" data-t="m3"><div class="ico">🏪</div><h3>Local businesses</h3><p><b>Give:</b> rewards and fair offers.<br><b>Receive:</b> loyal neighbours who arrive on foot or by bike — not a paid ranking.</p></div><div class="card rv" data-t="m4"><div class="ico">🌍</div><h3>The Earth</h3><p><b>Gives:</b> air, water, light — everything.<br><b>Receives:</b> fewer car kilometres, less waste, less CO₂.</p></div>
  </div>
-</section>
+ <p class="order rv" data-t="m_o"><b>Our order is clear: the Earth first, then a healthier life.</b> A healthy life needs a living planet — so when we design anything, we ask first what it gives back to the Earth, and then how it makes your days lighter.</p>
+</div></section>
 
-<section class="rewards">
- <div class="wrap">
-  <h2 class="sec-title reveal">Move more. Earn more.</h2>
-  <p class="sec-sub reveal">Green Points add up with every kilometre. Reach a tier and you'll be first in line for partner offers.</p>
-  <div class="tiers">
-   <div class="tier t-b reveal"><div class="name">Bronze</div><div class="pts">500</div><p>Green Points</p></div>
-   <div class="tier t-s reveal"><div class="name">Silver</div><div class="pts">1,500</div><p>Green Points</p></div>
-   <div class="tier t-g reveal"><div class="name">Gold</div><div class="pts">3,000</div><p>Green Points</p></div>
-  </div>
-  <p class="note reveal">Planned offers include public transport tickets, sports gear and local shops. Offers are not available yet and will be announced in the app.</p>
+<section id="eco" class="eco"><div class="wrap">
+ <span class="kick" data-t="e_k">The ecosystem</span><h2 class="rv" data-t="e_t">One person. One day. Three quiet helpers.</h2><p class="lead rv" data-t="e_l">Like roots under a forest, the apps share one philosophy and quietly support each other — each useful on its own, stronger together.</p>
+ <div class="day">
+  <div class="card rv"><div class="ico">🌅</div><h3 data-t="e1h">Morning · Breath</h3><p data-t="e1p">You get off the tram one stop early. Breath notices the walk, counts the CO₂ you spared the city and your sapling grows a leaf.</p></div>
+  <div class="card rv"><div class="ico">🧺</div><h3 data-t="e2h">Midday · Offerio</h3><p data-t="e2p">Milk is running low and on offer two streets away. Offerio builds the basket you actually need — and suggests walking it, which Breath rewards.</p></div>
+  <div class="card rv"><div class="ico">🌙</div><h3 data-t="e3h">Evening · TravelBest</h3><p data-t="e3p">“A quiet family dinner, authentic food, fair price, within a walk.” TravelBest reads the sources for you and explains why it picked three places.</p></div>
  </div>
-</section>
+ <svg class="roots rv" viewBox="0 0 760 170" role="img" aria-label="Breath, Offerio and TravelBest connected by shared roots">
+  <path d="M110 60C220 150 540 150 650 60M380 60v80M110 60c90 40 180 60 270 80M650 60c-90 40-180 60-270 80" stroke="#7A5C3E" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/>
+  <g font-family="Inter,Vazirmatn,sans-serif" font-weight="800" font-size="17" text-anchor="middle">
+   <circle cx="110" cy="44" r="34" fill="#34C38F"/><text x="110" y="50" fill="#06281D">Breath</text>
+   <circle cx="380" cy="44" r="34" fill="#E9A23B"/><text x="380" y="50" fill="#3B2405">Offerio</text>
+   <circle cx="650" cy="44" r="34" fill="#6CB6D9"/><text x="650" y="50" font-size="15" fill="#0B3245">TravelBest</text>
+   <circle cx="380" cy="146" r="18" fill="#0E3B2E"/><text x="380" y="151" font-size="16" fill="#fff">♥</text>
+  </g>
+ </svg>
+ <p class="note" data-t="e_note">Offerio and TravelBest are in development; the links between the apps describe how they are being designed.</p>
+</div></section>
 
-<section id="cities">
- <div class="wrap">
-  <div class="cities-box reveal">
-   <div>
-    <h2>For cities: see what people need, fix what matters.</h2>
-    <p>Breath turns citizens into a live sensor network for walkable, cleaner neighbourhoods — with photo reports of broken equipment and paths, and anonymised maps of where people walk and ride.</p>
-    <a class="btn btn-primary" href="mailto:contact@decelio.com?subject=Breath%20city%20pilot">Start a pilot</a>
-   </div>
-   <div class="steps">
-    <div class="step"><span class="n">1</span><div><b>Pick an area</b><br><span style="color:var(--muted)">A neighbourhood or campus of 10–50 km²</span></div></div>
-    <div class="step"><span class="n">2</span><div><b>Run a 3–6 month pilot</b><br><span style="color:var(--muted)">Clear goals agreed up front</span></div></div>
-    <div class="step"><span class="n">3</span><div><b>Measure the impact</b><br><span style="color:var(--muted)">Reports fixed, time to fix, km walked, CO₂ avoided</span></div></div>
-   </div>
-  </div>
+<section id="apps"><div class="wrap">
+ <span class="kick" data-t="a_k">Three apps, one philosophy</span><h2 class="rv" data-t="a_t">Each one begins with a question.</h2>
+ <div class="apps">
+  <article class="card app rv" id="breath">
+   <div class="top"><img class="ic" src="img/breath-icon.png" alt=""><div><h3>Breath</h3><span class="pill" data-t="b_s">Android beta</span></div></div>
+   <p class="q" data-t="b_q">How can I move on my own power — and feel it matter?</p><p data-t="b_ph"><b>Philosophy:</b> every step is a breath for the Earth. You are a sapling; with every walk and ride you grow, and your city breathes with you.</p><ul data-t="b_li"><li>Walks and rides saved by themselves — no buttons</li><li>CO₂ spared, Earth Score, streaks and friendly races</li><li>Guardians, groups, challenges and city reports</li></ul>
+   <a class="more" href="breath.html" data-t="b_more">Discover Breath →</a>
+  </article>
+  <article class="card app rv" id="offerio">
+   <div class="top"><div class="ic" style="background:#FCEFD9">🧺</div><div><h3>Offerio</h3><span class="pill dev" data-t="o_s">In development</span></div></div>
+   <p class="q" data-t="o_q">What do I really need — and when is the right moment to buy it?</p><p data-t="o_ph"><b>Philosophy:</b> deals should find your real needs, not the other way round. Buy less, waste less, spend less — <i>Spend less. Shop smarter. Live better.</i></p><ul data-t="o_li"><li>Learns what your home uses and when it runs low</li><li>Compares offers across supermarkets near you</li><li>Plans the basket and the route — fewer shops, more walking</li><li>Shared lists for student houses and families</li></ul>
+  </article>
+  <article class="card app rv" id="travelbest">
+   <div class="top"><div class="ic" style="background:#E3F1F8">🧭</div><div><h3>TravelBest</h3><span class="pill res" data-t="t_s">In research</span></div></div>
+   <p class="q" data-t="t_q">Which place is right for me — and why should I trust it?</p><p data-t="t_ph"><b>Philosophy:</b> one search, better decisions. Say what you need in your own words; TravelBest weighs many sources, shows how sure it is, and never sells its ranking.</p><ul data-t="t_li"><li>Natural-language search: “a quiet café to work in near Porta Nuova”</li><li>Ratings weighed by volume, agreement and freshness</li><li>Strengths, weak points and a confidence score for every pick</li><li>Restaurants and cafés first, then doctors, repairs and more</li></ul>
+  </article>
  </div>
-</section>
+</div></section>
 
-<section id="contact" class="contact">
- <div class="wrap">
-  <h2 class="reveal">Be part of the first wave</h2>
-  <p class="reveal" style="color:var(--muted);margin-top:10px">Test Breath on your phone, pilot it in your city, or partner with us.</p>
-  <form class="form reveal" id="form" novalidate>
-   <div class="row">
-    <label class="sr" for="email" style="position:absolute;left:-9999px">Email</label>
-    <input type="email" id="email" placeholder="Your email address" required autocomplete="email">
-    <label for="topic" style="position:absolute;left:-9999px">I'm interested in</label>
-    <select id="topic"><option value="Breath beta tester">I want to test Breath</option><option value="City pilot">City pilot</option><option value="Partnership">Partnership</option><option value="Other">Something else</option></select>
-   </div>
-   <button type="submit" class="btn btn-primary" style="justify-content:center">Get in touch</button>
-   <div class="form-msg" id="formMsg" role="status"></div>
-  </form>
-  <div class="direct reveal">Or write to us directly:<br><a href="mailto:contact@decelio.com">contact@decelio.com</a></div>
+<section class="deep"><div class="wrap">
+ <div class="deep-top">
+  <div><span class="kick" data-t="br_k">Why Breath exists</span><h2 class="rv" data-t="br_t">The cleanest kilometre is the one you walk.</h2><p class="lead rv" data-t="br_l">A large share of car trips in our cities are short — a few kilometres that legs, a bike and a tram could carry together. Breath exists to make that switch feel natural, social and rewarding, without asking anyone to give up the car completely.</p></div>
+  <img class="phone rv" src="img/app-home.webp" alt="Breath home screen" width="390" height="844" loading="lazy">
  </div>
-</section>
+ <div class="two">
+  <div class="dark rv"><h3 data-t="br_bt">What was missing before</h3><ul data-t="br_b"><li>Step counters measure your body, not what your walk gives the city.</li><li>Reward apps often count only cycling, or only employees of one company.</li><li>Walking part of a commute — the easiest change — was rarely counted at all.</li><li>Families, friends and neighbours had no calm, safe way to move together.</li></ul></div>
+  <div class="dark new rv"><h3 data-t="br_nt">What Breath brings</h3><ul data-t="br_n"><li><b>Every mode counts:</b> walking, running, hiking, cycling, wheelchair — and the walk to the next tram stop.</li><li><b>Your impact, visible:</b> CO₂ spared and an Earth Score that grows like a tree.</li><li><b>Together, safely:</b> Guardians, groups and challenges with privacy zones and no live location for strangers.</li><li><b>Real rewards:</b> Green Points that partners turn into discounts, coffee and transport tickets.</li><li><b>A voice for your street:</b> photo reports of broken paths and unsafe crossings, and anonymous totals that help cities plan.</li></ul></div>
+ </div>
+ <h3 style="margin-top:40px;font-size:20px" data-t="br_ht">Who it helps</h3>
+ <div class="helps" data-t="br_h"><span>🧍 You — health, calm and small rewards</span><span>🏙️ Your city — cleaner air, quieter streets</span><span>🚋 Public transport — fuller trams and buses</span><span>🌍 The Earth — less CO₂, one walk at a time</span></div>
+ <div class="ctas"><a class="btn b-main" href="https://github.com/HadiGhavi/breath-app/releases/latest/download/Breath.apk" data-t="br_cta">Plant your sapling · Download for Android</a><a class="btn b-ghost" href="breath.html" data-t="b_more">Discover Breath →</a></div>
+</div></section>
 
-<footer>
- <div class="wrap">
-  <div class="fgrid">
-   <div class="fcol"><div class="logo" style="margin-bottom:.8rem;font-size:1.2rem"><span style="color:var(--accent)">Decelio</span></div><p style="color:#64748B">Making the invisible, visible.</p></div>
-   <div class="fcol"><h4>Products</h4><a href="breath.html">Breath</a><a href="#products">Offerio</a><a href="#products">TravelBest</a></div>
-   <div class="fcol"><h4>Legal</h4><a href="privacy.html">Privacy Policy</a><a href="privacy.html#cookies">Cookies</a></div>
-   <div class="fcol"><h4>Contact</h4><a href="mailto:contact@decelio.com">contact@decelio.com</a><a href="#cities">City pilots</a></div>
-  </div>
-  <div class="copy">&copy; 2026 Decelio Group. All rights reserved.</div>
+<section id="promise"><div class="wrap">
+ <span class="kick" data-t="p_k">The Decelio promises</span><h2 class="rv" data-t="p_t">Rooted in four promises.</h2>
+ <div class="grid4">
+  <div class="card rv"><h3 data-t="p1t">🍃 Nature first</h3><p data-t="p1p">When there is a greener choice, we show it — and make it the easy one.</p></div>
+  <div class="card rv"><h3 data-t="p2t">🔍 Clarity, not noise</h3><p data-t="p2p">Only the numbers that change what you do next — with the reason behind every suggestion.</p></div>
+  <div class="card rv"><h3 data-t="p3t">⚖️ Honest by design</h3><p data-t="p3p">No business can pay to rank higher. Sponsored offers are always labelled and kept apart.</p></div>
+  <div class="card rv"><h3 data-t="p4t">🔒 Private, European</h3><p data-t="p4p">Your routes and habits stay yours. Cities and partners only ever see anonymous totals, and only with your opt-in.</p></div>
  </div>
-</footer>
+</div></section>
+
+<section id="cities" style="padding-top:0"><div class="wrap">
+ <div class="band rv"><div><span class="kick" style="color:#9BE7C4" data-t="c_k">For cities & partners</span><h2 data-t="c_t">Grow a greener neighbourhood with us.</h2><p data-t="c_p">Municipalities, employers, shops and insurers: run a 3–6 month pilot in a neighbourhood or campus, reward real walking and cycling, and measure kilometres moved and CO₂ avoided — with anonymous, opt-in data only.</p></div>
+ <div><a class="btn b-main" href="mailto:contact@decelio.com?subject=Decelio%20pilot" data-t="c_b">Start a pilot →</a></div></div>
+</div></section>
+
+<section id="contact" style="padding-bottom:0;text-align:center"><div class="wrap">
+ <span class="kick" data-t="f_k">Join the first forest</span><h2 class="rv" data-t="f_t">Every forest begins with one sapling.</h2><p class="lead rv" style="margin:0 auto" data-t="f_p">Test Breath, follow Offerio and TravelBest, pilot with us or just say hello.</p>
+ <form class="form" id="form" novalidate>
+  <label for="email" class="sr">Email</label><input type="email" id="email" required autocomplete="email" placeholder="Your email address" data-tp="f_email">
+  <label for="topic" class="sr">Topic</label><select id="topic"><option value="Breath beta tester" data-t="f_o1">I want to test Breath</option><option value="Offerio waitlist" data-t="f_o2">Tell me when Offerio is ready</option><option value="TravelBest waitlist" data-t="f_o3">Tell me when TravelBest is ready</option><option value="Pilot / partnership" data-t="f_o4">City pilot / partnership</option><option value="Other" data-t="f_o5">Something else</option></select>
+  <button class="btn b-main" type="submit" data-t="f_send">Get in touch</button>
+ </form>
+ <p class="msg" id="msg" role="status"></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+ <div class="cols">
+  <div><b style="color:#fff;font-size:20px">Decelio</b><p style="margin-top:8px" data-t="ft_tag">Making the invisible, visible — and the green choice, the easy one.</p></div>
+  <div><h4 data-t="ft_p">Apps</h4><a href="breath.html">Breath</a><a href="#offerio">Offerio</a><a href="#travelbest">TravelBest</a></div>
+  <div><h4 data-t="ft_l">Legal</h4><a href="privacy.html" data-t="ft_priv">Privacy policy</a></div>
+  <div><h4 data-t="ft_c">Contact</h4><a href="mailto:contact@decelio.com">contact@decelio.com</a></div>
+ </div>
+ <div class="copy" data-t="ft_copy">© 2026 Decelio Group. All rights reserved.</div>
+</div></footer>
 
 <script>
-{
-  const els = document.querySelectorAll('.reveal');
-  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('active'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -80px 0px' }) : null;
-  els.forEach((el) => io ? io.observe(el) : el.classList.add('active'));
-  const menu = document.getElementById('menu'), links = document.getElementById('links');
-  menu.addEventListener('click', () => { const open = links.classList.toggle('open'); menu.setAttribute('aria-expanded', open); });
-  links.addEventListener('click', (e) => { if (e.target.tagName === 'A') { links.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); } });
-  document.getElementById('form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const email = document.getElementById('email'), topic = document.getElementById('topic').value, msg = document.getElementById('formMsg');
-    if (!email.value || !email.checkValidity()) { msg.style.color = '#FCA5A5'; msg.textContent = 'Please enter a valid email address.'; email.focus(); return; }
-    const body = encodeURIComponent('Hi Decelio team,\n\nI am interested in: ' + topic + '\nMy email: ' + email.value + '\n');
-    window.location.href = 'mailto:contact@decelio.com?subject=' + encodeURIComponent(topic) + '&body=' + body;
-    msg.style.color = '#6EE7B7'; msg.textContent = 'Your email app is opening — just press send. Thank you!';
-  });
+const T = {"en": {"title": "Decelio — technology that moves like the wind", "n_why": "Why", "n_eco": "Ecosystem", "n_apps": "Apps", "n_promise": "Promises", "n_contact": "Contact", "n_cta": "Meet Breath", "h_kicker": "🌿 Made in Turin · privacy-first, European by design", "h_title": "Technology that moves <em>like the wind</em> — quiet, light, and on your side.", "h_lead": "Every day is made of small choices: how to get there, what to buy, where to go. Decelio builds three quiet helpers that turn scattered information into clear, honest decisions — so the Earth breathes a little easier first, and life feels better, faster and simpler with it.", "h_b1": "See the ecosystem", "h_quote": "“A city is a forest of people. Every short trip on foot is a breath you give back.”", "w_k": "Why Decelio", "w_t": "Too many tabs. Too little clarity.", "w_l": "The information we need for everyday choices already exists — it is just scattered, contradictory and often sold back to us with our privacy as the price.", "w1t": "Scattered", "w1p": "Ten apps, five brochures, a hundred reviews — and you still have to compare everything yourself.", "w2t": "Costly in time", "w2p": "Small decisions eat the hours we could spend walking, resting or with the people we love.", "w3t": "Blind to the Earth", "w3p": "Most tools optimise a single number — price or rating — and forget the air, the street and the body that carries us.", "e_k": "The ecosystem", "e_t": "One person. One day. Three quiet helpers.", "e_l": "Like roots under a forest, the apps share one philosophy and quietly support each other — each useful on its own, stronger together.", "e1h": "Morning · Breath", "e1p": "You get off the tram one stop early. Breath notices the walk, counts the CO₂ you spared the city and your sapling grows a leaf.", "e2h": "Midday · Offerio", "e2p": "Milk is running low and on offer two streets away. Offerio builds the basket you actually need — and suggests walking it, which Breath rewards.", "e3h": "Evening · TravelBest", "e3p": "“A quiet family dinner, authentic food, fair price, within a walk.” TravelBest reads the sources for you and explains why it picked three places.", "e_note": "Offerio and TravelBest are in development; the links between the apps describe how they are being designed.", "a_k": "Three apps, one philosophy", "a_t": "Each one begins with a question.", "b_s": "Android beta", "b_q": "How can I move on my own power — and feel it matter?", "b_ph": "<b>Philosophy:</b> every step is a breath for the Earth. You are a sapling; with every walk and ride you grow, and your city breathes with you.", "b_li": "<li>Walks and rides saved by themselves — no buttons</li><li>CO₂ spared, Earth Score, streaks and friendly races</li><li>Guardians, groups, challenges and city reports</li>", "b_more": "Discover Breath →", "o_s": "In development", "o_q": "What do I really need — and when is the right moment to buy it?", "o_ph": "<b>Philosophy:</b> deals should find your real needs, not the other way round. Buy less, waste less, spend less — <i>Spend less. Shop smarter. Live better.</i>", "o_li": "<li>Learns what your home uses and when it runs low</li><li>Compares offers across supermarkets near you</li><li>Plans the basket and the route — fewer shops, more walking</li><li>Shared lists for student houses and families</li>", "t_s": "In research", "t_q": "Which place is right for me — and why should I trust it?", "t_ph": "<b>Philosophy:</b> one search, better decisions. Say what you need in your own words; TravelBest weighs many sources, shows how sure it is, and never sells its ranking.", "t_li": "<li>Natural-language search: “a quiet café to work in near Porta Nuova”</li><li>Ratings weighed by volume, agreement and freshness</li><li>Strengths, weak points and a confidence score for every pick</li><li>Restaurants and cafés first, then doctors, repairs and more</li>", "br_k": "Why Breath exists", "br_t": "The cleanest kilometre is the one you walk.", "br_l": "A large share of car trips in our cities are short — a few kilometres that legs, a bike and a tram could carry together. Breath exists to make that switch feel natural, social and rewarding, without asking anyone to give up the car completely.", "br_bt": "What was missing before", "br_b": "<li>Step counters measure your body, not what your walk gives the city.</li><li>Reward apps often count only cycling, or only employees of one company.</li><li>Walking part of a commute — the easiest change — was rarely counted at all.</li><li>Families, friends and neighbours had no calm, safe way to move together.</li>", "br_nt": "What Breath brings", "br_n": "<li><b>Every mode counts:</b> walking, running, hiking, cycling, wheelchair — and the walk to the next tram stop.</li><li><b>Your impact, visible:</b> CO₂ spared and an Earth Score that grows like a tree.</li><li><b>Together, safely:</b> Guardians, groups and challenges with privacy zones and no live location for strangers.</li><li><b>Real rewards:</b> Green Points that partners turn into discounts, coffee and transport tickets.</li><li><b>A voice for your street:</b> photo reports of broken paths and unsafe crossings, and anonymous totals that help cities plan.</li>", "br_ht": "Who it helps", "br_h": "<span>🧍 You — health, calm and small rewards</span><span>🏙️ Your city — cleaner air, quieter streets</span><span>🚋 Public transport — fuller trams and buses</span><span>🌍 The Earth — less CO₂, one walk at a time</span>", "br_cta": "Plant your sapling · Download for Android", "p_k": "The Decelio promises", "p_t": "Rooted in four promises.", "p1t": "🍃 Nature first", "p1p": "When there is a greener choice, we show it — and make it the easy one.", "p2t": "🔍 Clarity, not noise", "p2p": "Only the numbers that change what you do next — with the reason behind every suggestion.", "p3t": "⚖️ Honest by design", "p3p": "No business can pay to rank higher. Sponsored offers are always labelled and kept apart.", "p4t": "🔒 Private, European", "p4p": "Your routes and habits stay yours. Cities and partners only ever see anonymous totals, and only with your opt-in.", "c_k": "For cities & partners", "c_t": "Grow a greener neighbourhood with us.", "c_p": "Municipalities, employers, shops and insurers: run a 3–6 month pilot in a neighbourhood or campus, reward real walking and cycling, and measure kilometres moved and CO₂ avoided — with anonymous, opt-in data only.", "c_b": "Start a pilot →", "f_k": "Join the first forest", "f_t": "Every forest begins with one sapling.", "f_p": "Test Breath, follow Offerio and TravelBest, pilot with us or just say hello.", "f_email": "Your email address", "f_o1": "I want to test Breath", "f_o2": "Tell me when Offerio is ready", "f_o3": "Tell me when TravelBest is ready", "f_o4": "City pilot / partnership", "f_o5": "Something else", "f_send": "Get in touch", "f_bad": "Please enter a valid email address.", "f_ok": "Your email app is opening — just press send. Thank you! 🌱", "ft_tag": "Making the invisible, visible — and the green choice, the easy one.", "ft_p": "Apps", "ft_l": "Legal", "ft_priv": "Privacy policy", "ft_c": "Contact", "ft_copy": "© 2026 Decelio Group. All rights reserved.", "n_mut": "Mutualism", "m_k": "Our foundation: mutualism", "m_t": "Like roots and fungi beneath a forest — everyone gives, everyone receives.", "m_l": "Under every forest runs a hidden network: trees give fungi sugar, fungi give trees water and minerals, and neither thrives alone. Decelio is building the same kind of network between people, cities, local businesses and the Earth — a structure of mutualism and cooperation, where every good choice feeds the others.", "m1": "<div class=\"ico\">🧍</div><h3>People</h3><p><b>Give:</b> steps, rides, honest reports about their street.<br><b>Receive:</b> health, calm, savings and real rewards.</p>", "m2": "<div class=\"ico\">🏙️</div><h3>Cities</h3><p><b>Give:</b> safer paths, crossings and good public transport.<br><b>Receive:</b> anonymous insight into where people walk and what needs fixing.</p>", "m3": "<div class=\"ico\">🏪</div><h3>Local businesses</h3><p><b>Give:</b> rewards and fair offers.<br><b>Receive:</b> loyal neighbours who arrive on foot or by bike — not a paid ranking.</p>", "m4": "<div class=\"ico\">🌍</div><h3>The Earth</h3><p><b>Gives:</b> air, water, light — everything.<br><b>Receives:</b> fewer car kilometres, less waste, less CO₂.</p>", "m_o": "<b>Our order is clear: the Earth first, then a healthier life.</b> A healthy life needs a living planet — so when we design anything, we ask first what it gives back to the Earth, and then how it makes your days lighter."}, "fa": {"title": "Decelio؛ فناوری‌ای که مثل باد، بی‌صدا زندگی را سبک می‌کند", "n_why": "چرا", "n_eco": "اکوسیستم", "n_apps": "اپ‌ها", "n_promise": "قول‌ها", "n_contact": "تماس", "n_cta": "آشنایی با نفس", "h_kicker": "🌿 ساخت تورین · حریم خصوصی در اولویت، اروپایی از پایه", "h_title": "فناوری‌ای که <em>مثل باد</em> می‌وزد؛ آرام، سبک، و همراه تو.", "h_lead": "هر روز از تصمیم‌های کوچک ساخته شده: چطور بروم، چه بخرم، کجا بروم. Decelio سه همراه آرام می‌سازد که اطلاعات پراکنده را به تصمیم‌های روشن و صادقانه تبدیل می‌کنند؛ تا اول زمین کمی راحت‌تر نفس بکشد، و همراه آن زندگی‌مان بهتر، سریع‌تر و ساده‌تر شود.", "h_b1": "اکوسیستم را ببین", "h_quote": "«شهر جنگلی از آدم‌هاست. هر مسیر کوتاهی که پیاده می‌روی، نفسی است که به آن پس می‌دهی.»", "w_k": "چرا Decelio", "w_t": "تب‌های زیاد، وضوح کم.", "w_l": "اطلاعاتی که برای تصمیم‌های روزمره لازم داریم وجود دارد؛ فقط پراکنده و متناقض است و اغلب به بهای حریم خصوصی‌مان دوباره به خودمان فروخته می‌شود.", "w1t": "پراکنده", "w1p": "ده اپ، پنج بروشور، صد نظر؛ و باز هم خودت باید همه را مقایسه کنی.", "w2t": "وقت‌گیر", "w2p": "تصمیم‌های کوچک ساعت‌هایی را می‌بلعند که می‌توانستیم قدم بزنیم، استراحت کنیم یا کنار عزیزانمان باشیم.", "w3t": "بی‌توجه به زمین", "w3p": "بیشتر ابزارها فقط یک عدد را بهینه می‌کنند، قیمت یا امتیاز، و هوا، خیابان و بدنی را که ما را می‌برد فراموش می‌کنند.", "e_k": "اکوسیستم", "e_t": "یک نفر، یک روز، سه همراه آرام.", "e_l": "مثل ریشه‌هایی زیر یک جنگل، این اپ‌ها یک فلسفه دارند و بی‌صدا همدیگر را نگه می‌دارند؛ هر کدام به‌تنهایی مفید، و با هم قوی‌تر.", "e1h": "صبح · نفس", "e1p": "یک ایستگاه زودتر از تراموا پیاده می‌شوی. نفس پیاده‌روی را می‌فهمد، CO₂یی را که به شهر نبخشیدی می‌شمارد و نهالت یک برگ تازه می‌دهد.", "e2h": "ظهر · Offerio", "e2p": "شیر رو به تمام شدن است و دو خیابان آن‌طرف‌تر تخفیف دارد. Offerio سبدی را می‌سازد که واقعاً لازم داری، و پیشنهاد می‌کند پیاده بروی؛ کاری که نفس به آن پاداش می‌دهد.", "e3h": "عصر · TravelBest", "e3p": "«یک شام خانوادگی آرام، غذای اصیل، قیمت منصفانه، در فاصلهٔ پیاده‌روی.» TravelBest منابع را به جای تو می‌خواند و توضیح می‌دهد چرا این سه جا را پیشنهاد کرده.", "e_note": "Offerio و TravelBest در حال ساخت‌اند؛ پیوند بین اپ‌ها شرح طراحی آن‌هاست.", "a_k": "سه اپ، یک فلسفه", "a_t": "هر کدام با یک پرسش شروع می‌شود.", "b_s": "نسخهٔ آزمایشی اندروید", "b_q": "چطور با نیروی خودم حرکت کنم و حس کنم مهم است؟", "b_ph": "<b>فلسفه:</b> هر قدم، نفسی برای زمین است. تو یک نهالی؛ با هر پیاده‌روی و رکاب رشد می‌کنی و شهرت با تو نفس می‌کشد.", "b_li": "<li>پیاده‌روی و دوچرخه‌سواری خودبه‌خود ثبت می‌شوند؛ بدون دکمه</li><li>CO₂ صرفه‌جویی‌شده، امتیاز زمین، روزهای پیاپی و مسابقه‌های دوستانه</li><li>نگهبان‌ها، گروه‌ها، چالش‌ها و گزارش مشکلات شهر</li>", "b_more": "آشنایی کامل با نفس ←", "o_s": "در حال ساخت", "o_q": "واقعاً چه چیزی لازم دارم، و کی زمان درست خریدنش است؟", "o_ph": "<b>فلسفه:</b> به جای اینکه تو دنبال تخفیف بگردی، تخفیف‌ها باید بر اساس نیاز واقعی تو پیدایت کنند. کمتر بخر، کمتر دور بریز، کمتر خرج کن؛ <i>هزینهٔ کمتر، خرید هوشمندتر، زندگی بهتر.</i>", "o_li": "<li>یاد می‌گیرد خانه‌ات چه مصرف می‌کند و کی چیزی رو به تمام شدن است</li><li>تخفیف سوپرمارکت‌های نزدیک را مقایسه می‌کند</li><li>سبد و مسیر را برنامه‌ریزی می‌کند؛ فروشگاه کمتر، پیاده‌روی بیشتر</li><li>فهرست مشترک برای خانه‌های دانشجویی و خانواده‌ها</li>", "t_s": "در مرحلهٔ پژوهش", "t_q": "کدام جا واقعاً مناسب من است، و چرا باید به آن اعتماد کنم؟", "t_ph": "<b>فلسفه:</b> یک جست‌وجو، تصمیم بهتر. نیازت را با زبان خودت بگو؛ TravelBest چند منبع را می‌سنجد، می‌گوید چقدر مطمئن است، و رتبه‌بندی‌اش هرگز فروشی نیست.", "t_li": "<li>جست‌وجو به زبان طبیعی: «یک کافهٔ آرام برای کار نزدیک پورتا نووا»</li><li>امتیازها بر اساس تعداد، هماهنگی منابع و تازگی سنجیده می‌شوند</li><li>نقاط قوت، ضعف و میزان اطمینان برای هر پیشنهاد</li><li>اول رستوران و کافه؛ بعد پزشک، تعمیرگاه و بیشتر</li>", "br_k": "نفس برای چیست", "br_t": "پاک‌ترین کیلومتر، کیلومتری است که پیاده می‌روی.", "br_l": "بخش بزرگی از سفرهای ماشینی در شهرهای ما کوتاه‌اند؛ چند کیلومتری که پا، دوچرخه و تراموا می‌توانند با هم طی کنند. نفس هست تا این جابه‌جایی طبیعی، اجتماعی و پرپاداش باشد، بدون اینکه از کسی بخواهد ماشین را کاملاً کنار بگذارد.", "br_bt": "آنچه قبلاً نبود", "br_b": "<li>گام‌شمارها بدن تو را می‌سنجند، نه آنچه پیاده‌روی‌ات به شهر می‌دهد.</li><li>اپ‌های پاداش اغلب فقط دوچرخه را می‌شمارند، یا فقط کارمندان یک شرکت را.</li><li>پیاده رفتن بخشی از مسیر کار، ساده‌ترین تغییر، تقریباً هیچ‌وقت شمرده نمی‌شد.</li><li>خانواده، دوستان و همسایه‌ها راهی آرام و امن برای با هم حرکت کردن نداشتند.</li>", "br_nt": "آنچه نفس می‌آورد", "br_n": "<li><b>هر نوع حرکت حساب است:</b> پیاده‌روی، دویدن، کوهنوردی، دوچرخه، ویلچر؛ و حتی پیاده رفتن تا ایستگاه بعدی تراموا.</li><li><b>اثرت دیدنی است:</b> CO₂ صرفه‌جویی‌شده و امتیاز زمینی که مثل درخت رشد می‌کند.</li><li><b>با هم، و امن:</b> نگهبان‌ها، گروه‌ها و چالش‌ها، با منطقه‌های خصوصی و بدون موقعیت زنده برای غریبه‌ها.</li><li><b>پاداش واقعی:</b> امتیازهای سبزی که همکاران به تخفیف، قهوه و بلیت حمل‌ونقل تبدیل می‌کنند.</li><li><b>صدایی برای خیابانت:</b> گزارش تصویری پیاده‌روهای خراب و گذرگاه‌های ناامن، و آمار بی‌نامی که به برنامه‌ریزی شهر کمک می‌کند.</li>", "br_ht": "به چه کسی کمک می‌کند", "br_h": "<span>🧍 تو؛ سلامتی، آرامش و پاداش‌های کوچک</span><span>🏙️ شهرت؛ هوای پاک‌تر، خیابان‌های آرام‌تر</span><span>🚋 حمل‌ونقل عمومی؛ تراموا و اتوبوس پرمسافرتر</span><span>🌍 زمین؛ CO₂ کمتر، یک پیاده‌روی در هر بار</span>", "br_cta": "نهالت را بکار · دانلود برای اندروید", "p_k": "قول‌های Decelio", "p_t": "ریشه در چهار قول.", "p1t": "🍃 اول طبیعت", "p1p": "هر جا انتخاب سبزتری باشد، نشانش می‌دهیم و آن را ساده‌ترین انتخاب می‌کنیم.", "p2t": "🔍 وضوح، نه شلوغی", "p2p": "فقط عددهایی که قدم بعدی‌ات را تغییر می‌دهند؛ همراه با دلیل هر پیشنهاد.", "p3t": "⚖️ صادق از پایه", "p3p": "هیچ کسب‌وکاری نمی‌تواند برای رتبهٔ بالاتر پول بدهد. پیشنهادهای حمایت‌شده همیشه برچسب دارند و جدا نمایش داده می‌شوند.", "p4t": "🔒 خصوصی، اروپایی", "p4p": "مسیرها و عادت‌هایت مال خودت می‌مانند. شهرها و همکاران فقط آمار بی‌نام می‌بینند، آن هم فقط با اجازهٔ تو.", "c_k": "برای شهرها و همکاران", "c_t": "با ما محله‌ای سبزتر بسازید.", "c_p": "شهرداری‌ها، کارفرماها، فروشگاه‌ها و بیمه‌ها: یک آزمایش ۳ تا ۶ ماهه در یک محله یا پردیس اجرا کنید، به پیاده‌روی و دوچرخه‌سواری واقعی پاداش بدهید و کیلومترها و CO₂ کاهش‌یافته را بسنجید؛ فقط با داده‌های بی‌نام و با رضایت کاربران.", "c_b": "شروع یک آزمایش ←", "f_k": "به اولین جنگل بپیوند", "f_t": "هر جنگل با یک نهال شروع می‌شود.", "f_p": "نفس را امتحان کن، Offerio و TravelBest را دنبال کن، با ما آزمایشی اجرا کن، یا فقط سلام کن.", "f_email": "نشانی ایمیلت", "f_o1": "می‌خواهم نفس را امتحان کنم", "f_o2": "وقتی Offerio آماده شد خبرم کن", "f_o3": "وقتی TravelBest آماده شد خبرم کن", "f_o4": "آزمایش شهری / همکاری", "f_o5": "چیز دیگری", "f_send": "تماس با ما", "f_bad": "لطفاً ایمیل درستی بنویس.", "f_ok": "برنامهٔ ایمیلت باز می‌شود؛ فقط «ارسال» را بزن. ممنون! 🌱", "ft_tag": "دیدنی کردنِ نادیده‌ها؛ و ساده کردنِ انتخابِ سبز.", "ft_p": "اپ‌ها", "ft_l": "حقوقی", "ft_priv": "سیاست حریم خصوصی", "ft_c": "تماس", "ft_copy": "© ۲۰۲۶ گروه Decelio. همهٔ حقوق محفوظ است.", "n_mut": "همیاری", "m_k": "بنیان ما: همیاری", "m_t": "مثل ریشه‌ها و قارچ‌های زیر جنگل؛ همه می‌دهند، همه می‌گیرند.", "m_l": "زیر هر جنگل شبکه‌ای پنهان جریان دارد: درخت به قارچ قند می‌دهد، قارچ به درخت آب و مواد معدنی، و هیچ‌کدام به‌تنهایی شکوفا نمی‌شوند. Decelio همین شبکه را میان آدم‌ها، شهرها، کسب‌وکارهای محلی و زمین می‌سازد؛ ساختاری از همیاری و هم‌زیستی که در آن هر انتخاب خوب، به بقیه جان می‌دهد.", "m1": "<div class=\"ico\">🧍</div><h3>آدم‌ها</h3><p><b>می‌دهند:</b> قدم‌ها، رکاب‌ها، گزارش صادقانه از خیابانشان.<br><b>می‌گیرند:</b> سلامتی، آرامش، صرفه‌جویی و پاداش واقعی.</p>", "m2": "<div class=\"ico\">🏙️</div><h3>شهرها</h3><p><b>می‌دهند:</b> پیاده‌روها و گذرگاه‌های امن‌تر و حمل‌ونقل عمومی خوب.<br><b>می‌گیرند:</b> آگاهی بی‌نام از اینکه مردم کجا قدم می‌زنند و چه چیزی تعمیر لازم دارد.</p>", "m3": "<div class=\"ico\">🏪</div><h3>کسب‌وکارهای محلی</h3><p><b>می‌دهند:</b> پاداش و پیشنهادهای منصفانه.<br><b>می‌گیرند:</b> همسایه‌هایی وفادار که پیاده یا با دوچرخه می‌آیند؛ نه رتبهٔ خریدنی.</p>", "m4": "<div class=\"ico\">🌍</div><h3>زمین</h3><p><b>می‌دهد:</b> هوا، آب، نور؛ همه‌چیز.<br><b>می‌گیرد:</b> کیلومترهای کمتر با ماشین، دورریز کمتر، CO₂ کمتر.</p>", "m_o": "<b>ترتیب ما روشن است: اول زمین، بعد زندگی سالم‌تر.</b> زندگی سالم بدون سیاره‌ای زنده ممکن نیست؛ پس در طراحی هر چیز، اول می‌پرسیم به زمین چه پس می‌دهد، و بعد اینکه روزهای تو را چطور سبک‌تر می‌کند."}, "it": {"title": "Decelio — tecnologia leggera come il vento", "n_why": "Perché", "n_eco": "Ecosistema", "n_apps": "App", "n_promise": "Promesse", "n_contact": "Contatti", "n_cta": "Scopri Breath", "h_kicker": "🌿 Fatto a Torino · privacy prima di tutto, europeo per scelta", "h_title": "Una tecnologia che si muove <em>come il vento</em>: silenziosa, leggera, dalla tua parte.", "h_lead": "Ogni giornata è fatta di piccole scelte: come arrivare, cosa comprare, dove andare. Decelio crea tre aiutanti discreti che trasformano informazioni sparse in decisioni chiare e oneste: prima una Terra che respira meglio, e con lei una vita migliore, più veloce e più semplice.", "h_b1": "Scopri l’ecosistema", "h_quote": "«Una città è una foresta di persone. Ogni breve tragitto a piedi è un respiro che le restituisci.»", "w_k": "Perché Decelio", "w_t": "Troppe schede. Poca chiarezza.", "w_l": "Le informazioni per le scelte di ogni giorno esistono già: sono solo sparse, contraddittorie e spesso ci vengono rivendute in cambio della nostra privacy.", "w1t": "Sparse", "w1p": "Dieci app, cinque volantini, cento recensioni: e devi comunque confrontare tutto da solo.", "w2t": "Costoso in tempo", "w2p": "Le piccole decisioni divorano le ore che potremmo passare camminando, riposando o con chi amiamo.", "w3t": "Cieco verso la Terra", "w3p": "Quasi tutti gli strumenti ottimizzano un solo numero, prezzo o voto, e dimenticano l’aria, la strada e il corpo che ci porta.", "e_k": "L’ecosistema", "e_t": "Una persona. Un giorno. Tre aiutanti discreti.", "e_l": "Come radici sotto un bosco, le app condividono una filosofia e si sostengono in silenzio: utili da sole, più forti insieme.", "e1h": "Mattina · Breath", "e1p": "Scendi dal tram una fermata prima. Breath riconosce la camminata, conta la CO₂ risparmiata alla città e il tuo germoglio mette una foglia.", "e2h": "Mezzogiorno · Offerio", "e2p": "Il latte sta finendo ed è in offerta a due strade. Offerio prepara il carrello che ti serve davvero, e ti suggerisce di andarci a piedi: Breath ti premia.", "e3h": "Sera · TravelBest", "e3p": "«Una cena tranquilla in famiglia, cucina autentica, prezzo giusto, a due passi.» TravelBest legge le fonti per te e spiega perché ha scelto tre posti.", "e_note": "Offerio e TravelBest sono in sviluppo; i collegamenti tra le app descrivono come vengono progettate.", "a_k": "Tre app, una filosofia", "a_t": "Ognuna nasce da una domanda.", "b_s": "Beta Android", "b_q": "Come posso muovermi con le mie forze, e sentire che conta?", "b_ph": "<b>Filosofia:</b> ogni passo è un respiro per la Terra. Sei un germoglio: cresci a ogni camminata e pedalata, e la tua città respira con te.", "b_li": "<li>Camminate e pedalate salvate da sole, senza pulsanti</li><li>CO₂ risparmiata, Earth Score, serie e gare amichevoli</li><li>Guardiani, gruppi, sfide e segnalazioni in città</li>", "b_more": "Scopri Breath →", "o_s": "In sviluppo", "o_q": "Di cosa ho davvero bisogno, e quando è il momento giusto per comprarlo?", "o_ph": "<b>Filosofia:</b> sono le offerte a dover trovare i tuoi bisogni reali, non il contrario. Compra meno, spreca meno, spendi meno — <i>Spend less. Shop smarter. Live better.</i>", "o_li": "<li>Impara cosa consuma la tua casa e quando sta per finire</li><li>Confronta le offerte dei supermercati vicini</li><li>Pianifica carrello e percorso: meno negozi, più passi</li><li>Liste condivise per case di studenti e famiglie</li>", "t_s": "In ricerca", "t_q": "Quale posto fa davvero per me, e perché dovrei fidarmi?", "t_ph": "<b>Filosofia:</b> una ricerca, decisioni migliori. Di’ ciò che ti serve con parole tue: TravelBest pesa più fonti, mostra quanto è sicuro e non vende mai la sua classifica.", "t_li": "<li>Ricerca in linguaggio naturale: «un bar tranquillo per lavorare vicino a Porta Nuova»</li><li>Voti pesati per numero, accordo tra fonti e freschezza</li><li>Punti forti, punti deboli e grado di fiducia per ogni scelta</li><li>Prima ristoranti e bar, poi medici, officine e altro</li>", "br_k": "Perché esiste Breath", "br_t": "Il chilometro più pulito è quello che fai a piedi.", "br_l": "Una gran parte dei viaggi in auto nelle nostre città è breve: pochi chilometri che gambe, bici e tram possono fare insieme. Breath esiste per rendere questo passaggio naturale, sociale e gratificante, senza chiedere a nessuno di rinunciare del tutto all’auto.", "br_bt": "Cosa mancava prima", "br_b": "<li>I contapassi misurano il tuo corpo, non ciò che la camminata dà alla città.</li><li>Le app a premi spesso contano solo la bici, o solo i dipendenti di un’azienda.</li><li>Camminare per parte del tragitto, il cambiamento più facile, non veniva quasi mai contato.</li><li>Famiglie, amici e vicini non avevano un modo calmo e sicuro di muoversi insieme.</li>", "br_nt": "Cosa porta Breath", "br_n": "<li><b>Ogni modo conta:</b> camminare, correre, escursioni, bici, sedia a rotelle, e la camminata fino alla fermata dopo.</li><li><b>Il tuo impatto, visibile:</b> CO₂ risparmiata e un Earth Score che cresce come un albero.</li><li><b>Insieme, in sicurezza:</b> Guardiani, gruppi e sfide con zone private e nessuna posizione dal vivo agli sconosciuti.</li><li><b>Premi veri:</b> Green Points che i partner trasformano in sconti, caffè e biglietti dei mezzi.</li><li><b>Una voce per la tua strada:</b> foto di percorsi rotti e attraversamenti pericolosi, e totali anonimi che aiutano le città.</li>", "br_ht": "Chi aiuta", "br_h": "<span>🧍 Tu: salute, calma e piccoli premi</span><span>🏙️ La tua città: aria più pulita, strade più quiete</span><span>🚋 Il trasporto pubblico: tram e bus più pieni</span><span>🌍 La Terra: meno CO₂, una camminata alla volta</span>", "br_cta": "Pianta il tuo germoglio · Scarica per Android", "p_k": "Le promesse di Decelio", "p_t": "Radicate in quattro promesse.", "p1t": "🍃 Prima la natura", "p1p": "Quando c’è una scelta più verde, la mostriamo e la rendiamo la più facile.", "p2t": "🔍 Chiarezza, non rumore", "p2p": "Solo i numeri che cambiano ciò che farai, con il motivo di ogni suggerimento.", "p3t": "⚖️ Onesti per progetto", "p3p": "Nessuna attività può pagare per salire in classifica. Le offerte sponsorizzate sono sempre etichettate e separate.", "p4t": "🔒 Privato, europeo", "p4p": "Percorsi e abitudini restano tuoi. Città e partner vedono solo totali anonimi, e solo col tuo consenso.", "c_k": "Per città e partner", "c_t": "Facciamo crescere insieme un quartiere più verde.", "c_p": "Comuni, aziende, negozi e assicurazioni: avviate un pilota di 3–6 mesi in un quartiere o campus, premiate camminate e pedalate reali e misurate km e CO₂ evitata, solo con dati anonimi e consensuali.", "c_b": "Avvia un pilota →", "f_k": "Entra nel primo bosco", "f_t": "Ogni bosco comincia da un germoglio.", "f_p": "Prova Breath, segui Offerio e TravelBest, avvia un pilota con noi o semplicemente salutaci.", "f_email": "Il tuo indirizzo email", "f_o1": "Voglio provare Breath", "f_o2": "Avvisami quando Offerio è pronto", "f_o3": "Avvisami quando TravelBest è pronto", "f_o4": "Pilota per la città / partnership", "f_o5": "Altro", "f_send": "Contattaci", "f_bad": "Inserisci un indirizzo email valido.", "f_ok": "Si apre la tua app email: premi invia. Grazie! 🌱", "ft_tag": "Rendere visibile l’invisibile, e facile la scelta verde.", "ft_p": "App", "ft_l": "Note legali", "ft_priv": "Informativa privacy", "ft_c": "Contatti", "ft_copy": "© 2026 Decelio Group. Tutti i diritti riservati.", "n_mut": "Mutualismo", "m_k": "Le nostre radici: mutualismo", "m_t": "Come radici e funghi sotto un bosco: tutti danno, tutti ricevono.", "m_l": "Sotto ogni bosco corre una rete nascosta: gli alberi danno zuccheri ai funghi, i funghi danno acqua e minerali agli alberi, e nessuno prospera da solo. Decelio costruisce la stessa rete tra persone, città, attività locali e la Terra: una struttura di mutualismo e cooperazione, dove ogni buona scelta nutre le altre.", "m1": "<div class=\"ico\">🧍</div><h3>Persone</h3><p><b>Danno:</b> passi, pedalate, segnalazioni oneste sulla loro strada.<br><b>Ricevono:</b> salute, calma, risparmi e premi veri.</p>", "m2": "<div class=\"ico\">🏙️</div><h3>Città</h3><p><b>Danno:</b> percorsi e attraversamenti più sicuri, buoni mezzi pubblici.<br><b>Ricevono:</b> dati anonimi su dove si cammina e cosa va sistemato.</p>", "m3": "<div class=\"ico\">🏪</div><h3>Attività locali</h3><p><b>Danno:</b> premi e offerte oneste.<br><b>Ricevono:</b> vicini fedeli che arrivano a piedi o in bici, non una classifica a pagamento.</p>", "m4": "<div class=\"ico\">🌍</div><h3>La Terra</h3><p><b>Dà:</b> aria, acqua, luce, tutto.<br><b>Riceve:</b> meno chilometri in auto, meno sprechi, meno CO₂.</p>", "m_o": "<b>Il nostro ordine è chiaro: prima la Terra, poi una vita più sana.</b> Una vita sana ha bisogno di un pianeta vivo: per questo, in ogni progetto, ci chiediamo prima cosa restituisce alla Terra, e poi come alleggerisce le tue giornate."}, "de": {"title": "Decelio — Technik, leicht wie der Wind", "n_why": "Warum", "n_eco": "Ökosystem", "n_apps": "Apps", "n_promise": "Versprechen", "n_contact": "Kontakt", "n_cta": "Breath entdecken", "h_kicker": "🌿 Gemacht in Turin · Datenschutz zuerst, europäisch gedacht", "h_title": "Technik, die sich bewegt <em>wie der Wind</em> – leise, leicht und auf deiner Seite.", "h_lead": "Jeder Tag besteht aus kleinen Entscheidungen: wie hinkommen, was kaufen, wohin gehen. Decelio baut drei leise Helfer, die verstreute Informationen in klare, ehrliche Entscheidungen verwandeln – zuerst für eine Erde, die freier atmet, und mit ihr für ein besseres, schnelleres, einfacheres Leben.", "h_b1": "Das Ökosystem", "h_quote": "„Eine Stadt ist ein Wald aus Menschen. Jeder kurze Weg zu Fuß ist ein Atemzug, den du ihr zurückgibst.“", "w_k": "Warum Decelio", "w_t": "Zu viele Tabs. Zu wenig Klarheit.", "w_l": "Die Informationen für alltägliche Entscheidungen gibt es längst – nur verstreut, widersprüchlich und oft mit unserer Privatsphäre bezahlt.", "w1t": "Verstreut", "w1p": "Zehn Apps, fünf Prospekte, hundert Bewertungen – und vergleichen musst du trotzdem selbst.", "w2t": "Zeitraubend", "w2p": "Kleine Entscheidungen fressen Stunden, die wir gehend, ruhend oder mit lieben Menschen verbringen könnten.", "w3t": "Blind für die Erde", "w3p": "Die meisten Tools optimieren eine einzige Zahl – Preis oder Bewertung – und vergessen Luft, Straße und den Körper, der uns trägt.", "e_k": "Das Ökosystem", "e_t": "Ein Mensch. Ein Tag. Drei leise Helfer.", "e_l": "Wie Wurzeln unter einem Wald teilen die Apps eine Philosophie und stützen sich still – jede allein nützlich, gemeinsam stärker.", "e1h": "Morgen · Breath", "e1p": "Du steigst eine Haltestelle früher aus. Breath erkennt den Weg, zählt das eingesparte CO₂ – und dein Setzling bekommt ein Blatt.", "e2h": "Mittag · Offerio", "e2p": "Die Milch wird knapp und ist zwei Straßen weiter im Angebot. Offerio stellt den Korb zusammen, den du wirklich brauchst – und schlägt den Fußweg vor, den Breath belohnt.", "e3h": "Abend · TravelBest", "e3p": "„Ruhiges Familienessen, authentische Küche, fairer Preis, zu Fuß erreichbar.“ TravelBest liest die Quellen für dich und erklärt, warum es drei Orte gewählt hat.", "e_note": "Offerio und TravelBest sind in Entwicklung; die Verbindungen beschreiben, wie sie entworfen werden.", "a_k": "Drei Apps, eine Philosophie", "a_t": "Jede beginnt mit einer Frage.", "b_s": "Android-Beta", "b_q": "Wie bewege ich mich aus eigener Kraft – und spüre, dass es zählt?", "b_ph": "<b>Philosophie:</b> Jeder Schritt ist ein Atemzug für die Erde. Du bist ein Setzling; mit jedem Weg wächst du, und deine Stadt atmet mit dir.", "b_li": "<li>Wege werden von selbst gespeichert – ohne Knöpfe</li><li>Gespartes CO₂, Earth Score, Serien und freundliche Rennen</li><li>Begleiter, Gruppen, Challenges und Stadtmeldungen</li>", "b_more": "Breath entdecken →", "o_s": "In Entwicklung", "o_q": "Was brauche ich wirklich – und wann ist der richtige Moment zum Kaufen?", "o_ph": "<b>Philosophie:</b> Angebote sollen deinen echten Bedarf finden, nicht umgekehrt. Weniger kaufen, weniger wegwerfen, weniger ausgeben — <i>Spend less. Shop smarter. Live better.</i>", "o_li": "<li>Lernt, was dein Haushalt verbraucht und wann etwas knapp wird</li><li>Vergleicht Angebote der Supermärkte in deiner Nähe</li><li>Plant Korb und Weg – weniger Läden, mehr Gehen</li><li>Gemeinsame Listen für WGs und Familien</li>", "t_s": "In Forschung", "t_q": "Welcher Ort passt wirklich zu mir – und warum sollte ich ihm trauen?", "t_ph": "<b>Philosophie:</b> Eine Suche, bessere Entscheidungen. Sag in deinen Worten, was du brauchst; TravelBest wägt viele Quellen ab, zeigt, wie sicher es ist, und verkauft sein Ranking nie.", "t_li": "<li>Suche in natürlicher Sprache: „ein ruhiges Café zum Arbeiten nahe Porta Nuova“</li><li>Bewertungen gewichtet nach Anzahl, Übereinstimmung und Aktualität</li><li>Stärken, Schwächen und ein Vertrauenswert für jede Wahl</li><li>Zuerst Restaurants und Cafés, dann Ärzte, Werkstätten und mehr</li>", "br_k": "Warum es Breath gibt", "br_t": "Der sauberste Kilometer ist der, den du gehst.", "br_l": "Ein großer Teil der Autofahrten in unseren Städten ist kurz – ein paar Kilometer, die Beine, Rad und Tram gemeinsam schaffen. Breath macht diesen Wechsel natürlich, sozial und lohnend, ohne zu verlangen, das Auto ganz aufzugeben.", "br_bt": "Was bisher fehlte", "br_b": "<li>Schrittzähler messen deinen Körper, nicht was dein Weg der Stadt gibt.</li><li>Belohnungs-Apps zählen oft nur Radfahren oder nur Mitarbeitende einer Firma.</li><li>Einen Teil des Arbeitswegs zu gehen – die leichteste Änderung – zählte kaum jemand.</li><li>Familien, Freunde und Nachbarn hatten keinen ruhigen, sicheren Weg, sich gemeinsam zu bewegen.</li>", "br_nt": "Was Breath bringt", "br_n": "<li><b>Jede Art zählt:</b> Gehen, Laufen, Wandern, Radfahren, Rollstuhl – und der Weg zur nächsten Haltestelle.</li><li><b>Deine Wirkung, sichtbar:</b> eingespartes CO₂ und ein Earth Score, der wächst wie ein Baum.</li><li><b>Gemeinsam, sicher:</b> Begleiter, Gruppen und Challenges mit Privatzonen und ohne Live-Standort für Fremde.</li><li><b>Echte Belohnungen:</b> Green Points, die Partner in Rabatte, Kaffee und Tickets verwandeln.</li><li><b>Eine Stimme für deine Straße:</b> Fotomeldungen kaputter Wege und unsicherer Übergänge, dazu anonyme Summen für die Stadtplanung.</li>", "br_ht": "Wem es hilft", "br_h": "<span>🧍 Dir – Gesundheit, Ruhe und kleine Belohnungen</span><span>🏙️ Deiner Stadt – sauberere Luft, ruhigere Straßen</span><span>🚋 Dem Nahverkehr – vollere Trams und Busse</span><span>🌍 Der Erde – weniger CO₂, ein Weg nach dem anderen</span>", "br_cta": "Pflanze deinen Setzling · Für Android laden", "p_k": "Die Decelio-Versprechen", "p_t": "Verwurzelt in vier Versprechen.", "p1t": "🍃 Natur zuerst", "p1p": "Gibt es eine grünere Wahl, zeigen wir sie – und machen sie zur einfachsten.", "p2t": "🔍 Klarheit statt Lärm", "p2p": "Nur die Zahlen, die deinen nächsten Schritt ändern – mit dem Grund hinter jedem Vorschlag.", "p3t": "⚖️ Ehrlich von Grund auf", "p3p": "Kein Unternehmen kann sich ein besseres Ranking kaufen. Gesponsertes ist immer gekennzeichnet und getrennt.", "p4t": "🔒 Privat, europäisch", "p4p": "Deine Wege und Gewohnheiten bleiben deine. Städte und Partner sehen nur anonyme Summen – und nur mit deiner Zustimmung.", "c_k": "Für Städte & Partner", "c_t": "Lassen Sie uns gemeinsam ein grüneres Viertel wachsen.", "c_p": "Kommunen, Arbeitgeber, Läden und Versicherungen: Starten Sie einen 3–6-monatigen Pilot in einem Viertel oder Campus, belohnen Sie echtes Gehen und Radeln und messen Sie Kilometer und vermiedenes CO₂ – nur mit anonymen Daten und Einwilligung.", "c_b": "Pilot starten →", "f_k": "Werde Teil des ersten Waldes", "f_t": "Jeder Wald beginnt mit einem Setzling.", "f_p": "Teste Breath, verfolge Offerio und TravelBest, starte einen Pilot mit uns oder sag einfach Hallo.", "f_email": "Deine E-Mail-Adresse", "f_o1": "Ich will Breath testen", "f_o2": "Sag mir, wenn Offerio bereit ist", "f_o3": "Sag mir, wenn TravelBest bereit ist", "f_o4": "Stadt-Pilot / Partnerschaft", "f_o5": "Etwas anderes", "f_send": "Kontakt aufnehmen", "f_bad": "Bitte gib eine gültige E-Mail-Adresse ein.", "f_ok": "Deine E-Mail-App öffnet sich – einfach senden. Danke! 🌱", "ft_tag": "Das Unsichtbare sichtbar machen – und die grüne Wahl zur leichten.", "ft_p": "Apps", "ft_l": "Rechtliches", "ft_priv": "Datenschutzerklärung", "ft_c": "Kontakt", "ft_copy": "© 2026 Decelio Group. Alle Rechte vorbehalten.", "n_mut": "Mutualismus", "m_k": "Unser Fundament: Mutualismus", "m_t": "Wie Wurzeln und Pilze unter einem Wald – alle geben, alle empfangen.", "m_l": "Unter jedem Wald läuft ein verborgenes Netz: Bäume geben Pilzen Zucker, Pilze geben Bäumen Wasser und Mineralien, und keiner gedeiht allein. Decelio baut dasselbe Netz zwischen Menschen, Städten, lokalen Geschäften und der Erde – eine Struktur aus Mutualismus und Zusammenarbeit, in der jede gute Entscheidung die anderen nährt.", "m1": "<div class=\"ico\">🧍</div><h3>Menschen</h3><p><b>Geben:</b> Schritte, Fahrten, ehrliche Meldungen über ihre Straße.<br><b>Bekommen:</b> Gesundheit, Ruhe, Ersparnisse und echte Belohnungen.</p>", "m2": "<div class=\"ico\">🏙️</div><h3>Städte</h3><p><b>Geben:</b> sichere Wege, Übergänge und guten Nahverkehr.<br><b>Bekommen:</b> anonyme Einblicke, wo Menschen gehen und was repariert werden muss.</p>", "m3": "<div class=\"ico\">🏪</div><h3>Lokale Geschäfte</h3><p><b>Geben:</b> Belohnungen und faire Angebote.<br><b>Bekommen:</b> treue Nachbarn, die zu Fuß oder per Rad kommen – kein gekauftes Ranking.</p>", "m4": "<div class=\"ico\">🌍</div><h3>Die Erde</h3><p><b>Gibt:</b> Luft, Wasser, Licht – alles.<br><b>Bekommt:</b> weniger Autokilometer, weniger Abfall, weniger CO₂.</p>", "m_o": "<b>Unsere Reihenfolge ist klar: zuerst die Erde, dann ein gesünderes Leben.</b> Ein gesundes Leben braucht einen lebendigen Planeten – darum fragen wir bei allem zuerst, was es der Erde zurückgibt, und dann, wie es deine Tage leichter macht."}, "nl": {"title": "Decelio — technologie zo licht als de wind", "n_why": "Waarom", "n_eco": "Ecosysteem", "n_apps": "Apps", "n_promise": "Beloftes", "n_contact": "Contact", "n_cta": "Ontdek Breath", "h_kicker": "🌿 Gemaakt in Turijn · privacy eerst, Europees ontworpen", "h_title": "Technologie die beweegt <em>als de wind</em> — stil, licht en aan jouw kant.", "h_lead": "Elke dag bestaat uit kleine keuzes: hoe ga ik, wat koop ik, waar ga ik heen. Decelio bouwt drie stille helpers die verspreide informatie omzetten in heldere, eerlijke beslissingen — eerst voor een aarde die vrijer ademt, en daarmee voor een beter, sneller en eenvoudiger leven.", "h_b1": "Bekijk het ecosysteem", "h_quote": "“Een stad is een bos van mensen. Elke korte rit te voet is een adem die je teruggeeft.”", "w_k": "Waarom Decelio", "w_t": "Te veel tabbladen. Te weinig helderheid.", "w_l": "De informatie voor alledaagse keuzes bestaat al — alleen verspreid, tegenstrijdig en vaak betaald met onze privacy.", "w1t": "Verspreid", "w1p": "Tien apps, vijf folders, honderd reviews — en je moet nog steeds alles zelf vergelijken.", "w2t": "Kost veel tijd", "w2p": "Kleine beslissingen slokken uren op die we wandelend, rustend of met dierbaren konden doorbrengen.", "w3t": "Blind voor de aarde", "w3p": "De meeste tools optimaliseren één getal — prijs of score — en vergeten de lucht, de straat en het lichaam dat ons draagt.", "e_k": "Het ecosysteem", "e_t": "Eén persoon. Eén dag. Drie stille helpers.", "e_l": "Als wortels onder een bos delen de apps één filosofie en steunen ze elkaar stil — elk op zich nuttig, samen sterker.", "e1h": "Ochtend · Breath", "e1p": "Je stapt een halte eerder uit. Breath herkent de wandeling, telt de bespaarde CO₂ en je zaailing krijgt een blad.", "e2h": "Middag · Offerio", "e2p": "De melk raakt op en is twee straten verder in de aanbieding. Offerio stelt de mand samen die je echt nodig hebt — en stelt voor te lopen, wat Breath beloont.", "e3h": "Avond · TravelBest", "e3p": "“Een rustig familiediner, authentiek eten, eerlijke prijs, op loopafstand.” TravelBest leest de bronnen voor je en legt uit waarom het drie plekken koos.", "e_note": "Offerio en TravelBest zijn in ontwikkeling; de koppelingen beschrijven hoe ze worden ontworpen.", "a_k": "Drie apps, één filosofie", "a_t": "Elk begint met een vraag.", "b_s": "Android-bèta", "b_q": "Hoe beweeg ik op eigen kracht — en voel ik dat het telt?", "b_ph": "<b>Filosofie:</b> elke stap is een adem voor de aarde. Jij bent een zaailing; met elke wandeling en rit groei je, en je stad ademt mee.", "b_li": "<li>Wandelingen en ritten vanzelf opgeslagen — geen knoppen</li><li>Bespaarde CO₂, Earth Score, reeksen en vriendelijke races</li><li>Bewakers, groepen, uitdagingen en stadsmeldingen</li>", "b_more": "Ontdek Breath →", "o_s": "In ontwikkeling", "o_q": "Wat heb ik echt nodig — en wanneer is het juiste moment om het te kopen?", "o_ph": "<b>Filosofie:</b> aanbiedingen moeten jouw echte behoefte vinden, niet andersom. Minder kopen, minder verspillen, minder uitgeven — <i>Spend less. Shop smarter. Live better.</i>", "o_li": "<li>Leert wat je huishouden gebruikt en wanneer iets opraakt</li><li>Vergelijkt aanbiedingen van supermarkten in de buurt</li><li>Plant mand en route — minder winkels, meer lopen</li><li>Gedeelde lijsten voor studentenhuizen en gezinnen</li>", "t_s": "In onderzoek", "t_q": "Welke plek past echt bij mij — en waarom zou ik het vertrouwen?", "t_ph": "<b>Filosofie:</b> één zoekopdracht, betere beslissingen. Zeg in je eigen woorden wat je nodig hebt; TravelBest weegt meerdere bronnen, laat zien hoe zeker het is en verkoopt zijn ranking nooit.", "t_li": "<li>Zoeken in gewone taal: “een rustig café om te werken bij Porta Nuova”</li><li>Scores gewogen op aantal, overeenstemming en actualiteit</li><li>Sterke punten, zwakke punten en een betrouwbaarheidsscore per keuze</li><li>Eerst restaurants en cafés, daarna artsen, garages en meer</li>", "br_k": "Waarom Breath bestaat", "br_t": "De schoonste kilometer is die je loopt.", "br_l": "Een groot deel van de autoritten in onze steden is kort — een paar kilometer die benen, fiets en tram samen kunnen afleggen. Breath maakt die overstap natuurlijk, sociaal en lonend, zonder te vragen de auto helemaal op te geven.", "br_bt": "Wat er eerder ontbrak", "br_b": "<li>Stappentellers meten je lichaam, niet wat je wandeling de stad geeft.</li><li>Beloningsapps tellen vaak alleen fietsen, of alleen werknemers van één bedrijf.</li><li>Een deel van je woon-werkroute lopen — de makkelijkste stap — telde bijna nooit mee.</li><li>Gezinnen, vrienden en buren hadden geen rustige, veilige manier om samen te bewegen.</li>", "br_nt": "Wat Breath brengt", "br_n": "<li><b>Elke vorm telt:</b> lopen, hardlopen, wandelen, fietsen, rolstoel — en de wandeling naar de volgende halte.</li><li><b>Je impact, zichtbaar:</b> bespaarde CO₂ en een Earth Score die groeit als een boom.</li><li><b>Samen, veilig:</b> Bewakers, groepen en uitdagingen met privézones en geen live locatie voor vreemden.</li><li><b>Echte beloningen:</b> Green Points die partners omzetten in kortingen, koffie en ov-kaartjes.</li><li><b>Een stem voor je straat:</b> fotomeldingen van kapotte paden en onveilige oversteken, en anonieme totalen die steden helpen plannen.</li>", "br_ht": "Wie het helpt", "br_h": "<span>🧍 Jou — gezondheid, rust en kleine beloningen</span><span>🏙️ Je stad — schonere lucht, stillere straten</span><span>🚋 Het ov — vollere trams en bussen</span><span>🌍 De aarde — minder CO₂, wandeling voor wandeling</span>", "br_cta": "Plant je zaailing · Download voor Android", "p_k": "De beloftes van Decelio", "p_t": "Geworteld in vier beloftes.", "p1t": "🍃 Eerst de natuur", "p1p": "Is er een groenere keuze, dan tonen we die — en maken we haar de makkelijkste.", "p2t": "🔍 Helderheid, geen ruis", "p2p": "Alleen de cijfers die je volgende stap veranderen — met de reden achter elke suggestie.", "p3t": "⚖️ Eerlijk van ontwerp", "p3p": "Geen bedrijf kan betalen om hoger te staan. Gesponsorde aanbiedingen zijn altijd gelabeld en apart.", "p4t": "🔒 Privé, Europees", "p4p": "Je routes en gewoontes blijven van jou. Steden en partners zien alleen anonieme totalen, en alleen met jouw toestemming.", "c_k": "Voor steden & partners", "c_t": "Laat samen met ons een groenere buurt groeien.", "c_p": "Gemeenten, werkgevers, winkels en verzekeraars: start een pilot van 3–6 maanden in een buurt of campus, beloon echt lopen en fietsen en meet kilometers en vermeden CO₂ — alleen met anonieme data en toestemming.", "c_b": "Start een pilot →", "f_k": "Word deel van het eerste bos", "f_t": "Elk bos begint met één zaailing.", "f_p": "Test Breath, volg Offerio en TravelBest, start een pilot met ons of zeg gewoon hallo.", "f_email": "Je e-mailadres", "f_o1": "Ik wil Breath testen", "f_o2": "Laat weten wanneer Offerio klaar is", "f_o3": "Laat weten wanneer TravelBest klaar is", "f_o4": "Stadspilot / partnerschap", "f_o5": "Iets anders", "f_send": "Neem contact op", "f_bad": "Vul een geldig e-mailadres in.", "f_ok": "Je e-mailapp gaat open — druk op verzenden. Bedankt! 🌱", "ft_tag": "Het onzichtbare zichtbaar maken — en de groene keuze de makkelijke.", "ft_p": "Apps", "ft_l": "Juridisch", "ft_priv": "Privacybeleid", "ft_c": "Contact", "ft_copy": "© 2026 Decelio Group. Alle rechten voorbehouden.", "n_mut": "Mutualisme", "m_k": "Ons fundament: mutualisme", "m_t": "Als wortels en schimmels onder een bos — iedereen geeft, iedereen ontvangt.", "m_l": "Onder elk bos loopt een verborgen netwerk: bomen geven schimmels suiker, schimmels geven bomen water en mineralen, en geen van beide gedijt alleen. Decelio bouwt datzelfde netwerk tussen mensen, steden, lokale ondernemers en de aarde — een structuur van mutualisme en samenwerking, waarin elke goede keuze de andere voedt.", "m1": "<div class=\"ico\">🧍</div><h3>Mensen</h3><p><b>Geven:</b> stappen, ritten, eerlijke meldingen over hun straat.<br><b>Krijgen:</b> gezondheid, rust, besparingen en echte beloningen.</p>", "m2": "<div class=\"ico\">🏙️</div><h3>Steden</h3><p><b>Geven:</b> veiligere paden, oversteekplaatsen en goed ov.<br><b>Krijgen:</b> anoniem inzicht in waar mensen lopen en wat gerepareerd moet worden.</p>", "m3": "<div class=\"ico\">🏪</div><h3>Lokale ondernemers</h3><p><b>Geven:</b> beloningen en eerlijke aanbiedingen.<br><b>Krijgen:</b> trouwe buren die lopend of op de fiets komen — geen gekochte ranking.</p>", "m4": "<div class=\"ico\">🌍</div><h3>De aarde</h3><p><b>Geeft:</b> lucht, water, licht — alles.<br><b>Krijgt:</b> minder autokilometers, minder afval, minder CO₂.</p>", "m_o": "<b>Onze volgorde is duidelijk: eerst de aarde, dan een gezonder leven.</b> Een gezond leven vraagt een levende planeet — daarom vragen we bij alles eerst wat het de aarde teruggeeft, en dan hoe het jouw dagen lichter maakt."}};
+function setLang(l) {
+  if (!T[l]) l = 'en'; const d = T[l];
+  document.documentElement.lang = l; document.documentElement.dir = l === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach((e) => { if (d[e.dataset.t] != null) e.innerHTML = d[e.dataset.t]; });
+  document.querySelectorAll('[data-tp]').forEach((e) => { e.placeholder = d[e.dataset.tp]; });
+  document.title = d.title; document.getElementById('lang').value = l; window.__d = d;
+  document.querySelectorAll('a[href^="breath.html"]').forEach((a) => { a.href = 'breath.html?lang=' + l; });
+  try { localStorage.setItem('breath.site.lang', l); } catch (e) {}
 }
+{ const q = new URLSearchParams(location.search).get('lang'); let s = null; try { s = localStorage.getItem('breath.site.lang'); } catch (e) {}
+  setLang(q || s || (navigator.language || 'en').slice(0, 2));
+  document.getElementById('lang').addEventListener('change', (e) => setLang(e.target.value)); }
+const nav = document.getElementById('nav'), menu = document.getElementById('menu');
+menu.addEventListener('click', () => { const o = nav.classList.toggle('open'); menu.setAttribute('aria-expanded', o); });
+nav.addEventListener('click', (e) => { if (e.target.tagName === 'A') { nav.classList.remove('open'); menu.setAttribute('aria-expanded', false); } });
+const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('on'); io.unobserve(x.target); } }), { threshold: .12 });
+document.querySelectorAll('.rv').forEach((el) => io.observe(el));
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { const box = document.querySelector('.leaves');
+  for (let i = 0; i < 10; i++) { const leaf = document.createElement('i'); leaf.style.left = (Math.random() * 100) + '%'; leaf.style.animationDuration = (9 + Math.random() * 9) + 's'; leaf.style.animationDelay = (-Math.random() * 15) + 's'; const s = 10 + Math.random() * 14; leaf.style.width = leaf.style.height = s + 'px'; box.appendChild(leaf); } }
+document.getElementById('form').addEventListener('submit', (e) => {
+  e.preventDefault(); const em = document.getElementById('email').value.trim(), msg = document.getElementById('msg'), d = window.__d || T.en;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msg.textContent = d.f_bad; return; }
+  const topic = document.getElementById('topic').value;
+  location.href = 'mailto:contact@decelio.com?subject=' + encodeURIComponent('Decelio: ' + topic) + '&body=' + encodeURIComponent('Email: ' + em + '\nTopic: ' + topic + '\nLanguage: ' + document.documentElement.lang);
+  msg.textContent = d.f_ok;
+});
 </script>
 </body>
 </html>

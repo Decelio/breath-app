@@ -63,7 +63,7 @@ window.Tree = (() => {
   function vSheet() {
     const T = S.tt, M = T.msgs, asks = ASK[T.screen] || ASK.home;
     return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="tt-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:16px;gap:10px;max-height:88%;min-height:60%">
-     <div class="row" style="gap:10px">${window.Nafi(T.busy ? 'wow' : 'happy', 56, level())}<div class="grow"><b style="font-size:18px">Tiny Tree</b><div class="mut" style="font-size:13px">${t('ttSub')}</div></div><button class="icon" data-a="tt-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
+     <div class="row" style="gap:10px">${window.Nafi(T.busy ? 'wow' : 'happy', 56, level())}<div class="grow"><b style="font-size:18px">${t('ttName')}</b><div class="mut" style="font-size:13px">${t('ttSub')}</div></div><button class="icon" data-a="tt-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
      <div class="col" id="ttBox" style="gap:8px;overflow-y:auto;flex:1;min-height:120px">
       ${M.map((m) => `<div class="tt-msg ${m.me ? 'me' : 'tree'}" dir="auto">${esc(m.text)}${m.ai ? `<div class="mut" style="font-size:11px;margin-top:4px">${t('ttAiNote')}</div>` : ''}</div>`).join('')}
       ${T.busy ? `<div class="tt-msg tree">…</div>` : ''}</div>

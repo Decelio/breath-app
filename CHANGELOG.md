@@ -6,6 +6,8 @@
 - **Mute chats and groups** (1 h, 8 h, 1 day, until turned on) from the bell in the chat header; muted chats show a crossed bell and a grey counter; the server sends no push for them (`chat_mutes`).
 - **Health reminders** (Settings → Health reminders): your waking hours; "time to move" after 45/60/90/120 min without movement during those hours (native check in the background step worker, needs ~30 steps to count as moving); a water reminder every 2/3/4 h. Off until you turn them on.
 - **Breath page on the website** (decelio.com/breath.html; the Decelio home page stays and links to it) **in all app languages** (English, فارسی, Italiano, Deutsch, Nederlands): language menu in the header, `?lang=xx`, browser language by default, remembered; RTL for Persian.
+- **The mascot is now a sapling — نهال** (Sapling · Germoglio · Setzling · Zaailing). Info sheets, the guide and About link to the Breath page on decelio.com in the app's language.
+- **New Decelio home page** in 5 languages: mutualism (Earth first, then a healthier life), the three apps with their philosophies (Breath, Offerio, TravelBest), how they form one ecosystem, and why Breath exists.
 - **Message menu on long press** (and right click), not on a simple tap — like Telegram.
 - **Share a group link inside Breath:** "Send in Breath" lists your chats and groups first, then "Other apps…".
 - **New chat wallpaper:** fresh green Breath gradient with a route line, bike, footsteps and a leaf.

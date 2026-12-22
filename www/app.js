@@ -73,6 +73,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const LOCALE = { en: 'en-GB', fa: 'fa-IR', it: 'it-IT', de: 'de-DE', nl: 'nl-NL' };
 const LANGS = [['en', 'English'], ['fa', 'فارسی'], ['it', 'Italiano'], ['de', 'Deutsch'], ['nl', 'Nederlands']];
 const LOC = () => LOCALE[D.lang] || 'en-GB';
+const WEB = (h) => 'https://decelio.com/breath.html?lang=' + (D.lang || 'en') + (h ? '#' + h : ''); // more about Breath on the website, in the app's language
 const num = (n, d) => { d = d || 0; try { return new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(Number(n || 0)); }
   catch (e) { return Number(n || 0).toFixed(d); } };
 const dk = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -1783,7 +1784,8 @@ function vGuide() { D.guideSeen = true; save();
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 120, level(), true)}<h2 style="font-size:24px">${t('imp2T')}</h2><p style="margin:0">${t('g_intro')}</p></div>
   ${[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<div class="card col ${['c-green', 'c-teal', 'c-sky', 'c-purple', 'c-pink', 'c-sun', 'c-green', 'c-pink'][i - 1]}" style="gap:8px">
     <div class="row" style="gap:12px;align-items:center">${Nafi(moods[i - 1], 56, level())}<h3 class="grow">${t('g' + i + 'T')}</h3></div><p style="margin:0;line-height:1.55">${t('g' + i + 'P')}</p>
-    ${i === 8 ? `<button class="btn" data-a="invite">${ic('share', 18)}${t('inviteTitle')}</button>` : ''}</div>`).join('')}`;
+    ${i === 8 ? `<button class="btn" data-a="invite">${ic('share', 18)}${t('inviteTitle')}</button>` : ''}</div>`).join('')}
+  <a class="btn soft" href="${WEB()}">🌿 ${t('moreOnWeb')}</a>`;
 }
 function vAbout() {
   const yr = new Date().getFullYear();
@@ -1791,7 +1793,7 @@ function vAbout() {
   <div class="card col" style="align-items:center;text-align:center"><img src="logo.png" alt="" width="96" height="96" style="border-radius:26px">
    <h2 style="font-size:26px">${t('appName')}</h2><div class="mut">${t('tagShort')}</div><span class="pill c-green">${t('version')} ${VERSION}</span></div>
   <div class="card col"><b>${t('madeBy')}</b><p class="mut" style="margin:0">${t('aboutText')}</p>
-   <a class="btn soft" href="https://decelio.com">decelio.com</a></div>
+   <a class="btn" href="${WEB()}">🌿 ${t('moreOnWeb')}</a><a class="btn soft" href="https://decelio.com/?lang=${D.lang || 'en'}">decelio.com</a></div>
   <div class="card col"><b>${t('copyright')}</b><p class="mut" style="margin:0">© ${yr} Decelio Group. ${t('rightsReserved')}</p>
    <p class="mut" style="margin:0">${t('trademarkNote')}</p></div>
   <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
@@ -1888,7 +1890,7 @@ function vCheer() { return `<div class="ov" style="background:rgba(17,24,39,.5);
   <h3>${tf('cheerTo', { n: esc(S.cheerFor.name) })}</h3>${[1, 2, 3, 4].map((k) => `<button class="chip" data-a="cheer-send" data-v="${k}" style="text-align:start">${t('cheer' + k)}</button>`).join('')}<button class="btn line" data-a="cheer-close">${t('close')}</button></div></div>`; }
 function vInfo() { const k = S.info; return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="info-close"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px 22px 26px;gap:12px">
   <div class="row" style="gap:12px">${Nafi('calm', 64, level())}<h3 class="grow">${t(INFO_T[k])}</h3></div>
-  <p style="margin:0;font-size:16px;line-height:1.7">${t('info_' + k)}</p><button class="btn soft" data-a="info-close">${t('ok')}</button></div></div>`; }
+  <p style="margin:0;font-size:16px;line-height:1.7">${t('info_' + k)}</p><a class="mut" style="font-weight:700;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:44px" href="${WEB()}">🌿 ${t('moreOnWeb')}</a><button class="btn soft" data-a="info-close">${t('ok')}</button></div></div>`; }
 function vHcHelp() { return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-sky" style="border-radius:32px 32px 0 0;padding:24px;max-height:88%;overflow-y:auto">
   <h3>${ic('heart', 20)} ${t('hcHelpTitle')}</h3><p style="margin:0">${t('hcHelpPhone')}</p>
   <div class="tint col" style="gap:6px"><b>${t('hcHelpWatchT')}</b><div>${t('hcHelpWatch')}</div></div>

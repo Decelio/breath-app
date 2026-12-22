@@ -9,7 +9,7 @@ window.Nafi = function (mood, size, level, pack) {
     <radialGradient id="ttCrown" gradientUnits="userSpaceOnUse" cx="48" cy="38" r="62"><stop offset="0" stop-color="#DCFCE7"/><stop offset=".45" stop-color="#4ADE80"/><stop offset="1" stop-color="#15803D"/></radialGradient>
     <linearGradient id="ttBark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#CA8A04"/><stop offset="1" stop-color="#92400E"/></linearGradient>
   </defs>`;
-  let s = `<svg class="nafi" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tiny Tree" width="${size}" height="${size}" viewBox="0 0 120 120">${g}`;
+  let s = `<svg class="nafi" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Breath" width="${size}" height="${size}" viewBox="0 0 120 120">${g}`;
   // a soft rainbow behind the tree at the top level
   if (level >= 5) s += `<g fill="none" stroke-width="4" opacity=".7"><path d="M10 96 A50 50 0 0 1 110 96" stroke="#F472B6"/><path d="M16 96 A44 44 0 0 1 104 96" stroke="#FBBF24"/><path d="M22 96 A38 38 0 0 1 98 96" stroke="#38BDF8"/></g>`;
   s += `<ellipse cx="60" cy="110" rx="26" ry="5" fill="#000" opacity=".1"/>`;
