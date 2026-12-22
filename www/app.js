@@ -2230,7 +2230,7 @@ function vAbout() {
   <div class="card col"><b>${t('copyright')}</b><p class="mut" style="margin:0">© ${yr} Decelio Group. ${t('rightsReserved')}</p>
    <p class="mut" style="margin:0">${t('trademarkNote')}</p></div>
   <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
-   <div class="mut">• Leaflet (BSD-2-Clause)<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
+   <div class="mut">• MapLibre GL JS (BSD-3-Clause)<br>• OpenFreeMap, © OpenMapTiles<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
   <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
    <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.21 (2026-12-23)
+No server work: this version runs on schema 1.0.20.
+Fixed
+- Recording on the map. The route used to live only in the app's memory, and a missing or approximate location permission, location switched off, or a slow location service left it empty without a word. Breath now has its own recorder (RouteService): every position goes to a file at once, also with the screen off; a walk survives when Android closes the app. The GPS chip is asked directly when Google's service stays silent. The recording screen says what is missing and has the button that solves it.
+- Walks found automatically: a map card explains why they have no map and asks for location "all the time"; a partly recorded walk keeps the part it has.
+- Voice: services that don't know the language (Persian, on many newer phones) are skipped; Google's own speech window is used instead, and what works is remembered. The sentences are understood by meaning (voice.js): questions about any number and period, follow-ups, several glasses, a new goal, messages to friends (always asks before sending), sharing, opening pages.
+- Texts that said photos and routes never leave the phone (not true for profile photos and posts since 1.0.19/1.0.20).
+- The strips behind the clock and the gesture bar have the app's colour.
+New
+- Maps: vector maps in Breath's colours (MapLibre + OpenFreeMap, free, no key), live position, full screen, kilometre marks. Feed, page and grid show routes on a real map.
+- Share studio: one screen, swipe through finished pictures (map, 3D map, night, poster, your photo, the sapling's meadow, two stickers), title, numbers, colour, part of a route, then the destination.
+- Photos: place and zoom when adding, sharp copies, full-screen viewer with zoom, a photo strip on the page, posts in their own shape, crop in posts, photos on an activity (stay on the phone until shared).
+- Activity page: name it, pace per kilometre, commute switch. Settings → Tracking → Map and route check with a live test and a report to copy; the same for voice.
+- Tests: tests/voice.test.js (90+ sentences, five languages) and a real Android emulator with a moving GPS (branches phone/**).
+
 ## 1.0.20 (2026-12-22)
 Fixed
 - Back: closes one thing at a time and returns to the page you came from. A day opened in History no longer sends you out of the app. A test opens every sheet and presses back.
