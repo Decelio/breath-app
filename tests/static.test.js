@@ -5,7 +5,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
 global.window = {}; global.navigator = { language: 'en' };
 for (const f of ['i18n.js', 'i18n-it.js', 'i18n-de.js', 'i18n-nl.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
 const I = window.I18N, app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
-for (const f of ['app.js', 'cloud.js', 'mascot.js', 'config.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
+for (const f of ['app.js', 'cloud.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'chat.js', 'tree.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
 // 1. every language has every key, with the same {placeholders}
 const ph = (v) => (String(v).match(/\{\w+\}/g) || []).sort().join();
 for (const L of ['fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en)) {
@@ -45,7 +45,7 @@ for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['r
   for (const f of ['chat.js', 'tree.js']) for (const k of keys(R(f))) ok(!A.has(k), `action "${k}" in ${f} replaces the one in app.js`); }
 // one version everywhere: the release tag comes from package.json, the phone shows config.js, Android uses build.gradle, the server reports schema.sql
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8');
-  const v = JSON.parse(R('package.json')).version, cv = R('www/config.js').match(/version:\s*'([^']+)'/)[1],
+  const v = JSON.parse(R('package.json')).version, cv = R('www/config.js').match(/version:\s*'([^']+)'/)[1], cs = R('www/config.js').match(/schema:\s*'([^']+)'/)[1],
     gv = R('android/app/build.gradle').match(/versionName\s+"([^"]+)"/)[1], sv = (R('supabase/schema.sql').match(/breath_schema\(\)[^$]*\$\$\s*select\s*'([^']+)'/) || [])[1];
-  ok(v === cv && v === gv && v === sv, `versions differ: package.json ${v}, config.js ${cv}, build.gradle ${gv}, schema.sql ${sv}`); }
+  ok(v === cv && v === gv && cs === sv, `versions differ: package.json ${v}, config.js ${cv}, build.gradle ${gv}, schema.sql ${sv} (config schema ${cs})`); }
 console.log(fails ? `${fails} static check(s) failed` : 'static checks passed'); process.exit(fails ? 1 : 0);

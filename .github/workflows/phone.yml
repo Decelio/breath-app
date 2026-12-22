@@ -1,0 +1,31 @@
+# A real Android phone (emulator) with a moving GPS: does a walk really end up on the map? Runs on branches phone/**.
+name: Breath on a phone
+on: { push: { branches: ['phone/**'] } }
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci || npm install
+      - run: npx cap sync android
+      - working-directory: android
+        run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug --no-daemon
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: node tests/phone/walk.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: phone, path: phone-out }

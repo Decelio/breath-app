@@ -22,7 +22,7 @@ st, s = call('/auth/v1/signup', {'data': {}})
 step('anonymous sign-in is turned on', st == 200 and isinstance(s, dict) and 'access_token' in s, f'{st} {str(s)[:200]}')
 if fails: sys.exit(1)
 tok, uid = s['access_token'], s['user']['id']
-APP_V = re.search(r"version:\s*'([^']*)'", cfg).group(1)
+APP_V = re.search(r"schema:\s*'([^']+)'", cfg).group(1)
 st, r = call('/rest/v1/rpc/breath_schema', {}, tok)
 step(f'server has the newest schema.sql (app {APP_V}, server {r if st == 200 else "older than 1.0.11"})', st == 200 and r == APP_V,
      'run supabase/schema.sql FROM THIS RELEASE BRANCH (not main) in the Supabase SQL editor: ' + f'{st} {str(r)[:120]}')
