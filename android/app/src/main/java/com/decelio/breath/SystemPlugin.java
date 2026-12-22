@@ -1,10 +1,18 @@
 package com.decelio.breath;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -13,6 +21,10 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 
 /**
  * Small system helpers: ask for the microphone (voice messages) the Android way before the web view records,
@@ -45,6 +57,66 @@ public class SystemPlugin extends Plugin {
 
     @PluginMethod
     public void clearChat(PluginCall call) { ChatNotifier.clear(getContext(), call.getString("chat")); call.resolve(); }
+
+    /** The share picture written by the app: only a file inside Breath's own cache folder is accepted. */
+    private File cacheFile(PluginCall call) throws Exception {
+        String u = call.getString("uri", "");
+        File f = new File(String.valueOf(Uri.parse(u).getPath())).getCanonicalFile();
+        if (!f.isFile() || !f.getPath().startsWith(getContext().getCacheDir().getCanonicalPath() + File.separator)) throw new IllegalArgumentException("bad_file");
+        return f;
+    }
+
+    private Uri shareUri(PluginCall call) throws Exception {
+        return FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", cacheFile(call));
+    }
+
+    /** Opens one app's own share screen (Instagram: story, post or message; WhatsApp: chats and status). */
+    @PluginMethod
+    public void shareTo(PluginCall call) {
+        try {
+            Uri uri = shareUri(call);
+            Intent i = new Intent(Intent.ACTION_SEND).setType("image/png").setPackage(call.getString("pkg"))
+                .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, call.getString("text", ""))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.setClipData(ClipData.newRawUri("Breath", uri));
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) { call.reject("no_app"); }
+    }
+
+    @PluginMethod
+    public void copyImage(PluginCall call) {
+        try {
+            ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newUri(getContext().getContentResolver(), "Breath", shareUri(call)));
+            call.resolve();
+        } catch (Exception e) { call.reject("copy_failed"); }
+    }
+
+    /** Saves to Pictures/Breath. Android 10+ needs no permission; older phones use the share sheet instead. */
+    @PluginMethod
+    public void saveImage(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { call.reject("old_android"); return; }
+        ContentResolver cr = getContext().getContentResolver();
+        Uri item = null;
+        try {
+            File f = cacheFile(call);
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, call.getString("name", "Breath.png"));
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Breath");
+            v.put(MediaStore.Images.Media.IS_PENDING, 1);
+            item = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (item == null) throw new IllegalStateException("no_item");
+            try (InputStream in = new FileInputStream(f); OutputStream out = cr.openOutputStream(item)) {
+                if (out == null) throw new IllegalStateException("no_stream");
+                byte[] b = new byte[16384]; int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            }
+            v.clear(); v.put(MediaStore.Images.Media.IS_PENDING, 0); cr.update(item, v, null, null);
+            call.resolve();
+        } catch (Exception e) { if (item != null) cr.delete(item, null, null); call.reject("save_failed"); }
+    }
 
     @PluginMethod
     public void openSettings(PluginCall call) {

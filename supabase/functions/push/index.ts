@@ -19,7 +19,11 @@ const TEXTS: Record<string, Record<string, string>> = {
   "challenge": "{name} invited you to a challenge",
   "group": "{name} invited you to a group",
   "test": "{name}, Breath notifications work 🌿",
-  "group_msg": "{name} wrote in a group"
+  "group_msg": "{name} wrote in a group",
+  "follow": "{name} follows your page",
+  "reshare": "{name} reshared your post",
+  "mod_removed": "Something you shared was removed. Tap to see why.",
+  "mod_done": "We looked at your report. Thank you."
  },
  "fa": {
   "friend": "{name} می‌خواهد دوستت باشد",
@@ -34,7 +38,11 @@ const TEXTS: Record<string, Record<string, string>> = {
   "challenge": "{name} تو را به یک چالش دعوت کرد",
   "group": "{name} تو را به یک گروه دعوت کرد",
   "test": "{name}، اعلان‌های نفس کار می‌کنند 🌿",
-  "group_msg": "{name} در گروه نوشت"
+  "group_msg": "{name} در گروه نوشت",
+  "follow": "{name} صفحه‌ات را دنبال کرد",
+  "reshare": "{name} پستت را بازنشر کرد",
+  "mod_removed": "چیزی که منتشر کرده بودی حذف شد. برای دیدن دلیل بزن.",
+  "mod_done": "گزارشت را بررسی کردیم. ممنون."
  },
  "it": {
   "friend": "{name} vuole essere tuo amico",
@@ -49,7 +57,11 @@ const TEXTS: Record<string, Record<string, string>> = {
   "challenge": "{name} ti ha invitato a una sfida",
   "group": "{name} ti ha invitato in un gruppo",
   "test": "{name}, le notifiche di Breath funzionano 🌿",
-  "group_msg": "{name} ha scritto in un gruppo"
+  "group_msg": "{name} ha scritto in un gruppo",
+  "follow": "{name} segue la tua pagina",
+  "reshare": "{name} ha ricondiviso il tuo post",
+  "mod_removed": "Un tuo contenuto è stato rimosso. Tocca per sapere perché.",
+  "mod_done": "Abbiamo esaminato la tua segnalazione. Grazie."
  },
  "de": {
   "friend": "{name} möchte mit dir befreundet sein",
@@ -64,7 +76,11 @@ const TEXTS: Record<string, Record<string, string>> = {
   "challenge": "{name} hat dich zu einer Challenge eingeladen",
   "group": "{name} hat dich in eine Gruppe eingeladen",
   "test": "{name}, Breath-Benachrichtigungen funktionieren 🌿",
-  "group_msg": "{name} hat in einer Gruppe geschrieben"
+  "group_msg": "{name} hat in einer Gruppe geschrieben",
+  "follow": "{name} folgt deiner Seite",
+  "reshare": "{name} hat deinen Beitrag weitergeteilt",
+  "mod_removed": "Etwas von dir wurde entfernt. Tippe, um den Grund zu sehen.",
+  "mod_done": "Wir haben deine Meldung geprüft. Danke."
  },
  "nl": {
   "friend": "{name} wil je vriend zijn",
@@ -79,7 +95,11 @@ const TEXTS: Record<string, Record<string, string>> = {
   "challenge": "{name} nodigde je uit voor een uitdaging",
   "group": "{name} nodigde je uit voor een groep",
   "test": "{name}, Breath-meldingen werken 🌿",
-  "group_msg": "{name} schreef in een groep"
+  "group_msg": "{name} schreef in een groep",
+  "follow": "{name} volgt je pagina",
+  "reshare": "{name} deelde je bericht opnieuw",
+  "mod_removed": "Iets van je is verwijderd. Tik om te zien waarom.",
+  "mod_done": "We hebben je melding bekeken. Bedankt."
  }
 };
 

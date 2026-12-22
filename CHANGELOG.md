@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.19 (2026-12-22)
+- Share studio: map, own photo, colour, see-through sticker, route line; post or story shape; map looks (standard, light, dark, nature); route colour; choose the numbers (now with elevation); "gift to Mother Earth" line; straight to Instagram or WhatsApp, save to the gallery, copy, or more. The map-look button is also on the maps in the app.
+- My page: photo, words about you, counters and a three-column grid. Every post: only me, friends or public. Public pages are opt-in, for adults, found by Breath ID or a page link; follow is separate from friends. Reshare, photos in posts (re-encoded, no camera details), page links (join.html?t=p&h=ID).
+- Every new post hides at least the first and last 200 m of its route. An older post made public loses its route picture, because it may have been trimmed less.
+- Reports ask for a reason. Moderators review reported content in the app (keep, remove, remove + 30-day pause); the author reads the reason, the reporter hears back.
+- New look: nature colours by default (the others stay in Settings), one icon set (Tabler, MIT), Home around the growing sapling, a recording screen with one very large number, picture-first posts.
+- Server: run supabase/schema.sql of this release; redeploy the push function (4 new texts).
+
 ## 1.0.18 — 2026-12-22 (new navigation, live recording bar, Telegram-style chat, new look)
 - **Navigation:** Home · History · ● · Social · Settings ("Insights" is now "My activity history", "Together" is "Social", "Me" is "Settings"). Material 3 bottom bar with a pill behind the active tab.
 - **Recording never locks the app:** closing the tracker (or the back button) only minimises it — the walk goes on, a live bar (time, km, pause) stays on top of every screen, the centre button turns red and brings you back.

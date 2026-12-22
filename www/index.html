@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" data-theme="rainbow">
+<html lang="en" dir="ltr" data-theme="nature">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Breath</title>
 <meta name="claude:search" content="Breath (نفس) 1.0.1 is a colorful bilingual English and Persian activity app demo with a friendly green mascot. You answer optional questions, track walks, runs and rides, see steps, Earth Score, Green Points, levels, missions, heatmaps, a support circle with guardians and cheers, and report broken equipment with photos. Rounded happy design in green, pink, purple, yellow and sky blue.">
-<meta name="theme-color" content="#047857">
+<meta name="theme-color" content="#1F5138">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Vazirmatn:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="fonts.css">
@@ -53,6 +53,14 @@
  --sky:#38BDF8;--sky-d:#7DD3FC;--sky-t:#0F2E40;--teal:#2DD4BF;--teal-d:#5EEAD4;--teal-t:#0F3B38;
  --b1:linear-gradient(140deg,#064E3B,#134E4A);--b2:linear-gradient(140deg,#3B0764,#312E81);--b3:linear-gradient(140deg,#831843,#7C2D12);--b4:linear-gradient(140deg,#0C4A6E,#1E3A8A);
  --go:linear-gradient(140deg,#10B981,#0E7490);--k-walk:#10B981;--k-walk2:#065F46;--k-run:#E11D48;--k-run2:#881337;--k-hike:#D97706;--k-hike2:#7C2D12;--k-bike:#7C3AED;--k-bike2:#4C1D95;--k-mtb:#0284C7;--k-mtb2:#1E3A8A;--k-wheel:#0D9488;--k-wheel2:#134E4A;}
+[data-theme=nature]{--bg:#F6F2E7;--card:#FFFDF7;--ink:#1D2A20;--mut:#5A6655;--line:#E4DDCB;--shadow:0 8px 24px rgba(60,50,20,.07);
+ --green:#4F9A5E;--green-d:#28603F;--green-t:#E1ECD6;--pink:#C96F4A;--pink-d:#93431F;--pink-t:#F6E3D8;
+ --purple:#5E8C7A;--purple-d:#2C5A4B;--purple-t:#DCEAE3;--sun:#CF9A3C;--sun-d:#7A5312;--sun-t:#F6EACB;
+ --sky:#5B93A3;--sky-d:#2A5A6A;--sky-t:#DDEAED;--teal:#6F9E6A;--teal-d:#3B6138;--teal-t:#E3EDDC;
+ --b1:linear-gradient(150deg,#2F7D4F,#1C5A3C 60%,#164631);--b2:linear-gradient(150deg,#3B7362,#234F43);--b3:linear-gradient(150deg,#A9552F,#7A3A1D);--b4:linear-gradient(150deg,#3C7283,#234E5C);
+ --go:linear-gradient(150deg,#3E9A5F,#1F5B3C);--k-walk:#4F9A5E;--k-walk2:#28603F;--k-run:#CB6B43;--k-run2:#93431F;--k-hike:#A9792B;--k-hike2:#6E4B12;--k-bike:#3F8296;--k-bike2:#255566;--k-mtb:#7B6A4A;--k-mtb2:#50432B;--k-wheel:#6B8F4E;--k-wheel2:#43602C;}
+:root{--rm:color-mix(in srgb,var(--green-t) 55%,var(--card));--rm2:color-mix(in srgb,var(--green) 22%,var(--rm));--hero1:var(--green-t);--hero2:var(--bg)}
+[data-theme=nature]{--rm:#EDF1DF;--rm2:#D5DFC1;--hero1:#D9E8CB;--hero2:#F6F2E7}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg)}
 body{color:var(--ink);font:500 15px/1.45 Nunito,Vazirmatn,system-ui,sans-serif;overflow:hidden}
@@ -233,8 +241,68 @@ input.txt:focus,textarea.txt:focus,select.txt:focus{border-color:var(--cd)!impor
 .sw{transition:background .2s}
 /* list rows inside cards feel tappable */
 .lrow:active,.r:active{background:var(--ct)}
+
+/* ===== 1.0.19 — nature: flat surfaces, one accent, large quiet numbers ===== */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hero{position:relative;margin:-20px -16px 0;padding:20px 16px 8px;background:linear-gradient(var(--hero1),var(--hero2));overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.hero .hills{-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent);position:absolute;inset-inline:0;top:196px;width:100%;height:150px}
+.hero>*:not(.hills){position:relative}
+.hero .hd{width:100%;text-align:start}
+.hero .wpill{background:var(--card);color:var(--green-d)}.hero .mic{background:var(--card);color:var(--green-d);width:44px;height:44px}
+.hring{position:relative;width:246px;height:246px;margin-top:6px}.hring>svg:first-child{position:absolute;inset:0}
+.hring .tree{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.hnum{font-size:54px;font-weight:900;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:14px 6px}
+.tri>div{padding:0 4px}.tri>div+div{border-inline-start:1px solid var(--line)}
+.tri b{display:block;font-size:22px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}.tri span{font-size:12.5px;color:var(--mut)}
+.kind{background:var(--card);color:var(--ink);box-shadow:none;border:1px solid var(--line);border-radius:18px;font-weight:700;padding:14px 6px 12px}
+.kind .ki{color:#fff;width:46px;height:46px}.kind .ki.k-walk{background:var(--k-walk2)}.kind .ki.k-run{background:var(--k-run2)}.kind .ki.k-hike{background:var(--k-hike2)}.kind .ki.k-bike{background:var(--k-bike2)}.kind .ki.k-mtb{background:var(--k-mtb2)}.kind .ki.k-wheel{background:var(--k-wheel2)}
+.banner{box-shadow:none;border-radius:var(--r-lg)}
+.band::after{display:none}
+[data-theme=nature] .card{box-shadow:none;border:1px solid var(--line)}
+nav .go{box-shadow:0 6px 16px rgba(31,81,56,.3)}
+/* recording: the map on top, one very large number below */
+.scr.trk{padding:0;gap:0;background:var(--card)}
+.trk .tmap{position:relative;flex:1 1 0;min-height:190px}
+.trk .tmap .map{position:absolute;inset:0;height:auto;border-radius:0}
+.trk .ttop{position:absolute;z-index:2;inset-inline:14px;top:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}.trk .ttop>*{pointer-events:auto;box-shadow:var(--elev)}
+body:has(.mini) .scr.trk{padding-top:0}
+.tpan{flex:none;background:var(--card);border-radius:26px 26px 0 0;margin-top:-22px;position:relative;z-index:3;padding:16px 18px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+.tbig{text-align:center;line-height:.95;font-size:clamp(72px,24vw,104px);font-weight:900;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 6px;text-align:center}.tgrid b{display:block;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}.tgrid span{font-size:12.5px;color:var(--mut)}
+/* pictures and routes of posts */
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.pcard .ph{display:flex;align-items:center;padding:10px 6px 10px 14px}[dir=rtl] .pcard .ph{padding:10px 14px 10px 6px}
+.pcard .ph .row{gap:10px;text-align:start;min-height:44px}.pcard .ph svg,.pst svg{vertical-align:-2px}
+.pmw{position:relative;overflow:hidden;background:var(--rm)}
+.pmw .rmap{display:block;width:100%;aspect-ratio:4/3}.pm{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:var(--line);font-size:13px;color:var(--mut)}
+.pmw.flat{height:190px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.9)}
+.pmi{position:absolute;top:12px;inset-inline-end:12px;width:88px;height:88px;border-radius:16px;overflow:hidden;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.2)}.pmi .rmap{aspect-ratio:1}
+.pst{position:absolute;inset-inline:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px}
+.pst span{display:inline-flex;align-items:center;gap:5px;background:rgba(20,32,24,.78);color:#fff;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700}
+.pas{display:flex;gap:4px;padding:4px 8px;align-items:center;min-height:52px}.pas>.mut{padding:0 8px}
+.pa{display:inline-flex;align-items:center;gap:6px;min-width:44px;min-height:44px;padding:0 8px;color:var(--ink);font-size:15px}.pa.on{color:var(--pink-d)}.pa.on svg path{fill:currentColor}
+.pb{padding:0 16px 14px;white-space:pre-wrap;overflow-wrap:anywhere}.porig{margin:0 14px 6px;border:1px solid var(--line);border-radius:18px;overflow:hidden}.porig .pb{padding:12px 14px}.po-h{padding:0 14px;min-height:44px;width:100%;text-align:start}
+.pgr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0 -16px}
+.gt{position:relative;aspect-ratio:1;overflow:hidden;background:var(--rm);display:flex;align-items:center;justify-content:center;color:#fff}.gt .rmap,.gt .pm{width:100%;height:100%;aspect-ratio:1}
+.gt em{position:absolute;bottom:6px;inset-inline-start:6px;font-style:normal;font-size:12px;font-weight:700;background:rgba(20,32,24,.78);color:#fff;border-radius:999px;padding:2px 8px}
+.gt .tr{position:absolute;top:6px;inset-inline-end:6px;width:26px;height:26px;border-radius:50%;background:rgba(20,32,24,.78);color:#fff;display:flex;align-items:center;justify-content:center}
+.cnt{text-align:center;min-height:48px;padding:0 4px;display:flex;flex-direction:column;justify-content:center}.cnt b{font-size:19px;line-height:1.2}.cnt span{font-size:12.5px;color:var(--mut)}
+.ptabs{display:flex;margin:0 -16px;border-bottom:1px solid var(--line)}.ptabs button{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mut);font-weight:700;border-bottom:2.5px solid transparent}.ptabs .on{color:var(--cd);border-color:var(--cd)}
+.vchips{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}.vchip{border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}.vchip span{font-size:12px;color:var(--mut);line-height:1.3}.vchip.on{border-color:var(--cd);background:var(--ct);color:var(--cd)}.vchip[data-off]{opacity:.65}
+.gt.flat.k-walk,.pmw.flat.k-walk{background:var(--k-walk2)}.gt.flat.k-run,.pmw.flat.k-run{background:var(--k-run2)}.gt.flat.k-hike,.pmw.flat.k-hike{background:var(--k-hike2)}.gt.flat.k-bike,.pmw.flat.k-bike{background:var(--k-bike2)}.gt.flat.k-mtb,.pmw.flat.k-mtb{background:var(--k-mtb2)}.gt.flat.k-wheel,.pmw.flat.k-wheel{background:var(--k-wheel2)}
+[lang=fa] .hnum,[lang=fa] .tbig,[lang=fa] .tri b,[lang=fa] .tgrid b{font-variant-numeric:normal;letter-spacing:0}[lang=fa] .tri b{font-size:17px}[lang=fa] .tbig{line-height:1.15;font-size:clamp(60px,20vw,88px)}
+/* share studio */
+.tpls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.tpl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:66px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-size:12px;font-weight:700}.tpl.on{border-color:var(--cd);background:var(--ct);color:var(--cd)}.tpl[disabled]{opacity:.4}
+.hrow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.swt{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid transparent}.swt i{width:32px;height:32px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}.swt.on{border-color:var(--cd)}
+.dests{display:flex;justify-content:space-around;gap:4px;position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 6px;box-shadow:0 -6px 20px rgba(0,0,0,.06)}
+.dest{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;min-height:64px}.dest>span{width:46px;height:46px;border-radius:50%;background:var(--cd);color:#fff;display:flex;align-items:center;justify-content:center}.dest[disabled]{opacity:.4}
+.shprev.clear{background:repeating-conic-gradient(#8FA08F 0 25%,#A9B7A6 0 50%) 0 0/26px 26px!important}
+.lookbtn{position:absolute;z-index:500;bottom:28px;inset-inline-end:10px;width:44px;height:44px;border-radius:50%;background:#fff;color:#1F5138;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.map.mk-light .leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.8)}.map.mk-dark .leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.8) contrast(.95)}
 </style>
-<div id="app"><div class="scr" style="align-items:center;justify-content:center;background:#04261D"><img src="icon-192.png" alt="Breath" width="96" height="96" style="border-radius:24px"></div></div>
+<div id="app"><div class="scr" style="align-items:center;justify-content:center;background:#1F5138"><img src="icon-192.png" alt="Breath" width="96" height="96" style="border-radius:24px"></div></div>
 <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
 <script src="vendor/leaflet.js"></script>
 <script src="config.js"></script>

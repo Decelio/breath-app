@@ -2152,6 +2152,7 @@ do $$ declare t text; begin
 end $$;
 alter table public.posts add column if not exists visibility text not null default 'friends' check (visibility in ('me', 'friends', 'public'));
 alter table public.posts add column if not exists photo text;
+alter table public.posts add column if not exists trimmed boolean not null default false;   -- route start and end hidden by at least 200 m (every post since 1.0.19)
 alter table public.posts add column if not exists reshare_of uuid references public.posts(id) on delete cascade;
 create index if not exists posts_author_time on public.posts(author, created_at desc);
 create index if not exists posts_reshare on public.posts(reshare_of);
@@ -2230,6 +2231,7 @@ begin
   if daily_count('posts', 'author', me) >= 20 then raise exception 'too_many_tries'; end if;
   if r is not null and (jsonb_typeof(r) <> 'array' or pg_column_size(r) > 60000) then raise exception 'bad_route'; end if;
   if ph is not null and ph !~ ('^' || me::text || '/[0-9a-f-]{36}\.jpg$') then raise exception 'bad_photo'; end if;
+  if ph is not null and is_minor(me) then raise exception 'adults_only'; end if;
   if ro is not null then
     select * into o from posts where id = ro;
     if o.reshare_of is not null then select * into o from posts where id = o.reshare_of; end if;   -- always point at the original
@@ -2240,8 +2242,8 @@ begin
     return nid;
   end if;
   if p->>'kind' is null and ph is null then raise exception 'empty_post'; end if;
-  insert into posts(author, group_id, visibility, photo, kind, km, seconds, co2_kg, estimated, commute, route, body)
-  values (me, g, v, ph, p->>'kind', (p->>'km')::numeric, (p->>'seconds')::int, (p->>'co2_kg')::numeric, coalesce((p->>'estimated')::boolean, false), coalesce((p->>'commute')::boolean, false), r, nullif(trim(p->>'body'), ''))
+  insert into posts(author, group_id, visibility, trimmed, photo, kind, km, seconds, co2_kg, estimated, commute, route, body)
+  values (me, g, v, true, ph, p->>'kind', (p->>'km')::numeric, (p->>'seconds')::int, (p->>'co2_kg')::numeric, coalesce((p->>'estimated')::boolean, false), coalesce((p->>'commute')::boolean, false), r, nullif(trim(p->>'body'), ''))
   returning id into nid;
   return nid;
 end $$;
@@ -2249,7 +2251,7 @@ create or replace function public.post_visibility(id uuid, v text) returns void 
 begin
   if v not in ('me', 'friends', 'public') then raise exception 'bad_visibility'; end if;
   if v = 'public' and not page_public(auth.uid()) then raise exception 'page_not_public'; end if;
-  update posts p set visibility = v where p.id = post_visibility.id and p.author = auth.uid() and p.group_id is null;
+  update posts p set visibility = v, route = case when v = 'public' and not p.trimmed then null else p.route end where p.id = post_visibility.id and p.author = auth.uid() and p.group_id is null;
 end $$;
 create or replace function public.post_json(p posts, u uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare o posts; oj jsonb;

@@ -101,6 +101,7 @@ def unit_checks(p):
         ctx.close()
     PROBLEMS.extend('[unit] ' + e for e in errs); b.close()
 
+PHOTO = str(pathlib.Path(__file__).resolve().parent.parent / 'website' / 'img' / 'photos' / 'basket.webp')
 # ---------------------------------------------------------------- 2. share sheet, every language
 def share_flow(p, lang, age='25-34'):
     errs = []; b, pg = new_page(p, errs); tag = f'[share {lang}/{age}]'
@@ -111,15 +112,20 @@ def share_flow(p, lang, age='25-34'):
     pg.click('[data-a=share-act]'); pg.wait_for_selector('#shImg'); pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000)
     check(pg, tag + ' sheet')
     if pg.locator('[data-a=sh-tpl][data-v=map]').get_attribute('disabled') is None: fail(f'{tag} map style must be off in the web demo / for under-18s')
-    for tpl, size in [('clean', (1080, 1350)), ('story', (1080, 1920))]:
-        pg.click(f'[data-a=sh-tpl][data-v={tpl}]'); pg.wait_for_function("(t) => window.BreathTest.S.share.url && window.BreathTest.S.share.drawn === t", arg=tpl, timeout=15000)
-        check(pg, f'{tag} {tpl}')
-        if tpl == 'story':
-            pg.click('[data-a=sh-clear]'); pg.wait_for_function("() => window.BreathTest.S.share.clear && window.BreathTest.S.share.url", timeout=15000)
-            pg.click('[data-a=sh-commute]'); pg.click('[data-a=sh-st][data-v=pts]'); pg.wait_for_timeout(1500); check(pg, f'{tag} story options')
-        with pg.expect_download(timeout=15000) as dl: pg.click('[data-a=sh-go]')
+    ready = lambda tpl: pg.wait_for_function("(t) => window.BreathTest.S.share.url && window.BreathTest.S.share.drawn === t", arg=tpl, timeout=15000)
+    def saved(size, what):
+        with pg.expect_download(timeout=15000) as dl: pg.click('[data-a=sh-to][data-v=save]')
         data = open(dl.value.path(), 'rb').read()
-        if png_size(data) != size: fail(f'{tag} {tpl}: image size {png_size(data)} instead of {size}')
+        if png_size(data) != size: fail(f'{tag} {what}: image size {png_size(data)} instead of {size}')
+        return data
+    pg.click('[data-a=sh-tpl][data-v=color]'); ready('color'); check(pg, tag + ' colour'); pg.click('[data-a=sh-fmt][data-v=post]'); ready('color'); saved((1080, 1350), 'post')
+    pg.click('[data-a=sh-fmt][data-v=story]'); ready('color'); pg.click('[data-a=sh-commute]'); pg.click('[data-a=sh-st][data-v=pts]'); ready('color'); check(pg, tag + ' story'); saved((1080, 1920), 'story')
+    pg.set_input_files('#onePic', PHOTO) if pg.evaluate("(document.querySelector('[data-a=sh-tpl][data-v=photo]').click(), true)") else None
+    ready('photo'); check(pg, tag + ' photo'); saved((1080, 1920), 'photo')
+    for tpl in ('sticker', 'route'):
+        pg.click(f'[data-a=sh-tpl][data-v={tpl}]'); ready(tpl); check(pg, f'{tag} {tpl}'); saved((1080, 1350), tpl)
+        if pg.evaluate("""async () => { const im = new Image(); im.src = window.BreathTest.S.share.url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4); return x.getImageData(0, 0, 1, 1).data[3]; }""") != 0: fail(f'{tag} {tpl}: the background is not transparent')
+    pg.click('[data-a=sh-col][data-v=speed]'); ready('route')
     if pg.evaluate("window.BreathTest.D.points") - pts0 != 3: fail(f'{tag} sharing should give +3 points once a day (got {pg.evaluate("window.BreathTest.D.points") - pts0})')
     if not pg.evaluate("window.BreathTest.D.acts.slice(-1)[0].commute"): fail(f'{tag} commute choice not saved on the activity')
     zones0 = pg.evaluate("window.BreathTest.D.settings.zones.length")
@@ -202,13 +208,22 @@ def cloud_flow(p, lang):
         'posts': [], 'posted': [], 'comments': [], 'groups': [], 'chat': [], 'people': [{'user_id': 'p-sara', 'name': 'Sara Rossi', 'handle': 'sara.r', 'relation': 'none'}], 'sent': [], 'answered': [], 'blocked': [],
         'reqs': [{'id': 'r1', 'other': 'p-luca', 'name': 'Luca', 'handle': 'luca.b', 'kind': 'guard_you', 'incoming': True, 'created_at': '2026-12-17T08:00:00Z'}],
         'friends': [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'guards_me': True, 'i_guard': False}, {'user_id': 'p-kid', 'name': 'Kid', 'handle': 'kid.x', 'guards_me': False, 'i_guard': True}], 'code': 'ABCD2345',
-        'dm': [], 'nudges': 0, 'notifRead': 0, 'circle': [
+        'page': {'pub': False, 'bio': None}, 'follow': False, 'mod': [], 'up': [], 'dm': [], 'nudges': 0, 'notifRead': 0, 'circle': [
         {'user_id': SUP, 'name': 'Sara', 'week_km': None, 'last_active': None, 'role': 'supporter'},
         {'user_id': MEM, 'name': 'Marco', 'week_km': 12.5, 'last_active': '2026-12-15T10:00:00Z', 'role': 'member'}]}
     def h(route):
         u, m = route.request.url, route.request.method; path = u.split('.test')[1].split('?')[0]
-        body_in = route.request.post_data; calls.append((m, path, body_in)); body, status = None, 200
+        body_in = None if '/storage/' in path else route.request.post_data; calls.append((m, path, body_in)); body, status = None, 200
         if '/auth/v1/' in u: body = {'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': UID}}
+        elif path.endswith('/rpc/page_view'):
+            u2 = json.loads(body_in)['uid']; me = u2 == UID; body = {'user_id': u2, 'name': 'Alessandra' if me else {'p-ana': 'Ana', 'p-sara': 'Sara Rossi'}.get(u2, 'Kid'), 'handle': 'me.a' if me else 'ana.k', 'public': state['page']['pub'] if me else u2 in ('p-ana', 'p-sara'), 'bio': state['page']['bio'] if me else 'Walks', 'avatar': None,
+                'followers': 3, 'following': 2, 'i_follow': state['follow'], 'can_follow': u2 in ('p-ana', 'p-sara'), 'posts': 1, 'km': 2.4, 'co2': 0.4, 'mine': me, 'adult': me, 'moderator': me, 'suspended_until': None}
+        elif path.endswith('/rpc/page_save'): a = json.loads(body_in); state['page'] = {'pub': a['pub'], 'bio': a['bio']}; body = None
+        elif path.endswith('/rpc/follow_set'): state['follow'] = json.loads(body_in)['on_']; body = None
+        elif path.endswith('/rpc/my_follow_list'): body = [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k'}]
+        elif path.endswith('/rpc/mod_queue'): body = [] if state['mod'] else [{'target': 'comment', 'target_id': 'c9', 'author': 'p-bad', 'name': 'Bad', 'handle': 'bad.b', 'body': 'Buy followers now', 'photo': None, 'reports': 3, 'reasons': ['spam'], 'hidden': True, 'before': 1}]
+        elif path.endswith('/rpc/mod_decide'): state['mod'].append(json.loads(body_in)); body = None
+        elif '/storage/v1/object/post-media/' in path: state['up'].append(path); body = {}
         elif path.endswith('/rpc/my_circle'): body = state['circle']
         elif path.endswith('/rpc/my_cheers'): body = []
         elif path.endswith('/rpc/circle_week'): body = [{'user_id': UID, 'name': 'Alessandra', 'steps': 9000, 'is_me': True}, {'user_id': MEM, 'name': 'Marco', 'steps': 4000, 'is_me': False}]
@@ -218,10 +233,10 @@ def cloud_flow(p, lang):
             elif c == 'FULLFULL': status, body = 400, {'message': 'circle_full'}
             elif c == 'GOODCODE': body = 'Nonna'
             else: body = None
-        elif path.endswith('/rpc/feed'):
+        elif path.endswith('/rpc/feed2'):
             body = [{'id': 'po1', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'bike', 'km': 8.2, 'seconds': 1700, 'co2_kg': 1.39, 'estimated': False, 'commute': True,
-                     'route': [[[45.06, 7.66], [45.065, 7.668], [45.07, 7.67]]], 'body': 'Two stops early', 'created_at': '2026-12-17T07:30:00Z', 'cheers': 2, 'cheered': False, 'comments': 0, 'mine': False}] + state['posts']
-        elif path.endswith('/rpc/post_create'): a = json.loads(body_in); state['posted'].append(a); body = 'po2'
+                     'route': [[[45.06, 7.66], [45.065, 7.668], [45.07, 7.67]]], 'body': 'Two stops early', 'created_at': '2026-12-17T07:30:00Z', 'cheers': 2, 'cheered': False, 'comments': 0, 'mine': False, 'visibility': 'public', 'reshares': 0, 'can_reshare': True, 'can_react': True, 'photo': None, 'orig': None}] + state['posts']
+        elif path.endswith('/rpc/post_new'): a = json.loads(body_in)['p']; state['posted'].append(a); body = 'po2'
         elif path.endswith('/rpc/post_comments'): body = state['comments']
         elif path.endswith('/rpc/comment_add'): state['comments'].append({'id': 'c1', 'author': 'me', 'name': 'Me', 'handle': 'me', 'body': json.loads(body_in)['body'], 'created_at': '2026-12-17T08:00:00Z', 'mine': True, 'can_delete': True}); body = 'c1'
         elif path.endswith('/rpc/my_groups'): body = state['groups']
@@ -246,7 +261,7 @@ def cloud_flow(p, lang):
             now = _dt.datetime.now(_dt.timezone.utc)
             body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'fa1', 'kind': 'walk', 'km': 3.2, 'seconds': 2400, 'co2_kg': 0.55, 'estimated': False, 'started_at': (now - _dt.timedelta(hours=2)).isoformat()},
                      {'id': 'fa2', 'kind': 'bike', 'km': 8.4, 'seconds': 1800, 'co2_kg': 1.4, 'estimated': False, 'started_at': (now - _dt.timedelta(days=2)).isoformat()}]
-        elif path.endswith('/rpc/posts_of'): body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'po9', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'walk', 'km': 2.4, 'seconds': 1800, 'co2_kg': 0.4, 'estimated': False, 'commute': True,
+        elif path.endswith('/rpc/page_posts'): body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'po9', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'walk', 'km': 2.4, 'seconds': 1800, 'co2_kg': 0.4, 'estimated': False, 'commute': True,
                      'route': None, 'body': 'Got off two stops early', 'created_at': '2026-12-16T07:30:00Z', 'cheers': 1, 'cheered': False, 'comments': 0, 'mine': False}]
         elif path.endswith('/rpc/dm_thread') or path.endswith('/rpc/dm_thread2'): body = state['dm']
         elif path.endswith('/rpc/dm_post'):
@@ -301,8 +316,30 @@ def cloud_flow(p, lang):
     pg.fill('#cmtIn', 'Bravo!'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
     if not any(c[1].endswith('/rpc/comment_add') and 'Bravo' in (c[2] or '') for c in calls): fail(f'{tag} comment not sent')
     pg.click('[data-a=post-close]')
-    pg.click('[data-a=post-menu][data-v=po1]'); pg.click('[data-a=post-report][data-v=po1]'); pg.wait_for_timeout(300)
+    pg.click('[data-a=post-menu][data-v=po1]'); pg.click('[data-a=post-report][data-v=po1]'); check(pg, tag + ' report reasons'); pg.click('[data-a=rep-go][data-v=spam]'); pg.wait_for_timeout(300)
     if not any(c[1].endswith('/rpc/report_content') for c in calls): fail(f'{tag} report not sent')
+    # --- pages: my own page, going public, a public post with a photo, reshare, follow, moderation
+    pg.click('[data-a=nav][data-v=me]'); pg.locator('.lrow[data-a=my-page]').click(); pg.wait_for_timeout(600); check(pg, tag + ' my page')
+    pg.click('[data-a=page-edit]'); pg.fill('#pgBio', 'On foot in Turin'); pg.click('[data-a=page-pub]'); check(pg, tag + ' edit page')
+    if pg.input_value('#pgBio') != 'On foot in Turin': fail(f'{tag} the public switch wiped the text')
+    pg.click('[data-a=page-save]'); pg.wait_for_timeout(900)
+    if state['page'] != {'pub': True, 'bio': 'On foot in Turin'}: fail(f'{tag} page not saved: {state["page"]}')
+    pg.click('[data-a=fl-open][data-v=followers]'); pg.wait_for_timeout(300); check(pg, tag + ' followers'); pg.click('button[data-a=fl-x]'); pg.click('[data-a=ppl-close]')
+    pg.click('[data-a=me-sub][data-v=mod]'); pg.wait_for_timeout(400); check(pg, tag + ' moderation'); pg.click('[data-a=mod-ask][data-w=remove]'); check(pg, tag + ' moderation reason'); pg.click('[data-a=mod-yes]'); pg.wait_for_timeout(500)
+    if not state['mod'] or state['mod'][0]['action'] != 'remove' or not state['mod'][0]['reason']: fail(f'{tag} moderation decision not sent: {state["mod"]}')
+    pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pub1', kind: 'walk', km: 3, secs: 2400, co2: 0.5, ts: Date.now(), steps: 4000, pts: r }); T.S.meSub = null; T.S.posting = null; T.S.screen = 'home'; T.S.detail = 'pub1'; T.render(); }", ROUTE)
+    pg.click('[data-a=post-new][data-v=pub1]'); pg.wait_for_timeout(500); pg.fill('#postBody', 'Morning walk'); pg.click('[data-a=post-pick][data-v=public]'); pg.set_input_files('#onePic', PHOTO) if pg.evaluate("(document.querySelector('[data-a=post-photo]').click(), true)") else None
+    pg.wait_for_selector('[data-a=post-photo-x]', timeout=8000); check(pg, tag + ' new post'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(1500)
+    last = state['posted'][-1] if state['posted'] else {}
+    if last.get('visibility') != 'public' or last.get('body') != 'Morning walk' or not str(last.get('photo')).endswith('.jpg') or not state['up'] or not last.get('route'): fail(f'{tag} public photo post wrong: {str(last)[:200]}')
+    pg.click('[data-a=post-re][data-v=po1]'); pg.wait_for_timeout(400); check(pg, tag + ' reshare'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(900)
+    if state['posted'][-1].get('reshare_of') != 'po1': fail(f'{tag} reshare not sent')
+    pg.evaluate("window.BreathTest.onLink('https://decelio.com/join.html?t=p&h=sara.r&l=en')"); pg.wait_for_timeout(1500)
+    if pg.evaluate('window.BreathTest.S.person') != 'p-sara': fail(f'{tag} a page link did not open the page')
+    pg.click('[data-a=pg-follow]'); pg.wait_for_timeout(400); check(pg, tag + ' public page')
+    if state['follow'] is not True: fail(f'{tag} follow not sent')
+    pg.evaluate("window.BreathTest.D.acts = window.BreathTest.D.acts.filter((a) => a.id !== 'pub1')"); state['posted'].clear()
+    pg.click('[data-a=ppl-close]'); pg.wait_for_timeout(300)
     # --- challenges: accept an invitation, see who's in, create a distance goal with a friend
     pg.click('[data-a=tog-tab][data-v=challenges]'); pg.wait_for_timeout(600); check(pg, tag + ' challenges')
     if 'Piazza Castello' not in pg.inner_text('body'): fail(f'{tag} challenge invitation not shown')
@@ -410,7 +447,10 @@ def cloud_flow(p, lang):
     txt = pg.inner_text('body')
     if pg.locator('.ov img.av').count() < 1: fail(f'{tag} profile photo not shown')
     if pg.locator('a[href="tel:+393331234567"]').count() != 1 or pg.locator('a[href="https://wa.me/393331234567"]').count() != 1: fail(f'{tag} call / WhatsApp buttons missing')
-    if 'Got off two stops early' not in txt: fail(f'{tag} their posts not shown on the profile')
+    if pg.locator('.pgr [data-a=post-open][data-v=po9]').count() != 1: fail(f'{tag} their posts not shown on the profile')
+    pg.click('.pgr [data-a=post-open][data-v=po9]'); pg.wait_for_timeout(400)
+    if 'Got off two stops early' not in pg.inner_text('body'): fail(f'{tag} a post did not open from the grid')
+    pg.click('[data-a=post-close]'); pg.click('[data-a=p-tab][data-v=act]'); pg.wait_for_timeout(200); check(pg, tag + ' friend activity tab'); txt = pg.inner_text('body')
     if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'pPts') not in txt or pg.locator('[data-a=nudge]').count(): fail(f'{tag} stats missing, or nudge shown to someone I do not guard')
     # 1.0.17: full profile — photo opens large, recent days and activities
     if pg.locator('[data-a=p-day]').count() != 14: fail(f'{tag} 14 recent days missing on the profile')

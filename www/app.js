@@ -15,7 +15,7 @@ const CO2_PER_KM = 0.17;                       // kg CO2 avoided vs an average c
 // Activity types: color, max plausible km/h (anti-cheat), Green Points per km, demo speed, icon
 const KINDS = {
   walk: { c: 'green', cap: 12, pts: 10, sim: 5, ic: 'walk' }, run: { c: 'pink', cap: 25, pts: 10, sim: 10, ic: 'run' },
-  hike: { c: 'sun', cap: 10, pts: 12, sim: 4, ic: 'mountain' }, bike: { c: 'purple', cap: 45, pts: 4, sim: 16, ic: 'bike' },
+  hike: { c: 'sun', cap: 10, pts: 12, sim: 4, ic: 'hike' }, bike: { c: 'purple', cap: 45, pts: 4, sim: 16, ic: 'bike' },
   mtb: { c: 'sky', cap: 40, pts: 5, sim: 12, ic: 'mtb' }, wheel: { c: 'teal', cap: 20, pts: 10, sim: 6, ic: 'wheel' }
 };
 const KIND_IDS = Object.keys(KINDS);
@@ -40,7 +40,7 @@ function defaults() {
   return {
     lang: (['fa', 'it', 'de', 'nl'].find((l) => (navigator.language || '').startsWith(l))) || 'en',
     profile: { name: '', sex: '', age: '', goalSteps: 6000, focus: '', offer: null, want: null, onboarded: false },
-    settings: { health: false, notif: true, autoNotify: false, fusion: true, auto: true, autoSave: true, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, moveOn: false, moveMins: 60, waterEvery: 3, wakeH: 8, sleepH: 22, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'rainbow', playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
+    settings: { health: false, notif: true, autoNotify: false, fusion: true, auto: true, autoSave: true, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, moveOn: false, moveMins: 60, waterEvery: 3, wakeH: 8, sleepH: 22, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'nature', theme19: true, playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
     acts: [], stepHist: {}, guardians: [], supported: [], photos: [], avatar: 0, inbox: [], autoSeen: 0, shields: 0, shielded: {}, goalHint: '', checkins: [], steps: { date: '', base: 0, last: 0, today: 0 },
     points: 0, breaths: [], missionsDone: {}, goalDays: {}, cheersSent: [], reports: [], badges: {},
     cloud: { token: '', refresh: '', exp: 0, uid: '', code: '', queue: [] }
@@ -52,6 +52,8 @@ const D = (() => {
   for (const k of Object.keys(b)) if (d[k] === undefined) d[k] = b[k];
   if (d.settings) { if (d.settings.theme === 'happy') d.settings.theme = 'rainbow'; if (d.settings.theme === 'calm') d.settings.theme = 'ocean'; }
   d.profile = Object.assign(b.profile, d.profile); d.settings = Object.assign(b.settings, d.settings); d.cloud = Object.assign(b.cloud, d.cloud);
+  // 1.0.19: the calm nature palette replaces the old default; other colours stay in Settings
+  if (!d.settings.theme19) { d.settings.theme19 = true; if (d.settings.theme === 'rainbow') d.settings.theme = 'nature'; }
   // 1.0.16: walks and rides that Breath detects are saved by themselves (no question each time); can be turned off in Settings
   if (!d.settings.autoSave16) { d.settings.autoSave16 = true; d.settings.autoSave = true; }
   return d;
@@ -93,42 +95,86 @@ function confetti() { const c = document.createElement('div'); c.className = 'co
     p.style.animationDelay = (Math.random() * 0.6) + 's'; p.style.transform = 'rotate(' + (Math.random() * 180) + 'deg)'; c.appendChild(p); }
   app.appendChild(c); setTimeout(() => c.remove(), 3400); }
 
+// One icon set for the whole app: Tabler Icons (MIT licence, tabler.io/icons), outline, 24 px grid.
 const ICON = {
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
-  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-  pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
-  down: '<path d="m6 9 6 6 6-6"/>',
-  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
-  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  walk: '<circle cx="13" cy="4" r="2"/><path d="M10 22l2-6 3 3v3M8 12l3-4 4 2 2 3M11 8l-1 6"/>',
-  run: '<circle cx="15" cy="4" r="2"/><path d="M5 21l4-5 3 2 1-5 4 2M9 10l3-3 3 1"/>',
-  bike: '<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l2 8"/>',
-  leaf: '<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/>', flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 2 3 4"/>',
-  wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>', check: '<path d="M5 12l5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', share: '<path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>',
-  pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
-  call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>', nudge: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a7 7 0 0 1-5-2.5L4 16a1.5 1.5 0 0 1 2.3-2L8 15.5"/>',
-  bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>', drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
-  wrench: '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.5 2.5 0 0 1-3.5-3.5l9-9A4 4 0 0 0 14 6z"/>', users: '<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4.5 4.5 0 0 1 7-3.7"/>',
-  gift: '<rect x="4" y="10" width="16" height="10" rx="3"/><path d="M3 10h18v-3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/>', play: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
-  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
-  mountain: '<path d="M2 20l7-12 4 6 3-4 6 10z"/><path d="M7.6 10.4l1.4 1.6 2-2"/>',
-  mtb: '<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-7h5l3 7M10 10l2 7M2 7l3-3 3 3 2-2"/>',
-  wheel: '<circle cx="10" cy="4" r="2"/><path d="M10 7v6h5l3 6M10 10h5"/><circle cx="10" cy="17" r="4"/>',
-  map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-  sparkle: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-  chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>', bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M4 12h3M17 12h3M5 17h2M17 17h2M5 8h2M17 8h2"/>', inbox: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/>', flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', mountainUp: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M17 3v6M14 6l3-3 3 3"/>'
+  settings: '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
+  pulse: '<path d="M3 12h4l3 8l4 -16l3 8h4"/>',
+  pause: '<path d="M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/><path d="M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/>',
+  down: '<path d="M6 9l6 6l6 -6"/>',
+  home: '<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
+  chart: '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14"/><path d="M4 20h14"/>',
+  heart: '<path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/>',
+  user: '<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/>',
+  walk: '<path d="M11 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 21l3 -4"/><path d="M16 21l-2 -4l-3 -3l1 -6"/><path d="M6 12l2 -3l4 -1l3 3l3 1"/>',
+  run: '<path d="M11.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 17l5 1l.75 -1.5"/><path d="M15 21v-4l-4 -3l1 -6"/><path d="M7 12v-3l5 -1l3 3l3 1"/>',
+  bike: '<path d="M2 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M16 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M12 19v-4l-3 -3l5 -4l2 3h3"/><path d="M13.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>',
+  leaf: '<path d="M5 21c.5 -4.5 2.5 -8 7 -10"/><path d="M9 18c6.218 0 10.5 -3.288 11 -12v-2h-4.014c-9 0 -11.986 4 -12 9c0 1 0 3 2 5h3l.014 0"/>',
+  flame: '<path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235"/>',
+  wind: '<path d="M5 8h8.5a2.5 2.5 0 1 0 -2.34 -3.24"/><path d="M3 12h15.5a2.5 2.5 0 1 1 -2.34 3.24"/><path d="M4 16h5.5a2.5 2.5 0 1 1 -2.34 3.24"/>',
+  check: '<path d="M5 12l5 5l10 -10"/>',
+  x: '<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>',
+  lock: '<path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/>',
+  star: '<path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/>',
+  camera: '<path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
+  share: '<path d="M8 9h-1a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-8a2 2 0 0 0 -2 -2h-1"/><path d="M12 14v-11"/><path d="M9 6l3 -3l3 3"/>',
+  pin: '<path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/>',
+  target: '<path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M13 3.055a9 9 0 1 0 7.941 7.945"/><path d="M15 6v3h3l3 -3h-3v-3l-3 3"/><path d="M15 9l-3 3"/>',
+  call: '<path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"/>',
+  nudge: '<path d="M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5"/><path d="M11 11.5v-2a1.5 1.5 0 1 1 3 0v2.5"/><path d="M14 10.5a1.5 1.5 0 0 1 3 0v1.5"/><path d="M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"/>',
+  bell: '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>',
+  drop: '<path d="M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546"/>',
+  wrench: '<path d="M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5"/>',
+  users: '<path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/>',
+  gift: '<path d="M3 9a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1l0 -2"/><path d="M12 8l0 13"/><path d="M19 12v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0 -5a4.8 8 0 0 1 4.5 5a4.8 8 0 0 1 4.5 -5a2.5 2.5 0 0 1 0 5"/>',
+  play: '<path d="M7 4v16l13 -8l-13 -8"/>',
+  globe: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/>',
+  mountain: '<path d="M3 20h18l-6.921 -14.612a2.3 2.3 0 0 0 -4.158 0l-6.921 14.612"/><path d="M7.5 11l2 2.5l2.5 -2.5l2 3l2.5 -2"/>',
+  mtb: '<path d="M3 20h18l-6.921 -14.612a2.3 2.3 0 0 0 -4.158 0l-6.921 14.612"/><path d="M7.5 11l2 2.5l2.5 -2.5l2 3l2.5 -2"/>',
+  hike: '<path d="M10 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 21l2 -4"/><path d="M13 21v-4l-3 -3l1 -6l3 4l3 2"/><path d="M10 14l-1.827 -1.218a2 2 0 0 1 -.831 -2.15l.28 -1.117a2 2 0 0 1 1.939 -1.515h1.439l4 1l3 -2"/><path d="M17 12v9"/><path d="M16 20h2"/>',
+  wheel: '<path d="M3 16a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M19 17a3 3 0 0 0 -3 -3h-3.4"/><path d="M3 3h1a2 2 0 0 1 2 2v6"/><path d="M6 8h11"/><path d="M15 8v6"/>',
+  map: '<path d="M12 18.5l-3 -1.5l-6 3v-13l6 -3l6 3l6 -3v7.5"/><path d="M9 4v13"/><path d="M15 7v5.5"/><path d="M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879"/><path d="M19 18v.01"/>',
+  trophy: '<path d="M8 21l8 0"/><path d="M12 17l0 4"/><path d="M7 4l10 0"/><path d="M17 4v8a5 5 0 0 1 -10 0v-8"/><path d="M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>',
+  sparkle: '<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6"/>',
+  mic: '<path d="M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/>',
+  chev: '<path d="M9 6l6 6l-6 6"/>',
+  back: '<path d="M15 6l-6 6l6 6"/>',
+  shield: '<path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/>',
+  edit: '<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/>',
+  plus: '<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
+  trash: '<path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>',
+  mail: '<path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/>',
+  info: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/>',
+  bug: '<path d="M9 9v-1a3 3 0 0 1 6 0v1"/><path d="M8 9h8a6 6 0 0 1 1 3v3a5 5 0 0 1 -10 0v-3a6 6 0 0 1 1 -3"/><path d="M3 13l4 0"/><path d="M17 13l4 0"/><path d="M12 20l0 -6"/><path d="M4 19l3.35 -2"/><path d="M20 19l-3.35 -2"/><path d="M4 7l3.75 2.4"/><path d="M20 7l-3.75 2.4"/>',
+  inbox: '<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M4 13h3l3 3h4l3 -3h3"/>',
+  send: '<path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/>',
+  search: '<path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/>',
+  chat: '<path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/>',
+  flag: '<path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"/><path d="M5 21v-7"/>',
+  clock: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>',
+  repost: '<path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/>',
+  download: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/>',
+  copy: '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
+  photo: '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
+  grid: '<path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/>',
+  dots: '<path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
+  eye: '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/>',
+  compass: '<path d="M8 16l2 -6l6 -2l-2 6l-6 2"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 3l0 2"/><path d="M12 19l0 2"/><path d="M3 12l2 0"/><path d="M19 12l2 0"/>',
+  route: '<path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/>',
+  sticker: '<path d="M20 12l-2 .5a6 6 0 0 1 -6.5 -6.5l.5 -2l8 8"/><path d="M20 12a8 8 0 1 1 -8 -8"/>',
+  palette: '<path d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25"/><path d="M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
+  instagram: '<path d="M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4l0 -10"/><path d="M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 0 0 -7 0"/><path d="M17 7v.01"/>',
+  whatsapp: '<path d="M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9"/><path d="M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1"/>',
+  friends: '<path d="M5 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 22v-5l-1 -1v-4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4l-1 1v5"/><path d="M15 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 22v-4h-2l2 -6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1l2 6h-2v4"/>',
+  seedling: '<path d="M12 10a6 6 0 0 0 -6 -6h-3v2a6 6 0 0 0 6 6h3"/><path d="M12 14a6 6 0 0 1 6 -6h3v1a6 6 0 0 1 -6 6h-3"/><path d="M12 20l0 -10"/>',
+  gavel: '<path d="M13 10l7.383 7.418c.823 .82 .823 2.148 0 2.967a2.11 2.11 0 0 1 -2.976 0l-7.407 -7.385"/><path d="M6 9l4 4"/><path d="M13 10l-4 -4"/><path d="M3 21h7"/><path d="M6.793 15.793l-3.586 -3.586a1 1 0 0 1 0 -1.414l2.293 -2.293l.5 .5l3 -3l-.5 -.5l2.293 -2.293a1 1 0 0 1 1.414 0l3.586 3.586a1 1 0 0 1 0 1.414l-2.293 2.293l-.5 -.5l-3 3l.5 .5l-2.293 2.293a1 1 0 0 1 -1.414 0"/>',
+  stats: '<path d="M3 3v18h18"/><path d="M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M12 15a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M10.16 10.62l2.34 2.88"/><path d="M15.088 13.328l2.837 -4.586"/>'
 };
 // Small "i" button next to a section title; opens a gentle explanation (texts: info_<key>).
 const INFO_T = { steps: 'stepsForEarthToday', earth: 'earthScore', missions: 'missions', moving: 'startMoving', tiers: 'impactBanner', week: 'thisWeek', breathe: 'breatheTitle', report: 'reportTitle', recent: 'recent',
   ranks: 'ranks', patterns: 'patterns', map: 'mapTab', race: 'weekRace', rewards: 'rewards', guardians: 'myGuardians', keep: 'keepOnTrack', support: 'iSupport', live: 'liveCircle', month: 'monthChallenge',
   badges: 'badges', friends: 'friends', groups: 'myGroups', challenges: 'chTitle', tracking: 'setTracking', privacy: 'setPrivacy', share: 'shareTitle' };
 const ib = (k) => `<button class="ibtn" data-a="info" data-v="${k}" aria-label="${t('moreInfo')}: ${esc(t(INFO_T[k]))}">i</button>`;
-const ic = (n, s) => `<svg aria-hidden="true" width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
+const ic = (n, s) => `<svg aria-hidden="true"${n === 'back' && D.lang === 'fa' ? ' style="transform:scaleX(-1)"' : ''} width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 
 // ---------- derived numbers ----------
 const actPts = (a) => a.km * (PTS_PER_KM[a.kind] || 0);
@@ -141,7 +187,7 @@ function liveVals() {
   const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
   return {
     stepsToday: num(st), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
-    stepsCo2: '\u2248 ' + num(st * 0.00075 * CO2_PER_KM * 1000) + ' g CO\u2082 ' + t('savedShort'),
+    stepsG: num(Math.round(stepsToday() * 0.00075 * CO2_PER_KM * 1000)) + ' g', stepsCo2: '\u2248 ' + num(st * 0.00075 * CO2_PER_KM * 1000) + ' g CO\u2082 ' + t('savedShort'),
     actSteps: num(T ? trkSteps() : 0), streak: num(streak()), points: num(D.points),
     score: num(E.score), weekKm: num(E.km, 1), totalKm: num(sum(D.acts, (a) => a.km), 1),
     totalCo2: num(sum(D.acts, (a) => a.co2), 1), acts: num(D.acts.length)
@@ -499,21 +545,23 @@ function addTiles(m, el, pts) {
       const x = c.getContext('2d'); x.drawImage(img, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data;
       let mn = 255, mx = 0; for (let p = 0; p < d.length; p += 4) { const g = (d[p] + d[p + 1] + d[p + 2]) / 3; if (g < mn) mn = g; if (g > mx) mx = g; }
       return mx - mn < 6; } catch (e) { return false; } };
+  const M = MAP_ST[D.settings.mapLook] || MAP_ST.std, SRC = M.src.concat([0, 1, 2].filter((q) => !M.src.includes(q))).map((q) => TILES[q]);
+  el.classList.add('mk-' + (D.settings.mapLook || 'std'));
   const fail = () => { killMap(); el.innerHTML = routeSvg(pts) + `<div class="pill" style="position:absolute;bottom:10px;inset-inline-start:10px;background:var(--card)">${t('mapOffline')}</div>`; el.style.position = 'relative'; };
   const use = () => {
     if (layer) { try { m.removeLayer(layer); } catch (e) {} }
-    if (i >= TILES.length) { fail(); return; }
-    layer = L.tileLayer(TILES[i][0], Object.assign({ crossOrigin: true }, TILES[i][1])); errs = 0;
+    if (i >= SRC.length) { fail(); return; }
+    layer = L.tileLayer(SRC[i][0], Object.assign({ crossOrigin: true }, SRC[i][1])); errs = 0;
     let checked = 0;
     layer.on('tileload', (e) => { ok = true;
-      if (checked < 3) { checked++; if (looksBlank(e.tile) && checked >= 2 && i < TILES.length - 1) { ok = false; i++; use(); } } });
+      if (checked < 3) { checked++; if (looksBlank(e.tile) && checked >= 2 && i < SRC.length - 1) { ok = false; i++; use(); } } });
     layer.on('tileerror', () => { if (!ok && ++errs >= 4) { i++; use(); } });
     layer.addTo(m);
   };
   if (navigator.onLine === false) { setTimeout(fail, 0); return; }
   use();
   [60, 300, 900, 1800].forEach((ms) => setTimeout(() => { try { if (map === m) m.invalidateSize(); } catch (e) {} }, ms));
-  setTimeout(() => { if (!ok && map === m) { i = Math.max(i, 1); if (i < TILES.length) use(); else fail(); } }, 7000);
+  setTimeout(() => { if (!ok && map === m) { i = Math.max(i, 1); if (i < SRC.length) use(); else fail(); } }, 7000);
 }
 function killMap() { if (map) { try { map.remove(); } catch (e) {} map = null; mapLayer = null; } }
 function makeMap(id, pts, live) {
@@ -523,15 +571,16 @@ function makeMap(id, pts, live) {
   mapLayer = L.layerGroup().addTo(map); addTiles(map, el, pts);
   for (let i = 1; i < pts.length; i++) L.polyline([[pts[i - 1][0], pts[i - 1][1]], [pts[i][0], pts[i][1]]], { color: speedColor(pts[i][2] || 1.4), weight: 7, lineCap: 'round' }).addTo(mapLayer);
   if (pts.length > 1) map.fitBounds(pts.map((p) => [p[0], p[1]]), { padding: [30, 30] });
-  map.userMoved = false; map.on('dragstart', () => { map.userMoved = true; });
+  lookBtn(el); map.userMoved = false; map.on('dragstart', () => { map.userMoved = true; });
 }
+function lookBtn(el) { el.insertAdjacentHTML('beforeend', `<button class="lookbtn" data-a="map-look" aria-label="${t('mapLookBtn')}">${ic('map', 22)}</button>`); }
 function makeMultiMap(id, acts) {
   killMap(); const el = document.getElementById(id); if (!el) return;
   if (!native || !window.L || !acts.length) { el.innerHTML = routesSvg(acts); return; }
   map = L.map(el, { zoomControl: true, attributionControl: true }).setView([45.0703, 7.6869], 13);
   mapLayer = L.layerGroup().addTo(map); const all = []; addTiles(map, el, acts.flatMap((a) => a.pts));
   acts.forEach((a) => { const ll = a.pts.map((p) => [p[0], p[1]]); all.push(...ll); L.polyline(ll, { color: KIND_HEX[a.kind] || '#10B981', weight: 6, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(mapLayer); });
-  if (all.length) map.fitBounds(all, { padding: [24, 24] });
+  if (all.length) map.fitBounds(all, { padding: [24, 24] }); lookBtn(el);
 }
 function routesSvg(acts) {
   if (!acts.length) return routeSvg([]);
@@ -581,17 +630,25 @@ function privateRoute(pts, hm, zs) {
   return { segs, hidden: !segs.length, cut };
 }
 
-// ---------- share image ----------
-const SHARE_ST = ['km', 'time', 'pace', 'co2', 'pts', 'steps'];
-const SHARE_SIZE = { map: [1080, 1350], clean: [1080, 1350], story: [1080, 1920] };
-function shareOpts() { const o = D.settings.share || {}, st = Object.assign({ km: true, time: true, pace: true, co2: true, pts: false, steps: false }, o.st);
-  let tpl = o.tpl || 'map'; if (tpl === 'map' && (isYoung() || !native)) tpl = 'clean'; return { tpl, st, clear: !!o.clear }; }
+// ---------- share studio ----------
+// Five looks (map, own photo, colour, transparent sticker, route line) in two shapes (post 4:5, story 9:16).
+const SHARE_ST = ['km', 'time', 'pace', 'gain', 'co2', 'pts', 'steps'];
+const SHARE_TPL = ['map', 'photo', 'color', 'sticker', 'route'];
+const SHARE_COL = { orange: '#FC6A2C', green: '#2FA35B', white: '#FFFFFF', dark: '#17231A', speed: '' };
+// Map looks: all from free, keyless map servers; light and dark are the standard map recoloured on the phone.
+const MAP_ST = { std: { src: [0, 1] }, light: { src: [0, 1], f: 'grayscale(1) brightness(1.1) contrast(.8)' }, dark: { src: [0, 1], f: 'grayscale(1) invert(1) brightness(.8) contrast(.95)' }, topo: { src: [2, 0, 1] } };
+function shareOpts() { const o = D.settings.share || {}, st = Object.assign({ km: true, time: true, pace: true, gain: false, co2: true, pts: false, steps: false }, o.st);
+  let tpl = o.tpl || 'map', fmt = o.fmt || 'post';
+  if (tpl === 'clean') tpl = 'color'; if (tpl === 'story') { tpl = o.clear ? 'sticker' : 'color'; fmt = 'story'; }   // choices saved before 1.0.19
+  if (!SHARE_TPL.includes(tpl) || tpl === 'photo' || (tpl === 'map' && (isYoung() || !native))) tpl = 'color';
+  return { tpl, fmt, st, map: MAP_ST[o.map] ? o.map : 'std', col: o.col in SHARE_COL ? o.col : 'orange', gift: o.gift !== false, photo: null }; }
 function shareStats(a, st) {
   const ride = isRide(a.kind), out = [];
   const e = approx(a);
   if (st.km) out.push([e + num(a.km, 2), t('distanceKm')]);
   if (st.time) out.push([clock(a.secs), t('time')]);
   if (st.pace && a.km > 0.05) out.push(ride ? [e + num(a.km / Math.max(1, a.secs) * 3600, 1), t('avgSpeed')] : [e + paceTxt(a.secs, a.km * 1000), t('avgPace')]);
+  if (st.gain && a.gain) out.push([num(a.gain) + ' m', t('elevation')]);
   if (st.co2) out.push([e + num(a.co2, 2), t('co2Saved')]);
   if (st.pts) out.push(['+' + num(Math.round(a.km * PTS_PER_KM[a.kind])), t('greenPoints')]);
   if (st.steps && a.steps) out.push([num(a.steps), t('shareSteps')]);
@@ -611,26 +668,26 @@ function fitBox(segs, box, pad) {
 function canRead(im) { try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 1, 1); x.getImageData(0, 0, 1, 1); return true; } catch (e) { return false; } }
 function loadImg(src, ms, local) { return new Promise((res) => { const im = new Image(); if (!local) im.crossOrigin = 'anonymous'; let done = false;
   const end = (ok) => { if (!done) { done = true; res(ok && canRead(im) ? im : null); } }; im.onload = () => end(true); im.onerror = () => end(false); setTimeout(() => end(false), ms || 6000); im.src = src; }); }
-// Draw OpenStreetMap tiles under the route. Returns false when the map can't be drawn (offline, blocked).
-async function drawTiles(x, box, f) {
+// Draw map tiles under the route. Returns the credit line, or false when the map can't be drawn (offline, blocked).
+async function drawTiles(x, box, f, style) {
   if (navigator.onLine === false) return false;
-  const z = Math.max(3, Math.min(17, Math.floor(Math.log2(f.k)))), sc = f.k / 2 ** z, ts = 256 * sc, n = 2 ** z;
+  const z = Math.max(3, Math.min(17, Math.floor(Math.log2(f.k / 1.3)))), ts = 256 * f.k / 2 ** z, n = 2 ** z, M = MAP_ST[style] || MAP_ST.std;
   const wx0 = f.cx + (box.x - f.ox) / f.k, wy0 = f.cy + (box.y - f.oy) / f.k, wx1 = f.cx + (box.x + box.w - f.ox) / f.k, wy1 = f.cy + (box.y + box.h - f.oy) / f.k;
   const tx0 = Math.floor(wx0 * n / 256), ty0 = Math.floor(wy0 * n / 256), tx1 = Math.floor(wx1 * n / 256), ty1 = Math.floor(wy1 * n / 256);
-  if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 48) return false;
-  for (const [url] of TILES.slice(0, 2)) {
-    const jobs = [];
+  if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 60) return false;
+  for (const si of M.src) {
+    const url = TILES[si][0], jobs = [];
     for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
       if (ty < 0 || ty >= n) continue; const wrap = ((tx % n) + n) % n;
-      jobs.push(loadImg(url.replace('{s}', 'a').replace('{z}', z).replace('{x}', wrap).replace('{y}', ty)).then((im) => ({ im, tx, ty })));
+      jobs.push(loadImg(url.replace('{s}', 'abc'[(tx + ty) % 3]).replace('{z}', z).replace('{x}', wrap).replace('{y}', ty)).then((im) => ({ im, tx, ty })));
     }
     const got = await Promise.all(jobs), bad = got.filter((g) => !g.im).length;
     if (bad > got.length * 0.25) continue;
-    x.save(); x.beginPath(); x.rect(box.x, box.y, box.w, box.h); x.clip(); x.fillStyle = '#E5E7EB'; x.fillRect(box.x, box.y, box.w, box.h);
-    for (const g of got) if (g.im) x.drawImage(g.im, f.ox + (g.tx * 256 / n - f.cx) * f.k, f.oy + (g.ty * 256 / n - f.cy) * f.k, ts + 0.5, ts + 0.5);
-    x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(box.x, box.y, box.w, box.h); x.restore();
-    try { x.getImageData(box.x, box.y, 1, 1); } catch (e) { return 'tainted'; }   // tiles without CORS would block saving the image
-    return true;
+    const m = document.createElement('canvas'); m.width = box.w; m.height = box.h; const y = m.getContext('2d'); y.fillStyle = '#E5E7EB'; y.fillRect(0, 0, box.w, box.h);
+    for (const g of got) if (g.im) y.drawImage(g.im, f.ox - box.x + (g.tx * 256 / n - f.cx) * f.k, f.oy - box.y + (g.ty * 256 / n - f.cy) * f.k, ts + 0.7, ts + 0.7);
+    try { y.getImageData(0, 0, 1, 1); } catch (e) { continue; }   // tiles without CORS would block saving the image
+    x.save(); if (M.f) x.filter = M.f; x.drawImage(m, box.x, box.y); x.restore();
+    return TILES[si][1].attribution;
   }
   return false;
 }
@@ -671,45 +728,63 @@ async function brandBar(x, y, W, dark) {
   cText(x, 'Breath', logo ? 170 : 100, y + 66, 900, 44, dark ? '#fff' : '#15803D', 'start');
   cText(x, 'decelio.com', W - 90, y + 64, 700, 30, dark ? 'rgba(255,255,255,.8)' : '#4B5563', 'end');
 }
+async function treeImg(mood, z) { return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi(mood, z, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true); }
 async function drawShare(a, o) {
-  const [W, H] = SHARE_SIZE[o.tpl], c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const clear = o.tpl === 'sticker' || o.tpl === 'route', story = o.fmt === 'story' && !clear, W = 1080, H = story ? 1920 : 1350;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f))); } catch (e) {}
-  const pr = privateRoute(a.pts || []), segs = pr.segs, stats = shareStats(a, o.st), [h1, h2] = headerLine(a, o.commute); let note = '';
-  // No route (detected automatically, or hidden for privacy): Tiny Tree takes the stage instead of an empty box.
-  const noRoute = async (box, color) => { const tree = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi(o.tpl === 'story' ? 'cheer' : 'walk', 420, level(), a.kind !== 'bike').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true);
-    const sz = Math.min(box.h - 90, 460); if (tree) x.drawImage(tree, box.x + (box.w - sz) / 2, box.y + 10, sz, sz);
-    const msg = pr.hidden && (a.pts || []).length > 1 ? t('routeHidden') : a.est ? t('estShort') : '';
-    if (msg) cText(x, msg, box.x + box.w / 2, box.y + box.h - 30, 700, 30, color, 'center', box.w - 60); };
-  if (o.tpl === 'map') {
-    const box = { x: 0, y: 0, w: W, h: 880 }; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    let ok = false;
-    if (segs.length) { const f = fitBox(segs, { x: 0, y: 190, w: W, h: 660 }, 90); ok = await drawTiles(x, box, f);
-      if (ok === true) { drawRoute(x, segs, f, { w: 14, casing: '#fff' });
-        x.fillStyle = 'rgba(255,255,255,.85)'; rr(x, W - 410, 836, 400, 36, 18); x.fill(); x.font = '600 22px sans-serif'; x.fillStyle = '#374151'; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText('© OpenStreetMap contributors', W - 210, 862); } }
-    if (ok !== true) return drawShare(a, Object.assign({}, o, { tpl: 'clean', note: segs.length ? 'mapFallback' : '' }));
-    const g = x.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(4,38,29,.72)'); g.addColorStop(1, 'rgba(4,38,29,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 260);
-    cText(x, h1, 70, 96, 900, 50, '#fff', 'start', W - 140); cText(x, h2, 70, 150, 700, 32, 'rgba(255,255,255,.92)', 'start', W - 140);
-    statGrid(x, stats, 930, W, 66, '#111827', '#6B7280');
-    await brandBar(x, H - 150, W, false);
-  } else {
-    const story = o.tpl === 'story', box = story ? { x: 90, y: 400, w: 900, h: 900 } : { x: 70, y: 230, w: 940, h: 640 };
-    if (!(story && o.clear)) { const g = x.createLinearGradient(0, 0, W, H);
-      if (story) { g.addColorStop(0, '#16A34A'); g.addColorStop(0.55, '#0EA5E9'); g.addColorStop(1, '#7C3AED'); } else { g.addColorStop(0, '#0B1220'); g.addColorStop(1, '#064E3B'); }
-      x.fillStyle = g; x.fillRect(0, 0, W, H); }
-    if (!story && segs.length) { x.fillStyle = 'rgba(255,255,255,.05)'; rr(x, box.x, box.y, box.w, box.h, 48); x.fill(); }
-    if (story && o.clear) { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 18; }
-    cText(x, h1, 80, story ? 170 : 110, 900, story ? 60 : 50, '#fff', 'start', W - 160 - (playful() && !story ? 170 : 0));
-    cText(x, h2, 80, story ? 232 : 164, 700, story ? 38 : 32, 'rgba(255,255,255,.9)', 'start', W - 160 - (playful() && !story ? 170 : 0)); x.shadowBlur = 0;
-    if (segs.length) drawRoute(x, segs, fitBox(segs, box, 60), story ? { w: 16, color: '#fff', glow: o.clear ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.55)' } : { w: 13, glow: 'rgba(52,211,153,.55)' });
-    else await noRoute(box, 'rgba(255,255,255,.85)');
-    if (playful() && !story && segs.length) { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi('cheer', 150, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true);
-      if (im) x.drawImage(im, D.lang === 'fa' ? 40 : W - 190, 40, 150, 150); }
-    if (story && o.clear) { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 16; }
-    statGrid(x, stats, story ? 1380 : 920, W, story ? 84 : 66, '#fff', 'rgba(255,255,255,.78)'); x.shadowBlur = 0;
-    if (story && o.clear) { cText(x, 'Breath · decelio.com', W / 2, H - 90, 900, 40, '#fff', 'center'); }
-    else await brandBar(x, H - 150, W, true);
+  const pr = privateRoute(a.pts || []), segs = pr.segs, stats = shareStats(a, o.st), [h1, h2] = headerLine(a, o.commute); let note = o.note || '';
+  const out = () => ({ url: c.toDataURL('image/png'), note, tpl: o.tpl, cut: pr.cut, hidden: pr.hidden });
+  const gift = o.gift && a.co2 > 0 ? tf('shareGift', { g: a.co2 >= 1 ? num(a.co2, 1) + ' kg' : num(Math.round(a.co2 * 1000)) + ' g' }) : '';
+  const col = SHARE_COL[o.col] === undefined ? '#FC6A2C' : SHARE_COL[o.col], logo = await loadImg('logo.png', 3000, true);
+  const shadow = (v) => { x.shadowColor = v ? 'rgba(0,0,0,.45)' : 'transparent'; x.shadowBlur = v ? 16 : 0; };
+  const mark = (cx, y, ink) => {   // small centred "Breath" with the logo
+    x.font = cFont(900, 46); const w = x.measureText('Breath').width, tot = w + (logo ? 72 : 0), x0 = cx - tot / 2;
+    if (logo) { x.save(); rr(x, x0, y - 44, 56, 56, 16); x.clip(); x.drawImage(logo, x0, y - 44, 56, 56); x.restore(); }
+    x.direction = 'ltr'; x.textAlign = 'left'; x.fillStyle = ink; x.fillText('Breath', x0 + (logo ? 72 : 0), y); };
+  if (o.tpl === 'route') {
+    if (!segs.length) { note = 'routeHidden'; const tr = await treeImg('walk', 560); if (tr) x.drawImage(tr, 260, 330, 560, 560); }
+    else drawRoute(x, segs, fitBox(segs, { x: 60, y: 60, w: 960, h: 1110 }, 40), { w: 20, color: col || undefined });
+    shadow(o.col !== 'dark'); mark(W / 2, H - 70, o.col === 'dark' ? '#17231A' : '#fff'); shadow(0); return out();
   }
-  return { url: c.toDataURL('image/png'), note: o.note || note, tpl: o.tpl, cut: pr.cut, hidden: pr.hidden };
+  if (o.tpl === 'sticker') {
+    const ink = o.col === 'dark' ? '#17231A' : '#fff', top = stats.slice(0, 4), rowH = 168, rh = segs.length ? 380 : 0, total = top.length * rowH + rh + (gift ? 60 : 0) + 90; let y = (H - total) / 2;
+    shadow(ink === '#fff');
+    for (const [v, l] of top) { cText(x, l, W / 2, y + 36, 700, 34, ink, 'center', 900); cText(x, v, W / 2, y + 122, 900, 88, ink, 'center', 960); y += rowH; }
+    shadow(0);
+    if (segs.length) { drawRoute(x, segs, fitBox(segs, { x: 240, y: y, w: 600, h: 350 }, 20), { w: 15, color: col || undefined }); y += rh; }
+    shadow(ink === '#fff'); if (gift) { cText(x, gift, W / 2, y + 40, 700, 32, ink, 'center', 960); y += 60; } mark(W / 2, y + 76, ink); shadow(0); return out();
+  }
+  // full-bleed looks: map, photo, colour
+  const rows = Math.ceil(stats.length / (stats.length === 4 ? 2 : 3)), valPx = story ? 76 : 66, foot = story ? 210 : 120, sy = H - foot - (gift ? 64 : 0) - rows * (valPx + 78);
+  let credit = '';
+  const area = { x: 0, y: story ? 330 : 220, w: W, h: sy - (story ? 390 : 270) };
+  const bg = () => { const g = x.createLinearGradient(0, 0, W * 0.5, H); g.addColorStop(0, '#2F7D4F'); g.addColorStop(0.55, '#1C5A3C'); g.addColorStop(1, '#0F3325'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,255,255,.05)'; x.beginPath(); x.arc(W * 0.86, H * 0.12, 330, 0, 7); x.fill(); x.fillStyle = 'rgba(0,0,0,.10)'; x.beginPath(); x.ellipse(W * 0.25, H + 40, W * 0.9, H * 0.3, 0, 0, 7); x.fill(); };
+  if (o.tpl === 'map') {
+    const f = segs.length ? fitBox(segs, area, 90) : null; credit = f ? await drawTiles(x, { x: 0, y: 0, w: W, h: H }, f, o.map) : false;
+    if (!credit) return drawShare(a, Object.assign({}, o, { tpl: 'color', note: segs.length ? 'mapFallback' : '' }));
+    drawRoute(x, segs, f, { w: 15, casing: o.map === 'dark' ? 'rgba(0,0,0,.55)' : o.col === 'white' ? 'rgba(23,35,26,.65)' : '#fff', color: col || undefined });
+  } else if (o.tpl === 'photo' && o.photo) {
+    const im = await loadImg(o.photo, 5000, true);
+    if (im) { const k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k; x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); } else bg();
+  } else bg();
+  if (o.tpl !== 'color') { let g = x.createLinearGradient(0, 0, 0, area.y + 60); g.addColorStop(0, 'rgba(8,30,20,.74)'); g.addColorStop(1, 'rgba(8,30,20,0)'); x.fillStyle = g; x.fillRect(0, 0, W, area.y + 60);
+    g = x.createLinearGradient(0, sy - 230, 0, H); g.addColorStop(0, 'rgba(8,30,20,0)'); g.addColorStop(0.42, 'rgba(8,30,20,.72)'); g.addColorStop(1, 'rgba(8,30,20,.92)'); x.fillStyle = g; x.fillRect(0, sy - 230, W, H - sy + 230); }
+  const hy = story ? 190 : 100;
+  cText(x, h1, 70, hy, 900, story ? 58 : 50, '#fff', 'start', W - 140); cText(x, h2, 70, hy + 56, 700, 32, 'rgba(255,255,255,.88)', 'start', W - 140);
+  if (o.tpl === 'color') {
+    if (segs.length) drawRoute(x, segs, fitBox(segs, area, 100), { w: 17, color: o.col === 'dark' ? '#DDEBD2' : col || undefined, glow: 'rgba(0,0,0,.25)' });
+    else { const z = Math.min(area.h - 70, 520), tr = await treeImg(story ? 'cheer' : 'walk', z); if (tr) x.drawImage(tr, (W - z) / 2, area.y, z, z);
+      const msg = pr.hidden && (a.pts || []).length > 1 ? t('routeHidden') : a.est ? t('estShort') : ''; if (msg) cText(x, msg, W / 2, area.y + area.h - 10, 700, 30, 'rgba(255,255,255,.85)', 'center', W - 160); }
+  } else if (o.tpl === 'photo' && segs.length) { const rtl = D.lang === 'fa'; drawRoute(x, segs, fitBox(segs, { x: rtl ? 60 : W - 380, y: sy - 350, w: 320, h: 300 }, 10), { w: 12, color: col || undefined, glow: 'rgba(0,0,0,.5)' }); }
+  statGrid(x, stats, sy, W, valPx, '#fff', 'rgba(255,255,255,.78)');
+  const by = H - foot; if (gift) cText(x, gift, 80, by - 18, 700, 32, '#CFE8C4', 'start', W - 160);
+  x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(80, by + 6, W - 160, 2);
+  const lx = D.lang === 'fa' ? W - 80 - 56 : 80; if (logo) { x.save(); rr(x, lx, by + 26, 56, 56, 16); x.clip(); x.drawImage(logo, lx, by + 26, 56, 56); x.restore(); }
+  cText(x, 'Breath', logo ? 152 : 80, by + 70, 900, 42, '#fff', 'start'); cText(x, 'decelio.com', W - 80, by + 68, 700, 28, 'rgba(255,255,255,.75)', 'end');
+  if (credit) { x.font = '500 19px sans-serif'; x.fillStyle = 'rgba(255,255,255,.75)'; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText(credit, W / 2, by + 108); }
+  return out();
 }
 let shareSeq = 0;
 function openShare(id) { const a = D.acts.find((q) => q.id === id); if (!a) return; const o = shareOpts();
@@ -719,19 +794,36 @@ async function paintShare() {
   let r; try { r = await drawShare(a, s); } catch (e) { r = { url: null, note: 'shareErr' }; }
   if (seq !== shareSeq || !S.share) return; Object.assign(s, { url: r.url, note: r.note, busy: false, drawn: r.tpl });
   const im = document.getElementById('shImg'), nt = document.getElementById('shNote'), bt = document.getElementById('shGo');
-  if (im && r.url) { im.src = r.url; im.style.opacity = 1; } if (nt) nt.textContent = r.note ? t(r.note) : ''; if (bt) bt.disabled = !r.url;
+  if (im && r.url) { im.src = r.url; im.style.opacity = 1; } if (nt) nt.textContent = r.note ? t(r.note) : s.tpl === 'sticker' || s.tpl === 'route' ? t('shClearHint') : ''; if (bt) bt.querySelectorAll('button').forEach((b) => { b.disabled = !r.url; });
 }
-function saveShareOpts() { const s = S.share; D.settings.share = { tpl: s.tpl, st: s.st, clear: s.clear }; save(); }
-async function sendShare() {
+function shRedo() { saveShareOpts(); S.share.url = null; render(true); paintShare(); }
+// One photo from the phone for the share studio or a post: re-encoded, so camera details such as the place are gone.
+let pickFor = '';
+const onePic = document.createElement('input'); onePic.type = 'file'; onePic.accept = 'image/*'; onePic.hidden = true; onePic.id = 'onePic'; document.body.appendChild(onePic);
+function pickPhoto(k) { pickFor = k; onePic.click(); }
+onePic.addEventListener('change', async () => { const f = onePic.files && onePic.files[0]; onePic.value = ''; if (!f) return;
+  const u = await compress(f, pickFor === 'share' ? 1920 : 1280, 0.82); if (!u) { toast(t('mediaErr')); return; }
+  if (pickFor === 'share' && S.share) { S.share.photo = u; S.share.tpl = 'photo'; shRedo(); } else if (pickFor === 'post' && S.posting) { keepBody(); S.posting.photo = u; render(true); } });
+function keepBody() { const b = document.getElementById('postBody'); if (b && S.posting) S.posting.body = b.value; }
+function saveShareOpts() { const s = S.share; D.settings.share = { tpl: s.tpl, fmt: s.fmt, st: s.st, map: s.map, col: s.col, gift: s.gift }; save(); }
+async function sendShare(to) {
   const s = S.share; if (!s || !s.url) return; const a = D.acts.find((q) => q.id === s.id); if (!a) return;
   const text = (s.commute ? tf('shareTextCommute', { km: num(a.km, 1) }) : tf('shareText', { km: num(a.km, 2) })) + ' decelio.com';
   const done = () => { const k = today(); D.shareDays = D.shareDays || {}; if (!D.shareDays[k]) { D.shareDays[k] = 1; addPoints(3); toast(tf('sharedPts', { n: num(3) })); } save(); };
+  if (native && FS && Sys && to && to !== 'more') {   // straight to one app, the gallery or the clipboard
+    try { const w = await FS.writeFile({ path: 'breath-share.png', data: s.url.split(',')[1], directory: 'CACHE' });
+      if (to === 'save') { await Sys.saveImage({ uri: w.uri, name: 'Breath-' + today() + '-' + Date.now() % 1e5 + '.png' }); toast(t('shSaved')); }
+      else if (to === 'copy') { await Sys.copyImage({ uri: w.uri }); toast(t('shCopied')); }
+      else await Sys.shareTo({ uri: w.uri, text, pkg: to === 'wa' ? 'com.whatsapp' : 'com.instagram.android' });
+      done(); return; } catch (e) { if (to !== 'save') toast(t('shNoApp')); }   // not installed or not possible: the phone's own share sheet
+  }
+  if (!native && to === 'copy') { try { const blob = await (await fetch(s.url)).blob(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast(t('shCopied')); done(); } catch (e) { toast(t('shareErr')); } return; }
   if (native && FS && Share) {
     try { const w = await FS.writeFile({ path: 'breath-share.png', data: s.url.split(',')[1], directory: 'CACHE' });
       await Share.share({ title: 'Breath', text, files: [w.uri], dialogTitle: t('shareTitle') }); done(); } catch (e) { /* cancelled */ }
     return;
   }
-  try { const blob = await (await fetch(s.url)).blob(), f = new File([blob], 'breath.png', { type: 'image/png' });
+  if (to !== 'save') try { const blob = await (await fetch(s.url)).blob(), f = new File([blob], 'breath.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text }); done(); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   const l = document.createElement('a'); l.href = s.url; l.download = 'breath-' + a.kind + '.png'; document.body.appendChild(l); l.click(); l.remove(); toast(t('imgSaved')); done();
 }
@@ -959,6 +1051,8 @@ function onLink(url) {
     if (chat.startsWith('g:')) Chat.open('g', id, name); else openDm(id, name);
     return; }
   let u; try { u = new URL(String(url).replace(/^breath:\/\//, 'https://breath/')); } catch (e) { return; }
+  if (u.searchParams.get('t') === 'p') { const h = (u.searchParams.get('h') || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40); if (h.length < 2 || !D.profile.onboarded || !Cloud.enabled) return;
+    go('together'); cloudSync().then(() => h === D.cloud.handle ? [{ user_id: D.cloud.uid, name: D.profile.name, handle: h }] : Cloud.search(h)).then((L) => { const x = (L || []).find((y) => y.handle === h); if (x) openPerson(x.user_id, x.name); else toast(t('searchNone')); }).catch(() => toast(t('cloudErr'))); return; }
   const c = (u.searchParams.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), k = u.searchParams.get('t') === 'g' ? 'g' : u.searchParams.get('t') === 'gr' ? 'gr' : 's';
   if (c.length < 4) return;
   S.joinAsk = { c, k, msg: '' }; if (D.profile.onboarded) render(true);
@@ -1093,7 +1187,7 @@ if (Push) {
 }
 
 // ---------- notifications (bell), direct messages, profiles ----------
-const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group' };
+const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group', follow: 'n_follow', reshare: 'n_reshare', mod_removed: 'n_mod_removed', mod_done: 'n_mod_done' };
 // Is the server's schema.sql as new as this app? ('' = function missing, i.e. older than 1.0.11; null = could not ask)
 const vNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0).reduce((a, x) => a * 1000 + x, 0);
 async function checkServer() { if (!Cloud.enabled || !D.profile.onboarded) return;   // never contact the server before onboarding
@@ -1120,7 +1214,7 @@ function vBell() {
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="bell-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:8px;max-height:80vh;overflow-y:auto">
    <div class="row between"><h3>${ic('bell', 20)} ${t('notifsTitle')}</h3><button class="icon" data-a="bell-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
    ${serverCard()}${notifOffCard()}${N == null ? `<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div></div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
-     <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users' }[n.type] || 'user', 18)}</div>
+     <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users', reshare: 'repost', mod_removed: 'gavel', mod_done: 'check' }[n.type] || 'user', 18)}</div>
      <div class="grow" style="min-width:0"><div style="${n.read ? '' : 'font-weight:800'}">${esc(tf(NOTIF_T[n.type] || 'n_dm', { name: n.actor_name }))}</div><div class="mut" style="font-size:12px">${lastSeen(n.created_at)}</div></div>
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
   </div></div>`;
@@ -1131,16 +1225,23 @@ function notifGo(n) {
   closeBell(); const who = n.actor;
   if (n.type === 'dm') return openDm(who, n.actor_name);
   if (n.type === 'group_msg' && n.ref) { go('together'); S.togTab = 'chats'; return Chat.open('g', n.ref, ''); }
-  if ((n.type === 'comment' || n.type === 'post_cheer') && n.ref) { go('together'); S.togTab = 'feed'; S.post = n.ref; S.comments = 'loading'; render(true);
-    return Cloud.comments(n.ref).then((c) => { S.comments = c; }).catch(() => { S.comments = []; }).then(() => render(true)); }
+  if (['comment', 'post_cheer', 'reshare'].includes(n.type) && n.ref) { go('together'); S.togTab = 'feed'; return openPost(n.ref); }
+  if (n.type === 'mod_removed') { S.modNote = 'loading'; render(true); return Cloud.modNotice(n.ref).then((x) => { S.modNote = x; render(true); }).catch(() => { S.modNote = null; toast(t('cloudErr')); render(true); }); }
+  if (n.type === 'mod_done') return;
   if (n.type === 'challenge') { go('together'); S.togTab = 'challenges'; render(true); return loadChallenges(); }
   if (n.type === 'group') { go('together'); S.togTab = 'groups'; render(true); return loadGroups(); }
   go('together'); S.togTab = 'people'; render(true); openPerson(who, n.actor_name);
 }
-async function openPerson(id, name) { S.person = id; S.personName = name || ''; S.prof = null; S.profPosts = null; S.profActs = null; S.pDay = null; S.unfriendAsk = S.blockAsk = null; S.personMore = false; render(true);
-  try { const [pv, ps, pa] = await Promise.all([Cloud.profile(id), Cloud.postsOf(id).catch(() => []), Cloud.friendActs(id, 60).catch(() => [])]); if (S.person !== id) return; S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; S.profActs = pa || []; }
+// A person's page (my own too): the public side from page_view(), and for friends and Guardians the private side from profile_view()
+async function openPerson(id, name) { const again = S.person === id, mine = id === D.cloud.uid;
+  Object.assign(S, { person: id, personName: name || '', post: null, unfriendAsk: null, blockAsk: null }); if (!again) Object.assign(S, { page: null, prof: null, profPosts: null, profActs: null, pDay: null, pTab: 'grid' }); render(true);
+  try { const [pg, pv, ps, pa] = await Promise.all([Cloud.page(id).catch((e) => { if (e.network) throw e; return null; }), mine ? null : Cloud.profile(id), Cloud.postsOf(id).catch(() => []), mine ? [] : Cloud.friendActs(id, 60).catch(() => [])]); if (S.person !== id) return;
+    S.page = pg; if (mine) S.myPage = pg; S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; S.profActs = pa || []; }
   catch (e) { if (S.person === id) S.prof = { user_id: id, err: true }; }
   if (S.person === id) render(true); }
+async function openPost(id) { S.post = id; S.comments = 'loading'; render(true);
+  try { if (!findPost(id)) { S.onePost = await Cloud.postGet(id); if (!S.onePost) { S.post = null; toast(t('postGone')); render(true); return; } } S.comments = await Cloud.comments(id); } catch (e) { S.comments = []; toast(t('cloudErr')); } render(true); }
+async function loadMyPage() { if (!Cloud.enabled || !D.cloud.uid) return; try { S.myPage = await Cloud.page(D.cloud.uid); } catch (e) {} }
 
 // Direct messages open the messenger-style chat (chat.js)
 function openDm(who, name) { const f = (Array.isArray(S.friends) ? S.friends : []).find((x) => x.user_id === who); return Chat.open('dm', who, name, { avatar: f && f.avatar, sub: f && f.handle ? '@' + f.handle : '' }); }
@@ -1188,7 +1289,8 @@ async function loadGroupTab() { const id = S.group; if (!id) return;
 let chatTimer = null;
 function chatPoll(on) { clearInterval(chatTimer); chatTimer = null; if (on) chatTimer = setInterval(async () => { if (!S.group || S.gTab !== 'chat' || document.hidden) return;
   try { const C = await Cloud.chat(S.group); if (JSON.stringify(C.map((m) => m.id)) !== JSON.stringify((S.chat || []).map((m) => m.id))) { const typing = (document.getElementById('chatIn') || {}).value || ''; S.chat = C; render(true); const i = document.getElementById('chatIn'); if (i) { i.value = typing; } const b = document.getElementById('chatBox'); if (b) b.scrollTop = b.scrollHeight; } } catch (e) {} }, 8000); }
-function findPost(id) { return [].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : []).find((x) => x.id === id); }
+function eachPost(id, fn) { new Set([].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : [], Array.isArray(S.profPosts) ? S.profPosts : [], S.onePost || [])).forEach((x) => { if (x.id === id) fn(x); }); }
+function findPost(id) { return [].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : [], Array.isArray(S.profPosts) ? S.profPosts : [], S.onePost || []).find((x) => x.id === id); }
 async function loadChallenges() { if (!Cloud.enabled) return; if (S.chs == null) S.chs = 'loading'; try { S.chs = await Cloud.myChallenges(); } catch (e) { S.chs = []; } if (S.screen === 'together') render(true); }
 async function loadPeople() {
   try { await cloudSync(); const [f, r, m] = await Promise.all([Cloud.friends(), Cloud.requests(), Cloud.dmList().catch(() => S.dms)]); S.friends = f || []; S.reqs = r || []; S.dms = m || []; } catch (e) { S.friends = S.friends || 'error'; }
@@ -1204,10 +1306,10 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
+  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
-  app.innerHTML = html; paintToast(); refreshLive();
+  app.innerHTML = html; paintToast(); refreshLive(); fillMedia();
   if (keep) { const n = document.getElementById(keep.id); if (n) { n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.cv) Chat.after();
@@ -1272,19 +1374,20 @@ function vHome() {
   const mx = Math.max(1, ...wk.map((w) => w.km)), recent = D.acts.slice(-3).reverse(), h = new Date().getHours(), nt = nextTier();
   const stepsBtn = native && S.stepsState !== 'on' ? `<button class="wpill" data-a="perm-steps" style="border:0">${ic('walk', 16)}${t('turnOnSteps')}</button>` : '';
   return `<div class="scr">
-  <div class="band b-green">
-   <div class="row between"><div><div class="mut" style="font-weight:800">${t(h < 12 ? 'helloM' : h < 18 ? 'helloA' : 'helloE')}</div><h2>${P.name ? esc(P.name) : t('friendCap')}</h2></div>
-    <div class="row" style="gap:6px"><span class="wpill" title="${t('streakTip')}">${ic('flame', 16)}<span data-live="streak">${num(sk)}</span>${D.shields ? ` · ${ic('shield', 14)}${num(D.shields)}` : ''}</span><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 22)}</button>${bellBtn()}</div></div>
-   <div class="row" style="margin-top:16px;gap:16px">
-    <div style="position:relative;width:118px;height:118px;flex:none"><svg width="118" height="118" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg>
-     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b data-live="stepsToday" style="font-size:24px;font-weight:900">${num(st)}</b><span class="mut" style="font-size:12px">/ <span data-live="stepsGoal">${num(goal)}</span></span></div></div>
-    <div class="col grow" style="gap:6px"><div class="row" style="gap:6px"><b style="font-size:17px">${t('stepsForEarthToday')}</b>${ib('steps')}</div><span style="font-weight:800" data-live="stepsCo2">≈ ${num(st * 0.00075 * CO2_PER_KM * 1000)} g CO₂ ${t('savedShort')}</span><span class="mut"><span data-live="stepsKm">${num(st * 0.00075, 1)} ${t('km')}</span>${native ? '' : ' · ' + t('demoTag')}</span><span style="font-weight:700;font-size:14px">${msg}</span>${stepsBtn}</div>
-    ${playful() ? `<div style="flex:none;margin-inline-start:-8px">${Nafi(mood, 86, lv, true)}</div>` : ''}</div>
-   <button class="glass col" data-a="score" style="width:100%;margin-top:14px;color:#fff;text-align:start;gap:8px">
-    <div class="row between" style="width:100%"><div class="row" style="gap:8px">${ic('globe', 20)}<b>${t('earthScore')}</b><span class="mut" style="font-size:12px">${t('tapDetails')}</span></div><b style="font-size:24px">${num(E.score)}<span style="font-size:13px;opacity:.85">/${num(100)}</span></b></div>
-    <div class="bar" style="width:100%;background:rgba(255,255,255,.25)"><i style="width:${E.score}%;background:#fff"></i></div>
-    ${S.scoreOpen ? `<div class="col" style="width:100%;gap:4px"><div style="font-size:13px;font-weight:600;opacity:.95;white-space:normal;line-height:1.5;margin-bottom:4px">${t('info_earth')}</div>${[['dist', 40], ['co2', 25], ['freq', 20], ['comm', 15]].map(([k, m]) => `<div class="row between" style="font-weight:700;font-size:13px"><span>${t('ep_' + k)}</span><span>${num(E.parts[k])} / ${num(m)}</span></div>`).join('')}</div>` : ''}</button>
+  <div class="hero">
+   <svg class="hills" viewBox="0 0 400 150" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70C70 20 130 40 200 66S330 20 400 56V150H0Z" fill="var(--green)" opacity=".16"/><path d="M0 104C90 60 160 84 230 100S350 74 400 96V150H0Z" fill="var(--green)" opacity=".2"/></svg>
+   <div class="row between hd"><div><div class="mut">${t(h < 12 ? 'helloM' : h < 18 ? 'helloA' : 'helloE')}</div><h2 dir="auto">${P.name ? esc(P.name) : t('friendCap')}</h2></div>
+    <div class="row" style="gap:8px"><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 21)}</button>${bellBtn()}</div></div>
+   <div class="hring"><svg width="246" height="246" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="var(--card)" stroke-width="6"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="var(--green-d)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg><div class="tree">${Nafi(mood, 176, lv, playful())}</div></div>
+   <div class="hnum" data-live="stepsToday">${num(st)}</div>
+   <div class="row" style="gap:4px;justify-content:center"><span class="mut" style="font-size:14.5px">${t('stepsForEarthToday')} / <span data-live="stepsGoal">${num(goal)}</span></span>${ib('steps')}</div>
+   <b style="font-weight:700">${msg}</b>${stepsBtn}
   </div>
+  <div class="card tri"><div><b data-live="stepsKm">${num(st * 0.00075, 1)} ${t('km')}</b><span>${t('today')}${native ? '' : ' · ' + t('demoTag')}</span></div><div><b data-live="stepsG">${num(Math.round(st * 0.00075 * CO2_PER_KM * 1000))} g</b><span>CO₂ ${t('savedShort')}</span></div><div title="${t('streakTip')}"><b><span data-live="streak" style="font-size:inherit;color:inherit">${num(sk)}</span>${D.shields ? ` <small>${ic('shield', 14)}${num(D.shields)}</small>` : ''}</b><span>${t('streakDays')}</span></div></div>
+  <button class="card col" data-a="score" style="width:100%;text-align:start;gap:10px" aria-expanded="${!!S.scoreOpen}">
+    <div class="row between" style="width:100%"><div class="row" style="gap:10px;color:var(--green-d)">${ic('seedling', 24)}<b style="color:var(--ink)">${t('earthScore')}</b></div><b style="font-size:22px">${num(E.score)}<span class="mut">/${num(100)}</span></b></div>
+    <div class="bar" style="width:100%"><i style="width:${E.score}%;background:var(--green-d)"></i></div>
+    ${S.scoreOpen ? `<div class="col" style="width:100%;gap:4px"><div class="mut" style="white-space:normal;margin-bottom:4px">${t('info_earth')}</div>${[['dist', 40], ['co2', 25], ['freq', 20], ['comm', 15]].map(([k, m]) => `<div class="row between" style="font-size:14px"><span>${t('ep_' + k)}</span><b>${num(E.parts[k])} / ${num(m)}</b></div>`).join('')}</div>` : ''}</button>
   ${native && S.hcAvail && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : ''}
   ${S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : ''}
   ${vStarter()}
@@ -1297,7 +1400,7 @@ function vHome() {
   <div class="card c-sun col"><div class="row between"><div class="row" style="gap:6px"><h3>${t('missions')}</h3>${ib('missions')}</div><span class="pill">${num(ms.filter((m) => m.done).length)}/${num(3)}</span></div>
    ${ms.map((m) => `<div class="row"><div class="icon" style="width:36px;height:36px;${m.done ? 'background:var(--green);color:#fff' : ''}">${m.done ? ic('check', 18) : ic('target', 18)}</div><div class="grow" style="font-weight:700;${m.done ? 'color:var(--green-d,#047857)' : ''}">${t('m_' + m.id)}</div>${m.done ? `<span class="pill c-green" style="font-size:12px">${ic('check', 12)}${t('doneTag')}</span>` : `<span class="mut">+${num(5)}</span>`}</div>`).join('')}</div>
   <div class="row" style="gap:6px"><h3>${t('startMoving')}</h3>${ib('moving')}</div>
-  <div class="g3">${KIND_IDS.map((k) => `<button class="kind k-${k}" data-a="start" data-v="${k}"><span class="ki">${ic(KINDS[k].ic, 26)}</span>${t(k)}</button>`).join('')}</div>
+  <div class="g3">${KIND_IDS.map((k) => `<button class="kind" data-a="start" data-v="${k}"><span class="ki k-${k}">${ic(KINDS[k].ic, 26)}</span>${t(k)}</button>`).join('')}</div>
   <button class="banner b-purple" data-a="impact"><div class="icon" style="background:rgba(255,255,255,.2);color:#fff">${ic('trophy')}</div><div class="grow col" style="gap:6px"><b style="font-size:16px">${t('impactBanner')}</b>
    <span style="font-size:13px;opacity:.92">${nt ? tf('toTier', { n: num(nt.v - D.points), tier: t('tier_' + nt.id) }) : t('allTiers')}</span>
    <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${nt ? Math.min(100, D.points / nt.v * 100) : 100}%;background:#fff"></i></div></div></button>
@@ -1315,24 +1418,18 @@ function actRow(a) { const K = KINDS[a.kind] || KINDS.walk;
 
 function vTrack() {
   const T = S.trk || newTrack('walk'), K = KINDS[T.kind], climb = T.kind === 'hike' || T.kind === 'mtb';
-  return `<div class="scr s-${K.c}" style="padding-bottom:20px">
-  <div class="row between"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill c-${K.c}" style="background:var(--card);font-size:15px">${ic(K.ic, 18)}${t(T.kind)}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div>
-  <div style="text-align:center"><span class="pill" id="tGps" style="white-space:normal">${t('gps_wait')}</span></div>
-  <div class="row wrap" id="tKinds" style="gap:8px">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:1 1 30%">${t(k)}</button>`).join('')}</div>
-  ${FOOT[T.kind] ? `<div class="card row" style="background:var(--b1);color:#fff;gap:16px">
-   <div style="position:relative;width:104px;height:104px;flex:none"><svg width="104" height="104" viewBox="0 0 124 124" role="img" aria-label="${t('stepsToday')}"><circle cx="62" cy="62" r="54" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="13"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-dasharray="0 340" transform="rotate(-90 62 62)"/></svg>
-    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b data-live="stepsToday" style="font-size:21px;font-weight:900">0</b><span style="font-size:11px;opacity:.9">/ <span data-live="stepsGoal">0</span></span></div></div>
-   <div class="grow col" style="gap:2px"><div style="font-size:40px;font-weight:900;line-height:1" id="tSteps" data-live="actSteps">0</div><div style="font-weight:700;opacity:.95">${t('stepsForEarth')}</div>
-    <div style="font-size:13px;opacity:.9;margin-top:4px">${t('todayTotal')}: <b data-live="stepsToday">0</b> · <span data-live="stepsCo2"></span></div></div></div>` : ''}
-  <div class="map" id="tMap" style="height:${FOOT[T.kind] ? 210 : 250}px"></div>
-  <div class="card g2"><div><div class="big" id="tDist">0.00</div><div class="mut">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div><div><div class="big" id="tTime">0:00</div><div class="mut">${t('time')}</div></div>
-   <div><div class="big" id="tPace">–</div><div class="mut">${isRide(T.kind) ? t('avgSpeed') : t('avgPace')}</div></div><div><div class="big" id="tNow">–</div><div class="mut">${isRide(T.kind) ? t('nowSpeed') : t('nowPace')}</div></div>
-   <div><div class="big" id="tCo2">0.00</div><div class="mut">${t('co2Saved')}</div></div>${climb ? `<div><div class="big" id="tGain">0 m</div><div class="mut">${t('elevation')}</div></div>` : ''}</div>
-  <div class="card row c-sun" id="tSug" style="display:none;gap:10px"><div class="icon">${ic('sparkle')}</div><b class="grow"></b><button class="btn sm" data-a="sug-yes">${t('switch')}</button><button class="btn sm soft" data-a="sug-no">${t('no')}</button></div>
-  <div class="mut" id="tSkip" style="font-weight:700;color:var(--pink-d)"></div>
-  <p class="mut" style="margin:0;text-align:center">${t('keepOpen')}</p>
-  <div class="grow"></div>
-  <div class="row"><button class="btn grow" id="tBtn" data-a="trk-go" style="min-height:62px;font-size:19px">${t('start')}</button><button class="btn line" id="tFin" data-a="trk-fin" style="min-height:62px" disabled>${t('finish')}</button></div></div>`;
+  const ride = isRide(T.kind), cell = (id, l, v, x) => `<div><b id="${id}"${x || ''}>${v}</b><span>${l}</span></div>`;
+  return `<div class="scr trk s-${K.c}">
+  <div class="tmap"><div class="map" id="tMap"></div>
+   <div class="ttop"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill" id="tGps" style="background:var(--card);white-space:normal;text-align:center">${t('gps_wait')}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div></div>
+  <div class="tpan">
+   <div class="hrow" id="tKinds">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px">${ic(KINDS[k].ic, 18)}${t(k)}</button>`).join('')}</div>
+   <div><div class="tbig" id="tDist">0.00</div><div class="mut" style="text-align:center">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div>
+   <div class="tgrid">${cell('tTime', t('time'), '0:00')}${cell('tPace', t(ride ? 'avgSpeed' : 'avgPace'), '–')}${cell('tNow', t(ride ? 'nowSpeed' : 'nowPace'), '–')}${cell('tCo2', t('co2Saved'), '0.00')}${FOOT[T.kind] ? cell('tSteps', t('shareSteps'), '0', ' data-live="actSteps"') : ''}${climb ? cell('tGain', t('elevation'), '0 m') : ''}${FOOT[T.kind] && !climb ? `<div><b data-live="stepsToday">0</b><span>${t('todayTotal')}</span></div>` : ''}</div>
+   <div class="card row c-sun" id="tSug" style="display:none;gap:10px"><div class="icon">${ic('sparkle')}</div><b class="grow"></b><button class="btn sm" data-a="sug-yes">${t('switch')}</button><button class="btn sm soft" data-a="sug-no">${t('no')}</button></div>
+   <div class="mut" id="tSkip" style="font-weight:700;color:var(--pink-d)"></div>
+   <div class="row"><button class="btn grow" id="tBtn" data-a="trk-go" style="min-height:62px;font-size:19px">${t('start')}</button><button class="btn line" id="tFin" data-a="trk-fin" style="min-height:62px" disabled>${t('finish')}</button></div>
+   <div class="mut" style="text-align:center">${t('keepOpen')}</div></div></div>`;
 }
 function vSummary() {
   const s = S.sum, a = s.a;
@@ -1487,31 +1584,39 @@ function vRewards() {
 }
 // ---------- Breath feed ----------
 // A posted route is only the privacy-trimmed line (start/end and private zones removed), at most 300 points.
-function postRoute(a) { const segs = privateRoute(a.pts || []).segs; const n = sum(segs, (x) => x.length), step = Math.max(1, Math.ceil(n / 300));
+function postRoute(a) { const segs = privateRoute(a.pts || [], Math.max(200, hideM())).segs; const n = sum(segs, (x) => x.length), step = Math.max(1, Math.ceil(n / 300));
   return segs.length ? segs.map((sg) => sg.filter((q, i) => i % step === 0 || i === sg.length - 1).map((q) => [+q[0].toFixed(5), +q[1].toFixed(5)])) : null; }
-function postSvg(route, kind) {
-  if (!Array.isArray(route) || !route.length) return '';
-  const all = route.flat(), xs = all.map((q) => merc(q[0], q[1])[0]), ys = all.map((q) => merc(q[0], q[1])[1]);
-  const mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys), k = Math.min(280 / Math.max(1e-9, mxx - mnx), 120 / Math.max(1e-9, mxy - mny));
-  const P = (q) => { const m = merc(q[0], q[1]); return (160 + (m[0] - (mnx + mxx) / 2) * k).toFixed(1) + ',' + (80 + (m[1] - (mny + mxy) / 2) * k).toFixed(1); };
-  return `<svg viewBox="0 0 320 160" style="width:100%;height:150px;background:var(--line);border-radius:18px" role="img" aria-label="${t('routeLbl')}">${route.map((sg) => `<polyline points="${sg.map(P).join(' ')}" fill="none" stroke="${KIND_HEX[kind] || '#16A34A'}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
+function postSvg(route, kind, w, h) {
+  if (!Array.isArray(route) || !route.length) return ''; w = w || 320; h = h || 240;
+  const all = route.flat(), xs = all.map((q) => merc(q[0], q[1])[0]), ys = all.map((q) => merc(q[0], q[1])[1]), hex = KIND_HEX[kind] || '#2F7D4F';
+  const mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys), k = Math.min((w - 64) / Math.max(1e-9, mxx - mnx), (h - 72) / Math.max(1e-9, mxy - mny));
+  const P = (q) => { const m = merc(q[0], q[1]); return (w / 2 + (m[0] - (mnx + mxx) / 2) * k).toFixed(1) + ',' + (h / 2 + (m[1] - (mny + mxy) / 2) * k).toFixed(1); };
+  const ln = (c, sw) => route.map((sg) => `<polyline points="${sg.map(P).join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  return `<svg class="rmap" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${t('routeLbl')}"><rect width="${w}" height="${h}" fill="var(--rm)"/><g fill="none" stroke="var(--rm2)" stroke-width="1.5"><path d="M-10 ${h * .2}C${w * .3} ${h * .05} ${w * .5} ${h * .42} ${w + 10} ${h * .18}M-10 ${h * .42}C${w * .3} ${h * .28} ${w * .55} ${h * .66} ${w + 10} ${h * .4}M-10 ${h * .64}C${w * .3} ${h * .5} ${w * .6} ${h * .9} ${w + 10} ${h * .62}M-10 ${h * .88}C${w * .35} ${h * .72} ${w * .6} ${h * 1.1} ${w + 10} ${h * .84}"/></g>${ln('var(--card)', 10)}${ln(hex, 5.5)}</svg>`;
 }
-// Feed card, Strava-style: who and when on top, the activity's title, three big numbers, the route, then cheers and comments
+// Photos of posts are private files: fetched with my sign-in after drawing, then kept
+const pmUrls = new Map();
+const pmImg = (path, alt) => `<img class="pm" data-pm="${esc(path)}" alt="${esc(alt || '')}"${pmUrls.has(path) ? ` src="${pmUrls.get(path)}"` : ''}>`;
+function fillMedia() { app.querySelectorAll('img[data-pm]:not([src])').forEach((im) => { const k = im.dataset.pm; Cloud.postMedia(k).then((u) => { pmUrls.set(k, u); im.src = u; }).catch(() => { im.alt = t('mediaErr'); }); }); }
+const VIS_IC = { me: 'lock', friends: 'users', public: 'globe' };
+const okRoute = (r) => Array.isArray(r) && r.length;
+function pStats(p) { const it = (i, v) => `<span>${ic(i, 15)}${v}</span>`; return `<div class="pst">${it(KINDS[p.kind].ic, (p.estimated ? '≈' : '') + num(+p.km, 2) + ' ' + t('km'))}${it('clock', clock(p.seconds || 0))}${it('leaf', num(+p.co2_kg || 0, 2) + ' kg CO₂')}</div>`; }
+function pMedia(p) { const K = KINDS[p.kind], rt = okRoute(p.route);
+  if (p.photo) return `<div class="pmw">${pmImg(p.photo, tf('photoOf', { n: p.name }))}${rt ? `<div class="pmi">${postSvg(p.route, p.kind, 120, 120)}</div>` : ''}${K ? pStats(p) : ''}</div>`;
+  if (rt) return `<div class="pmw">${postSvg(p.route, p.kind)}${K ? pStats(p) : ''}</div>`;
+  return K ? `<div class="pmw flat k-${p.kind}">${ic(K.ic, 74)}${pStats(p)}</div>` : ''; }
+// Post card: who on top, a full-width picture or route, then like / comment / reshare and the words
 function postCard(p, full) {
-  const K = KINDS[p.kind] || null, when = lastSeen(p.created_at), col = window.Chat ? Chat.colorOf(p.author) : 'var(--pink)';
-  const stat = (v, l) => `<div class="col" style="gap:0;min-width:0"><span class="mut" style="font-size:12px">${l}</span><b style="font-size:18px;line-height:1.2">${v}</b></div>`;
-  return `<div class="card col" style="gap:10px;padding:16px">
-   <div class="row" style="gap:10px"><button class="row grow" data-a="${p.mine ? 'noop' : 'ppl-open'}" data-v="${esc(p.author)}" data-n="${esc(p.name)}" style="gap:10px;background:none;border:0;padding:0;text-align:start;color:inherit;min-width:0;font:inherit" aria-label="${esc(tf('openProfileOf', { n: p.name }))}"><div class="tg-av" style="background:${col}" aria-hidden="true">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>
-    <div class="grow" style="min-width:0"><b dir="auto">${esc(p.name)}</b><div class="mut" style="font-size:13px">${K ? ic(K.ic, 13) + ' ' + t(p.kind) + ' · ' : ''}${when}${p.commute ? ' · ' + t('commuteTag') : ''}</div></div></button>
-    <button class="icon" data-a="post-menu" data-v="${esc(p.id)}" aria-label="${t('moreOpts')}" style="width:40px;height:40px;background:none;color:var(--mut)">⋯</button></div>
-   ${S.postMenu === p.id ? `<div class="row" style="gap:8px">${p.mine ? `<button class="btn sm c-pink" data-a="post-del" data-v="${esc(p.id)}">${ic('trash', 16)}${t('del1')}</button>` : `<button class="btn sm soft" data-a="post-report" data-v="${esc(p.id)}">${t('reportBtn')}</button>`}</div>` : ''}
-   ${p.body ? `<b dir="auto" style="font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3">${esc(p.body)}</b>` : ''}
-   ${K ? `<div class="g3" style="gap:8px">${stat((p.estimated ? '≈' : '') + num(+p.km, 2) + ' <small>' + t('km') + '</small>', t('distance'))}${stat(clock(p.seconds || 0), t('time'))}${stat(num(+p.co2_kg || 0, 2) + ' <small>kg</small>', 'CO₂')}</div>` : ''}
-   ${postSvg(p.route, p.kind)}
-   <div class="row" style="gap:6px;border-top:1px solid var(--line);padding-top:8px">
-    <button class="btn sm ${p.cheered ? '' : 'soft'}" data-a="post-cheer" data-v="${esc(p.id)}" aria-pressed="${!!p.cheered}" style="${p.cheered ? 'background:#FC5200;color:#fff' : ''}">${ic('heart', 16)}${num(+p.cheers || 0)}</button>
-    ${full ? '' : `<button class="btn sm soft" data-a="post-open" data-v="${esc(p.id)}">${ic('chat', 16)}${num(+p.comments || 0)}</button>`}
-    <span class="grow"></span>${+p.cheers ? `<span class="mut" style="font-size:12.5px">${tf(p.cheered ? 'cheersYouN' : 'cheersN', { n: num(p.cheered ? +p.cheers - 1 : +p.cheers) })}</span>` : ''}</div></div>`;
+  const K = KINDS[p.kind] || null, col = window.Chat ? Chat.colorOf(p.author) : 'var(--pink)', o = p.orig, id = esc(p.id);
+  const act = (a, icon, n, on, label) => `<button class="pa${on ? ' on' : ''}" data-a="${a}" data-v="${id}" aria-label="${esc(label)}${n ? ' ' + num(n) : ''}"${a === 'post-cheer' ? ` aria-pressed="${!!on}"` : ''}>${ic(icon, 25)}${n ? `<b>${num(n)}</b>` : ''}</button>`;
+  return `<article class="pcard">
+   <div class="ph"><button class="row grow" data-a="ppl-open" data-v="${esc(p.author)}" data-n="${esc(p.name)}" aria-label="${esc(tf('openProfileOf', { n: p.name }))}"><div class="tg-av" style="background:${col}" aria-hidden="true">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>
+    <div class="grow"><b dir="auto">${esc(p.name)}</b><div class="mut">${o ? ic('repost', 13) + ' ' + t('resharedLbl') + ' · ' : K ? t(p.kind) + ' · ' : ''}${lastSeen(p.created_at)}${p.commute ? ' · ' + t('commuteTag') : ''}${p.mine && !p.group_id && p.visibility ? ` · ${ic(VIS_IC[p.visibility], 13)}<span class="sr">${t('vis_' + p.visibility)}</span>` : ''}</div></div></button>
+    <button class="icon" data-a="post-menu" data-v="${id}" aria-label="${t('moreOpts')}" style="background:none;color:var(--mut)">${ic('dots', 22)}</button></div>
+   ${S.postMenu === p.id ? `<div class="row wrap" style="gap:8px;padding:0 16px 12px">${p.mine ? `${p.group_id || !p.visibility ? '' : ['me', 'friends'].concat(S.myPage && S.myPage.public ? 'public' : []).map((v) => `<button class="chip${p.visibility === v ? ' on' : ''}" data-a="post-vis" data-v="${id}" data-w="${v}">${ic(VIS_IC[v], 15)} ${t('vis_' + v)}</button>`).join('')}<button class="btn sm c-pink" data-a="post-del" data-v="${id}">${ic('trash', 16)}${t('del1')}</button>` : `<button class="btn sm soft" data-a="post-report" data-v="${id}">${ic('flag', 16)}${t('reportBtn')}</button>`}</div>` : ''}
+   ${o ? `${p.body ? `<div class="pb" dir="auto">${esc(p.body)}</div>` : ''}<div class="porig">${o.gone ? `<div class="mut" style="padding:16px">${t('postGone')}</div>` : `<button class="po-h" data-a="ppl-open" data-v="${esc(o.author)}" data-n="${esc(o.name)}"><b dir="auto">${esc(o.name)}</b> <span class="mut" dir="ltr">${o.handle ? '@' + esc(o.handle) : ''}</span></button>${pMedia(o)}${o.body ? `<div class="pb" dir="auto">${esc(o.body)}</div>` : ''}`}</div>` : pMedia(p)}
+   <div class="pas">${p.can_react === false ? `<span class="mut">${t('reactAdults')}</span>` : `${act('post-cheer', 'heart', +p.cheers || 0, p.cheered, t('likeBtn'))}${full ? '' : act('post-open', 'chat', +p.comments || 0, false, t('commentsTitle'))}${p.can_reshare ? act('post-re', 'repost', +p.reshares || 0, false, t('reshareBtn')) : ''}`}</div>
+   ${p.body && !o ? `<div class="pb" dir="auto"><b>${esc(p.name)}</b> ${esc(p.body)}</div>` : ''}</article>`;
 }
 function vFeed(gid) {
   const L = gid ? S.gFeed : S.feedList;
@@ -1522,26 +1627,60 @@ function vFeed(gid) {
    ${L.length ? L.map((p) => postCard(p)).join('') : `<div class="card mut">${t(gid ? 'groupFeedEmpty' : 'feedEmpty')}</div>`}`;
 }
 function vPostSheet() {
-  const all = [].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : []), p = all.find((x) => x.id === S.post); if (!p) return '';
+  const p = findPost(S.post); if (!p) return S.comments === 'loading' ? `<div class="ov" style="background:var(--bg)"><div class="scr"><div class="skel" style="height:260px"></div><div class="skel"></div></div></div>` : '';
   const C = S.comments;
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-pink" style="background:transparent">
    <div class="row between"><button class="icon" data-a="post-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><h2 style="font-size:20px">${t('commentsTitle')}</h2><span style="width:48px"></span></div>
    ${postCard(p, true)}
    ${C === 'loading' || !C ? `<div class="mut">${t('loading')}</div>` : C.length ? C.map((c) => `<div class="card col" style="gap:4px;padding:12px 16px"><div class="row between"><b>${esc(c.name)}</b><span class="mut">${lastSeen(c.created_at)}</span></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.body)}</div>
      <div class="row" style="gap:8px">${c.can_delete ? `<button class="btn sm soft" data-a="cmt-del" data-v="${esc(c.id)}">${t('del1')}</button>` : ''}${c.mine ? '' : `<button class="btn sm soft" data-a="cmt-report" data-v="${esc(c.id)}">${t('reportBtn')}</button>`}</div></div>`).join('') : `<div class="mut">${t('noComments')}</div>`}
-   <div class="row" style="position:sticky;bottom:10px"><input id="cmtIn" class="txt grow" maxlength="500" placeholder="${t('writeComment')}" aria-label="${t('writeComment')}"><button class="btn" data-a="cmt-send" aria-label="${t('send')}">${ic('send', 18)}</button></div></div></div>`;
+   ${p.can_react === false ? '' : `<div class="row" style="position:sticky;bottom:10px"><input id="cmtIn" class="txt grow" maxlength="500" placeholder="${t('writeComment')}" aria-label="${t('writeComment')}"><button class="btn" data-a="cmt-send" aria-label="${t('send')}">${ic('send', 18)}</button></div>`}</div></div>`;
 }
 function vPosting() {
-  const P = S.posting, a = D.acts.find((x) => x.id === P.id); if (!a) return '';
-  const groups = Array.isArray(S.groups) ? S.groups : [], r = postRoute(a);
-  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:12px;max-height:90%;overflow-y:auto">
-   <h3>${t('postTitle')}</h3>
+  const P = S.posting, a = P.ro ? null : D.acts.find((x) => x.id === P.id), o = P.ro ? findPost(P.ro) : null; if (!a && !o) return '';
+  const groups = Array.isArray(S.groups) ? S.groups : [], r = a && postRoute(a), pub = !!(S.myPage && S.myPage.public);
+  const vis = (v) => `<button class="vchip${!P.grp && P.vis === v ? ' on' : ''}" data-a="post-pick" data-v="${v}" aria-pressed="${!P.grp && P.vis === v}"${v === 'public' && !pub ? ' data-off="1"' : ''}>${ic(VIS_IC[v], 20)}<b>${t('vis_' + v)}</b><span>${t('visH_' + v)}</span></button>`;
+  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:12px;max-height:92%;overflow-y:auto">
+   <h3>${t(o ? 'reshareT' : 'postTitle')}</h3>
+   ${o ? `<div class="porig" style="margin:0">${pMedia(o)}<div class="pb"><b>${esc(o.name)}</b> ${esc(o.body || '')}</div></div>` : `
+   ${P.photo ? `<div class="pmw"><img class="pm" src="${P.photo}" alt="">${r ? `<div class="pmi">${postSvg(r, a.kind, 120, 120)}</div>` : ''}</div>` : r ? `<div class="pmw">${postSvg(r, a.kind)}</div>` : ''}
    <div class="row" style="gap:8px;flex-wrap:wrap"><b>${t(a.kind)} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><span class="mut">${clock(a.secs)}</span></div>
-   ${r ? postSvg(r, a.kind) + `<div class="mut">${tf('sharePrivacy', { m: num(hideM()) })}</div>` : `<div class="mut">${t('postNoRoute')}</div>`}
-   <label class="mut" for="postTo">${t('postTo')}</label><select id="postTo" class="txt"><option value="">${t('postFriends')}</option>${groups.map((g) => `<option value="${esc(g.id)}" ${P.grp === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
-   <textarea id="postBody" class="txt" rows="3" maxlength="500" placeholder="${t('postPlaceholder')}" aria-label="${t('postPlaceholder')}">${esc(P.body || '')}</textarea>
-   <button class="btn" data-a="post-send" ${P.busy ? 'disabled' : ''}>${ic('send', 18)}${t('postBtn')}</button><button class="btn line" data-a="posting-close">${t('cancel')}</button></div></div>`;
+   ${isYoung() ? '' : `<div class="row" style="gap:8px"><button class="btn sm soft" data-a="post-photo">${ic('photo', 18)}${t(P.photo ? 'shPhotoChange' : 'postAddPhoto')}</button>${P.photo ? `<button class="btn sm line" data-a="post-photo-x">${t('remove')}</button>` : ''}</div>`}
+   <div class="mut">${r ? tf('sharePrivacy', { m: num(Math.max(200, hideM())) }) : t('postNoRoute')}</div>`}
+   <textarea id="postBody" class="txt" rows="2" maxlength="500" placeholder="${t('postPlaceholder')}" aria-label="${t('postPlaceholder')}">${esc(P.body || '')}</textarea>
+   <b>${t('visWho')}</b><div class="vchips">${['me', 'friends', 'public'].filter((v) => !(isYoung() && v === 'public')).map(vis).join('')}</div>
+   ${groups.length ? `<label class="mut" for="postTo">${t('postToGroup')}</label><select id="postTo" class="txt"><option value="">–</option>${groups.map((g) => `<option value="${esc(g.id)}" ${P.grp === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}
+   <button class="btn" data-a="post-send" ${P.busy ? 'disabled' : ''}>${ic('send', 18)}${t(o ? 'reshareBtn' : 'postBtn')}</button><button class="btn line" data-a="posting-close">${t('cancel')}</button></div></div>`;
 }
+const sheet = (close, body) => `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:12px;max-height:90%;overflow-y:auto">${body}<button class="btn line" data-a="${close}">${t('close')}</button></div></div>`;
+// ---------- my page ----------
+function vPageEdit() { const E = S.pageEdit, adult = ['18-24', '25-34', '35-49', '50+'].includes(D.profile.age);
+  return sheet('page-edit-x', `<h3>${t('pageEdit')}</h3>
+   <label class="mut" for="pgBio">${t('pageBio')}</label><textarea id="pgBio" class="txt" rows="3" maxlength="160" placeholder="${t('pageBioPh')}">${esc(E.bio || '')}</textarea>
+   <div class="set"><div class="grow"><b>${t('pagePublic')}</b><div class="mut">${t(adult ? 'pagePublicH' : isYoung() ? 'pageYoung' : 'pageNoAge')}</div></div>${adult ? sw2('page-pub', E.pub, t('pagePublic')) : ''}</div>
+   ${E.pub && adult ? `<div class="tint c-sky mut" style="color:var(--ink)">${t('pageWhat')}</div>` : ''}
+   <button class="btn soft" data-a="page-photos">${ic('camera', 18)}${t('profilePhotos')}</button>
+   <button class="btn" data-a="page-save" ${E.busy ? 'disabled' : ''}>${t('save')}</button>`); }
+function vFollowList() { const F = S.fList, L = F.list;
+  return sheet('fl-x', `<h3>${t(F.which)}</h3>${L == null ? '<div class="skel"></div><div class="skel"></div>' : L.length ? L.map((x) => `<div class="row"><button class="row grow" data-a="ppl-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}" style="min-height:48px;text-align:start"><div class="tg-av" style="background:${Chat.colorOf(x.user_id)}" aria-hidden="true">${esc((x.name || '?')[0].toUpperCase())}</div><div class="grow"><b>${esc(x.name)}</b><div class="mut" dir="ltr">${x.handle ? '@' + esc(x.handle) : ''}</div></div></button>${F.which === 'followers' ? `<button class="btn sm soft" data-a="fl-rm" data-v="${esc(x.user_id)}">${t('remove')}</button>` : ''}</div>`).join('') : `<div class="mut">${t('flEmpty')}</div>`}`); }
+// ---------- reports and moderation ----------
+const REP_WHY = ['spam', 'rude', 'sexual', 'violence', 'private', 'fake', 'other'];
+function vRep() { return sheet('rep-x', `<h3>${t('repT')}</h3><p class="mut" style="margin:0">${t('repH')}</p>${REP_WHY.map((k) => `<button class="lrow" data-a="rep-go" data-v="${k}">${t('why_' + k)}<span class="chev">${ic('chev', 18)}</span></button>`).join('')}`); }
+const whyT = (r) => String(r || '').split(' · ').map((x) => REP_WHY.includes(x) ? t('why_' + x) : x).join(' · ');
+function vModNote() { const N = S.modNote; return sheet('mod-note-x', N === 'loading' ? '<div class="skel"></div>' : `<h3>${ic('gavel', 20)} ${t(N.action === 'suspend' ? 'mnSuspend' : 'mnRemoved')}</h3><div><b>${t('mnWhy')}</b><div>${esc(whyT(N.reason))}</div></div>${N.snippet ? `<div class="tint mut" dir="auto">${esc(N.snippet)}</div>` : ''}<div class="mut">${t('mnAppeal')}</div><a class="btn soft" href="mailto:contact@decelio.com?subject=Breath%20moderation">contact@decelio.com</a>`); }
+async function modDo(i, act, why) { const q = S.modQ[i]; try { await Cloud.modDecide(q.target, q.target_id, act, why); toast(t('modDone')); } catch (e) { toast(t('cloudErr')); } S.modAsk = null; loadMod(); }
+async function postingReady() { const jobs = []; if (!Array.isArray(S.groups)) jobs.push(loadGroups()); if (!S.myPage) jobs.push(loadMyPage()); if (!jobs.length) return; await Promise.all(jobs);
+  if (S.posting) { keepBody(); if (S.posting.vis === 'public' && !(S.myPage && S.myPage.public)) S.posting.vis = 'friends'; render(true); } }
+async function loadMod() { try { S.modQ = await Cloud.modQueue(); } catch (e) { S.modQ = 'error'; } render(true); }
+function vMod() { const Q = S.modQ;
+  return `${subHead(t('modT'))}<p class="mut" style="margin:0">${t('modH')}</p>
+  ${Q == null ? '<div class="skel" style="height:120px"></div>' : Q === 'error' ? `<div class="card mut">${t('cloudErr')}</div>` : !Q.length ? `<div class="card row c-green">${Nafi('happy', 60, level())}<b class="grow">${t('modNone')}</b></div>` : Q.map((q, i) => `<div class="card col" style="gap:10px">
+    <div class="row between"><b>${t('mt_' + q.target)}</b><span class="pill c-pink">${ic('flag', 14)}${num(q.reports)}</span></div>
+    <button data-a="ppl-open" data-v="${esc(q.author)}" data-n="${esc(q.name)}" style="text-align:start;min-height:44px"><b>${esc(q.name)}</b> <span class="mut" dir="ltr">${q.handle ? '@' + esc(q.handle) : ''}</span>${q.before ? `<div class="mut">${tf('modBefore', { n: num(q.before) })}</div>` : ''}</button>
+    ${q.photo ? `<div class="pmw">${pmImg(q.photo)}</div>` : ''}${okAv(q.avatar) ? `<img class="av" src="${q.avatar}" alt="">` : ''}${q.body ? `<div class="tint" dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(q.body)}</div>` : ''}
+    <div class="mut">${(q.reasons || []).map((r) => esc(whyT(r))).join(' · ')}${q.hidden ? ' · ' + t('modHidden') : ''}</div>
+    ${S.modAsk && S.modAsk.i === i ? `<label class="mut" for="modWhy">${t('modWhy')}</label><textarea id="modWhy" class="txt" rows="2" maxlength="400">${esc((q.reasons || []).map(whyT).join(' · '))}</textarea><div class="row"><button class="btn grow c-pink" data-a="mod-yes">${t(S.modAsk.act === 'suspend' ? 'modSuspend' : 'modRemove')}</button><button class="btn grow line" data-a="mod-no">${t('cancel')}</button></div>`
+    : `<div class="row wrap" style="gap:8px"><button class="btn sm soft" data-a="mod-keep" data-v="${i}">${t('modKeep')}</button><button class="btn sm c-pink" data-a="mod-ask" data-v="${i}" data-w="remove">${t('modRemove')}</button><button class="btn sm line c-pink" data-a="mod-ask" data-v="${i}" data-w="suspend">${t('modSuspend')}</button></div>`}</div>`).join('')}`; }
 // ---------- challenges ----------
 // 'together': a shared walk/ride at a time and place (a written meeting place, never a live location);
 // 'distance': reach X car-free km together by a date. Only measured activities count.
@@ -1692,9 +1831,9 @@ function vPeople() {
 }
 // Actions for one person (from search results or the friends list)
 function vPerson() {
-  const id = S.person, F = (Array.isArray(S.friends) ? S.friends : []).find((x) => x.user_id === id), Fd = (S.found || []).find((x) => x.user_id === id);
+  const mine = S.person === D.cloud.uid, G = S.page, id = S.person, F = (Array.isArray(S.friends) ? S.friends : []).find((x) => x.user_id === id), Fd = (S.found || []).find((x) => x.user_id === id);
   const Pv = S.prof && S.prof.user_id === id && !S.prof.err && !S.prof.none ? S.prof : null;
-  const p = Object.assign({ name: S.personName || '?' }, Pv || {}, Fd || {}, F || {}, Pv && Pv.avatar ? { avatar: Pv.avatar } : {});
+  const p = Object.assign({ name: S.personName || '?' }, Pv || {}, Fd || {}, F || {}, G || {}, Pv && Pv.avatar ? { avatar: Pv.avatar } : {}, mine && okAv(mainPhoto()) ? { avatar: mainPhoto() } : {});
   const R = (Array.isArray(S.reqs) ? S.reqs : []).filter((r) => r.other === id), inc = R.find((r) => r.incoming);
   const b = (a, label, cls) => `<button class="btn ${cls || 'soft'}" data-a="${a}" data-v="${esc(id)}">${label}</button>`;
   const iGuard = !!((F && F.i_guard) || (Pv && Pv.i_guard)), guardsMe = !!((F && F.guards_me) || (Pv && Pv.guards_me)), isF = !!(F || (Pv && Pv.friend)), linked = isF || iGuard || guardsMe;
@@ -1707,25 +1846,25 @@ function vPerson() {
       tile(Pv.week_km != null ? num(+Pv.week_km, 1) : null, t('pWeek')), tile(Pv.total_km != null ? num(+Pv.total_km, 1) : null, t('pTotal')), tile(num(+Pv.total_pts || 0), t('pPts')),
       tile(num(+Pv.total_co2 || 0, 1), t('pCo2')), tile(num(+Pv.active_days_30 || 0), t('pDays')), tile(num(+Pv.activities || 0), t('pActs'))].join('')}</div>`
     : Pv ? `<div class="mut">${tf('statsHidden', { name: esc(p.name) })}</div>` : profErr;
-  const posts = !linked ? '' : `<b>${t('theirPosts')}</b>${S.profPosts == null ? '<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div>' : S.profPosts.length ? S.profPosts.map((x) => postCard(x)).join('') : `<div class="mut">${t('noPostsYet')}</div>`}`;
-  const contact = linked ? `<div class="row" style="gap:8px;flex-wrap:wrap">
+  const flw = !mine && G && G.can_follow ? `<button class="btn grow ${G.i_follow ? 'soft' : ''}" data-a="pg-follow" data-v="${esc(id)}">${ic(G.i_follow ? 'check' : 'plus', 18)}${t(G.i_follow ? 'following1' : 'followBtn')}</button>` : '';
+  const contact = mine ? `<div class="row" style="gap:8px"><button class="btn soft grow" data-a="page-edit">${ic('edit', 18)}${t('pageEdit')}</button><button class="btn soft grow" data-a="page-share">${ic('share', 18)}${t('pageShare')}</button></div>` : linked ? `<div class="row" style="gap:8px;flex-wrap:wrap">${flw}
       <button class="btn grow" data-a="dm-open" data-v="${esc(id)}" data-n="${esc(p.name)}">${ic('chat', 18)}${t('sendMsg')}</button>
       ${phone ? `<a class="btn soft" href="tel:${esc(phone.replace(/[^0-9+]/g, ''))}">${ic('call', 18)}${t('callBtn')}</a>${digits.length >= 8 ? `<a class="btn soft" href="https://wa.me/${digits}" target="_blank" rel="noopener">${ic('chat', 18)}WhatsApp</a>` : ''}` : ''}
-      ${b('cheer-open', ic('heart', 18) + t('sendCheer')).replace('data-v=', `data-n="${esc(p.name)}" data-v=`)}</div>` : '';
+      ${b('cheer-open', ic('heart', 18) + t('sendCheer')).replace('data-v=', `data-n="${esc(p.name)}" data-v=`)}</div>` : flw ? `<div class="row">${flw}</div>` : '';
   const guard = iGuard ? `<div class="tint col" style="gap:8px"><b>${tf('guardTools', { name: esc(p.name) })}</b><div class="mut">${t('guardToolsHint')}</div>
       ${Pv && Pv.week_km != null ? `<div>${tf('guardWeek', { km: num(+Pv.week_km, 1) })}</div>` : ''}
       <div class="row" style="gap:8px;flex-wrap:wrap">${S.nudged === id ? `<span class="pill c-green">${ic('check', 14)}${t('nudgeSent')}</span>` : `<button class="btn sm" data-a="nudge" data-v="${esc(id)}">${ic('nudge', 16)}${t('nudgeBtn')}</button>`}
        <button class="btn sm soft" data-a="chx-with" data-v="${esc(id)}">${ic('walk', 16)}${t('walkTogether')}</button></div></div>`
     : linked ? `<button class="btn soft" data-a="chx-with" data-v="${esc(id)}">${ic('walk', 18)}${t('walkTogether')}</button>` : '';
   const asks = `${inc ? `<div class="tint">${t(REQ_T[inc.kind] + 'In')}</div>${b('req-yes', t('acceptBtn'), '').replace(`data-v="${esc(id)}"`, `data-v="${esc(inc.id)}"`)}` : ''}
-   ${!isF && !R.some((r) => !r.incoming && r.kind === 'friend') ? b('ppl-req-friend', ic('plus', 18) + t('reqFriend'), '') : ''}
-   ${!guardsMe && !R.some((r) => !r.incoming && r.kind === 'guard_me') ? b('ppl-req-guardme', t('reqGuardMe')) : ''}
-   ${!iGuard && !R.some((r) => !r.incoming && r.kind === 'guard_you') ? b('ppl-req-guardyou', t('reqGuardYou')) : ''}`;
-  const more = `${guardsMe || iGuard ? b('live-rm-yes', t('endGuardian')) : ''}
+   ${!isF && !R.some((r) => !r.incoming && r.kind === 'friend') ? b('ppl-req-friend', ic('plus', 18) + t('reqFriend'), flw ? 'soft' : '') : ''}<div class="row" style="gap:8px">
+   ${!guardsMe && !R.some((r) => !r.incoming && r.kind === 'guard_me') ? b('ppl-req-guardme', t('reqGuardMe'), 'sm soft grow') : ''}
+   ${!iGuard && !R.some((r) => !r.incoming && r.kind === 'guard_you') ? b('ppl-req-guardyou', t('reqGuardYou'), 'sm soft grow') : ''}</div>`;
+  const more = `<button class="btn line" data-a="prof-report" data-v="${esc(id)}">${ic('flag', 18)}${t('repPage')}</button>${guardsMe || iGuard ? b('live-rm-yes', t('endGuardian')) : ''}
    ${isF ? (S.unfriendAsk === id ? b('ppl-unfriend', t('removeSure'), 'c-pink') : b('ppl-unfriend-ask', t('unfriend'))) : ''}
    ${S.blockAsk === id ? `<div class="mut">${t('blockHint')}</div>` + b('ppl-block', t('blockSure'), 'c-pink') : b('ppl-block-ask', t('block'), 'line')}`;
-  const big = okAv(p.avatar) ? `<button data-a="av-zoom" aria-label="${esc(tf('photoOf', { n: p.name }))}" style="border:0;padding:0;background:none;border-radius:50%;cursor:zoom-in"><img class="av" src="${p.avatar}" alt="" style="width:112px;height:112px;border-radius:50%;object-fit:cover;box-shadow:0 10px 24px rgba(0,0,0,.18);border:4px solid #fff"></button>`
-    : `<div aria-hidden="true" style="width:112px;height:112px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:900;color:#fff;background:var(--pink);border:4px solid #fff;box-shadow:0 10px 24px rgba(0,0,0,.12)">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>`;
+  const big = okAv(p.avatar) ? `<button data-a="av-zoom" aria-label="${esc(tf('photoOf', { n: p.name }))}" style="border:0;padding:0;background:none;border-radius:50%;cursor:zoom-in"><img class="av" src="${p.avatar}" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;box-shadow:0 10px 24px rgba(0,0,0,.18);border:4px solid #fff"></button>`
+    : `<div aria-hidden="true" style="width:88px;height:88px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:900;color:#fff;background:var(--green-d);border:4px solid #fff;box-shadow:0 10px 24px rgba(0,0,0,.12)">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>`;
   const A = Array.isArray(S.profActs) ? S.profActs : null;
   const days = []; for (let i = 0; i < 14; i++) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); const k = dk(d.getTime()), L = (A || []).filter((x) => dk(new Date(x.started_at).getTime()) === k); days.push({ k, ts: d.getTime(), km: sum(L.filter((x) => !x.estimated), (x) => +x.km), n: L.length, L }); }
   const sel = days.find((d) => d.k === S.pDay);
@@ -1734,12 +1873,20 @@ function vPerson() {
      <div class="row" style="gap:8px;overflow-x:auto;padding-bottom:4px">${days.slice().reverse().map((d) => `<button class="chip${S.pDay === d.k ? ' on' : ''}" data-a="p-day" data-v="${d.k}" style="flex-direction:column;min-width:58px;min-height:64px;gap:2px;${d.n ? '' : 'opacity:.55'}"><span style="font-size:12px">${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'short' })}</span><b style="font-size:15px">${new Date(d.ts).getDate()}</b><span style="font-size:11px">${d.n ? num(d.km || 0, 1) : '–'}</span></button>`).join('')}</div>
      ${sel ? (sel.L.length ? sel.L.map(fRow).join('') : `<div class="mut">${t('pDayNone')}</div>`) : ''}</div>
     <div class="card col" style="gap:0"><b style="margin-bottom:6px">${t('pRecent')}</b>${A.length ? A.slice(0, 8).map(fRow).join('') : `<div class="mut">${t('pNoActs')}</div>`}</div>`;
-  return `<div class="ov" style="background:var(--bg)"><div class="scr" style="background:transparent">
-   <div class="row between"><button class="icon" data-a="ppl-close" aria-label="${t('back')}" style="background:var(--card)">${ic('back', 20)}</button><b>${t('profileT')}</b><span style="width:48px"></span></div>
-   <div class="card col c-pink" style="align-items:center;text-align:center;gap:6px;padding-top:26px">${big}
-    <h2 style="font-size:24px;margin-top:6px">${esc(p.name)}</h2><div class="mut" dir="ltr">${p.handle ? '@' + esc(p.handle) : ''}</div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center">${tags}</div></div>
-   ${contact}${guard}${asks}<div class="card col" style="gap:10px">${stats}</div>${daysHtml}<div class="col" style="gap:10px">${posts}</div>
-   ${S.personMore ? `<div class="card col" style="gap:10px">${more}</div>` : `<button class="btn line" data-a="prof-more">${t('moreOpts')}</button>`}</div>
+  const PP = S.profPosts, cnt = (v, l, a) => `<${a ? `button data-a="fl-open" data-v="${a}"` : 'div'} class="cnt"><b>${v == null ? '–' : num(v)}</b><span>${l}</span></${a ? 'button' : 'div'}>`, tab = linked && !mine ? (S.pTab || 'grid') : 'grid';
+  const tile2 = (x) => { const o = x.orig && !x.orig.gone ? x.orig : x, K = KINDS[o.kind]; return `<button class="gt${o.photo || okRoute(o.route) ? '' : ' flat k-' + (o.kind || 'walk')}" data-a="post-open" data-v="${esc(x.id)}" aria-label="${K ? t(o.kind) + ' ' + num(+o.km || 0, 1) + ' ' + t('km') : t('postTitle')}, ${lastSeen(x.created_at)}">${o.photo ? pmImg(o.photo) : okRoute(o.route) ? postSvg(o.route, o.kind, 200, 200) : ic(K ? K.ic : 'leaf', 40)}${x.orig ? `<i class="tr">${ic('repost', 16)}</i>` : mine && x.visibility && x.visibility !== 'friends' ? `<i class="tr">${ic(VIS_IC[x.visibility], 16)}</i>` : ''}${K ? `<em>${num(+o.km || 0, 1)} ${t('km')}</em>` : ''}</button>`; };
+  const grid = PP == null ? `<div class="pgr">${'<div class="skel" style="aspect-ratio:1;border-radius:0"></div>'.repeat(6)}</div>` : PP.length ? `<div class="pgr">${PP.map(tile2).join('')}</div>` : `<div class="col" style="align-items:center;text-align:center;padding:26px 20px;gap:8px;color:var(--mut)">${ic(!linked && !mine && !(G && G.public) ? 'lock' : 'camera', 40)}<div>${mine ? t('pageEmptyMe') : !linked && !(G && G.public) ? tf('pagePrivate', { name: esc(p.name) }) : t('noPostsYet')}</div></div>`;
+  return `<div class="ov" style="background:var(--bg)"><div class="scr c-green" style="background:transparent">
+   <div class="row between"><button class="icon" data-a="ppl-close" aria-label="${t('back')}" style="background:var(--card)">${ic('back', 20)}</button><b dir="ltr">${p.handle ? '@' + esc(p.handle) : t('profileT')}</b>${mine ? '<span style="width:44px"></span>' : `<button class="icon" data-a="prof-more" aria-label="${t('moreOpts')}" aria-expanded="${!!S.personMore}" style="background:var(--card)">${ic('dots', 20)}</button>`}</div>
+   ${S.personMore && !mine ? `<div class="card col" style="gap:10px">${more}</div>` : ''}
+   <div class="row" style="gap:18px">${big}<div class="row grow" style="justify-content:space-around;gap:4px">${cnt(G ? +G.posts : PP && PP.length, t('cPosts'))}${cnt(G && G.followers, t('followers'), mine ? 'followers' : '')}${cnt(G && G.following, t('followingN'), mine ? 'following' : '')}</div></div>
+   <div class="col" style="gap:6px"><h2 style="font-size:20px" dir="auto">${esc(p.name)}</h2>${p.bio ? `<div dir="auto" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.bio)}</div>` : ''}
+    ${G && +G.km ? `<div class="mut">${ic('leaf', 14)} ${tf('pageEarth', { km: num(+G.km, 1), co2: num(+G.co2, 1) })}</div>` : ''}
+    <div class="row" style="gap:6px;flex-wrap:wrap">${mine && G ? `<span class="pill">${ic(G.public ? 'globe' : 'lock', 14)}${t(G.public ? 'pageIsPub' : 'pageIsPriv')}</span>` : tags}</div></div>
+   ${mine && G && G.suspended_until ? `<div class="tint c-pink">${tf('suspendedMe', { d: new Date(G.suspended_until).toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) })}</div>` : ''}
+   ${contact}${mine ? '' : guard + asks}${!linked && !mine ? profErr : ''}
+   ${linked && !mine ? `<div class="ptabs" role="tablist">${[['grid', 'grid', 'cPosts'], ['act', 'stats', 'pActs']].map(([k, i2, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-a="p-tab" data-v="${k}">${ic(i2, 22)}<span>${t(l)}</span></button>`).join('')}</div>` : ''}
+   ${tab === 'grid' ? grid : `<div class="card col" style="gap:10px">${stats}</div>${daysHtml}`}</div>
    ${S.avZoom ? `<div class="ov" data-a="av-zoom-close" style="background:rgba(0,0,0,.92);align-items:center;justify-content:center;z-index:90"><img src="${p.avatar}" alt="${esc(p.name)}" style="max-width:92vw;max-height:80vh;border-radius:24px"><button class="icon" data-a="av-zoom-close" aria-label="${t('close')}" style="position:absolute;top:18px;inset-inline-end:18px;background:rgba(255,255,255,.15);color:#fff">${ic('x', 22)}</button></div>` : ''}</div>`;
 }
 function vTogether() {
@@ -1816,19 +1963,20 @@ function vVoiceText() { return `<div class="ov" style="background:rgba(17,24,39,
 
 function lastSeen(ts) { if (!ts) return t('never'); const d = Math.floor((Date.now() - new Date(ts).getTime()) / 864e5); return d <= 0 ? t('todayW') : d === 1 ? t('yesterday') : tf('daysAgo', { n: num(d) }); }
 
-const THEMES = [['rainbow', 'linear-gradient(135deg,#10B981,#8B5CF6,#EC4899,#3B82F6)'], ['fresh', 'linear-gradient(135deg,#22C55E,#047857)'], ['ocean', 'linear-gradient(135deg,#0EA5E9,#1E40AF)'],
+const THEMES = [['nature', 'linear-gradient(135deg,#7FA65A,#2F6B47 55%,#B8793A)'], ['rainbow', 'linear-gradient(135deg,#10B981,#8B5CF6,#EC4899,#3B82F6)'], ['fresh', 'linear-gradient(135deg,#22C55E,#047857)'], ['ocean', 'linear-gradient(135deg,#0EA5E9,#1E40AF)'],
   ['blossom', 'linear-gradient(135deg,#F472B6,#BE185D)'], ['lavender', 'linear-gradient(135deg,#A78BFA,#5B21B6)'], ['dark', 'linear-gradient(135deg,#1F2937,#0B1220)']];
 function subHead(title, info) { return `<div class="row" style="gap:10px"><button class="icon" data-a="me-back" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 style="font-size:24px">${title}</h2>${info ? ib(info) : ''}</div>`; }
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
-  <div class="band b-blue"><div class="row">${playful() && !D.photos.length ? Nafi(lv >= 3 ? 'cheer' : 'happy', 84, lv, true) : `<button data-a="me-sub" data-v="photos" aria-label="${t('profilePhotos')}">${myAvatar()}</button>`}
+  <div class="band b-blue"><div class="row">${playful() && !D.photos.length ? Nafi(lv >= 3 ? 'cheer' : 'happy', 84, lv, true) : `<button data-a="${Cloud.enabled ? 'my-page' : 'me-sub'}" data-v="photos" aria-label="${t(Cloud.enabled ? 'myPage' : 'profilePhotos')}">${myAvatar()}</button>`}
    <div class="grow col" style="gap:6px"><h2 style="font-size:24px">${P.name ? esc(P.name) : t('friendCap')}</h2><span class="wpill" style="align-self:flex-start">${ic('sparkle', 14)}${t('lv' + lv)}</span>
    <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${prog * 100}%;background:#fff"></i></div><div class="mut" style="font-size:13px">${next ? tf('toNext', { n: num(next - D.points) }) : t('maxLevel')}</div></div></div>
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(sum(D.acts, (a) => a.km), 1), t('totalKm')], [num(sum(D.acts, (a) => a.co2), 1), t('kgCo2')], [num(D.points), t('greenPoints')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:20px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
   <div class="card" style="padding:4px 18px">
+   ${Cloud.enabled ? `<button class="lrow" data-a="my-page"><i class="dot" style="background:var(--green-d)"></i>${t('myPage')}<span class="chev">${S.myPage ? t(S.myPage.public ? 'pageIsPub' : 'pageIsPriv') : ''}${ic('chev', 18)}</span></button>` : ''}
    ${row('photos', 'var(--green)', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
    ${row('badges', 'var(--purple)', t('badges'), num(nb) + '/' + num(BADGES.length))}
    <button class="lrow" data-a="impact"><i class="dot" style="background:var(--pink)"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
@@ -1839,6 +1987,7 @@ function vMe() {
    ${row('voice', 'var(--teal)', t('voiceCommands'))}
    ${row('data', 'var(--mut)', t('yourData'))}
   </div>
+  ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}</div>` : ''}
   <div class="card" style="padding:4px 18px">
    ${row('support', 'var(--pink)', t('support'))}
    ${row('guide', 'var(--green)', t('guide'))}
@@ -2002,21 +2151,28 @@ function vHcHelp() { return `<div class="ov" style="background:rgba(17,24,39,.5)
   ${S.hcAvail ? `<button class="btn" data-a="hc">${t('connect')}</button>` : `<p class="mut" style="margin:0">${t('hcHelpMissing')}</p><button class="btn soft" data-a="hc-get">${t('hcGet')}</button>`}
   <button class="btn line" data-a="hc-close">${t('close')}</button></div></div>`; }
 function vShare() { const s = S.share, a = D.acts.find((q) => q.id === s.id); if (!a) return '';
-  const chip = (act, v, on, label, dis) => `<button class="chip${on ? ' on' : ''}" data-a="${act}" data-v="${v}"${dis ? ' disabled aria-disabled="true"' : ''} style="min-height:44px">${label}</button>`;
-  const stl = { km: t('distanceKm'), time: t('time'), pace: isRide(a.kind) ? t('avgSpeed') : t('avgPace'), co2: t('co2Saved'), pts: t('greenPoints'), steps: t('shareSteps') };
+  const chip = (act, v, on, label, dis) => `<button class="chip${on ? ' on' : ''}" data-a="${act}" data-v="${v}" aria-pressed="${!!on}"${dis ? ' disabled aria-disabled="true"' : ''} style="min-height:44px;flex:none">${label}</button>`;
+  const stl = { km: t('distanceKm'), time: t('time'), pace: isRide(a.kind) ? t('avgSpeed') : t('avgPace'), gain: t('elevation'), co2: t('co2Saved'), pts: t('greenPoints'), steps: t('shareSteps') };
   const sw = (act, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${act}"><i></i></button></div>`;
-  const start = (a.pts || [])[0], inZone = start && zones().some((z) => hav(z, { la: start[0], lo: start[1] }) < (z.r || ZONE_R)), mapOff = isYoung() || !native;
-  return `<div class="ov" style="background:var(--bg)"><div class="scr c-purple" style="background:transparent">
-  <div class="row between"><button class="icon" data-a="sh-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><div class="row" style="gap:6px"><h2 style="font-size:22px">${t('shareTitle')}</h2>${ib('share')}</div><span style="width:48px"></span></div>
-  <div class="shprev${s.tpl === 'story' ? ' tall' : ''}${s.tpl === 'story' && s.clear ? ' clear' : ''}"><img id="shImg" alt="${t('shareTitle')}" src="${s.url || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" style="opacity:${s.url ? 1 : 0.3}"></div>
-  <div class="mut" id="shNote" style="font-weight:700;text-align:center;min-height:20px">${s.note ? t(s.note) : ''}</div>
-  <b>${t('shareStyle')}</b><div class="row" style="gap:8px">${['map', 'clean', 'story'].map((k) => chip('sh-tpl', k, s.tpl === k, t('tpl_' + k), k === 'map' && mapOff)).join('')}</div>
+  const start = (a.pts || [])[0], inZone = start && zones().some((z) => hav(z, { la: start[0], lo: start[1] }) < (z.r || ZONE_R)), mapOff = isYoung() || !native, clear = s.tpl === 'sticker' || s.tpl === 'route';
+  const TI = { map: 'map', photo: 'photo', color: 'palette', sticker: 'sticker', route: 'route' };
+  const dest = (v, icon, label) => `<button class="dest" data-a="sh-to" data-v="${v}" ${s.url ? '' : 'disabled'}><span>${ic(icon, 24)}</span>${label}</button>`;
+  return `<div class="ov" style="background:var(--bg)"><div class="scr c-green" style="background:transparent">
+  <div class="row between"><button class="icon" data-a="sh-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><div class="row" style="gap:6px"><h2 style="font-size:20px">${t('shareTitle')}</h2>${ib('share')}</div><span style="width:44px"></span></div>
+  <div class="shprev${s.fmt === 'story' && !clear ? ' tall' : ''}${clear ? ' clear' : ''}"><img id="shImg" alt="${t('shareTitle')}" src="${s.url || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" style="opacity:${s.url ? 1 : 0.3}"></div>
+  <div class="mut" id="shNote" style="font-weight:700;text-align:center;min-height:20px">${s.note ? t(s.note) : clear ? t('shClearHint') : ''}</div>
+  <div class="tpls" role="group" aria-label="${t('shareStyle')}">${SHARE_TPL.map((k) => `<button class="tpl${s.tpl === k ? ' on' : ''}" data-a="sh-tpl" data-v="${k}" aria-pressed="${s.tpl === k}"${k === 'map' && mapOff ? ' disabled aria-disabled="true"' : ''}>${ic(TI[k], 24)}<span>${t('tp_' + k)}</span></button>`).join('')}</div>
   ${isYoung() ? `<div class="mut">${t('mapYoung')}</div>` : !native ? `<div class="mut">${t('mapAppOnly')}</div>` : ''}
-  <b>${t('shareShow')}</b><div class="row wrap" style="gap:8px">${SHARE_ST.filter((k) => k !== 'steps' || a.steps).map((k) => chip('sh-st', k, s.st[k], stl[k])).join('')}</div>
-  <div class="card" style="padding:4px 18px">${sw('sh-commute', s.commute, t('shareCommuteSw'), t('shareCommuteHint'))}${s.tpl === 'story' ? sw('sh-clear', s.clear, t('clearBg'), t('clearBgHint')) : ''}</div>
-  <div class="tint c-sky col" style="gap:8px"><div class="row" style="gap:8px">${ic('shield', 20)}<b class="grow">${tf('sharePrivacy', { m: num(hideM()) })}${zones().length ? ' ' + tf('shareZones', { n: num(zones().length) }) : ''}</b></div>
+  ${s.tpl === 'photo' ? `<button class="btn sm soft" data-a="sh-photo">${ic('photo', 18)}${t('shPhotoChange')}</button>` : ''}
+  ${s.tpl === 'map' ? `<b>${t('shMapLook')}</b><div class="hrow">${Object.keys(MAP_ST).map((k) => chip('sh-map', k, s.map === k, t('ms_' + k))).join('')}</div>` : ''}
+  ${clear ? '' : `<b>${t('shShape')}</b><div class="hrow">${['post', 'story'].map((k) => chip('sh-fmt', k, s.fmt === k, t('fm_' + k))).join('')}</div>`}
+  <b>${t('shLine')}</b><div class="hrow">${Object.keys(SHARE_COL).map((k) => `<button class="swt${s.col === k ? ' on' : ''}" data-a="sh-col" data-v="${k}" aria-pressed="${s.col === k}" aria-label="${t('cl_' + k)}"><i style="background:${SHARE_COL[k] || 'linear-gradient(90deg,#22C55E,#FACC15,#F43F5E)'}"></i></button>`).join('')}</div>
+  ${s.tpl === 'route' ? '' : `<b>${t('shareShow')}</b><div class="row wrap" style="gap:8px">${SHARE_ST.filter((k) => (k !== 'steps' || a.steps) && (k !== 'gain' || a.gain)).map((k) => chip('sh-st', k, s.st[k], stl[k])).join('')}</div>
+  <div class="card" style="padding:4px 18px">${sw('sh-gift', s.gift, t('shGift'), t('shGiftHint'))}${clear ? '' : sw('sh-commute', s.commute, t('shareCommuteSw'), t('shareCommuteHint'))}</div>`}
+  <div class="tint c-green col" style="gap:8px"><div class="row" style="gap:8px">${ic('shield', 20)}<b class="grow">${tf('sharePrivacy', { m: num(hideM()) })}${zones().length ? ' ' + tf('shareZones', { n: num(zones().length) }) : ''}</b></div>
    ${start && !inZone ? `<button class="btn sm soft" data-a="sh-zone">${ic('pin', 16)}${t('zoneAddStart')}</button>` : ''}</div>
-  <button class="btn" id="shGo" data-a="sh-go" style="position:sticky;bottom:10px;box-shadow:0 10px 24px rgba(0,0,0,.2)" ${s.url ? '' : 'disabled'}>${ic('share', 20)}${t('share')}</button></div></div>`; }
+  ${Cloud.enabled ? `<button class="btn soft" data-a="post-new" data-v="${esc(a.id)}">${ic('users', 18)}${t('postBtnDetail')}</button>` : ''}
+  <div class="dests" id="shGo">${native ? dest('ig', 'instagram', 'Instagram') + dest('wa', 'whatsapp', 'WhatsApp') : ''}${dest('save', 'download', t('shSave'))}${dest('copy', 'copy', t('shCopy'))}${dest('more', 'share', t('shMore'))}</div></div></div>`; }
 
 // ---------- actions ----------
 const A = {
@@ -2034,12 +2190,17 @@ const A = {
   'trk-go': () => { trkStart(); if (S.screen !== 'track') render(true); }, 'trk-fin': () => trkFinish(), 'trk-close': () => trkClose(), 'trk-open': () => go('track'),
   'share-act': () => openShare(S.sum.a.id),
   'sh-close': () => { S.share = null; shareSeq++; render(true); },
-  'sh-tpl': (el) => { const s = S.share; if (el.dataset.v === 'map' && (isYoung() || !native)) return; s.tpl = el.dataset.v; saveShareOpts(); s.url = null; render(true); paintShare(); },
-  'sh-st': (el) => { const s = S.share; s.st[el.dataset.v] = !s.st[el.dataset.v]; saveShareOpts(); render(true); paintShare(); },
-  'sh-commute': () => { const s = S.share; s.commute = !s.commute; const a = D.acts.find((q) => q.id === s.id); if (a) { a.commute = s.commute; save(); } render(true); paintShare(); },
-  'sh-clear': () => { const s = S.share; s.clear = !s.clear; saveShareOpts(); render(true); paintShare(); },
+  'sh-tpl': (el) => { const s = S.share, v = el.dataset.v; if (v === 'map' && (isYoung() || !native)) return; if (v === 'photo' && !s.photo) return pickPhoto('share'); s.tpl = v; shRedo(); },
+  'map-look': () => { const k = Object.keys(MAP_ST), n = k[(k.indexOf(D.settings.mapLook || 'std') + 1) % k.length]; D.settings.mapLook = n; save(); toast(t('ms_' + n)); render(true); },
+  'sh-photo': () => pickPhoto('share'),
+  'sh-map': (el) => { S.share.map = el.dataset.v; shRedo(); },
+  'sh-fmt': (el) => { S.share.fmt = el.dataset.v; shRedo(); },
+  'sh-col': (el) => { S.share.col = el.dataset.v; shRedo(); },
+  'sh-gift': () => { S.share.gift = !S.share.gift; shRedo(); },
+  'sh-st': (el) => { const s = S.share; s.st[el.dataset.v] = !s.st[el.dataset.v]; shRedo(); },
+  'sh-commute': () => { const s = S.share; s.commute = !s.commute; const a = D.acts.find((q) => q.id === s.id); if (a) { a.commute = s.commute; save(); } shRedo(); },
   'sh-zone': () => { const a = D.acts.find((q) => q.id === S.share.id); if (!a || !a.pts || !a.pts.length) return; zones().push({ la: a.pts[0][0], lo: a.pts[0][1], r: ZONE_R }); save(); toast(t('zoneAdded')); render(true); paintShare(); },
-  'sh-go': () => sendShare(),
+  'sh-to': (el) => sendShare(el.dataset.v),
   score: () => { S.scoreOpen = !S.scoreOpen; render(true); },
   breathe: () => { S.breathe = true; S.bt = 0; render(true); },
   'breathe-close': () => { S.breathe = false; render(true); },
@@ -2070,7 +2231,8 @@ const A = {
   'av-zoom': () => { S.avZoom = true; render(true); },
   'av-zoom-close': () => { S.avZoom = false; render(true); },
   'p-day': (el) => { S.pDay = S.pDay === el.dataset.v ? null : el.dataset.v; render(true); },
-  'prof-more': () => { S.personMore = true; render(true); },
+  'prof-more': () => { S.personMore = !S.personMore; render(true); },
+  'p-tab': (el) => { S.pTab = el.dataset.v; render(true); },
   'bell': () => openBell(),
   'bell-close': () => closeBell(),
   'push-check': () => pushCheck(),
@@ -2101,22 +2263,52 @@ const A = {
   'ppl-block': async (el) => { try { await Cloud.block(el.dataset.v); toast(t('blocked')); } catch (e) { toast(t('cloudErr')); } S.person = null; S.found = (S.found || []).filter((x) => x.user_id !== el.dataset.v); refreshPeople(); },
   'tog-tab': (el) => { S.togTab = el.dataset.v; render(true); if (S.togTab === 'feed') loadFeed(); if (S.togTab === 'chats') { Chat.loadChats(); if (!Array.isArray(S.friends)) loadPeople(); } if (S.togTab === 'groups') loadGroups(); if (S.togTab === 'challenges') loadChallenges(); },
   'post-menu': (el) => { S.postMenu = S.postMenu === el.dataset.v ? null : el.dataset.v; render(true); },
-  'post-del': async (el) => { try { await Cloud.postDelete(el.dataset.v); toast(t('postDeleted')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; loadFeed(); if (S.group) loadGroupTab(); },
-  'post-report': async (el) => { try { await Cloud.reportContent('post', el.dataset.v); toast(t('reportThanks')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; render(true); },
-  'post-cheer': async (el) => { const p = findPost(el.dataset.v); if (!p) return; p.cheered = !p.cheered; p.cheers = +p.cheers + (p.cheered ? 1 : -1); render(true); haptic('light');
-    try { await Cloud.cheerPost(p.id); } catch (e) { toast(t('cloudErr')); } },
-  'post-open': async (el) => { S.post = el.dataset.v; S.comments = 'loading'; render(true); try { S.comments = await Cloud.comments(S.post); } catch (e) { S.comments = []; toast(t('cloudErr')); } render(true); },
-  'post-close': () => { S.post = null; S.comments = null; render(true); },
+  'post-del': async (el) => { const p = findPost(el.dataset.v), ph = p && p.photo; try { await Cloud.postDelete(el.dataset.v); if (ph) Cloud.postMediaDelete(ph).catch(() => {}); toast(t('postDeleted')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; if (Array.isArray(S.profPosts)) S.profPosts = S.profPosts.filter((x) => x.id !== el.dataset.v); render(true); loadFeed(); if (S.group) loadGroupTab(); },
+  'post-vis': async (el) => { const v = el.dataset.w; try { await Cloud.postVisibility(el.dataset.v, v); eachPost(el.dataset.v, (x) => { x.visibility = v; }); toast(t('vis_' + v)); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; render(true); },
+  'post-report': (el) => { S.postMenu = null; S.rep = { target: 'post', id: el.dataset.v }; render(true); },
+  'prof-report': (el) => { S.rep = { target: 'profile', id: el.dataset.v }; render(true); },
+  'rep-x': () => { S.rep = null; render(true); },
+  'rep-go': async (el) => { const r = S.rep; S.rep = null; render(true); try { await Cloud.reportContent(r.target, r.id, el.dataset.v); toast(t('reportThanks')); } catch (e) { toast(t('cloudErr')); } },
+  'post-re': async (el) => { S.posting = { ro: el.dataset.v, grp: '', body: '', vis: 'friends' }; render(true); await postingReady(); },
+  'post-pick': (el) => { keepBody(); if (el.dataset.off) { toast(t('visNeedPage')); return; } S.posting.vis = el.dataset.v; S.posting.grp = ''; render(true); },
+  'post-photo': () => { keepBody(); pickPhoto('post'); },
+  'post-photo-x': () => { keepBody(); S.posting.photo = null; render(true); },
+  'my-page': () => openPerson(D.cloud.uid, D.profile.name),
+  'page-edit': () => { const g = S.myPage || {}; S.pageEdit = { pub: !!g.public, bio: g.bio || '' }; render(true); },
+  'page-edit-x': () => { S.pageEdit = null; render(true); },
+  'page-pub': () => { const b = document.getElementById('pgBio'); if (b) S.pageEdit.bio = b.value; S.pageEdit.pub = !S.pageEdit.pub; render(true); },
+  'page-photos': () => { S.pageEdit = null; S.person = null; go('me'); S.meSub = 'photos'; render(); },
+  'page-save': async () => { const E = S.pageEdit, b = document.getElementById('pgBio'); if (b) E.bio = b.value; E.busy = true; render(true);
+    try { await cloudSync(); await Cloud.pageSave(E.pub, E.bio); S.pageEdit = null; toast(t('pageSaved')); await openPerson(D.cloud.uid, D.profile.name); }
+    catch (e) { E.busy = false; toast(t(String(e.message).includes('suspended') ? 'suspendedT' : String(e.message).includes('adults') ? 'pageNoAge' : 'cloudErr')); render(true); } },
+  'page-share': () => shareText(tf('pageShareText', { id: '@' + (D.cloud.handle || ''), link: JOIN_URL + '?t=p&h=' + encodeURIComponent(D.cloud.handle || '') + '&l=' + D.lang })),
+  'pg-follow': async (el) => { const g = S.page; if (!g) return; const on = !g.i_follow; g.i_follow = on; g.followers = Math.max(0, +g.followers + (on ? 1 : -1)); render(true); haptic('light');
+    try { await Cloud.follow(el.dataset.v, on); loadFeed(); } catch (e) { g.i_follow = !on; g.followers = Math.max(0, +g.followers + (on ? -1 : 1)); toast(t('cloudErr')); render(true); } },
+  'fl-open': async (el) => { const w = el.dataset.v; S.fList = { which: w, list: null }; render(true); let L = []; try { L = await Cloud.followList(w); } catch (e) { toast(t('cloudErr')); } if (S.fList && S.fList.which === w) { S.fList.list = L || []; render(true); } },
+  'fl-x': () => { S.fList = null; render(true); },
+  'fl-rm': async (el) => { try { await Cloud.followerRemove(el.dataset.v); S.fList.list = S.fList.list.filter((x) => x.user_id !== el.dataset.v); if (S.page) S.page.followers = Math.max(0, S.page.followers - 1); } catch (e) { toast(t('cloudErr')); } render(true); },
+  'mod-note-x': () => { S.modNote = null; render(true); },
+  'mod-keep': (el) => modDo(+el.dataset.v, 'keep', null),
+  'mod-ask': (el) => { S.modAsk = { i: +el.dataset.v, act: el.dataset.w }; render(true); },
+  'mod-no': () => { S.modAsk = null; render(true); },
+  'mod-yes': () => { const w = ((document.getElementById('modWhy') || {}).value || '').trim(); if (!w) { toast(t('modWhy')); return; } modDo(S.modAsk.i, S.modAsk.act, w); },
+  'post-cheer': async (el) => { const p = findPost(el.dataset.v); if (!p) return; const on = !p.cheered, set = (v) => eachPost(p.id, (x) => { if (!!x.cheered !== v) { x.cheered = v; x.cheers = Math.max(0, +x.cheers + (v ? 1 : -1)); } }); set(on); render(true); haptic('light');
+    try { await Cloud.cheerPost(p.id); } catch (e) { set(!on); toast(t('cloudErr')); render(true); } },
+  'post-open': (el) => openPost(el.dataset.v),
+  'post-close': () => { S.post = null; S.onePost = null; S.comments = null; render(true); },
   'cmt-send': async () => { const i = document.getElementById('cmtIn'), v = (i && i.value || '').trim(); if (!v || !S.post) return; i.value = '';
     try { await Cloud.comment(S.post, v); S.comments = await Cloud.comments(S.post); const p = findPost(S.post); if (p) p.comments = S.comments.length; } catch (e) { toast(t(String(e.message).includes('too_many') ? 'tooManyTries' : 'cloudErr')); } render(true); },
   'cmt-del': async (el) => { try { await Cloud.commentDelete(el.dataset.v); S.comments = await Cloud.comments(S.post); } catch (e) { toast(t('cloudErr')); } render(true); },
-  'cmt-report': async (el) => { try { await Cloud.reportContent('comment', el.dataset.v); toast(t('reportThanks')); } catch (e) { toast(t('cloudErr')); } },
-  'post-new': async (el) => { S.posting = { id: el.dataset.v, grp: S.group || '', body: '' }; render(true); if (!Array.isArray(S.groups)) { await loadGroups(); render(true); } },
+  'cmt-report': (el) => { S.rep = { target: 'comment', id: el.dataset.v }; render(true); },
+  'post-new': async (el) => { const ph = S.share && S.share.tpl === 'photo' && !isYoung() ? S.share.photo : null; if (S.share) { S.share = null; shareSeq++; } S.posting = { id: el.dataset.v, grp: S.group || '', body: '', vis: D.settings.postVis || 'friends', photo: ph }; render(true); await postingReady(); },
   'posting-close': () => { S.posting = null; render(true); },
-  'post-send': async () => { const P = S.posting, a = D.acts.find((x) => x.id === P.id); if (!a) return; P.body = (document.getElementById('postBody') || {}).value || ''; P.grp = (document.getElementById('postTo') || {}).value || ''; P.busy = true; render(true);
-    try { await Cloud.post({ group_id: P.grp || null, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a), body: P.body.trim() });
-      S.posting = null; S.detail = null; toast(t('posted')); haptic('success'); go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
-    catch (e) { P.busy = false; toast(t(String(e.message).includes('too_many') ? 'tooManyTries' : 'cloudErr')); render(true); } },
+  'post-send': async () => { const P = S.posting, a = P.ro ? null : D.acts.find((x) => x.id === P.id); if (!a && !P.ro) return; keepBody(); const sel = document.getElementById('postTo'); P.grp = (sel && sel.value) || ''; P.busy = true; render(true);
+    try { let photo = null; if (P.photo) photo = await Cloud.uploadPost(await (await fetch(P.photo)).blob());
+      const base = { group_id: P.grp || null, visibility: P.grp ? 'friends' : P.vis, body: P.body.trim() };
+      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : Object.assign(base, { photo, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
+      if (!P.grp && !P.ro) { D.settings.postVis = P.vis; save(); }
+      S.posting = null; S.detail = null; S.post = null; S.person = null; toast(t(P.ro ? 'resharedT' : 'posted')); haptic('success'); go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
+    catch (e) { P.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('suspended') ? 'suspendedT' : m.includes('page_not_public') ? 'visNeedPage' : 'cloudErr')); render(true); } },
   'ginv-yes': async (el) => { try { await Cloud.groupAnswer(el.dataset.v, true); toast(t('reqAccepted')); } catch (e) { toast(t('cloudErr')); } loadGroups(); },
   'ginv-no': async (el) => { try { await Cloud.groupAnswer(el.dataset.v, false); } catch (e) {} loadGroups(); },
   'g-new': () => { S.gNew = !S.gNew; render(true); },
@@ -2234,7 +2426,7 @@ const A = {
   'hc-close': () => { S.hcHelp = false; render(true); },
   'hc-get': () => { S.hcHelp = false; render(true); openLink('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'); },
   'hc-no': () => { D.hcDismissed = true; save(); render(true); },
-  'me-sub': (el) => { S.meSub = el.dataset.v; S.confirmDel = false; render(); const sc = app.querySelector('.scr'); if (sc) sc.scrollTop = 0; },
+  'me-sub': (el) => { S.meSub = el.dataset.v; if (S.meSub === 'mod') { S.modQ = null; S.modAsk = null; loadMod(); } S.confirmDel = false; render(); const sc = app.querySelector('.scr'); if (sc) sc.scrollTop = 0; },
   'me-back': () => { S.meSub = null; render(); },
   'ph-add': () => multiIn.click(),
   'ph-main': (el) => { D.avatar = +el.dataset.v; save(); render(true); },
@@ -2294,7 +2486,7 @@ const A = {
   export: () => { const copy = JSON.parse(JSON.stringify(D)); delete copy.cloud.token; delete copy.cloud.refresh; copy.reports.forEach((r) => { delete r.photo; delete r.thumb; }); copy.acts.forEach((a) => delete a.pts);
     shareText(JSON.stringify(copy, null, 1)); },
   delete: () => { S.confirmDel = true; render(true); },
-  'delete-yes': async () => { if (Cloud.enabled && D.cloud.token) { try { await Cloud.deleteMe(); } catch (e) {} } try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
+  'delete-yes': async () => { if (Cloud.enabled && D.cloud.token) { try { for (const p of await Cloud.myMedia()) await Cloud.postMediaDelete(p).catch(() => {}); } catch (e) {} try { await Cloud.deleteMe(); } catch (e) {} } try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
 function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); }
   const v = document.getElementById('obInv'); if (v) { D.profile.inviter = codeFrom(v.value).length === 8 && !/^[@a-z]/.test(v.value.trim()) ? codeFrom(v.value) : v.value.trim().slice(0, 40); save(); } }
@@ -2335,7 +2527,7 @@ setInterval(() => {
 }, 1000);
 if (AppP) {
   AppP.addListener('backButton', () => {
-    if (S.tt) { S.tt = null; render(true); } else if (S.bell) closeBell(); else if (S.cv) { if (S.cv.view) { S.cv.view = null; render(true); } else if (S.cv.menu) { S.cv.menu = null; render(true); } else Chat.close(); } else if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.chBoard) { S.chBoard = null; render(true); } else if (S.chNew) { S.chNew = null; render(true); } else if (S.posting) { S.posting = null; render(true); } else if (S.post) { S.post = null; render(true); } else if (S.group) { S.group = null; chatPoll(false); render(true); } else if (S.person) { S.person = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
+    if (S.tt) { S.tt = null; render(true); } else if (S.rep) { S.rep = null; render(true); } else if (S.modNote) { S.modNote = null; render(true); } else if (S.fList) { S.fList = null; render(true); } else if (S.pageEdit) { S.pageEdit = null; render(true); } else if (S.bell) closeBell(); else if (S.cv) { if (S.cv.view) { S.cv.view = null; render(true); } else if (S.cv.menu) { S.cv.menu = null; render(true); } else Chat.close(); } else if (S.gForm) { S.gForm = null; render(true); } else if (S.cheerPick) { S.cheerPick = null; render(true); } else if (S.voiceText) { S.voiceText = false; render(true); } else if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); } else if (S.share) { S.share = null; shareSeq++; render(true); } else if (S.info) { S.info = null; render(true); } else if (S.chBoard) { S.chBoard = null; render(true); } else if (S.chNew) { S.chNew = null; render(true); } else if (S.posting) { S.posting = null; render(true); } else if (S.post) { S.post = null; render(true); } else if (S.group) { S.group = null; chatPoll(false); render(true); } else if (S.person) { S.person = null; render(true); } else if (S.hcHelp) { S.hcHelp = false; render(true); } else if (S.joinAsk) { S.joinAsk = null; render(true); } else if (S.detail) { S.detail = null; render(true); } else if (S.cheerFor) { S.cheerFor = null; render(true); } else if (S.report) { S.report = null; render(true); }
     else if (S.breathe) { S.breathe = false; render(true); } else if (S.screen === 'track') trkClose();
     else if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } } else if (S.screen !== 'home') go('home'); else AppP.minimizeApp();
   });
@@ -2356,5 +2548,5 @@ if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!
 // ask for notifications right at the first start (once), before onboarding — like other messengers
 if (Push && !D.settings.askedNotif) { D.settings.askedNotif = true; save();
   Push.checkPermissions().then((p) => (p.receive === 'granted' || p.receive === 'denied') ? p : Push.requestPermissions()).then((p) => { S.pushPerm = p.receive; if (p.receive === 'granted' && D.profile.onboarded) setupPush(false); }).catch(() => {}); }
-cloudSync().then(() => Promise.all([loadNotifs(), checkServer(), setupPush(true)])).then(() => { if (unreadN()) render(true); });
+cloudSync().then(() => Promise.all([loadMyPage(), loadNotifs(), checkServer(), setupPush(true)])).then(() => { if (unreadN()) render(true); });
 }

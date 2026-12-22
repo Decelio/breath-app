@@ -581,7 +581,7 @@ create temp table rs as select post_new(jsonb_build_object('reshare_of', (select
 select t.ok((select post_get(id)->'orig'->>'body' from rs) = 'public walk', 'a reshare carries the original');
 select t.fails($$select * from mod_queue()$$, 'not_moderator');
 select t.as_user('00000000-0000-0000-0000-0000000000f8'); select t.ok((select count(*) from page_posts('00000000-0000-0000-0000-0000000000f5')) = 1, 'a teen can look at a public page');
-select t.fails($$select post_cheer((select pub from pp))$$, 'adults_only'); select t.fails($$select comment_add((select pub from pp), 'hey')$$, 'adults_only'); select t.fails($$select follow_set('00000000-0000-0000-0000-0000000000f5', true)$$, 'adults_only');
+select t.fails($$select post_new(jsonb_build_object('kind','walk','photo', auth.uid()::text || '/00000000-0000-0000-0000-000000000001.jpg'))$$, 'adults_only'); select t.fails($$select post_cheer((select pub from pp))$$, 'adults_only'); select t.fails($$select comment_add((select pub from pp), 'hey')$$, 'adults_only'); select t.fails($$select follow_set('00000000-0000-0000-0000-0000000000f5', true)$$, 'adults_only');
 select t.as_user('00000000-0000-0000-0000-0000000000f5'); select t.ok((select count(*) from my_notifications() where type in ('follow', 'reshare')) = 2, 'follow and reshare are announced');
 select t.ok((page_view('00000000-0000-0000-0000-0000000000f5')->>'followers')::int = 1, 'followers are counted');
 select t.as_user('00000000-0000-0000-0000-0000000000f7'); select report_content('post', (select pub from pp), 'spam');

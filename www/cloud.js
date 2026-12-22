@@ -104,18 +104,18 @@ window.Cloud = (() => {
 
   // Chat photos and voice notes: private bucket, my own folder; read back with my sign-in (only people of the conversation may).
   const uuid = () => (crypto.randomUUID && crypto.randomUUID()) || 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
-  async function uploadMedia(blob, ext, mime) {
+  async function uploadMedia(blob, ext, mime, bucket) {
     await session();
     const path = D.cloud.uid + '/' + uuid() + '.' + ext;
-    const r = await fetch(base + '/storage/v1/object/chat-media/' + path, { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token, 'Content-Type': mime }, body: blob });
+    const r = await fetch(base + '/storage/v1/object/' + (bucket || 'chat-media') + '/' + path, { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token, 'Content-Type': mime }, body: blob });
     if (!r.ok) { const e = new Error('upload_failed ' + r.status); e.status = r.status; throw e; }
     return path;
   }
   const media = new Map();
-  async function mediaUrl(path) {
+  async function mediaUrl(path, bucket) {
     if (media.has(path)) return media.get(path);
     const job = (async () => { await session();
-      const r = await fetch(base + '/storage/v1/object/authenticated/chat-media/' + path, { headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } });
+      const r = await fetch(base + '/storage/v1/object/authenticated/' + (bucket || 'chat-media') + '/' + path, { headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } });
       if (!r.ok) throw new Error('media ' + r.status); return URL.createObjectURL(await r.blob()); })();
     media.set(path, job); job.catch(() => media.delete(path)); return job;
   }
@@ -160,7 +160,22 @@ window.Cloud = (() => {
     unfriend: (other) => rpc('unfriend', { other }),
     profile: async (uid) => (await rpc('profile_view', { uid }))[0] || null,
     friendActs: async (uid, days) => (await rpc('friend_activities', { uid, days: days || 60 })) || [],
-    postsOf: (uid, before) => rpc('posts_of', { uid, before: before || null }),
+    // 1.0.19 pages; a server that has not run the newest schema.sql yet still answers with the older functions
+    postsOf: (uid, before) => rpc('page_posts', { uid, before: before || null }).catch((e) => { if (e.status === 404) return rpc('posts_of', { uid, before: before || null }); throw e; }),
+    page: (uid) => rpc('page_view', { uid }),
+    pageSave: (pub, bio) => rpc('page_save', { pub: !!pub, bio: bio || '' }),
+    follow: (uid, on_) => rpc('follow_set', { uid, on_ }),
+    followList: (which) => rpc('my_follow_list', { which }),
+    followerRemove: (uid) => rpc('follower_remove', { uid }),
+    postGet: (id) => rpc('post_get', { id }),
+    postVisibility: (id, v) => rpc('post_visibility', { id, v }),
+    myMedia: () => rpc('my_media'),
+    modQueue: () => rpc('mod_queue'),
+    modDecide: (target, target_id, action, reason) => rpc('mod_decide', { target, target_id, action, reason: reason || null }),
+    modNotice: (id) => rpc('mod_notice', { id }),
+    uploadPost: (blob) => uploadMedia(blob, 'jpg', 'image/jpeg', 'post-media'),
+    postMedia: (path) => mediaUrl(path, 'post-media'),
+    postMediaDelete: async (path) => { await session(); await fetch(base + '/storage/v1/object/post-media/' + path, { method: 'DELETE', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } }); },
     notifs: () => rpc('my_notifications'),
     notifsRead: () => rpc('notifications_read'),
     nudge: (who) => rpc('nudge', { who }),
@@ -201,8 +216,8 @@ window.Cloud = (() => {
     block: (other) => rpc('block_user', { other }),
     unblock: (other) => rpc('unblock_user', { other }),
     // feed and groups
-    feed: (grp, before) => rpc('feed', { grp: grp || null, before: before || null }),
-    post: (o) => rpc('post_create', { group_id: o.group_id || null, kind: o.kind, km: o.km, seconds: o.seconds, co2_kg: o.co2_kg, estimated: !!o.estimated, commute: !!o.commute, route: o.route || null, body: o.body || null }),
+    feed: (grp, before) => rpc('feed2', { grp: grp || null, before: before || null }).catch((e) => { if (e.status === 404) return rpc('feed', { grp: grp || null, before: before || null }); throw e; }),
+    post: (o) => rpc('post_new', { p: o }),
     postDelete: (id) => rpc('post_delete', { id }),
     cheerPost: (id) => rpc('post_cheer', { id }),
     comments: (post) => rpc('post_comments', { post }),
