@@ -97,6 +97,9 @@ function confetti() { const c = document.createElement('div'); c.className = 'co
 
 // One icon set for the whole app: Tabler Icons (MIT licence, tabler.io/icons), outline, 24 px grid.
 const ICON = {
+  aim: '<path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/>',
+  expand: '<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>',
+  crop: '<path d="M8 5v10a1 1 0 0 0 1 1h10"/><path d="M5 8h10a1 1 0 0 1 1 1v10"/>',
   settings: '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
   pulse: '<path d="M3 12h4l3 8l4 -16l3 8h4"/>',
   pause: '<path d="M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/><path d="M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/>',
@@ -379,7 +382,7 @@ async function cloudSync() {
 // My page's gallery: larger copies of my photos, seen by the people who may see my photo. Under-18s only share the small one.
 let galBusy = false;
 async function syncGallery() { if (!Cloud.enabled || !D.cloud.uid || galBusy || !D.profile.onboarded) return; galBusy = true;
-  try { const show = !isYoung() && profVis().photo === 'friends'; if (show) for (let i = 0; i < D.photos.length; i++) if (!D.gal[i]) { const src = D.photos[i], path = await Cloud.uploadPost(await (await fetch(src)).blob()), k = D.photos.indexOf(src); if (k >= 0) { D.gal[k] = path; save(); } }
+  try { const show = !isYoung() && profVis().photo === 'friends'; if (show) for (let i = 0; i < D.photos.length; i++) if (!D.gal[i]) { const src = D.photos[i], path = await Cloud.uploadPost(await (await fetch(await Pics.get(strKey(src)) || src)).blob()), k = D.photos.indexOf(src); if (k >= 0) { D.gal[k] = path; save(); } }
     const L = show ? D.gal.filter(Boolean) : [], sig = L.join(); if (D.galSent !== sig) { await Cloud.pagePhotos(L); D.galSent = sig; save(); if (S.myPage) S.myPage.photos = L; } } catch (e) { /* tried again at the next sync */ } galBusy = false; }
 async function photosChanged() { save(); render(true); await cloudSync(); await syncGallery(); if (S.person === D.cloud.uid) openPerson(D.cloud.uid, D.profile.name); }
 async function syncReports() {
@@ -394,7 +397,7 @@ async function syncReports() {
 // Distance comes from GPS fixes smoothed by a Kalman filter (variance grows with time by the
 // process noise q and shrinks with each fix by its reported accuracy). On foot, the phone's
 // step sensor keeps counting with the screen off and gives a fallback distance.
-const BG = plug('BackgroundGeolocation');
+const RouteP = plug('BreathRoute');   // RoutePlugin.java: the position, the recording service and its file
 // Process noise q = 0.7 x typical speed; commit a new point only past max(8 m, 3 sigma).
 // Tuned on simulated noisy tracks: distance error within about 1.5% for walk, run and bike.
 const Q = { walk: 1.0, run: 2.1, hike: 0.85, bike: 3.9, mtb: 2.8, wheel: 1.05 };   // m/s process noise
@@ -416,78 +419,125 @@ Kalman.prototype.step = function (la, lo, acc, t) {
 function stride() { const b = STRIDE[S.trk ? S.trk.kind : 'walk'] || 0.76; return D.profile.sex === 'f' ? b * 0.93 : b; }
 function trkSecs() { const T = S.trk; return (T.acc + (T.state === 'run' ? Date.now() - T.since : 0)) / 1000; }
 function newTrack(kind) { return { kind: kind || 'walk', state: 'idle', acc: 0, since: 0, start: 0, m: 0, pts: [], skipped: 0, gps: native ? 'wait' : 'sim', accM: null,
-  watch: null, bgWatch: null, brk: true, simA: 0, gain: 0, alt: null, kf: null, stepBase: null, steps: 0, lastGood: 0, gapMs: 0, lastTick: 0, hist: [] }; }
+  watch: null, bgWatch: null, brk: true, simA: 0, gain: 0, alt: null, kf: null, stepBase: null, steps: 0, lastGood: 0, gapMs: 0, lastTick: 0, hist: [], line: 0, waitAt: Date.now(), here: null }; }
 function trkSteps() { const T = S.trk; if (!T || !FOOT[T.kind]) return 0; if (!native) return Math.round(T.m / stride());
   if (!D.steps.last) return T.steps;
   if (T.stepBase == null) { T.stepBase = D.steps.last - (T.steps || 0); }   // sensor arrived late: start counting now
   return Math.max(T.steps, Math.round(D.steps.last - T.stepBase)); }
 function trkMeters() { // GPS distance, or step distance when GPS was missing for a good part of the time
   const T = S.trk, gpsM = T.m, stepM = trkSteps() * stride(), secs = Math.max(1, trkSecs());
-  if (FOOT[T.kind] && stepM > gpsM && (T.gapMs / 1000 / secs > 0.3 || T.gps === 'denied')) { T.src = 'steps'; return stepM; }
+  const gap = T.gapMs + (T.state === 'run' && native && !catching && Date.now() - Math.max(T.lastGood, T.since) > 15000 ? Date.now() - Math.max(T.lastGood, T.since) : 0);
+  if (FOOT[T.kind] && stepM > gpsM && (gap / 1000 / secs > 0.3 || GPS_NO[T.gps])) { T.src = 'steps'; return stepM; }
   T.src = 'gps'; return gpsM;
 }
 async function startMotion() { if (!MotionP || !D.settings.fusion) return; try { const r = await MotionP.start(); S.motionOn = !!r.started; } catch (e) { S.motionOn = false; } }
 async function readMotion() {
   if (!S.motionOn || !MotionP) return; try { const m = await MotionP.read(); if (m && m.ready) S.motion = m; } catch (e) {}
 }
+// ---------- the recorder (1.0.21) ----------
+// Every position is written to a file by RouteService (Android), also with the screen off or Breath closed. The app reads that file line by line,
+// so nothing is lost: missed lines are read when the app wakes up, and a recording that outlived the app is picked up again (resumeRoute).
+const GPS_NO = { denied: 1, off: 1 };
+let catching = false, fixOn = null;
 async function openTrack(kind) {
-  S.trk = newTrack(kind); go('track'); startMotion();
+  const T = S.trk = newTrack(kind); go('track'); startMotion();
   if (FOOT[kind] && native && D.settings.stepsOn !== false) startSteps();
-  if (!native || (!BG && !Geo)) { S.trk.gps = 'sim'; updateTrack(); return; }
-  if (BG) {
-    try {
-      if (Notif) { try { const p = await Notif.checkPermissions(); if (p.display !== 'granted') await Notif.requestPermissions(); } catch (e) {} }
-      S.trk.bgWatch = await BG.addWatcher({ backgroundTitle: t('bgTitle'), backgroundMessage: t('bgMsg'), requestPermissions: true, stale: false, distanceFilter: 0 },
-        (loc, err) => { if (err) { if (S.trk) { S.trk.gps = err.code === 'NOT_AUTHORIZED' ? 'denied' : 'weak'; updateTrack(); } return; }
-          onPos({ coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy, altitude: loc.altitude }, timestamp: loc.time || Date.now() }); });
-      return;
-    } catch (e) { /* fall back to foreground GPS */ }
-  }
+  if (!native || (!RouteP && !Geo)) { T.gps = 'sim'; updateTrack(); return; }
+  if (Notif) { try { const p = await Notif.checkPermissions(); if (p.display !== 'granted') await Notif.requestPermissions(); } catch (e) {} }
+  if (RouteP && await gpsReady(true)) return;
+  if (RouteP) return;
   try {
     let p = await Geo.checkPermissions();
     if (p.location !== 'granted') p = await Geo.requestPermissions({ permissions: ['location'] });
-    if (p.location !== 'granted') { S.trk.gps = 'denied'; updateTrack(); return; }
-    S.trk.watch = await Geo.watchPosition({ enableHighAccuracy: !D.settings.saver, timeout: 20000, maximumAge: 2000, interval: D.settings.saver ? 10000 : 2000, minimumUpdateInterval: D.settings.saver ? 8000 : 1000 }, onPos);
-  } catch (e) { S.trk.gps = 'denied'; updateTrack(); }
+    if (p.location !== 'granted') { T.gps = 'denied'; updateTrack(); return; }
+    T.watch = await Geo.watchPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 2000, interval: 1500, minimumUpdateInterval: 1000 },
+      (pos, err) => { if (err || !pos) { if (S.trk) { S.trk.gps = 'weak'; updateTrack(); } return; } const c = pos.coords; feed({ la: c.latitude, lo: c.longitude, acc: c.accuracy, alt: c.altitude, t: pos.timestamp || Date.now() }); });
+  } catch (e) { T.gps = 'denied'; updateTrack(); }
 }
-function onPos(pos, err) {
-  const T = S.trk; if (!T) return;
-  if (err || !pos) { T.gps = 'weak'; updateTrack(); return; }
-  const c = pos.coords, t0 = pos.timestamp || Date.now();
-  T.accM = c.accuracy; T.gps = c.accuracy > 30 ? 'weak' : 'ok';
-  if (c.accuracy > 50) { updateTrack(); return; }                       // too vague to use at all
+// Permission, exact position, location switched on: says what is missing and starts listening. True when the phone can give positions.
+async function gpsReady(ask) {
+  const T = S.trk; if (!T || !RouteP) return false;
+  try {
+    if (!fixOn) fixOn = RouteP.addListener('fix', onFix);
+    let r = await RouteP.state(); if (ask && !r.fine) r = await RouteP.ask();
+    if (S.trk !== T) return false;
+    T.fine = !!r.fine;
+    if (!r.coarse) T.gps = 'denied'; else if (!r.on) T.gps = 'off'; else if (!r.fine) T.gps = 'approx'; else if (T.gps !== 'ok' && T.gps !== 'weak') T.gps = 'wait';
+    if (!r.coarse) { updateTrack(); return false; }
+    if (!recording()) { const w = await RouteP.warm({ on: true }); if (w && w.last && !T.here) { T.last = [w.last.la, w.last.lo]; if (S.screen === 'track' && !T.pts.length) paintTrackMap(); } }
+    updateTrack(); return !GPS_NO[T.gps];
+  } catch (e) { T.gps = 'weak'; updateTrack(); return false; }
+}
+function onFix(f) { const T = S.trk; if (!T) { if (S.gpsTest) { S.gpsTest = f; paintGpsTest(); } return; }
+  if (!f.line) { if (!recording()) feed(f); return; }
+  if (f.line === T.line + 1 && !catching) { T.line = f.line; feed(f); } else catchUp(); }
+// Lines written while the app slept (or jumped over): read them all in order, then draw once.
+async function catchUp() {
+  const T = S.trk; if (!T || !RouteP || catching || !T.start) return; catching = true;
+  try { const L = (await RouteP.lines({ from: T.line })).lines || []; if (S.trk === T) for (const l of L) { T.line++; const f = parseLine(l); if (f && f.k === 'F') feed(f); } } catch (e) {}
+  catching = false; if (S.trk === T) { paintTrackMap(); updateTrack(); updateMini(); }
+}
+function parseLine(l) { const c = String(l || '').split(','); if (c.length < 2) return null; if (c[0] !== 'F') return { k: c[0], t: +c[1] };
+  return { k: 'F', t: +c[1], la: +c[2], lo: +c[3], acc: +c[4], v: +c[5], alt: +c[6] > -9000 ? +c[6] : null }; }
+// The app was closed (or killed) in the middle of a walk: rebuild it from the file and go on.
+async function resumeRoute() {
+  if (!RouteP || S.trk) return false; let r; try { r = await RouteP.state(); } catch (e) { return false; }
+  if (!r.active || !r.start) return false;
+  const L = (await RouteP.lines({ from: 0 })).lines || [], T = S.trk = newTrack(r.kind); T.start = r.start; T.line = L.length; T.gps = 'wait'; T.back = true;
+  if (!fixOn) fixOn = RouteP.addListener('fix', onFix);
+  catching = true; T.state = 'pause'; let last = r.start;
+  for (const l of L) { const f = parseLine(l); if (!f) continue; if (f.k === 'R') { if (T.state !== 'run') { T.state = 'run'; T.since = f.t; T.brk = true; T.lastGood = f.t; } } else if (f.k === 'P') { if (T.state === 'run') { T.acc += Math.max(0, f.t - T.since); T.state = 'pause'; T.brk = true; } } else { last = Math.max(last, f.t); feed(f); } }
+  catching = false; T.steps = FOOT[T.kind] ? Math.round(T.m / stride()) : 0; T.stepBase = null;
+  if (T.state === 'run' && !r.running && Date.now() - last > 20 * 6e4) { T.acc += Math.max(0, last - T.since); T.state = 'pause'; T.brk = true; RouteP.pause({}).catch(() => {}); }   // it stopped long ago: keep what is there
+  else if (!r.running) RouteP.revive().catch(() => {});
+  startMotion(); if (FOOT[T.kind]) startSteps(); go('track'); toast(t('trkBackT')); return true;
+}
+function feed(f) {   // one position: { la, lo, acc, t, alt }
+  const T = S.trk; if (!T) return; const t0 = f.t || Date.now();
+  T.accM = f.acc; T.here = { la: f.la, lo: f.lo, acc: f.acc }; if (!catching) T.waitAt = 0;
+  if (T.gps !== 'approx' || f.acc <= 50) T.gps = f.acc > 30 ? 'weak' : 'ok';
+  if (f.acc > 50) { drawHere(); updateTrack(); return; }                       // too vague for the route, but still worth showing where you are
   if (!T.kf) T.kf = new Kalman(Q[T.kind] || 3);
   // Sensor fusion: when the accelerometer says the phone is still, trust the old position and
   // ignore GPS wander; when it says we are moving or turning, let the filter follow more freely.
-  const mo = S.motion;
+  const mo = catching || Date.now() - t0 > 6000 ? null : S.motion;             // the sensor speaks about now, not about lines written while the app slept
+  T.kf.q = Q[T.kind] || 3;
   if (mo) { const base = Q[T.kind] || 3; T.kf.q = mo.still ? base * 0.15 : base * (0.55 + 0.9 * (mo.motion || 0) + Math.min(1.2, (mo.turning || 0) * 0.8)); }
-  T.kf.step(c.latitude, c.longitude, c.accuracy, t0);
-  const p = { la: T.kf.la, lo: T.kf.lo, t: t0 };
-  if (T.state === 'auto') { const lp = T.pts[T.pts.length - 1]; if (lp && hav(lp, p) > 12) { T.state = 'run'; T.since = Date.now(); T.brk = true; T.lastMove = Date.now(); speak(t('autoResumed')); } }
-  if (T.state !== 'run') { drawHere(p); updateTrack(); return; }
-  if (c.accuracy <= 30) T.lastGood = Date.now();
-  if (c.altitude != null) { if (T.alt == null) T.alt = c.altitude; else if (c.altitude - T.alt > 4) { T.gain += c.altitude - T.alt; T.alt = c.altitude; } else if (T.alt - c.altitude > 4) T.alt = c.altitude; }
+  T.kf.step(f.la, f.lo, f.acc, t0);
+  const p = { la: T.kf.la, lo: T.kf.lo, t: t0 }; T.here = { la: p.la, lo: p.lo, acc: f.acc };
+  if (T.state === 'auto') { const lp = T.pts[T.pts.length - 1]; if (lp && hav(lp, p) > 12) { T.state = 'run'; T.since = Date.now(); T.brk = true; T.lastMove = Date.now(); markRoute(); speak(t('autoResumed')); } }
+  if (T.state !== 'run') { drawHere(); updateTrack(); return; }
+  if (f.acc <= 30) { const from = Math.max(T.lastGood, T.since); if (t0 - from > 15000) T.gapMs += t0 - from; T.lastGood = Math.max(T.lastGood, t0); }
+  if (f.alt != null) { if (T.alt == null) T.alt = f.alt; else if (f.alt - T.alt > 4) { T.gain += f.alt - T.alt; T.alt = f.alt; } else if (T.alt - f.alt > 4) T.alt = f.alt; }
   const prev = T.pts[T.pts.length - 1];
-  if (!prev || T.brk) { T.pts.push(p); T.brk = false; drawHere(p); updateTrack(); return; }
+  if (!prev || T.brk) { if (prev) p.gap = 1; T.pts.push(p); T.brk = false; paintRoute(); return; }
   const d = hav(prev, p), dt = Math.max(1, (p.t - prev.t) / 1000);
-  if (mo && mo.still && d < 25) { T.zupt = (T.zupt || 0) + 1; drawHere(p); updateTrack(); return; }   // zero-velocity update: phone isn't moving
-  if (d < Math.max(8, 3 * Math.sqrt(T.kf.v))) { drawHere(p); updateTrack(); return; }   // still within the noise: don't add distance
+  if (mo && mo.still && d < 25) { T.zupt = (T.zupt || 0) + 1; drawHere(); updateTrack(); return; }   // zero-velocity update: phone isn't moving
+  if (d < Math.max(8, 3 * Math.sqrt(T.kf.v))) { drawHere(); updateTrack(); return; }   // still within the noise: don't add distance
   const v = d / dt;
-  if (v > KMH_CAP[T.kind] / 3.6) { T.skipped += d; p.gap = 1; T.pts.push(p); drawHere(p); updateTrack(); return; }
-  if (v > 0.6) T.lastMove = Date.now();
-  T.m += d; p.v = v; T.pts.push(p); drawSeg(prev, p, v); drawHere(p); updateTrack();
+  if (v > KMH_CAP[T.kind] / 3.6) { T.skipped += d; p.gap = 1; T.pts.push(p); paintRoute(); return; }
+  if (v > 0.6) T.lastMove = t0;
+  T.m += d; p.v = v; T.pts.push(p); paintRoute();
 }
+// the notification's clock and the file follow pause / go on
+function markRoute() { const T = S.trk; if (!RouteP || !T || !T.start) return; const base = Date.now() - T.acc - (T.state === 'run' ? Date.now() - T.since : 0); (T.state === 'run' ? RouteP.resume({ base }) : RouteP.pause({ base })).catch(() => {}); }
+const trkSegs = (T) => { const o = []; let c = []; for (const p of T.pts) { if (p.gap && c.length) { o.push(c); c = []; } c.push([p.la, p.lo, p.v || 1.4]); } if (c.length) o.push(c); return o; };
+const paintRoute = () => { drawHere(true); updateTrack(); };
+function drawHere(route) { const T = S.trk; if (catching || !T || S.screen !== 'track') return; if (!mapsOn()) { if (route) { const el = document.getElementById('tMap'); if (el) el.innerHTML = routeSvg(T.pts.map((p) => [p.la, p.lo, p.v])); } return; }
+  BMap.update(Object.assign({ here: T.here }, route ? { routes: [{ segs: trkSegs(T) }] } : {})); }
+function paintTrackMap() { const T = S.trk; if (!T || S.screen !== 'track') return; if (mapsOn() && BMap.cur && BMap.cur.key === 'track' && (T.here || !T.last)) drawHere(true); else makeTrackMap(); }
 function trkTick() { // once a second while running: GPS gap time, pace history, demo movement
   const T = S.trk; if (!T || T.state !== 'run') return;
-  const now = Date.now(); if (T.lastTick && native && now - (T.lastGood || T.since) > 15000) T.gapMs += now - T.lastTick; T.lastTick = now;
+  const now = Date.now(); T.lastTick = now;
+  if (native && RouteP && T.start && now - (T.pollAt || 0) > 20000) { T.pollAt = now; if (now - (T.lastGood || 0) > 15000) catchUp(); }
   if (T.gps === 'sim' || (!native)) { const v = KINDS[T.kind].sim / 3.6; T.m += v; T.simA += 0.035; if (T.kind === 'hike' || T.kind === 'mtb') T.gain += 0.12;
     const base = { la: 45.0625, lo: 7.6625 }, p = { la: base.la + Math.sin(T.simA) * 0.004 + T.simA * 0.0004, lo: base.lo + Math.cos(T.simA * 1.3) * 0.005, t: now, v };
-    const prev = T.pts[T.pts.length - 1]; T.pts.push(p); if (prev) drawSeg(prev, p, v); drawHere(p); }
+    const prev = T.pts[T.pts.length - 1]; T.pts.push(p); T.here = { la: p.la, lo: p.lo, acc: 5 }; drawHere(true); }
   readMotion();
   T.hist.push([now, trkMeters()]); while (T.hist.length && now - T.hist[0][0] > 60000) T.hist.shift();
   if (!native || now - (T.lastMove || T.since) < 10000) T.moving = (T.moving || 0) + 1;
   if (native && D.settings.autopause && (T.kind === 'run' || isRide(T.kind)) && trkSecs() > 30 && now - (T.lastMove || T.since) > 12000 && (!S.motion || S.motion.still || S.motion.motion < 0.12)) {
-    T.acc += now - T.since; T.state = 'auto'; speak(t('autoPaused')); updateTrack(); return; }
+    T.acc += now - T.since; T.state = 'auto'; markRoute(); speak(t('autoPaused')); updateTrack(); return; }
   spokenUpdate(T); suggestKind(T);
 }
 function spokenUpdate(T) {
@@ -506,25 +556,38 @@ function suggestKind(T) {
 }
 function paceTxt(secs, m) { if (m < 30) return '–'; const p = secs / 60 / (m / 1000); if (p > 60) return '–'; const mm = Math.floor(p), ss = Math.round((p - mm) * 60);
   return num(mm) + ':' + (ss < 10 ? num(0) : '') + num(ss === 60 ? 59 : ss); }
-function trkStart() { const T = S.trk; if (T.state === 'auto') { T.state = 'pause'; } if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; T.brk = true; }
-  else { if (!T.start) { T.start = Date.now(); T.stepBase = D.steps.last || null; } else if (T.stepBase != null && D.steps.last) { T.steps = trkSteps(); T.stepBase = D.steps.last - T.steps; }
-    T.since = Date.now(); T.lastTick = 0; T.lastGood = T.lastGood || Date.now(); T.state = 'run'; T.brk = true; haptic(); } updateTrack(); }
+function trkStart() { const T = S.trk; let first = false; if (T.state === 'auto') { T.state = 'pause'; } if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; T.brk = true; }
+  else { if (!T.start) { first = true; T.start = Date.now(); T.stepBase = D.steps.last || null; } else if (T.stepBase != null && D.steps.last) { T.steps = trkSteps(); T.stepBase = D.steps.last - T.steps; }
+    T.since = Date.now(); T.lastTick = 0; T.lastGood = first && T.gps === 'ok' ? Date.now() : T.lastGood || Date.now(); T.lastMove = Date.now(); T.state = 'run'; T.brk = true; haptic();
+    if (T.kf && T.here && T.here.acc <= 30 && (T.gps === 'ok' || T.gps === 'weak') && first) { T.pts.push({ la: T.kf.la, lo: T.kf.lo, t: Date.now() }); T.brk = false; } }   // the route starts right where you stand
+  if (first && RouteP && native) { T.line = 1; RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg'), every: D.settings.saver ? 4000 : 1000 }).catch((e) => { T.err = String((e && e.message) || e); if (S.trk === T) { gpsReady(true).then((ok) => { if (ok) RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg') }).catch(() => {}); }); } }); }
+  else if (native) markRoute();
+  drawHere(true); updateTrack(); }
 async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.stop(); } catch (e) {} S.motionOn = false; S.motion = null; }
-  if (!T) return; if (T.bgWatch && BG) { try { await BG.removeWatcher({ id: T.bgWatch }); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
+  if (!T) return; if (RouteP) { try { await RouteP.warm({ on: false }); await RouteP.stop(); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
 async function trkFinish() {
-  const T = S.trk; if (!T) return; if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; }
+  const T = S.trk; if (!T) return; if (T.state === 'run') { if (RouteP) await catchUp(); T.acc += Date.now() - T.since; T.state = 'pause'; }
   await stopWatch(T);
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
   const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: km * CO2_PER_KM, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !native || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
-    pts: T.pts.filter((p, i) => i % Math.max(1, Math.ceil(T.pts.length / 300)) === 0).map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0]) };
+    pts: simplify(T.pts.map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0])) };
+  if (a.pts.length < 2 && !a.sim) a.noMap = GPS_NO[T.gps] || T.gps === 'approx' ? T.gps : 'weak';   // so the page can say why there is no map
   const pts = Math.round(km * PTS_PER_KM[T.kind]);
   D.acts.push(a); addPoints(pts); save(); Cloud.enabled && Cloud.queue(a);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
   go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
 }
+// Fewer points, same shape (Douglas-Peucker): 3 m tolerance, coarser only when a route is still very long.
+function simplify(P, max) { max = max || 700; if (P.length < 3) return P; let tol = 3, out = P;
+  const kLa = 110540, kLo = 111320 * Math.cos(P[0][0] * Math.PI / 180);
+  do { const keep = new Uint8Array(P.length), st = [[0, P.length - 1]]; keep[0] = keep[P.length - 1] = 1;
+    while (st.length) { const [i, j] = st.pop(), ax = P[i][1] * kLo, ay = P[i][0] * kLa, bx = P[j][1] * kLo - ax, by = P[j][0] * kLa - ay, L = bx * bx + by * by; let mx = 0, at = -1;
+      for (let k = i + 1; k < j; k++) { const px = P[k][1] * kLo - ax, py = P[k][0] * kLa - ay, u = L ? Math.max(0, Math.min(1, (px * bx + py * by) / L)) : 0, d = Math.hypot(px - u * bx, py - u * by); if (d > mx) { mx = d; at = k; } }
+      if (mx > tol) { keep[at] = 1; st.push([i, at], [at, j]); } }
+    out = P.filter((q, i) => keep[i]); tol *= 1.6; } while (out.length > max); return out; }
 const recording = () => !!(S.trk && S.trk.start && S.trk.state !== 'idle');
 // While recording, closing the tracker only minimises it: the walk goes on and a live bar stays on top of every screen (1.0.18)
 function trkClose() { if (recording()) { go('home'); return; } stopWatch(S.trk); S.trk = null; go('home'); }
@@ -532,6 +595,25 @@ function vMini() { if (!recording() || S.screen === 'track' || S.screen === 'ob'
   return `<div class="mini c-${K.c}" role="region" aria-label="${t('trkBack')}"><button class="mini-open" data-a="trk-open"><span class="mini-dot${run ? ' on' : ''}"></span>${ic(K.ic, 18)}<b id="miniT">${clock(trkSecs())}</b><span id="miniK">${num(trkMeters() / 1000, 2)} ${t('km')}</span></button>
    <button class="mini-btn" data-a="trk-go" aria-label="${t(run ? 'pause' : 'resume')}">${ic(run ? 'pause' : 'play', 18)}</button></div>`; }
 function updateMini() { const a = document.getElementById('miniT'), b = document.getElementById('miniK'); if (!a || !recording()) return; a.textContent = clock(trkSecs()); b.textContent = num(trkMeters() / 1000, 2) + ' ' + t('km'); }
+// What stands between you and a map, said on the recording screen itself, with the button that solves it
+function gpsWhy(T) { if (!native || !T || T.gps === 'sim') return ''; if (T.gps === 'denied' || T.gps === 'off' || T.gps === 'approx') return T.gps; return !T.pts.length && T.waitAt && Date.now() - T.waitAt > 25000 ? 'sky' : ''; }
+function paintGpsHelp(T) { const el = document.getElementById('tHelp'); if (!el) return; const w = gpsWhy(T); if (el.dataset.w === w) return; el.dataset.w = w; el.style.display = w ? '' : 'none'; if (w) el.innerHTML = `<div class="grow"><b>${t('gh_' + w)}</b><div class="mut">${t('gh_' + w + 'H')}</div></div>${w === 'sky' ? '' : `<button class="btn sm" data-a="gps-fix" data-v="${w}">${t(w === 'off' ? 'ghOn' : 'ghAllow')}</button>`}`; }
+async function gpsFix(w) { if (!RouteP) return; try { if (w === 'off') await RouteP.turnOn(); else if (w === 'battery') await RouteP.batteryPage(); else { const r = await RouteP.ask(); if (!r.fine) openSettings('app'); } } catch (e) {} if (S.trk) gpsReady(false); if (S.meSub === 'gps') loadGpsState(); }
+async function loadGpsState() { if (!RouteP) { S.gpsSt = { web: 1 }; return; } try { S.gpsSt = await RouteP.state(); S.gpsOk = !!S.gpsSt.bg; } catch (e) { S.gpsSt = { err: String(e.message || e) }; } if (S.meSub === 'gps') render(true); }
+// Settings → map check: every condition with a tick, and a live test that shows your dot on the map
+function vGps() { const G = S.gpsSt, F = S.gpsTest && S.gpsTest !== 'wait' ? S.gpsTest : null; if (!native) return `${subHead(t('gpsPage'))}<div class="card mut">${t('mapAppOnly')}</div>`;
+  const row = (ok, k, fix) => `<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line);align-items:flex-start"><span class="tick${ok ? ' on' : ''}" style="${ok ? '' : 'border-color:var(--pink);color:var(--pink-d)'}">${ic(ok ? 'check' : 'x', 15)}</span><div class="grow"><b>${t('gc_' + k)}</b>${ok ? '' : `<div class="mut">${t('gc_' + k + 'H')}</div>`}</div>${ok || !fix ? '' : fix}</div>`, b = (v) => `<button class="btn sm" data-a="gps-fix" data-v="${v}">${t('ghAllow')}</button>`;
+  return `${subHead(t('gpsPage'))}<p class="mut" style="margin:0">${t('gpsPageH')}</p>
+  ${!G ? '<div class="skel" style="height:160px"></div>' : `<div class="card col" style="gap:0;padding:6px 18px">${row(G.fine, 'exact', b('denied'))}${row(G.on, 'on', b('off'))}${row(G.bg && D.settings.autoGps, 'auto', `<button class="btn sm" data-a="autogps">${t('ghAllow')}</button>`)}${row(G.battery, 'battery', b('battery'))}</div>
+  <div class="card col"><b>${t('gpsTest')}</b><div class="map" id="gMap" style="height:260px"></div><div id="gTxt" class="mut" role="status">${gpsTestTxt()}</div><button class="btn" data-a="gps-test" ${S.gpsTest === 'wait' ? 'disabled' : ''}>${ic('aim', 18)}${t('gpsTestBtn')}</button></div>
+  <button class="btn line" data-a="gps-copy">${ic('copy', 18)}${t('pd_copy')}</button>`}`; }
+const gpsTestTxt = () => S.gpsTest === 'wait' ? t('gps_wait') : S.gpsTest ? tf('gpsTestOk', { m: num(Math.round(S.gpsTest.acc)) }) : t('gpsTestH');
+async function gpsTestGo() { if (!RouteP) return; S.gpsTest = 'wait'; S.gpsT0 = Date.now(); render(true); if (!fixOn) fixOn = RouteP.addListener('fix', onFix); const r = await RouteP.ask().catch(() => ({})); if (!r.coarse) { S.gpsTest = null; toast(t('gh_denied')); return loadGpsState(); } await RouteP.warm({ on: true }).catch(() => {});
+  setTimeout(() => { if (!S.trk) RouteP.warm({ on: false }).catch(() => {}); if (S.gpsTest === 'wait') { S.gpsTest = null; toast(t('gh_skyH')); } S.gpsDone = Date.now(); if (S.meSub === 'gps') render(true); }, 45000); }
+function paintGpsTest() { const f = S.gpsTest, el = document.getElementById('gMap'), x = document.getElementById('gTxt'); if (!el || !f || f === 'wait') return; if (!S.gpsFirst) S.gpsFirst = Math.round((Date.now() - S.gpsT0) / 1000); if (x) x.textContent = gpsTestTxt(); if (!mapsOn()) return; const h = { la: f.la, lo: f.lo, acc: f.acc }; if (BMap.cur && BMap.cur.key === 'gps' && el.contains(BMap.cur.box)) BMap.update({ here: h }); else BMap.show(el, { key: 'gps', look: mapLook(), live: true, routes: [], here: h, colorOf: speedColor, onfail: mapFail(el, () => '') }); }
+const gpsReport = () => 'Breath ' + VERSION + '\n' + JSON.stringify(Object.assign({}, S.gpsSt, { autoGps: !!D.settings.autoGps, test: S.gpsTest && S.gpsTest.acc ? { acc: Math.round(S.gpsTest.acc), src: S.gpsTest.src, first: S.gpsFirst } : S.gpsTest, map: window.BMap ? { gl: BMap.canGL(), err: BMap.lastError } : null, withMap: D.acts.filter((a) => (a.pts || []).length > 1).length, acts: D.acts.length }), null, 1);
+const mapCard = () => { if (!native || !D.settings.auto || (D.settings.autoGps && S.gpsOk !== false) || D.mapCardOff === today()) return ''; if (D.mapCardOff && D.acts.filter((a) => a.ts > Date.now() - 3 * 864e5 && a.auto && !a.gps).length < 1) return '';
+  return `<div class="card col c-green" style="gap:10px"><div class="row" style="align-items:flex-start;gap:12px"><div class="icon">${ic('map', 22)}</div><div class="grow"><b>${t('mapCardT')}</b><div class="mut">${t('mapCardH')}</div></div><button class="icon" data-a="mapcard-x" aria-label="${t('close')}" style="background:none;color:var(--mut)">${ic('x', 18)}</button></div><button class="btn" data-a="autogps">${ic('route', 18)}${t('mapCardBtn')}</button></div>`; };
 function updateTrack() {
   const T = S.trk; if (!T || S.screen !== 'track') return;
   const secs = trkSecs(), m = trkMeters(), km = m / 1000, ride = isRide(T.kind);
@@ -541,7 +623,7 @@ function updateTrack() {
   if (ride) { set('tPace', secs > 5 ? num(km / (secs / 3600), 1) : '–'); set('tNow', ds > 10 ? num(dm / 1000 / (ds / 3600), 1) : '–'); }
   else { set('tPace', paceTxt(secs, m)); set('tNow', ds > 10 && dm > 10 ? paceTxt(ds, dm) : '–'); }
   set('tSrc', T.src === 'steps' ? t('srcSteps') : t('srcGps'));
-  const g = T.gps === 'ok' ? tf('gpsOk', { m: num(T.accM || 0) }) : t('gps_' + T.gps);
+  const g = T.gps === 'ok' ? tf('gpsOk', { m: num(Math.round(T.accM || 0)) }) : t('gps_' + T.gps); paintGpsHelp(T);
   set('tGps', T.state === 'auto' ? t('autoPausedShort') : g); set('tBtn', T.state === 'run' ? t('pause') : T.state === 'pause' || T.state === 'auto' ? t('resume') : t('start'));
   const b = document.getElementById('tBtn'); if (b) b.className = 'btn grow ' + (T.state === 'run' ? 'soft' : '');
   const f = document.getElementById('tFin'); if (f) f.disabled = !T.start;
@@ -550,56 +632,25 @@ function updateTrack() {
 }
 
 // ---------- maps ----------
-// Keyless tile sources only. (CARTO's basemaps now return an "API KEY REQUIRED" image.)
-const TILES = [
-  ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }],
-  ['https://tile.openstreetmap.de/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 18 }],
-  ['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { subdomains: 'abc', attribution: '© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)', maxZoom: 17 }]
-];
-// Try each tile source; if none loads (offline, blocked), fall back to drawing the route without a background map.
-function addTiles(m, el, pts) {
-  let i = 0, ok = false, errs = 0, layer = null;
-  // Some providers answer 200 with a "key required" placeholder, so check a sample tile really is a map.
-  const looksBlank = (img) => { try { const c = document.createElement('canvas'); c.width = c.height = 16;
-      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data;
-      let mn = 255, mx = 0; for (let p = 0; p < d.length; p += 4) { const g = (d[p] + d[p + 1] + d[p + 2]) / 3; if (g < mn) mn = g; if (g > mx) mx = g; }
-      return mx - mn < 6; } catch (e) { return false; } };
-  const M = MAP_ST[D.settings.mapLook] || MAP_ST.std, SRC = M.src.concat([0, 1, 2].filter((q) => !M.src.includes(q))).map((q) => TILES[q]);
-  el.classList.add('mk-' + (D.settings.mapLook || 'std'));
-  const fail = () => { killMap(); el.innerHTML = routeSvg(pts) + `<div class="pill" style="position:absolute;bottom:10px;inset-inline-start:10px;background:var(--card)">${t('mapOffline')}</div>`; el.style.position = 'relative'; };
-  const use = () => {
-    if (layer) { try { m.removeLayer(layer); } catch (e) {} }
-    if (i >= SRC.length) { fail(); return; }
-    layer = L.tileLayer(SRC[i][0], Object.assign({ crossOrigin: true }, SRC[i][1])); errs = 0;
-    let checked = 0;
-    layer.on('tileload', (e) => { ok = true;
-      if (checked < 3) { checked++; if (looksBlank(e.tile) && checked >= 2 && i < SRC.length - 1) { ok = false; i++; use(); } } });
-    layer.on('tileerror', () => { if (!ok && ++errs >= 4) { i++; use(); } });
-    layer.addTo(m);
-  };
-  if (navigator.onLine === false) { setTimeout(fail, 0); return; }
-  use();
-  [60, 300, 900, 1800].forEach((ms) => setTimeout(() => { try { if (map === m) m.invalidateSize(); } catch (e) {} }, ms));
-  setTimeout(() => { if (!ok && map === m) { i = Math.max(i, 1); if (i < SRC.length) use(); else fail(); } }, 7000);
+// Drawn by map.js (BMap: free vector maps from OpenFreeMap / OpenStreetMap, no key). The web demo and the tests draw a plain route instead.
+const mapsOn = () => (native || window.BreathMaps) && window.BMap && BMap.canGL();
+const mapLook = () => (MAP_ST[D.settings.mapLook] ? D.settings.mapLook : 'std');
+function killMap() { if (window.BMap) BMap.lift(); }
+function mapFail(el, svg) { return (k) => { if (!el.isConnected) return; if (k !== 'tiles') el.innerHTML = svg(); if (!el.querySelector('.mapoff')) el.insertAdjacentHTML('beforeend', `<div class="pill mapoff">${t('mapOffline')}</div>`); }; }
+function mapBtns(el, live) { el.insertAdjacentHTML('beforeend', `<div class="mbtns">${live ? `<button class="icon rec" data-a="map-me" aria-label="${t('mapMe')}">${ic('aim', 22)}</button>` : `<button class="icon" data-a="map-big" aria-label="${t('mapBig')}">${ic(S.mapBig ? 'x' : 'expand', 22)}</button>`}<button class="icon" data-a="map-look" aria-label="${t('mapLookBtn')}">${ic('map', 22)}</button></div>`); }
+function makeTrackMap() { const el = document.getElementById('tMap'), T = S.trk; if (!el || !T) return; const svg = () => routeSvg(T.pts.map((p) => [p.la, p.lo, p.v]));
+  if (!mapsOn()) { el.innerHTML = svg(); return; }
+  BMap.show(el, { key: 'track', live: true, look: mapLook(), routes: [{ segs: trkSegs(T) }], here: T.here, center: T.last, colorOf: speedColor, onfail: mapFail(el, svg) }); if (!el.querySelector('.mbtns')) mapBtns(el, true); }
+function makeMap(id, a) {
+  const el = document.getElementById(id), pts = (a && a.pts) || []; if (!el) return; el.classList.toggle('big', !!S.mapBig);
+  if (!mapsOn() || pts.length < 2) { el.innerHTML = routeSvg(pts); return; }
+  const km = []; let cum = 0, n = 1; for (let i = 1; i < pts.length; i++) { cum += hav({ la: pts[i - 1][0], lo: pts[i - 1][1] }, { la: pts[i][0], lo: pts[i][1] }) / 1000; if (cum >= n && a.km < 60) { if (a.km < 15 || n % 5 === 0) km.push([pts[i][0], pts[i][1], n]); n++; } }
+  BMap.show(el, { key: id + a.id, look: mapLook(), routes: [{ segs: [pts] }], colorOf: speedColor, ends: true, km, onfail: mapFail(el, () => routeSvg(pts)) }); mapBtns(el);
 }
-function killMap() { if (map) { try { map.remove(); } catch (e) {} map = null; mapLayer = null; } }
-function makeMap(id, pts, live) {
-  killMap(); const el = document.getElementById(id); if (!el) return;
-  if (!native || !window.L) { el.innerHTML = routeSvg(pts); return; } // the web demo can't load map tiles
-  map = L.map(el, { zoomControl: false, attributionControl: true }).setView(pts.length ? [pts[pts.length - 1][0], pts[pts.length - 1][1]] : [45.0703, 7.6869], 16);
-  mapLayer = L.layerGroup().addTo(map); addTiles(map, el, pts);
-  for (let i = 1; i < pts.length; i++) L.polyline([[pts[i - 1][0], pts[i - 1][1]], [pts[i][0], pts[i][1]]], { color: speedColor(pts[i][2] || 1.4), weight: 7, lineCap: 'round' }).addTo(mapLayer);
-  if (pts.length > 1) map.fitBounds(pts.map((p) => [p[0], p[1]]), { padding: [30, 30] });
-  lookBtn(el); map.userMoved = false; map.on('dragstart', () => { map.userMoved = true; });
-}
-function lookBtn(el) { el.insertAdjacentHTML('beforeend', `<button class="lookbtn" data-a="map-look" aria-label="${t('mapLookBtn')}">${ic('map', 22)}</button>`); }
 function makeMultiMap(id, acts) {
-  killMap(); const el = document.getElementById(id); if (!el) return;
-  if (!native || !window.L || !acts.length) { el.innerHTML = routesSvg(acts); return; }
-  map = L.map(el, { zoomControl: true, attributionControl: true }).setView([45.0703, 7.6869], 13);
-  mapLayer = L.layerGroup().addTo(map); const all = []; addTiles(map, el, acts.flatMap((a) => a.pts));
-  acts.forEach((a) => { const ll = a.pts.map((p) => [p[0], p[1]]); all.push(...ll); L.polyline(ll, { color: KIND_HEX[a.kind] || '#10B981', weight: 6, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(mapLayer); });
-  if (all.length) map.fitBounds(all, { padding: [24, 24] }); lookBtn(el);
+  const el = document.getElementById(id); if (!el) return; el.classList.toggle('big', !!S.mapBig);
+  if (!mapsOn() || !acts.length) { el.innerHTML = routesSvg(acts); return; }
+  BMap.show(el, { key: id + acts.length + S.mapKind, look: mapLook(), routes: acts.map((a) => ({ segs: [a.pts], color: KIND_HEX[a.kind] || '#10B981' })), onfail: mapFail(el, () => routesSvg(acts)) }); mapBtns(el);
 }
 function routesSvg(acts) {
   if (!acts.length) return routeSvg([]);
@@ -609,14 +660,6 @@ function routesSvg(acts) {
   const lines = acts.map((a) => `<polyline points="${a.pts.map((p) => X(p[1]).toFixed(1) + ',' + Y(p[0]).toFixed(1)).join(' ')}" fill="none" stroke="${KIND_HEX[a.kind]}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`).join('');
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${w}" height="${h}" fill="var(--green-t)"/><path d="M0 90H340M0 200H340M0 290H340M80 0V340M190 0V340M280 0V340" stroke="#fff" stroke-width="9" opacity=".7"/>${lines}</svg>`;
 }
-function drawSeg(a, b, v) {
-  if (map && mapLayer) { if (!a.gap) L.polyline([[a.la, a.lo], [b.la, b.lo]], { color: speedColor(v), weight: 7, lineCap: 'round' }).addTo(mapLayer); }
-  else { const el = document.getElementById('tMap'); if (el && S.trk) el.innerHTML = routeSvg(S.trk.pts.map((p) => [p.la, p.lo, p.v])); }
-}
-let hereMarker = null;
-function drawHere(p) { if (!map) return; if (hereMarker) mapLayer.removeLayer(hereMarker);
-  hereMarker = L.circleMarker([p.la, p.lo], { radius: 9, color: '#fff', weight: 4, fillColor: '#22C55E', fillOpacity: 1 }).addTo(mapLayer);
-  if (!map.userMoved) map.panTo([p.la, p.lo], { animate: true }); }
 function routeSvg(pts) {
   if (!pts || pts.length < 2) return `<div style="height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--green-d)">${Nafi('wave', 84, level())}<b>${t('routeHere')}</b></div>`;
   const la = pts.map((p) => p[0]), lo = pts.map((p) => p[1]), mnA = Math.min(...la), mxA = Math.max(...la), mnO = Math.min(...lo), mxO = Math.max(...lo);
@@ -666,32 +709,32 @@ function partAct(a, f0, f1) { const P = a.pts || [], cum = [0], tm = [0]; if (P.
   const T = cum[cum.length - 1], at = (f) => { let i = cum.findIndex((c) => c >= f * T); return i < 0 ? P.length - 1 : i; }, i0 = at(f0), i1 = Math.max(i0 + 1, at(f1)), kf = (cum[i1] - cum[i0]) / Math.max(1, T), tf2 = (tm[i1] - tm[i0]) / Math.max(1, tm[tm.length - 1]), id = 'part';
   return (S.virt[id] = Object.assign({}, a, { id, virt: true, part: true, base: a.id, range: [i0, i1], km: a.km * kf, secs: a.secs * tf2, co2: a.co2 * kf, steps: Math.round((a.steps || 0) * kf), gain: Math.round((a.gain || 0) * kf) })); }
 const rangeActs = (k) => { const n = new Date(); n.setHours(0, 0, 0, 0); const from = k === 'today' ? n.getTime() : k === 'week' ? n.getTime() - 6 * 864e5 : new Date(n.getFullYear(), n.getMonth(), 1).getTime(); return D.acts.filter((a) => a.ts >= from); };
-const actName = (a) => a.title || (a.part ? tf('partOf', { k: t(a.kind) }) : t(a.kind));
+const actName = (a) => (a.title && !a.part ? a.title : a.part ? tf('partOf', { k: t(a.kind) }) : t(a.kind));
 
-// ---------- share studio ----------
-// Five looks (map, own photo, colour, transparent sticker, route line) in two shapes (post 4:5, story 9:16).
-const SHARE_ST = ['km', 'time', 'pace', 'gain', 'co2', 'pts', 'steps'];
-const SHARE_TPL = ['map', 'photo', 'color', 'sticker', 'route'];
-const SHARE_COL = { orange: '#FC6A2C', green: '#2FA35B', white: '#FFFFFF', dark: '#17231A', speed: '' };
-// Map looks: all from free, keyless map servers; light and dark are the standard map recoloured on the phone.
-const MAP_ST = { std: { src: [0, 1] }, light: { src: [0, 1], f: 'grayscale(1) brightness(1.1) contrast(.8)' }, dark: { src: [0, 1], f: 'grayscale(1) invert(1) brightness(.8) contrast(.95)' }, topo: { src: [2, 0, 1] } };
-function shareOpts() { const o = D.settings.share || {}, st = Object.assign({ km: true, time: true, pace: true, gain: false, co2: true, pts: false, steps: false }, o.st);
-  let tpl = o.tpl || 'map', fmt = o.fmt || 'post';
-  if (tpl === 'clean') tpl = 'color'; if (tpl === 'story') { tpl = o.clear ? 'sticker' : 'color'; fmt = 'story'; }   // choices saved before 1.0.19
-  if (!SHARE_TPL.includes(tpl) || tpl === 'photo' || (tpl === 'map' && (isYoung() || !native))) tpl = 'color';
-  return { tpl, fmt, st, map: MAP_ST[o.map] ? o.map : 'std', col: o.col in SHARE_COL ? o.col : 'orange', gift: o.gift !== false, photo: null }; }
-function shareStats(a, st) {
-  const ride = isRide(a.kind), out = [];
-  const e = approx(a);
-  if (st.km) out.push([e + num(a.km, 2), t('distanceKm')]);
-  if (st.time) out.push([clock(a.secs), t('time')]);
-  if (st.pace && a.km > 0.05) out.push(ride ? [e + num(a.km / Math.max(1, a.secs) * 3600, 1), t('avgSpeed')] : [e + paceTxt(a.secs, a.km * 1000), t('avgPace')]);
-  if (st.gain && a.gain) out.push([num(a.gain) + ' m', t('elevation')]);
-  if (st.co2) out.push([e + num(a.co2, 2), t('co2Saved')]);
-  if (st.pts) out.push(['+' + num(Math.round(a.km * PTS_PER_KM[a.kind])), t('greenPoints')]);
-  if (st.steps && a.steps) out.push([num(a.steps), t('shareSteps')]);
-  return out;
-}
+// ---------- share studio (1.0.21) ----------
+// One place for everything: swipe through finished pictures, change what you like, then choose where it goes.
+// Pictures: map, 3D map, night, poster, your own photo, the sapling's meadow, and two see-through stickers.
+const SHARE_ST = ['km', 'time', 'pace', 'gain', 'co2', 'steps', 'pts'];
+const SHARE_COL = { orange: '#FC6A2C', green: '#1FA35B', white: '#FFFFFF', dark: '#17231A', speed: '' };
+const MAP_ST = { std: 1, light: 1, dark: 1, topo: 1 };
+const CLEAR = { sticker: 1, route: 1 };
+function shareTpls(a) { const seg = actPriv(a).segs.length > 0, mp = seg && mapsOn() && !isYoung();
+  return [].concat(mp ? ['map', 'map3', 'night'] : [], seg ? ['poster'] : ['meadow', 'poster'], ['photo'], seg ? ['meadow'] : [], ['sticker'], seg ? ['route'] : []); }
+function shareOpts() { const o = D.settings.share || {};
+  return { fmt: o.fmt === 'story' ? 'story' : 'post', st: Object.assign({ km: true, time: true, pace: true, gain: false, co2: false, pts: false, steps: false }, o.v === 21 ? o.st : null), map: MAP_ST[o.map] && o.map !== 'dark' ? o.map : 'std', col: o.col in SHARE_COL ? o.col : 'orange', gift: o.gift !== false, photo: null, img: {}, note: {}, title: null, tool: '', f0: 0, f1: 1 }; }
+// value, unit and a short name, so the picture stays airy
+function shareParts(a, st) { const ride = isRide(a.kind), e = approx(a), o = [];
+  if (st.km) o.push([e + num(a.km, a.km < 10 ? 2 : 1), t('km'), t('sDist')]);
+  if (st.time && a.secs) o.push([clock(a.secs), '', t('time')]);
+  if (st.pace && a.km > 0.05 && a.secs && !(a.list && Object.keys(a.by).length > 1)) o.push(ride ? [e + num(a.km / Math.max(1, a.secs) * 3600, 1), t('uKmh'), t('sSpeed')] : [e + paceTxt(a.secs, a.km * 1000), t('uPace'), t('sPace')]);
+  if (st.gain && a.gain) o.push([num(a.gain), t('uM'), t('sClimb')]);
+  if (st.co2) o.push([e + (a.co2 >= 1 ? num(a.co2, 1) : num(Math.round(a.co2 * 1000))), a.co2 >= 1 ? 'kg' : 'g', t('sCo2')]);
+  if (st.steps && a.steps) o.push([num(a.steps), '', t('shareSteps')]);
+  if (st.pts) o.push(['+' + num(Math.round(a.km * PTS_PER_KM[a.kind])), '', t('greenPoints')]);
+  return o; }
+// "Evening walk", or the name you gave it
+function actTitle(a) { if (a.title) return a.title; if (a.list) return tf('cardActsN', { n: num(a.n) }); const h = new Date(a.ts).getHours(); return tf(h < 5 ? 'todNight' : h < 11 ? 'todMorning' : h < 15 ? 'todNoon' : h < 20 ? 'todEve' : 'todNight', { k: t(a.kind) }); }
+const actWhen = (a) => a.list ? spanTxt(a) : new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' });
 const merc = (la, lo) => { const s = Math.sin(la * Math.PI / 180); return [(lo + 180) / 360 * 256, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256]; };
 // Fit route segments into a box; k = canvas pixels per zoom-0 world pixel.
 function fitBox(segs, box, pad) {
@@ -706,42 +749,18 @@ function fitBox(segs, box, pad) {
 function canRead(im) { try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 1, 1); x.getImageData(0, 0, 1, 1); return true; } catch (e) { return false; } }
 function loadImg(src, ms, local) { return new Promise((res) => { const im = new Image(); if (!local) im.crossOrigin = 'anonymous'; let done = false;
   const end = (ok) => { if (!done) { done = true; res(ok && canRead(im) ? im : null); } }; im.onload = () => end(true); im.onerror = () => end(false); setTimeout(() => end(false), ms || 6000); im.src = src; }); }
-// Draw map tiles under the route. Returns the credit line, or false when the map can't be drawn (offline, blocked).
-async function drawTiles(x, box, f, style) {
-  if (navigator.onLine === false) return false;
-  const z = Math.max(3, Math.min(17, Math.floor(Math.log2(f.k / 1.3)))), ts = 256 * f.k / 2 ** z, n = 2 ** z, M = MAP_ST[style] || MAP_ST.std;
-  const wx0 = f.cx + (box.x - f.ox) / f.k, wy0 = f.cy + (box.y - f.oy) / f.k, wx1 = f.cx + (box.x + box.w - f.ox) / f.k, wy1 = f.cy + (box.y + box.h - f.oy) / f.k;
-  const tx0 = Math.floor(wx0 * n / 256), ty0 = Math.floor(wy0 * n / 256), tx1 = Math.floor(wx1 * n / 256), ty1 = Math.floor(wy1 * n / 256);
-  if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 60) return false;
-  for (const si of M.src) {
-    const url = TILES[si][0], jobs = [];
-    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
-      if (ty < 0 || ty >= n) continue; const wrap = ((tx % n) + n) % n;
-      jobs.push(loadImg(url.replace('{s}', 'abc'[(tx + ty) % 3]).replace('{z}', z).replace('{x}', wrap).replace('{y}', ty)).then((im) => ({ im, tx, ty })));
-    }
-    const got = await Promise.all(jobs), bad = got.filter((g) => !g.im).length;
-    if (bad > got.length * 0.25) continue;
-    const m = document.createElement('canvas'); m.width = box.w; m.height = box.h; const y = m.getContext('2d'); y.fillStyle = '#E5E7EB'; y.fillRect(0, 0, box.w, box.h);
-    for (const g of got) if (g.im) y.drawImage(g.im, f.ox - box.x + (g.tx * 256 / n - f.cx) * f.k, f.oy - box.y + (g.ty * 256 / n - f.cy) * f.k, ts + 0.7, ts + 0.7);
-    try { y.getImageData(0, 0, 1, 1); } catch (e) { continue; }   // tiles without CORS would block saving the image
-    x.save(); if (M.f) x.filter = M.f; x.drawImage(m, box.x, box.y); x.restore();
-    return TILES[si][1].attribution;
-  }
-  return false;
-}
-function drawRoute(x, segs, f, o) {
+// Route lines on a picture; the points are already in picture pixels.
+function paintLine(x, segs, o) {
+  const go = (pp) => { x.beginPath(); pp.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); };
   x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
-  for (const s of segs) {
-    const pp = s.map((p) => f.P(p[0], p[1]));
-    if (o.casing) { x.strokeStyle = o.casing; x.lineWidth = o.w + 12; x.beginPath(); pp.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); }
-    if (o.glow) { x.shadowColor = o.glow; x.shadowBlur = 28; }
-    x.lineWidth = o.w;
-    if (o.color) { x.strokeStyle = o.color; x.beginPath(); pp.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); }
-    else for (let i = 1; i < pp.length; i++) { x.strokeStyle = speedColor(s[i][2] || 1.4); x.beginPath(); x.moveTo(pp[i - 1][0], pp[i - 1][1]); x.lineTo(pp[i][0], pp[i][1]); x.stroke(); }
-    x.shadowBlur = 0;
-  }
+  if (o.casing) { x.strokeStyle = o.casing; x.lineWidth = o.w + (o.cw || 12); segs.forEach(go); }
+  if (o.glow) { x.shadowColor = o.glow; x.shadowBlur = o.blur || 30; }
+  x.lineWidth = o.w;
+  for (const s of segs) { if (o.color) { x.strokeStyle = o.color; go(s); } else for (let i = 1; i < s.length; i++) { x.strokeStyle = speedColor(s[i][2] || 1.4); go([s[i - 1], s[i]]); } }
   x.restore();
+  if (o.ends && segs.length) { const dot = (q, c) => { x.beginPath(); x.arc(q[0], q[1], o.w * 0.95, 0, 7); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.arc(q[0], q[1], o.w * 0.58, 0, 7); x.fillStyle = c; x.fill(); }; const l = segs[segs.length - 1]; dot(segs[0][0], '#1FA35B'); dot(l[l.length - 1], '#17231A'); }
 }
+const toPx = (segs, f) => segs.map((s) => s.map((p) => { const q = f.P(p[0], p[1]); return [q[0], q[1], p[2]]; }));
 const cFont = (w, px) => `${w} ${px}px ${D.lang === 'fa' ? 'Vazirmatn, Nunito' : 'Nunito, Vazirmatn'}, sans-serif`;
 // Text that mirrors for Persian: X is measured from the reading start edge.
 function cText(x, s, X, Y, w, px, color, align, maxW) {
@@ -750,15 +769,14 @@ function cText(x, s, X, Y, w, px, color, align, maxW) {
   let txt = String(s); if (maxW) while (txt.length > 3 && x.measureText(txt).width > maxW) txt = txt.slice(0, -2) + '…';
   x.fillText(txt, rtl ? W - X : X, Y);
 }
-function statGrid(x, stats, y, W, valPx, color, sub) {
-  if (!stats.length) return; const cols = stats.length === 4 ? 2 : Math.min(3, stats.length), rows = Math.ceil(stats.length / cols), cw = (W - 160) / cols;
-  stats.forEach(([v, l], i) => { const c = i % cols, r = Math.floor(i / cols), X = 80 + c * cw, Y = y + r * (valPx + 78);
-    cText(x, v, X, Y + valPx, 900, valPx, color, 'start', cw - 16); cText(x, l, X, Y + valPx + 44, 700, 30, sub, 'start', cw - 16); });
-  return rows * (valPx + 78);
-}
-function headerLine(a, commute) { const day = new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long' });
-  if (a.list) return [a.title || tf('cardActsN', { n: num(a.n) }), spanTxt(a)];
-  return [t(a.kind) + ' · ' + day, commute ? tf('shareCommute', { km: num(a.km, 1) }) : t('tagShort')]; }
+// Big value, small unit, short name; columns share the width and long values shrink to fit.
+function statRow(x, L, y, px, ink, sub, o) { o = o || {}; const W = x.canvas.width, pad = o.pad || 72, cols = L.length === 4 ? 2 : Math.min(3, L.length), cw = (W - 2 * pad) / Math.max(1, cols), rtl = D.lang === 'fa';
+  L.forEach(([v, u, l], i) => { const X = pad + (i % cols) * cw, Y = y + Math.floor(i / cols) * (px + 74); let p = px, vw, uw; const us = () => p * 0.42;
+    do { x.font = cFont(900, p); vw = x.measureText(v).width; x.font = cFont(700, us()); uw = u ? x.measureText(u).width + p * 0.14 : 0; p -= 2; } while (vw + uw > cw - 18 && p > 26); p += 2;
+    if (o.center) { const x0 = X + (cw - vw - uw) / 2; cText(x, v, x0, Y + px, 900, p, ink, 'start'); if (u) cText(x, u, x0 + vw + p * 0.14, Y + px, 700, us(), ink, 'start'); cText(x, l, X + cw / 2, Y + px + 42, 700, 28, sub, 'center', cw - 10); }
+    else { cText(x, v, X, Y + px, 900, p, ink, 'start'); if (u) cText(x, u, X + vw + p * 0.14, Y + px, 700, us(), ink, 'start'); cText(x, l, X, Y + px + 42, 700, 28, sub, 'start', cw - 10); } });
+  return Math.ceil(L.length / Math.max(1, cols)) * (px + 74); }
+const statH = (n, px) => Math.ceil(n / (n === 4 ? 2 : 3)) * (px + 74);
 const spanTxt = (a) => { const f = (x) => new Date(x).toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }); return dk(a.from) === dk(a.to) ? new Date(a.to).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : f(a.from) + ' – ' + f(a.to); };
 async function brandBar(x, y, W, dark) {
   const logo = await loadImg('logo.png', 3000, true);
@@ -769,103 +787,107 @@ async function brandBar(x, y, W, dark) {
   cText(x, 'decelio.com', W - 90, y + 64, 700, 30, dark ? 'rgba(255,255,255,.8)' : '#4B5563', 'end');
 }
 async function treeImg(mood, z) { return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi(mood, z, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true); }
+let logoIm = null;
+const sharePal = { deep: '#12382A', paper: '#F4EFE0', ink: '#1C3A2B', leaf: '#CFE8C4' };
 async function drawShare(a, o) {
-  const clear = o.tpl === 'sticker' || o.tpl === 'route', story = o.fmt === 'story' && !clear, W = 1080, H = story ? 1920 : 1350;
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f))); } catch (e) {}
-  const pr = actPriv(a), segs = pr.segs, stats = shareStats(a, o.st), [h1, h2] = headerLine(a, o.commute); let note = o.note || '';
-  const out = () => ({ url: c.toDataURL('image/png'), note, tpl: o.tpl, cut: pr.cut, hidden: pr.hidden });
-  const gift = o.gift && a.co2 > 0 ? tf('shareGift', { g: a.co2 >= 1 ? num(a.co2, 1) + ' kg' : num(Math.round(a.co2 * 1000)) + ' g' }) : '';
-  const col = SHARE_COL[o.col] === undefined ? '#FC6A2C' : SHARE_COL[o.col], logo = await loadImg('logo.png', 3000, true);
-  const shadow = (v) => { x.shadowColor = v ? 'rgba(0,0,0,.45)' : 'transparent'; x.shadowBlur = v ? 16 : 0; };
-  const mark = (cx, y, ink) => {   // small centred "Breath" with the logo
-    x.font = cFont(900, 46); const w = x.measureText('Breath').width, tot = w + (logo ? 72 : 0), x0 = cx - tot / 2;
-    if (logo) { x.save(); rr(x, x0, y - 44, 56, 56, 16); x.clip(); x.drawImage(logo, x0, y - 44, 56, 56); x.restore(); }
-    x.direction = 'ltr'; x.textAlign = 'left'; x.fillStyle = ink; x.fillText('Breath', x0 + (logo ? 72 : 0), y); };
-  if (o.tpl === 'route') {
-    if (!segs.length) { note = 'routeHidden'; const tr = await treeImg('walk', 560); if (tr) x.drawImage(tr, 260, 330, 560, 560); }
-    else drawRoute(x, segs, fitBox(segs, { x: 60, y: 60, w: 960, h: 1110 }, 40), { w: 20, color: col || undefined });
-    shadow(o.col !== 'dark'); mark(W / 2, H - 70, o.col === 'dark' ? '#17231A' : '#fff'); shadow(0); return out();
-  }
-  if (o.tpl === 'sticker') {
-    const ink = o.col === 'dark' ? '#17231A' : '#fff', top = stats.slice(0, 4), rowH = 168, rh = segs.length ? 380 : 0, total = top.length * rowH + rh + (gift ? 60 : 0) + 90; let y = (H - total) / 2;
-    shadow(ink === '#fff');
-    for (const [v, l] of top) { cText(x, l, W / 2, y + 36, 700, 34, ink, 'center', 900); cText(x, v, W / 2, y + 122, 900, 88, ink, 'center', 960); y += rowH; }
-    shadow(0);
-    if (segs.length) { drawRoute(x, segs, fitBox(segs, { x: 240, y: y, w: 600, h: 350 }, 20), { w: 15, color: col || undefined }); y += rh; }
-    shadow(ink === '#fff'); if (gift) { cText(x, gift, W / 2, y + 40, 700, 32, ink, 'center', 960); y += 60; } mark(W / 2, y + 76, ink); shadow(0); return out();
-  }
-  // full-bleed looks: map, photo, colour
-  const rows = Math.ceil(stats.length / (stats.length === 4 ? 2 : 3)), valPx = story ? 76 : 66, foot = story ? 210 : 120, sy = H - foot - (gift ? 64 : 0) - rows * (valPx + 78);
-  let credit = '';
-  const area = { x: 0, y: story ? 330 : 220, w: W, h: sy - (story ? 390 : 270) };
-  const bg = () => { const g = x.createLinearGradient(0, 0, W * 0.5, H); g.addColorStop(0, '#2F7D4F'); g.addColorStop(0.55, '#1C5A3C'); g.addColorStop(1, '#0F3325'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.fillStyle = 'rgba(255,255,255,.05)'; x.beginPath(); x.arc(W * 0.86, H * 0.12, 330, 0, 7); x.fill(); x.fillStyle = 'rgba(0,0,0,.10)'; x.beginPath(); x.ellipse(W * 0.25, H + 40, W * 0.9, H * 0.3, 0, 0, 7); x.fill(); };
-  if (o.tpl === 'map') {
-    const f = segs.length ? fitBox(segs, area, 90) : null; credit = f ? await drawTiles(x, { x: 0, y: 0, w: W, h: H }, f, o.map) : false;
-    if (!credit) return drawShare(a, Object.assign({}, o, { tpl: 'color', note: segs.length ? 'mapFallback' : '' }));
-    drawRoute(x, segs, f, { w: 15, casing: o.map === 'dark' ? 'rgba(0,0,0,.55)' : o.col === 'white' ? 'rgba(23,35,26,.65)' : '#fff', color: col || undefined });
-  } else if (o.tpl === 'photo' && o.photo) {
-    const im = await loadImg(o.photo, 5000, true);
-    if (im) { const k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k; x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); } else bg();
-  } else bg();
-  if (o.tpl !== 'color') { let g = x.createLinearGradient(0, 0, 0, area.y + 60); g.addColorStop(0, 'rgba(8,30,20,.74)'); g.addColorStop(1, 'rgba(8,30,20,0)'); x.fillStyle = g; x.fillRect(0, 0, W, area.y + 60);
-    g = x.createLinearGradient(0, sy - 230, 0, H); g.addColorStop(0, 'rgba(8,30,20,0)'); g.addColorStop(0.42, 'rgba(8,30,20,.72)'); g.addColorStop(1, 'rgba(8,30,20,.92)'); x.fillStyle = g; x.fillRect(0, sy - 230, W, H - sy + 230); }
-  const hy = story ? 190 : 100;
-  cText(x, h1, 70, hy, 900, story ? 58 : 50, '#fff', 'start', W - 140); cText(x, h2, 70, hy + 56, 700, 32, 'rgba(255,255,255,.88)', 'start', W - 140);
-  if (o.tpl === 'color') {
-    if (segs.length) drawRoute(x, segs, fitBox(segs, area, 100), { w: 17, color: o.col === 'dark' ? '#DDEBD2' : col || undefined, glow: 'rgba(0,0,0,.25)' });
-    else { const z = Math.min(area.h - 70, 520), tr = await treeImg(story ? 'cheer' : 'walk', z); if (tr) x.drawImage(tr, (W - z) / 2, area.y, z, z);
-      const msg = pr.hidden && (a.pts || []).length > 1 ? t('routeHidden') : a.est ? t('estShort') : ''; if (msg) cText(x, msg, W / 2, area.y + area.h - 10, 700, 30, 'rgba(255,255,255,.85)', 'center', W - 160); }
-  } else if (o.tpl === 'photo' && segs.length) { const rtl = D.lang === 'fa'; drawRoute(x, segs, fitBox(segs, { x: rtl ? 60 : W - 380, y: sy - 350, w: 320, h: 300 }, 10), { w: 12, color: col || undefined, glow: 'rgba(0,0,0,.5)' }); }
-  statGrid(x, stats, sy, W, valPx, '#fff', 'rgba(255,255,255,.78)');
-  const by = H - foot; if (gift) cText(x, gift, 80, by - 18, 700, 32, '#CFE8C4', 'start', W - 160);
-  x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(80, by + 6, W - 160, 2);
-  const lx = D.lang === 'fa' ? W - 80 - 56 : 80; if (logo) { x.save(); rr(x, lx, by + 26, 56, 56, 16); x.clip(); x.drawImage(logo, lx, by + 26, 56, 56); x.restore(); }
-  cText(x, 'Breath', logo ? 152 : 80, by + 70, 900, 42, '#fff', 'start'); cText(x, 'decelio.com', W - 80, by + 68, 700, 28, 'rgba(255,255,255,.75)', 'end');
-  if (credit) { x.font = '500 19px sans-serif'; x.fillStyle = 'rgba(255,255,255,.75)'; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText(credit, W / 2, by + 108); }
-  return out();
+  const tpl = o.tpl, clear = !!CLEAR[tpl], story = o.fmt === 'story' && !clear, W = 1080, H = story ? 1920 : 1350, rtl = D.lang === 'fa';
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.textBaseline = 'alphabetic';
+  try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f, 'aب۱'))); } catch (e) {}
+  logoIm = logoIm || await loadImg('logo.png', 3000, true);
+  const pr = actPriv(a), segs = pr.segs, L = shareParts(a, o.st), title = (o.title == null ? actTitle(a) : o.title).trim(), when = actWhen(a), n0 = !segs.length && (a.pts || []).length > 1 ? 'routeHidden' : '';
+  const col = SHARE_COL[o.col] === undefined ? SHARE_COL.orange : SHARE_COL[o.col], gift = o.gift && a.co2 > 0 ? tf('shareGift', { g: a.co2 >= 1 ? num(a.co2, 1) + ' kg' : num(Math.round(a.co2 * 1000)) + ' g' }) : '';
+  const out = (note, used) => ({ canvas: c, note: note || (CLEAR[tpl] ? n0 : ''), tpl: used || tpl, png: clear, cut: pr.cut, hidden: pr.hidden });
+  const shade = (v, b) => { x.shadowColor = v ? 'rgba(0,0,0,.5)' : 'transparent'; x.shadowBlur = v ? b || 18 : 0; };
+  const brand = (X, y, ink, px, al) => { px = px || 44; x.font = cFont(900, px); const w = x.measureText('Breath').width, lz = px * 1.25, tot = w + (logoIm ? lz + px * 0.32 : 0); let l = al === 'center' ? (W - tot) / 2 : al === 'end' ? (rtl ? X : W - X - tot) : rtl ? W - X - tot : X;
+    if (logoIm) { x.save(); rr(x, l, y - px * 0.98, lz, lz, lz * 0.28); x.clip(); x.drawImage(logoIm, l, y - px * 0.98, lz, lz); x.restore(); l += lz + px * 0.32; } x.direction = 'ltr'; x.textAlign = 'left'; x.fillStyle = ink; x.fillText('Breath', l, y); };
+  if (tpl === 'route') { const ink = o.col === 'dark' ? '#17231A' : '#fff'; if (segs.length) paintLine(x, toPx(segs, fitBox(segs, { x: 60, y: 60, w: 960, h: 1110 }, 40)), { w: 22, color: col || undefined, glow: 'rgba(0,0,0,.28)', blur: 18 }); shade(ink === '#fff'); brand(0, H - 70, ink, 50, 'center'); shade(0); return out(); }
+  if (tpl === 'sticker') { const ink = o.col === 'dark' ? '#17231A' : '#fff', top = L.slice(0, 3), rh = segs.length ? 420 : 0, tot = top.length * 186 + rh + (gift ? 66 : 0) + 100; let y = (H - tot) / 2; shade(ink === '#fff');
+    for (const [v, u, l] of top) { cText(x, l, W / 2, y + 36, 700, 34, ink, 'center', 900); statRow1(x, v, u, y + 138, 104, ink); y += 186; } shade(0);
+    if (segs.length) { paintLine(x, toPx(segs, fitBox(segs, { x: 210, y: y + 6, w: 660, h: 390 }, 20)), { w: 16, color: col || undefined, glow: 'rgba(0,0,0,.28)', blur: 14 }); y += rh; }
+    shade(ink === '#fff'); if (gift) { cText(x, gift, W / 2, y + 42, 700, 34, ink, 'center', 980); y += 66; } brand(0, y + 76, ink, 48, 'center'); shade(0); return out(); }
+  const px = story ? 92 : 80, sh = statH(L.length, px), foot = story ? 250 : 74;   // Instagram covers the lowest part of a story
+  // title, numbers and brand over a picture
+  const overlay = (ink, sb) => { const y0 = H - foot - (gift ? 62 : 0) - 44 - sh, ty = y0 - 34; cText(x, when, 72, ty - 78, 700, 32, sb, 'start', W - 144); cText(x, title, 72, ty, 900, story ? 70 : 62, ink, 'start', W - 144); if (L.length) statRow(x, L, y0 + 8, px, ink, sb);
+    if (gift) cText(x, gift, 72, H - foot - 14, 700, 31, sharePal.leaf, 'start', W - 330); brand(72, H - foot - 10, ink, 42, 'end'); return ty - 130; };
+  const topOf = () => H - foot - (gift ? 62 : 0) - 44 - sh - 164;
+  const fade = (from, a1) => { const g = x.createLinearGradient(0, from - 260, 0, H); g.addColorStop(0, 'rgba(9,32,22,0)'); g.addColorStop(0.36, `rgba(9,32,22,${a1 * 0.78})`); g.addColorStop(1, `rgba(9,32,22,${a1})`); x.fillStyle = g; x.fillRect(0, from - 260, W, H - from + 260); };
+  if (tpl === 'map' || tpl === 'map3' || tpl === 'night') {
+    const d3 = tpl === 'map3', look = tpl === 'night' ? 'dark' : o.map, T = topOf(), top = story ? 230 : 40;
+    let br = 0; if (d3 && segs.length) { const f = segs.flat(), p0 = merc(f[0][0], f[0][1]); let far = p0, dm = 0; for (const p of f) { const q = merc(p[0], p[1]), d = Math.hypot(q[0] - p0[0], q[1] - p0[1]); if (d > dm) { dm = d; far = q; } } br = Math.atan2(far[0] - p0[0], -(far[1] - p0[1])) * 180 / Math.PI + 35; }
+    const S1 = segs.length ? await BMap.snap({ w: W, h: H, look, d3, segs, pts: segs.flat(), box: { x: 0, y: top, w: W, h: T - top }, pad: d3 ? 120 : 84, pitch: d3 ? 56 : 0, bearing: br }) : null;
+    if (!S1) return Object.assign(await drawShare(a, Object.assign({}, o, { tpl: segs.length ? 'poster' : 'meadow' })), { note: segs.length ? 'mapFallback' : n0 });
+    x.drawImage(S1.canvas, 0, 0); if (look === 'dark') { const v = x.createRadialGradient(W / 2, H * 0.36, 200, W / 2, H * 0.4, H * 0.75); v.addColorStop(0, 'rgba(6,20,14,0)'); v.addColorStop(1, 'rgba(6,20,14,.7)'); x.fillStyle = v; x.fillRect(0, 0, W, H); }
+    if (d3) { const g = x.createLinearGradient(0, 0, 0, H * 0.3); g.addColorStop(0, 'rgba(214,232,224,.95)'); g.addColorStop(1, 'rgba(214,232,224,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H * 0.3); }
+    const lc = tpl === 'night' && o.col === 'dark' ? '#8BE0A8' : col; paintLine(x, S1.segs, tpl === 'night' ? { w: 13, color: lc || undefined, glow: lc || '#8BE0A8', blur: 44 } : { w: 15, color: col || undefined, casing: o.col === 'white' ? 'rgba(23,35,26,.7)' : '#fff', cw: 11, ends: true });
+    if (tpl === 'night') paintLine(x, S1.segs, { w: 4, color: 'rgba(255,255,255,.85)' });
+    fade(T, 0.94); overlay('#fff', 'rgba(255,255,255,.8)'); x.font = '600 18px sans-serif'; x.direction = 'ltr'; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.62)'; x.fillText(S1.credit, W / 2, H - (story ? 200 : 20)); return out(); }
+  if (tpl === 'photo' && o.photo) { const im = await loadImg(o.photo, 6000, true); if (im) { const k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k; x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); }
+    else { x.fillStyle = sharePal.deep; x.fillRect(0, 0, W, H); }
+    const T = topOf(); fade(T, 0.9); overlay('#fff', 'rgba(255,255,255,.82)');
+    if (segs.length) { const y = story ? 240 : 64, bx = { x: rtl ? 64 : W - 334, y, w: 270, h: 270 }; paintLine(x, toPx(segs, fitBox(segs, bx, 16)), { w: 12, color: col || undefined, glow: 'rgba(0,0,0,.55)', blur: 20 }); } return out(); }
+  if (tpl === 'poster') {   // quiet paper, one strong line
+    const ink = sharePal.ink, sb = '#6D7F70', m = 54, line = o.col === 'white' ? '#1C3A2B' : col; x.fillStyle = sharePal.paper; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(28,58,43,.22)'; x.lineWidth = 2; rr(x, m, story ? 200 : m, W - 2 * m, H - (story ? 420 : 2 * m), 34); x.stroke();
+    const b0 = story ? 220 : m, b1 = H - (story ? 220 : m), y0 = b1 - 110 - sh; cText(x, title, W / 2, y0 - 66, 900, story ? 72 : 60, ink, 'center', W - 240); cText(x, when, W / 2, y0 - 18, 700, 31, sb, 'center', W - 240);
+    const area = { x: m + 20, y: b0 + 20, w: W - 2 * m - 40, h: y0 - 150 - b0 - 20 };
+    if (segs.length) paintLine(x, toPx(segs, fitBox(segs, area, 70)), { w: 20, color: line || undefined }); else { const z = Math.min(area.h - 30, 620), tr = await treeImg('cheer', z); if (tr) x.drawImage(tr, (W - z) / 2, area.y + (area.h - z) / 2, z, z); }
+    if (L.length) statRow(x, L, y0 + 22, px * 0.9, ink, sb, { center: true, pad: 100 }); brand(0, b1 - 40, ink, 38, 'center'); return out(n0); }
+  // the sapling's meadow: also right when there is no route
+  const g = x.createLinearGradient(0, 0, 0, H * 0.7); g.addColorStop(0, '#BFE3E6'); g.addColorStop(0.6, '#E9F3DB'); g.addColorStop(1, '#FBF1D2'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const T = topOf(), hz = T - (story ? 110 : 60), sun = x.createRadialGradient(W * (rtl ? 0.2 : 0.8), hz - 420, 20, W * (rtl ? 0.2 : 0.8), hz - 420, 330); sun.addColorStop(0, 'rgba(255,236,170,.95)'); sun.addColorStop(0.28, 'rgba(255,236,170,.75)'); sun.addColorStop(1, 'rgba(255,236,170,0)'); x.fillStyle = sun; x.fillRect(0, 0, W, hz + 100);
+  const hill = (y, amp, ph, color) => { x.fillStyle = color; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W; i += 20) x.lineTo(i, y - Math.sin(i / W * Math.PI * 1.6 + ph) * amp); x.lineTo(W, H); x.closePath(); x.fill(); };
+  hill(hz - 60, 70, 0.4, '#B9D7A0'); hill(hz, 52, 2.2, '#8FC081'); hill(hz + 74, 38, 4.4, '#5E9E63'); hill(hz + 170, 26, 1.1, '#2C6B49'); hill(hz + 262, 18, 3, sharePal.deep);
+  const z = Math.min(hz - (story ? 260 : 10), story ? 820 : 700), tr = await treeImg('cheer', z); x.fillStyle = 'rgba(20,60,40,.2)'; x.beginPath(); x.ellipse(W / 2, hz + 92, z * 0.27, 20, 0, 0, 7); x.fill(); if (tr) x.drawImage(tr, (W - z) / 2, hz + 104 - z * 0.97, z, z);
+  x.fillStyle = sharePal.deep; x.fillRect(0, hz + 285, W, H); overlay('#fff', 'rgba(255,255,255,.8)'); return out(n0 || (a.est && !segs.length ? 'estShort' : ''));
 }
+function statRow1(x, v, u, y, px, ink) { x.font = cFont(900, px); const vw = x.measureText(v).width; x.font = cFont(700, px * 0.42); const uw = u ? x.measureText(u).width + px * 0.14 : 0, x0 = (x.canvas.width - vw - uw) / 2; cText(x, v, x0, y, 900, px, ink, 'start'); if (u) cText(x, u, x0 + vw + px * 0.14, y, 700, px * 0.42, ink, 'start'); }
+const canvasUrl = (c, png) => new Promise((ok) => c.toBlob((b) => ok(b ? URL.createObjectURL(b) : null), png ? 'image/png' : 'image/jpeg', 0.93));
+const urlData = async (u) => new Promise(async (ok, no) => { try { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(await (await fetch(u)).blob()); } catch (e) { no(e); } });
 let shareSeq = 0;
-function openShare(id) { const a = findAct(id); if (!a) return; const o = shareOpts();
-  S.share = Object.assign(o, { id, commute: !!a.commute, url: null, note: '', busy: true }); render(true); paintShare(); }
-async function paintShare() {
-  const s = S.share; if (!s) return; const a = findAct(s.id); if (!a) return; const seq = ++shareSeq; s.busy = true;
-  let r; try { r = await drawShare(a, s); } catch (e) { r = { url: null, note: 'shareErr' }; }
-  if (seq !== shareSeq || !S.share) return; Object.assign(s, { url: r.url, note: r.note, busy: false, drawn: r.tpl });
-  const im = document.getElementById('shImg'), nt = document.getElementById('shNote'), bt = document.getElementById('shGo');
-  if (im && r.url) { im.src = r.url; im.style.opacity = 1; } if (nt) nt.textContent = r.note ? t(r.note) : s.tpl === 'sticker' || s.tpl === 'route' ? t('shClearHint') : ''; if (bt) bt.querySelectorAll('button').forEach((b) => { b.disabled = !r.url; });
-}
-function shRedo() { saveShareOpts(); S.share.url = null; render(true); paintShare(); }
+async function openShare(id) { const a = findAct(id); if (!a) return; const o = shareOpts();
+  S.share = Object.assign(o, { id, base: id, tpl: '' }); const ph = await actPhotos(a); if (S.share !== o) return; if (ph.length) o.photo = ph[0].big;
+  const L = shareTpls(a), last = (D.settings.share || {}).tpl; o.tpl = ph.length && !L.includes('map') ? 'photo' : L.includes(last) && (last !== 'photo' || o.photo) ? last : L[0]; render(true); shSnap(o.tpl); paintShare(); }
+const openSa = openShare;
+// Draw the picture on screen first, then its neighbours, one after the other.
+async function paintShare() { const s = S.share; if (!s) return; const a = findAct(s.id), seq = ++shareSeq; if (!a) return; const L = shareTpls(a), i = Math.max(0, L.indexOf(s.tpl)), order = [L[i], L[i + 1], L[i - 1], ...L].filter((k, j, q) => k && q.indexOf(k) === j);
+  for (const k of order) { if (seq !== shareSeq || S.share !== s) return; if (s.img[k] || (k === 'photo' && !s.photo)) continue; let r, u = null; try { r = await drawShare(a, Object.assign({}, s, { tpl: k })); u = await canvasUrl(r.canvas, r.png); } catch (e) { r = { note: 'shareErr' }; }
+    if (seq !== shareSeq || S.share !== s) return; if (u) s.img[k] = u; s.note[k] = r.note || ''; const im = document.querySelector(`#shCar [data-k="${k}"] img`); if (im && u) { im.src = u; im.parentElement.classList.remove('wait'); } if (k === s.tpl) shState(); } }
+function shState() { const s = S.share; if (!s) return; const ok = !!s.img[s.tpl], n = document.getElementById('shNote'); if (n) n.textContent = s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl);
+  document.querySelectorAll('#shGo [data-pic]').forEach((b) => { b.disabled = !ok; }); document.querySelectorAll('#shDots i').forEach((d) => d.classList.toggle('on', d.dataset.k === s.tpl)); }
+function shRedo(only) { const s = S.share; saveShareOpts(); (only || Object.keys(s.img)).forEach((k) => { if (s.img[k]) URL.revokeObjectURL(s.img[k]); delete s.img[k]; }); render(true); shSnap(s.tpl); paintShare(); }
+function shSnap(k) { const c = document.getElementById('shCar'), el = c && c.querySelector(`[data-k="${k}"]`); if (el) { c.dataset.lock = '1'; el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); setTimeout(() => { delete c.dataset.lock; }, 120); } }
+document.addEventListener('scroll', (e) => { const c = e.target; if (!c || c.id !== 'shCar' || c.dataset.lock || !S.share) return; clearTimeout(c._t); c._t = setTimeout(() => { const s = S.share; if (!s || !c.isConnected) return; const m = c.getBoundingClientRect(), mid = m.left + m.width / 2; let best = null, bd = 1e9; [...c.children].forEach((el) => { const r = el.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = el; } });
+  if (best && best.dataset.k !== s.tpl) { s.tpl = best.dataset.k; if (['look', 'photo'].includes(s.tool)) { s.tool = ''; render(true); shSnap(s.tpl); } shState(); if (!s.img[s.tpl]) paintShare(); } }, 90); }, true);
 // One photo from the phone for the share studio or a post: re-encoded, so camera details such as the place are gone.
 let pickFor = '';
 const onePic = document.createElement('input'); onePic.type = 'file'; onePic.accept = 'image/*'; onePic.hidden = true; onePic.id = 'onePic'; document.body.appendChild(onePic);
 function pickPhoto(k) { pickFor = k; onePic.click(); }
 onePic.addEventListener('change', async () => { const f = onePic.files && onePic.files[0]; onePic.value = ''; if (!f) return;
-  const u = await compress(f, pickFor === 'share' ? 1920 : 1280, 0.82); if (!u) { toast(t('mediaErr')); return; }
-  if (pickFor === 'share' && S.share) { S.share.photo = u; S.share.tpl = 'photo'; shRedo(); } else if (pickFor === 'post' && S.posting) { keepBody(); S.posting.photos = S.posting.photos.concat(u).slice(0, 6); render(true); } });
+  const u = await compress(f, pickFor === 'share' ? 2000 : 1600, 0.86); if (!u) { toast(t('mediaErr')); return; }
+  if (pickFor === 'share' && S.share) { S.share.photo = u; S.share.tpl = 'photo'; shRedo(['photo']); } else if (pickFor === 'act' && S.actPh) { await addActPhoto(S.actPh, u); } else if (pickFor === 'post' && S.posting) { keepBody(); S.posting.photos = S.posting.photos.concat(u).slice(0, 6); render(true); } });
 function keepBody() { const b = document.getElementById('postBody'); if (b && S.posting) S.posting.body = b.value; }
-function saveShareOpts() { const s = S.share; D.settings.share = { tpl: s.tpl, fmt: s.fmt, st: s.st, map: s.map, col: s.col, gift: s.gift }; save(); }
+function saveShareOpts() { const s = S.share; D.settings.share = { v: 21, tpl: s.tpl, fmt: s.fmt, st: s.st, map: s.map, col: s.col, gift: s.gift }; save(); }
 async function sendShare(to) {
-  const s = S.share; if (!s || !s.url) return; const a = findAct(s.id); if (!a) return;
-  const text = (s.commute ? tf('shareTextCommute', { km: num(a.km, 1) }) : tf('shareText', { km: num(a.km, 2) })) + ' decelio.com';
+  const s = S.share; if (!s || !s.img[s.tpl]) return; const a = findAct(s.id); if (!a) return; saveShareOpts(); let src = s.img[s.tpl]; const png = !!CLEAR[s.tpl], ext = png ? 'png' : 'jpg', mime = png ? 'image/png' : 'image/jpeg';
+  if (to === 'ig' && !png && s.fmt !== 'story') { toast(t('shMaking')); try { const r = await drawShare(a, Object.assign({}, s, { fmt: 'story' })); src = await canvasUrl(r.canvas, false) || src; } catch (e) {} }   // a story fills the whole screen
+  const data = native ? await urlData(src) : null, file = 'breath-share.' + ext;
+  const text = (a.commute ? tf('shareTextCommute', { km: num(a.km, 1) }) : tf('shareText', { km: num(a.km, 2) })) + ' decelio.com';
   const done = () => { const k = today(); D.shareDays = D.shareDays || {}; if (!D.shareDays[k]) { D.shareDays[k] = 1; addPoints(3); toast(tf('sharedPts', { n: num(3) })); } save(); };
   if (native && FS && Sys && to && to !== 'more') {   // straight to one app, the gallery or the clipboard
-    try { const w = await FS.writeFile({ path: 'breath-share.png', data: s.url.split(',')[1], directory: 'CACHE' });
-      if (to === 'save') { await Sys.saveImage({ uri: w.uri, name: 'Breath-' + today() + '-' + Date.now() % 1e5 + '.png' }); toast(t('shSaved')); }
+    try { const w = await FS.writeFile({ path: file, data: data.split(',')[1], directory: 'CACHE' });
+      if (to === 'save') { await Sys.saveImage({ uri: w.uri, name: 'Breath-' + today() + '-' + Date.now() % 1e5 + '.' + ext }); toast(t('shSaved')); }
       else if (to === 'copy') { await Sys.copyImage({ uri: w.uri }); toast(t('shCopied')); }
       else await Sys.shareTo({ uri: w.uri, text, pkg: to === 'wa' ? 'com.whatsapp' : 'com.instagram.android' });
       done(); return; } catch (e) { if (to !== 'save') toast(t('shNoApp')); }   // not installed or not possible: the phone's own share sheet
   }
-  if (!native && to === 'copy') { try { const blob = await (await fetch(s.url)).blob(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast(t('shCopied')); done(); } catch (e) { toast(t('shareErr')); } return; }
+  if (!native && to === 'copy') { try { const blob = await (await fetch(src)).blob(); await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]); toast(t('shCopied')); done(); } catch (e) { toast(t('shareErr')); } return; }
   if (native && FS && Share) {
-    try { const w = await FS.writeFile({ path: 'breath-share.png', data: s.url.split(',')[1], directory: 'CACHE' });
+    try { const w = await FS.writeFile({ path: file, data: data.split(',')[1], directory: 'CACHE' });
       await Share.share({ title: 'Breath', text, files: [w.uri], dialogTitle: t('shareTitle') }); done(); } catch (e) { /* cancelled */ }
     return;
   }
-  if (to !== 'save') try { const blob = await (await fetch(s.url)).blob(), f = new File([blob], 'breath.png', { type: 'image/png' });
+  if (to !== 'save') try { const blob = await (await fetch(src)).blob(), f = new File([blob], 'breath.' + ext, { type: mime });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text }); done(); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  const l = document.createElement('a'); l.href = s.url; l.download = 'breath-' + a.kind + '.png'; document.body.appendChild(l); l.click(); l.remove(); toast(t('imgSaved')); done();
+  const l = document.createElement('a'); l.href = src; l.download = 'breath-' + a.kind + '.' + ext; document.body.appendChild(l); l.click(); l.remove(); toast(t('imgSaved')); done();
 }
 function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
 async function shareText(text) { if (native && Share) { try { await Share.share({ text }); return; } catch (e) { return; } }
@@ -1174,10 +1196,11 @@ function compress(file, max, q) { return new Promise((res) => { const img = new 
   img.onerror = () => res(null); img.src = URL.createObjectURL(file); }); }
 const multiIn = document.createElement('input'); multiIn.type = 'file'; multiIn.accept = 'image/*'; multiIn.multiple = true; multiIn.hidden = true; document.body.appendChild(multiIn);
 const oneIn = document.createElement('input'); oneIn.type = 'file'; oneIn.accept = 'image/*'; oneIn.hidden = true; document.body.appendChild(oneIn);
-multiIn.addEventListener('change', async () => { const files = [...(multiIn.files || [])].slice(0, 9 - D.photos.length); multiIn.value = '';
-  for (const f of files) { const d = await compress(f, 560, 0.8); if (!d) continue; D.photos.push(d); D.gal.push(''); save(); render(true);
-    if (Cloud.enabled && !isYoung() && profVis().photo === 'friends') { try { const big = await compress(f, 1280, 0.84), path = await Cloud.uploadPost(await (await fetch(big)).blob()), k = D.photos.indexOf(d); if (k >= 0) D.gal[k] = path; } catch (e) { /* the smaller copy is sent later */ } } }
-  photosChanged(); if (files.length) toast(tf('photosAdded', { n: num(files.length) })); });
+multiIn.addEventListener('change', async () => { const files = [...(multiIn.files || [])].slice(0, 9 - D.photos.length); multiIn.value = ''; let n = 0;
+  for (const f of files) { const full = await compress(f, 2400, 0.92); if (!full) { toast(t('mediaErr')); continue; } const big = await cropAsk(full, 1, null, true); if (!big) continue;
+    const d = await scaleTo(big, 560, 0.84); await Pics.put(strKey(d), big); D.photos.push(d); D.gal.push(''); n++; save(); render(true); }
+  if (n) { toast(tf('photosAdded', { n: num(n) })); photosChanged(); } });
+const scaleTo = (u, z, q) => new Promise((ok) => { const i = new Image(); i.onload = () => { const k = Math.min(1, z / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', q)); }; i.onerror = () => ok(u); i.src = u; });
 oneIn.addEventListener('change', async () => { const f = oneIn.files && oneIn.files[0]; oneIn.value = ''; if (!f || !S.gForm) return; S.gForm.photo = await compress(f, 240, 0.78); render(true); });
 
 // ---------- streak shields & adaptive goal ----------
@@ -1198,10 +1221,10 @@ function goalAdvice() {
 
 // ---------- navigation & render ----------
 // Everything that can lie on top, topmost first (the reverse of render()): back closes exactly one of them.
-const BACK = [['info'], ['why'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
+const BACK = [['crop', () => cropEnd(null)], ['view'], ['mapBig'], ['info'], ['why'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
   ['cv', () => { const c = S.cv, k = ['view', 'menu', 'info', 'muteAsk', 'micAsk', 'att', 'poll'].find((x) => c[x]); if (k) { c[k] = null; render(true); } else if (c.search != null) { c.search = null; render(true); } else Chat.close(); }],
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['postEdit'], ['posting'], ['post', () => A['post-close']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
-  ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => A['sh-close']()], ['sa'], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
+  ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
 function goBack() {
   const b = BACK.find(([k]) => S[k]); if (b) { if (b[1]) b[1](); else { S[b[0]] = null; render(true); } return 'closed'; }
   if (S.screen === 'track') { trkClose(); return 'track'; }
@@ -1274,7 +1297,7 @@ const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_gua
 const vNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0).reduce((a, x) => a * 1000 + x, 0);
 async function checkServer() { if (!Cloud.enabled || !D.profile.onboarded) return;   // never contact the server before onboarding
   let v = await Cloud.serverVersion(); if (v !== '' && typeof v !== 'string') v = null;
-  const old = Cloud.serverOld() || v === '' || (v && vNum(v) < vNum((window.BREATH_CONFIG || {}).version));
+  const old = Cloud.serverOld() || v === '' || (v && vNum(v) < vNum((window.BREATH_CONFIG || {}).schema || (window.BREATH_CONFIG || {}).version));
   if (v !== null || Cloud.serverOld()) { if (!!S.serverOld !== !!old) { S.serverOld = !!old; render(true); } } }
 const serverCard = () => S.serverOld || Cloud.serverOld() ? `<div class="card col c-sun" role="status"><h3>${ic('info', 20)} ${t('serverOldT')}</h3><p class="mut" style="margin:0">${t('serverOldHint')}</p></div>` : '';
 const unreadN = () => (Array.isArray(S.notifs) ? S.notifs.filter((n) => !n.read).length : 0);
@@ -1399,17 +1422,18 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.sa) html += vSa(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.info) html += vInfo();
+  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.info) html += vInfo(); if (S.view) html += vView(); if (S.crop) html += vCrop();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   app.innerHTML = html; paintToast(); refreshLive(); fillMedia();
   if (keep) { const n = document.getElementById(keep.id); if (n) { n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.cv) Chat.after();
-  if (S.screen === 'track' && S.trk) { makeMap('tMap', S.trk.pts.map((p) => [p.la, p.lo, p.v]), true); updateTrack(); }
-  if (S.screen === 'summary' && S.sum) makeMap('sMap', S.sum.a.pts || [], false);
-  if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a.pts, false); }
+  if (S.screen === 'track' && S.trk) { makeTrackMap(); updateTrack(); }
+  if (S.screen === 'summary' && S.sum && (S.sum.a.pts || []).length > 1) makeMap('sMap', S.sum.a);
+  if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a); }
   else if (S.screen === 'insights' && S.insTab === 'mapTab') makeMultiMap('allMap', D.acts.filter((a) => a.pts && a.pts.length > 1 && (S.mapKind === 'all' || a.kind === S.mapKind)));
+  if (window.BMap) BMap.settle(); fillCards(); fillPics(); if (S.crop) cropMount(); if (S.view) viewMount();
   if (S.screen === 'impact') { const el = document.getElementById('slides'); let x0 = null;
     if (el) { el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
       el.addEventListener('touchend', (e) => { if (x0 == null) return; let dx = e.changedTouches[0].clientX - x0; x0 = null; if (D.lang === 'fa') dx = -dx;
@@ -1525,14 +1549,14 @@ function vHome() {
   </div>`;
 }
 function actRow(a) { const K = KINDS[a.kind] || KINDS.walk;
-  return `<div class="row c-${K.c}" data-a="detail" data-v="${a.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1.5px solid var(--line);cursor:pointer"><div class="icon k-${a.kind}" style="width:42px;height:42px;color:#fff">${ic(K.ic, 20)}</div><div class="grow"><b>${t(a.kind)} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><div class="mut">${new Date(a.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${clock(a.secs)}${a.gain ? ' · ↑' + num(a.gain) + ' m' : ''}${a.sim ? ' · ' + t('demoTag') : ''}${a.est ? ' · ' + t('estTag') : ''}${a.commute ? ' · ' + t('commuteTag') : ''}</div></div><b style="color:var(--cd)">+${num(Math.round(a.km * PTS_PER_KM[a.kind]))}</b></div>`; }
+  return `<div class="row c-${K.c}" data-a="detail" data-v="${a.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1.5px solid var(--line);cursor:pointer"><div class="icon k-${a.kind}" style="width:42px;height:42px;color:#fff">${ic(K.ic, 20)}</div><div class="grow"><b>${esc(a.title || t(a.kind))} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><div class="mut">${new Date(a.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${clock(a.secs)}${(a.pts || []).length > 1 ? ' · ' + ic('route', 13) : ''}${(a.photos || []).length ? ' · ' + ic('photo', 13) + num(a.photos.length) : ''}${a.gain ? ' · ↑' + num(a.gain) + ' m' : ''}${a.sim ? ' · ' + t('demoTag') : ''}${a.est ? ' · ' + t('estTag') : ''}${a.commute ? ' · ' + t('commuteTag') : ''}</div></div><b style="color:var(--cd)">+${num(Math.round(a.km * PTS_PER_KM[a.kind]))}</b></div>`; }
 
 function vTrack() {
   const T = S.trk || newTrack('walk'), K = KINDS[T.kind], climb = T.kind === 'hike' || T.kind === 'mtb';
   const ride = isRide(T.kind), cell = (id, l, v, x) => `<div><b id="${id}"${x || ''}>${v}</b><span>${l}</span></div>`;
   return `<div class="scr trk s-${K.c}">
   <div class="tmap"><div class="map" id="tMap"></div>
-   <div class="ttop"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill" id="tGps" style="background:var(--card);white-space:normal;text-align:center">${t('gps_wait')}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div></div>
+   <div class="ttop"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill" id="tGps" style="background:var(--card);white-space:normal;text-align:center">${t('gps_wait')}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div><div class="thelp" id="tHelp" style="display:none" role="alert"></div></div>
   <div class="tpan">
    <div class="hrow" id="tKinds">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px">${ic(KINDS[k].ic, 18)}${t(k)}</button>`).join('')}</div>
    <div><div class="tbig" id="tDist">0.00</div><div class="mut" style="text-align:center">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div>
@@ -1546,7 +1570,8 @@ function vSummary() {
   const s = S.sum, a = s.a;
   return `<div class="scr">
   <div class="band b-green" style="text-align:center"><div class="col" style="align-items:center;gap:6px">${Nafi('cheer', playful() ? 140 : 104, level(), true)}<h2>${t(playful() ? 'sumTitleKid' : 'sumTitle')}</h2><p style="margin:0;opacity:.95">${t('sumSub')}</p></div></div>
-  <div class="map" id="sMap" style="height:210px"></div>
+  ${(a.pts || []).length > 1 ? '<div class="map" id="sMap" style="height:260px"></div>' : noMapCard(a)}
+  ${isYoung() ? '' : `<div class="card col" style="gap:10px"><b>${t('actPics')}</b>${picStrip(a)}</div>`}
   <div class="card g2"><button class="st" data-a="why" data-v="km"><b class="big">${num(a.km, 2)}</b><span class="mut">${t('distanceKm')}</span></button><button class="st" data-a="why" data-v="time"><b class="big">${clock(a.secs)}</b><span class="mut">${t('time')}</span></button>
    <button class="st" data-a="why" data-v="co2"><b class="big">${num(a.co2, 2)}</b><span class="mut">${t('co2Saved')}</span></button><button class="st" data-a="why" data-v="points"><b class="big" style="color:var(--purple-d)">+${num(s.pts)}</b><span class="mut">${t('greenPoints')}</span></button>
    ${a.steps ? `<button class="st" data-a="why" data-v="steps"><b class="big">${num(a.steps)}</b><span class="mut">${t('shareSteps')}</span></button>` : ''}<button class="st" data-a="why" data-v="pace"><b class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</b><span class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</span></button>
@@ -1713,16 +1738,27 @@ function fillMedia() { app.querySelectorAll('img[data-pm]:not([src])').forEach((
 const VIS_IC = { me: 'lock', friends: 'users', public: 'globe' };
 const okRoute = (r) => Array.isArray(r) && r.length;
 function pStats(p) { const X = p.extra || {}, it = (i, v) => `<span>${ic(i, 15)}${v}</span>`; return `<div class="pst">${X.n > 1 ? it('list', tf('cardActsN', { n: num(X.n) })) : ''}${it(KINDS[p.kind].ic, (p.estimated ? '≈ ' : '') + num(+p.km, 2) + ' ' + t('km'))}${it('clock', clock(p.seconds || 0))}${it('leaf', num(+p.co2_kg || 0, 2) + ' kg CO₂')}${+X.gain > 0 ? it('mountain', num(X.gain) + ' m') : ''}</div>`; }
-function pMedia(p) { const K = KINDS[p.kind], rt = okRoute(p.route), ph = Array.isArray(p.photos) && p.photos.length ? p.photos : p.photo ? [p.photo] : [], id = esc(p.id);
-  const sl = ph.map((x) => pmImg(x, tf('photoOf', { n: p.name }))).concat(rt ? [postSvg(p.route, p.kind)] : []);
-  if (!sl.length) return K ? `<div class="pmw flat k-${p.kind}" data-dt="${id}">${ic(K.ic, 74)}${pStats(p)}</div>` : '';
-  return `<div class="pmw" data-dt="${id}">${sl.length > 1 ? `<div class="car">${sl.map((x) => `<div class="csl">${x}</div>`).join('')}</div><div class="cdots">${sl.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : sl[0]}</div>${K ? pStats(p).replace('class="pst"', 'class="pst in"') : ''}`; }
+function pMedia(p) { const K = KINDS[p.kind], X = p.extra || {}, rt = okRoute(p.route), ph = Array.isArray(p.photos) && p.photos.length ? p.photos : p.photo ? [p.photo] : [], id = esc(p.id), ar = ph.length ? Math.max(0.8, Math.min(1.91, +X.ar || 0.8)) : 1;
+  const sl = ph.map((x) => pmImg(x, tf('photoOf', { n: p.name }))).concat(rt ? [rMap(p.route, p.kind, X.nomap)] : []);
+  if (!sl.length) return K ? `<div class="pmw flat k-${p.kind}" data-dt="${id}">${ic(K.ic, 74)}</div>${bigStats(p)}` : '';
+  return `<div class="pmw" data-dt="${id}" style="--ar:${ar}">${sl.length > 1 ? `<div class="car">${sl.map((x) => `<div class="csl">${x}</div>`).join('')}</div><div class="cdots">${sl.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><em class="cnum">${num(1)}/${num(sl.length)}</em>` : sl[0]}</div>${K ? bigStats(p) : ''}`; }
+// The three numbers that matter, large, like the cards of sport apps
+function bigStats(p) { const X = p.extra || {}, e = p.estimated ? '≈ ' : '', L = [[e + num(+p.km, 2), t('km'), t('sDist')]]; if (p.seconds) L.push([clock(p.seconds), '', t('time')]);
+  if (+p.co2_kg > 0) L.push([+p.co2_kg >= 1 ? num(+p.co2_kg, 1) : num(Math.round(p.co2_kg * 1000)), +p.co2_kg >= 1 ? 'kg' : 'g', t('sCo2')]); if (+X.gain > 20) L.push([num(X.gain), t('uM'), t('sClimb')]);
+  return `<div class="bst">${L.slice(0, 4).map(([v, u, l]) => `<div><span>${l}</span><b>${v}${u ? ` <small>${u}</small>` : ''}</b></div>`).join('')}</div>`; }
+// A route on a real map. The line shows at once; the map picture is drawn by the phone, kept, and slides in underneath.
+const rmQ = new Map();
+const rmOpt = (kind) => ({ w: 800, h: 800, look: 'std', color: KIND_HEX[kind] || '#2F7D4F', pad: 120 });
+function rMap(route, kind, plain) { const o = rmOpt(kind); if (plain || !mapsOn() || isYoung()) return postSvg(route, kind); const u = BMap.cardKey(route, o); if (u) return `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`;
+  const k = 'r' + rmQ.size + '_' + Date.now() % 1e6; rmQ.set(k, { route, o }); return `<div class="rmh" data-rm="${k}">${postSvg(route, kind)}</div>`; }
+function fillCards() { if (!mapsOn()) return; document.querySelectorAll('[data-rm]').forEach((el) => { const q = rmQ.get(el.dataset.rm); if (!q || el.dataset.go) return; el.dataset.go = '1';
+  BMap.card(q.route, q.o, (x, segs) => paintLine(x, segs, { w: 11, color: q.o.color, casing: '#fff', cw: 9, ends: true })).then((u) => { rmQ.delete(el.dataset.rm); if (u) document.querySelectorAll(`[data-rm="${el.dataset.rm}"]`).forEach((n) => { n.innerHTML = `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`; }); }).catch(() => {}); }); }
 // Post card: who on top, a full-width picture or route, then like / comment / reshare and the words
 function postCard(p, full) {
   const K = KINDS[p.kind] || null, o = p.orig, id = esc(p.id), X = p.extra || {};
   const act = (a, icon, on, label) => `<button class="pa${on ? ' on' : ''}" data-a="${a}" data-v="${id}" aria-label="${esc(label)}"${a === 'post-cheer' ? ` aria-pressed="${!!on}"` : ''}>${ic(icon, 26)}</button>`;
   const others = +p.cheers - (p.liker ? 1 : 0), liked = !+p.cheers ? '' : `<button class="plk" data-a="post-likers" data-v="${id}">${p.liker ? (others > 0 ? tf('likedBy', { n: esc(p.liker), m: num(others) }) : tf('likedOne', { n: esc(p.liker) })) : tf('likesN', { n: num(+p.cheers) })}</button>`;
-  const kindT = X.n > 1 ? esc(X.title || tf('cardActsN', { n: num(X.n) })) : K ? (X.part ? tf('partOf', { k: t(p.kind) }) : t(p.kind)) : '';
+  const kindT = X.name ? esc(X.name) : X.n > 1 ? esc(X.title || tf('cardActsN', { n: num(X.n) })) : K ? (X.part ? tf('partOf', { k: t(p.kind) }) : t(p.kind)) : '';
   return `<article class="pcard" data-pid="${id}">
    <div class="ph"><button class="row grow" data-a="ppl-open" data-v="${esc(p.author)}" data-n="${esc(p.name)}" aria-label="${esc(tf('openProfileOf', { n: p.name }))}"><span class="fr">${face(p.author, p.name)}</span>
     <div class="grow"><b dir="auto">${esc(p.name)}</b><div class="mut">${o ? ic('repost', 13) + ' ' + t('resharedLbl') + ' · ' : kindT ? kindT + ' · ' : ''}${ago(p.created_at)}${p.edited_at ? ' · ' + t('edited') : ''}${p.commute ? ' · ' + t('commuteTag') : ''}${p.mine && !p.group_id && p.visibility ? ` · ${ic(VIS_IC[p.visibility], 13)}<span class="sr">${t('vis_' + p.visibility)}</span>` : ''}</div></div></button>
@@ -1739,7 +1775,7 @@ let dtLast = 0, dtId = '', dtTimer = null;
 app.addEventListener('click', (e) => { const el = e.target.closest('[data-dt]'); if (!el || e.target.closest('[data-a]') || el.closest('.csheet')) return; const id = el.dataset.dt, now = Date.now(), p = findPost(id); if (!p) return;
   if (dtId === id && now - dtLast < 320) { clearTimeout(dtTimer); dtLast = 0; if (p.can_react === false) return; if (!p.cheered) A['post-cheer']({ dataset: { v: id } }); const box = document.querySelector(`[data-dt="${CSS.escape(id)}"]`); if (box) { const h = document.createElement('div'); h.className = 'hburst'; h.innerHTML = ic('heart', 110); box.appendChild(h); setTimeout(() => h.remove(), 900); } haptic('light'); return; }
   dtLast = now; dtId = id; clearTimeout(dtTimer); dtTimer = setTimeout(() => { if (S.post !== id && !S.postEdit) openPost(id); }, 330); });
-document.addEventListener('scroll', (e) => { const c = e.target; if (!c.classList || !c.classList.contains('car')) return; const i = Math.round(Math.abs(c.scrollLeft) / Math.max(1, c.clientWidth)), d = c.parentElement.querySelector('.cdots'); if (d) [...d.children].forEach((x, k) => x.classList.toggle('on', k === i)); }, true);
+document.addEventListener('scroll', (e) => { const c = e.target; if (!c.classList || !c.classList.contains('car')) return; const i = Math.round(Math.abs(c.scrollLeft) / Math.max(1, c.clientWidth)), d = c.parentElement.querySelector('.cdots'); if (d) [...d.children].forEach((x, k) => x.classList.toggle('on', k === i)); const n = c.parentElement.querySelector('.cnum'); if (n) n.textContent = num(i + 1) + '/' + num(c.children.length); }, true);
 function vLikers() { const L = S.likers.list; return sheet('likers-x', `<h3>${ic('heart', 20)} ${t('likersT')}</h3>${L == null ? '<div class="skel"></div>' : L.length ? L.map((x) => `<button class="row" data-a="ppl-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}" style="min-height:52px;text-align:start">${face(x.user_id, x.name)}<div class="grow"><b dir="auto">${esc(x.name)}</b><div class="mut" dir="ltr">${x.handle ? '@' + esc(x.handle) : ''}</div></div></button>`).join('') : `<div class="mut">${t('flEmpty')}</div>`}`); }
 function vFeed(gid) {
   const L = gid ? S.gFeed : S.feedList;
@@ -1768,10 +1804,10 @@ function vPosting() {
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:12px;max-height:92%;overflow-y:auto">
    <h3>${t(o ? 'reshareT' : 'postTitle')}</h3>
    ${o ? `<div class="porig" style="margin:0">${pMedia(o)}<div class="pb"><b>${esc(o.name)}</b> ${esc(o.body || '')}</div></div>` : `
-   ${P.photos.length || r ? `<div class="car">${P.photos.map((u, i) => `<div class="csl"><img class="pm" src="${u}" alt=""><button class="icon cx" data-a="post-photo-x" data-v="${i}" aria-label="${t('remove')}">${ic('x', 16)}</button></div>`).join('')}${r ? `<div class="csl">${postSvg(r, a.kind)}</div>` : ''}</div>` : ''}
-   ${a ? `<div class="row" style="gap:8px;flex-wrap:wrap"><b>${actName(a)} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><span class="mut">${clock(a.secs)}${a.list ? ' · ' + tf('cardActsN', { n: num(a.n) }) : ''}</span></div>` : ''}
+   ${P.photos.length || r ? `<div class="car">${P.photos.map((u, i) => `<div class="csl"><img class="pm" src="${u}" alt=""><button class="icon cx" data-a="post-photo-x" data-v="${i}" aria-label="${t('remove')}">${ic('x', 16)}</button><button class="icon cx l" data-a="post-photo-crop" data-v="${i}" aria-label="${t('cropT')}">${ic('crop', 18)}</button></div>`).join('')}${r ? `<div class="csl">${rMap(r, a.kind, P.noMap)}</div>` : ''}</div>` : ''}
+   ${a ? `<div class="row" style="gap:8px;flex-wrap:wrap"><b>${esc(actName(a))} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><span class="mut">${clock(a.secs)}${a.list ? ' · ' + tf('cardActsN', { n: num(a.n) }) : ''}</span></div>` : ''}
    ${isYoung() ? '' : `<div class="row" style="gap:8px"><button class="btn sm soft" data-a="post-photo" ${P.photos.length > 5 ? 'disabled' : ''}>${ic('photo', 18)}${t('postAddPhoto')}${P.photos.length ? ' (' + num(P.photos.length) + '/' + num(6) + ')' : ''}</button></div>`}
-   <div class="mut">${!a ? '' : r ? tf('sharePrivacy', { m: num(Math.max(200, hideM())) }) : t('postNoRoute')}</div>`}
+   <div class="mut">${!a ? '' : r ? tf('sharePrivacy', { m: num(Math.max(200, hideM())) }) : t('postNoRoute')}</div>${r && !isYoung() ? `<div class="set" style="padding:0"><div class="grow"><b>${t('postMapSw')}</b><div class="mut">${t('postMapH')}</div></div>${sw2('post-map', !P.noMap, t('postMapSw'))}</div>` : ''}`}
    <textarea id="postBody" class="txt" rows="2" maxlength="500" placeholder="${t('postPlaceholder')}" aria-label="${t('postPlaceholder')}">${esc(P.body || '')}</textarea>
    <b>${t('visWho')}</b><div class="vchips">${['me', 'friends', 'public'].filter((v) => !(isYoung() && v === 'public')).map(vis).join('')}</div>
    ${groups.length ? `<label class="mut" for="postTo">${t('postToGroup')}</label><select id="postTo" class="txt"><option value="">–</option>${groups.map((g) => `<option value="${esc(g.id)}" ${P.grp === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}
@@ -1806,20 +1842,6 @@ function vMod() { const Q = S.modQ;
     <div class="mut">${(q.reasons || []).map((r) => esc(whyT(r))).join(' · ')}${q.hidden ? ' · ' + t('modHidden') : ''}</div>
     ${S.modAsk && S.modAsk.i === i ? `<label class="mut" for="modWhy">${t('modWhy')}</label><textarea id="modWhy" class="txt" rows="2" maxlength="400">${esc((q.reasons || []).map(whyT).join(' · '))}</textarea><div class="row"><button class="btn grow c-pink" data-a="mod-yes">${t(S.modAsk.act === 'suspend' ? 'modSuspend' : 'modRemove')}</button><button class="btn grow line" data-a="mod-no">${t('cancel')}</button></div>`
     : `<div class="row wrap" style="gap:8px"><button class="btn sm soft" data-a="mod-keep" data-v="${i}">${t('modKeep')}</button><button class="btn sm c-pink" data-a="mod-ask" data-v="${i}" data-w="remove">${t('modRemove')}</button><button class="btn sm line c-pink" data-a="mod-ask" data-v="${i}" data-w="suspend">${t('modSuspend')}</button></div>`}</div>`).join('')}`; }
-// ---------- one share sheet for everything ----------
-function openSa(id) { const a = findAct(id); if (!a) return; S.sa = { id, base: id, cut: false, f0: 0, f1: 1 }; render(true); }
-function vSa() { const s = S.sa, a = findAct(s.id), b = findAct(s.base); if (!a) return ''; const rt = postRoute(a), can = !b.list && (b.pts || []).length > 30;
-  const opt = (act, icon, title, hint) => `<button class="saopt" data-a="${act}"><span>${ic(icon, 22)}</span><div class="grow"><b>${title}</b><div class="mut">${hint}</div></div>${ic('chev', 18)}</button>`;
-  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="sa-close"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:12px;max-height:92%;overflow-y:auto">
-   <h3>${t('saT')}</h3>
-   <div class="pmw" id="saPrev">${saPrev(a, rt)}</div>
-   ${can ? `<button class="btn sm ${s.cut ? '' : 'soft'}" data-a="sa-cut" aria-pressed="${s.cut}">${ic('cut', 18)}${t(s.cut ? 'saWhole' : 'saCut')}</button>${s.cut ? `<label class="mut" for="saF0">${t('saFrom')}</label><input type="range" id="saF0" min="0" max="95" value="${Math.round(s.f0 * 100)}"><label class="mut" for="saF1">${t('saTo')}</label><input type="range" id="saF1" min="5" max="100" value="${Math.round(s.f1 * 100)}">` : ''}` : ''}
-   ${Cloud.enabled ? opt('sa-post', 'user', t('saPost'), t('saPostH')) + opt('sa-send', 'chat', t('saSend'), t('saSendH')) : ''}${opt('sa-pic', 'photo', t('saPic'), t('saPicH'))}
-   <button class="btn line" data-a="sa-close">${t('close')}</button></div></div>`; }
-const saPrev = (a, rt) => (rt ? postSvg(rt, a.kind) : `<div class="pmw flat k-${a.kind}">${ic(KINDS[a.kind].ic, 64)}</div>`) + pStats({ kind: a.kind, km: a.km, seconds: a.secs, co2_kg: a.co2, estimated: a.est, extra: { n: a.n } });
-document.addEventListener('input', (e) => { const s = S.sa, id = e.target && e.target.id; if (!s || !s.cut || !/^saF[01]$/.test(id)) return; const v = +e.target.value / 100;
-  if (id === 'saF0') { s.f0 = Math.min(v, s.f1 - 0.05); e.target.value = s.f0 * 100; } else { s.f1 = Math.max(v, s.f0 + 0.05); e.target.value = s.f1 * 100; }
-  const a = partAct(findAct(s.base), s.f0, s.f1); s.id = a.id; const el = document.getElementById('saPrev'); if (el) el.innerHTML = saPrev(a, postRoute(a)); });
 // "+": what is the post about?
 function vPick() { const P = S.pick, n = Object.keys(P.sel).length, L = D.acts.slice().sort((x, y) => y.ts - x.ts).slice(0, 40);
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-green" style="background:transparent">
@@ -2013,7 +2035,7 @@ function vPerson() {
    ${isF ? (S.unfriendAsk === id ? b('ppl-unfriend', t('removeSure'), 'c-pink') : b('ppl-unfriend-ask', t('unfriend'))) : ''}
    ${S.blockAsk === id ? `<div class="mut">${t('blockHint')}</div>` + b('ppl-block', t('blockSure'), 'c-pink') : b('ppl-block-ask', t('block'), 'line')}`;
   const GP = G && Array.isArray(G.photos) ? G.photos : [];
-  const big = GP.length ? `<button data-a="av-zoom" data-v="0" aria-label="${esc(tf('photoOf', { n: p.name }))}" class="bigav">${pmImg(GP[0])}${GP.length > 1 ? `<em>${num(GP.length)}</em>` : ''}</button>` : okAv(p.avatar) ? `<button data-a="av-zoom" aria-label="${esc(tf('photoOf', { n: p.name }))}" style="border:0;padding:0;background:none;border-radius:50%;cursor:zoom-in"><img class="av" src="${p.avatar}" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;box-shadow:0 10px 24px rgba(0,0,0,.18);border:4px solid #fff"></button>`
+  const big = GP.length ? `<button data-a="view" data-g="page" data-i="0" aria-label="${esc(tf('photoOf', { n: p.name }))}" class="bigav">${pmImg(GP[0])}${GP.length > 1 ? `<em>${num(GP.length)}</em>` : ''}</button>` : okAv(p.avatar) ? `<button data-a="av-zoom" aria-label="${esc(tf('photoOf', { n: p.name }))}" style="border:0;padding:0;background:none;border-radius:50%;cursor:zoom-in"><img class="av" src="${p.avatar}" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;box-shadow:0 10px 24px rgba(0,0,0,.18);border:4px solid #fff"></button>`
     : `<div aria-hidden="true" style="width:88px;height:88px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:900;color:#fff;background:var(--green-d);border:4px solid #fff;box-shadow:0 10px 24px rgba(0,0,0,.12)">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>`;
   const days = []; for (let i = 0; i < 14; i++) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); const k = dk(d.getTime()), L = (A || []).filter((x) => dk(new Date(x.started_at).getTime()) === k); days.push({ k, ts: d.getTime(), km: sum(L, (x) => +x.km), n: L.length, L }); }
   const mxD = Math.max(1, ...days.map((d) => d.km));
@@ -2025,7 +2047,7 @@ function vPerson() {
      ${sel ? (sel.L.length ? sel.L.map(fRow).join('') : `<div class="mut">${t('pDayNone')}</div>`) : ''}</div>
     <div class="card col" style="gap:0"><b style="margin-bottom:6px">${t('pRecent')}</b>${A.length ? A.slice(0, 8).map(fRow).join('') : `<div class="mut">${t('pNoActs')}</div>`}</div>`;
   const PP = S.profPosts, cnt = (v, l, a) => `<${a ? `button data-a="fl-open" data-v="${a}"` : 'div'} class="cnt"><b>${v == null ? '–' : num(v)}</b><span>${l}</span></${a ? 'button' : 'div'}>`, tab = linked && !mine ? (S.pTab || 'grid') : 'grid';
-  const tile2 = (x) => { const o = x.orig && !x.orig.gone ? x.orig : x, K = KINDS[o.kind]; return `<button class="gt${o.photo || okRoute(o.route) ? '' : ' flat k-' + (o.kind || 'walk')}" data-a="post-open" data-v="${esc(x.id)}" aria-label="${K ? t(o.kind) + ' ' + num(+o.km || 0, 1) + ' ' + t('km') : t('postTitle')}, ${lastSeen(x.created_at)}">${o.photo ? pmImg(o.photo) : okRoute(o.route) ? postSvg(o.route, o.kind, 200, 200) : ic(K ? K.ic : 'leaf', 40)}${x.orig ? `<i class="tr">${ic('repost', 16)}</i>` : mine && x.visibility && x.visibility !== 'friends' ? `<i class="tr">${ic(VIS_IC[x.visibility], 16)}</i>` : ''}${K ? `<em>${num(+o.km || 0, 1)} ${t('km')}</em>` : ''}</button>`; };
+  const tile2 = (x) => { const o = x.orig && !x.orig.gone ? x.orig : x, K = KINDS[o.kind]; return `<button class="gt${o.photo || okRoute(o.route) ? '' : ' flat k-' + (o.kind || 'walk')}" data-a="post-open" data-v="${esc(x.id)}" aria-label="${K ? t(o.kind) + ' ' + num(+o.km || 0, 1) + ' ' + t('km') : t('postTitle')}, ${lastSeen(x.created_at)}">${o.photo ? pmImg(o.photo) : okRoute(o.route) ? rMap(o.route, o.kind, (o.extra || {}).nomap) : ic(K ? K.ic : 'leaf', 40)}${x.orig ? `<i class="tr">${ic('repost', 16)}</i>` : mine && x.visibility && x.visibility !== 'friends' ? `<i class="tr">${ic(VIS_IC[x.visibility], 16)}</i>` : ''}${K ? `<em>${num(+o.km || 0, 1)} ${t('km')}</em>` : ''}</button>`; };
   const grid = PP == null ? `<div class="pgr">${'<div class="skel" style="aspect-ratio:1;border-radius:0"></div>'.repeat(6)}</div>` : PP.length ? `<div class="pgr">${(mine ? `<button class="gt add" data-a="new-post" aria-label="${t('newPost')}">${ic('plus', 40)}</button>` : '') + PP.map(tile2).join('')}</div>${moreBtn(PP, 'page')}` : `<div class="col" style="align-items:center;text-align:center;padding:26px 20px;gap:8px;color:var(--mut)">${ic(!linked && !mine && !(G && G.public) ? 'lock' : 'camera', 40)}${mine ? `<button class="btn" data-a="new-post">${ic('plus', 18)}${t('newPost')}</button>` : ''}<div>${mine ? t('pageEmptyMe') : !linked && !(G && G.public) ? tf('pagePrivate', { name: esc(p.name) }) : t('noPostsYet')}</div></div>`;
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-green" style="background:transparent">
    <div class="row between"><button class="icon" data-a="ppl-close" aria-label="${t('back')}" style="background:var(--card)">${ic('back', 20)}</button><b dir="ltr">${p.handle ? '@' + esc(p.handle) : t('profileT')}</b>${mine ? '<span style="width:44px"></span>' : `<button class="icon" data-a="prof-more" aria-label="${t('moreOpts')}" aria-expanded="${!!S.personMore}" style="background:var(--card)">${ic('dots', 20)}</button>`}</div>
@@ -2035,6 +2057,7 @@ function vPerson() {
     ${G && +G.km ? `<div class="mut">${ic('leaf', 14)} ${tf('pageEarth', { km: num(+G.km, 1), co2: num(+G.co2, 1) })}</div>` : ''}
     <div class="row" style="gap:6px;flex-wrap:wrap">${mine && G ? `<span class="pill">${ic(G.public ? 'globe' : 'lock', 14)}${t(G.public ? 'pageIsPub' : 'pageIsPriv')}</span>` : tags}</div></div>
    ${mine && G && G.suspended_until ? `<div class="tint c-pink">${tf('suspendedMe', { d: new Date(G.suspended_until).toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) })}</div>` : ''}
+   ${GP.length > 1 || (mine && !isYoung()) ? `<div class="hrow pics">${GP.map((x, i) => `<button class="pic" data-a="view" data-g="page" data-i="${i}" aria-label="${esc(tf('photoOf', { n: p.name }))} ${num(i + 1)}">${pmImg(x)}</button>`).join('')}${mine ? `<button class="pic add" data-a="page-photos">${ic('camera', 24)}<span>${t('addPhoto1')}</span></button>` : ''}</div>` : ''}
    ${contact}${mine ? '' : guard + asks}${!linked && !mine ? profErr : ''}
    ${linked && !mine ? `<div class="ptabs" role="tablist">${[['grid', 'grid', 'cPosts'], ['act', 'stats', 'pActs']].map(([k, i2, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-a="p-tab" data-v="${k}">${ic(i2, 22)}<span>${t(l)}</span></button>`).join('')}</div>` : ''}
    ${tab === 'grid' ? grid : `<div class="card col" style="gap:10px">${stats}</div>${daysHtml}`}</div>
@@ -2145,13 +2168,13 @@ function vMe() {
   </div>
   <p class="mut" style="text-align:center;margin:0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
 }
-function vMePhotos() { const P = D.profile;
+function vMePhotos() { const L = D.photos;
   return `${subHead(t('profilePhotos'))}
-  <div class="card col"><div class="row">${myAvatar()}<div class="grow"><b style="font-size:18px">${P.name ? esc(P.name) : t('friendCap')}</b><div class="mut">${t('photoHint')}</div></div></div>
-   ${D.photos.length ? `<div class="pgrid">${D.photos.map((ph, i) => `<div class="ph"><img src="${ph}" alt="">${i === D.avatar ? `<span class="pill main c-green" style="background:var(--card)">${ic('check', 14)}${t('main')}</span>` : ''}
-     <div class="row" style="position:absolute;bottom:6px;inset-inline-end:6px;gap:6px">${i !== D.avatar ? `<button class="icon" data-a="ph-main" data-v="${i}" aria-label="${t('setMain')}" style="width:34px;height:34px;background:var(--card);color:var(--green-d)">${ic('star', 16)}</button>` : ''}<button class="icon" data-a="ph-del" data-v="${i}" aria-label="${t('remove')}" style="width:34px;height:34px;background:#fff;color:#BE185D">${ic('x', 16)}</button></div></div>`).join('')}</div>` : ''}
-   ${D.photos.length < 9 ? `<button class="btn" data-a="ph-add">${ic('camera', 18)}${t('addPhotos')}</button>` : ''}<p class="mut" style="margin:0">${t('photoPrivacy')}</p></div>
-  <button class="btn soft" data-a="edit-ob">${t('editAnswers')}</button>`; }
+  ${L.length ? `<button class="phero" data-a="view" data-g="mine" data-i="0" aria-label="${t('photo')}"><img src="${L[0]}" alt="" data-hero="1"><span class="pill">${ic('check', 14)}${t('main')}</span></button>` : `<div class="card row">${Nafi('wave', 72, level())}<div class="grow mut">${t('photoHint')}</div></div>`}
+  ${L.length > 1 ? `<div class="mut">${t('phOrder')}</div>` : ''}
+  <div class="pgrid2">${L.map((ph, i) => i === 0 ? '' : `<div class="ph2"><button data-a="view" data-g="mine" data-i="${i}" aria-label="${t('photo')} ${num(i + 1)}"><img src="${ph}" alt=""></button><div class="row"><button class="btn sm soft grow" data-a="ph-main" data-v="${i}">${ic('star', 15)}${t('main')}</button><button class="icon" data-a="ph-del" data-v="${i}" aria-label="${t('remove')}">${ic('trash', 17)}</button></div></div>`).join('')}</div>
+  <div class="row">${L.length < 9 ? `<button class="btn grow" data-a="ph-add">${ic('camera', 18)}${t('addPhotos')}</button>` : ''}${L.length ? `<button class="btn line c-pink" data-a="ph-del" data-v="0" aria-label="${t('remove')}">${ic('trash', 18)}</button>` : ''}</div>
+  <p class="mut" style="margin:0">${t('photoPrivacy')}</p><button class="btn soft" data-a="edit-ob">${t('editAnswers')}</button>`; }
 function vMeBadges() {
   return `${subHead(t('badges'), 'badges')}<div class="card"><div class="g3">${BADGES.map(([id, c]) => { const on = !!D.badges[id]; return `<div class="col c-${c}" style="align-items:center;gap:6px;text-align:center;padding:6px 0"><div class="icon" style="width:58px;height:58px;${on ? `background:var(--cd);color:#fff` : 'background:var(--line);color:var(--mut)'}">${ic(on ? 'star' : 'lock', 24)}</div><b style="font-size:13px;${on ? '' : 'color:var(--mut)'}">${t('b_' + id)}</b></div>`; }).join('')}</div></div>`; }
 function vMeReports() { const st = { received: 0, forwarded: 1, progress: 2, solved: 3 };
@@ -2261,15 +2284,62 @@ function vImpact() {
    <div class="slides" id="slides"><section class="slide" aria-live="polite">${slides[i][1]}</section></div>
    <div style="padding:12px 22px 22px"><button class="btn" data-a="impact-next" style="width:100%;background:#fff;color:#111827">${i < last ? t('next') : S.impactFirst ? t('go') : t('done')}</button></div></div>`;
 }
-function vDetail() { const a = D.acts.find((x) => x.id === S.detail); if (!a) return ''; const K = KINDS[a.kind] || KINDS.walk;
-  return `<div class="ov" style="background:var(--bg)"><div class="scr" style="background:transparent">
-  <div class="row between"><button class="icon" data-a="detail-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><span class="pill c-${K.c}">${ic(K.ic, 16)}${t(a.kind)}</span><span style="width:48px"></span></div>
-  <h2>${new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-  ${a.pts && a.pts.length > 1 ? '<div class="map" id="dMap" style="height:300px"></div>' : `<div class="card row c-${K.c}">${Nafi('calm', 72, level())}<div class="mut grow">${t(a.est ? 'estNote' : 'noRouteImg')}</div></div>`}
-  <div class="card g2"><button class="st" data-a="why" data-v="km"><b class="big">${approx(a)}${num(a.km, 2)}</b><span class="mut">${t('distanceKm')}</span></button><button class="st" data-a="why" data-v="time"><b class="big">${clock(a.secs)}</b><span class="mut">${t('time')}</span></button>
-   <button class="st" data-a="why" data-v="co2"><b class="big">${num(a.co2, 2)}</b><span class="mut">${t('co2Saved')}</span></button><button class="st" data-a="why" data-v="pace"><b class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</b><span class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</span></button>
-   ${a.steps ? `<button class="st" data-a="why" data-v="steps"><b class="big">${num(a.steps)}</b><span class="mut">${t('shareSteps')}</span></button>` : ''}${a.gain ? `<button class="st" data-a="why" data-v="gain"><b class="big">${num(a.gain)} m</b><span class="mut">${t('elevation')}</span></button>` : ''}</div>
-  <div class="row"><button class="btn grow" data-a="detail-share">${ic('share', 18)}${t('share')}</button>${S.confirmDelAct ? `<button class="btn grow c-pink" data-a="detail-del">${t('deleteSure')}</button>` : `<button class="btn line grow c-pink" data-a="detail-del">${t('deleteAct')}</button>`}</div></div></div>`; }
+function vDetail() { const a = D.acts.find((x) => x.id === S.detail); if (!a) return ''; const K = KINDS[a.kind] || KINDS.walk, has = a.pts && a.pts.length > 1, ride = isRide(a.kind);
+  const st = (k, v, u, l) => `<button class="st" data-a="why" data-v="${k}"><span class="mut">${l}</span><b class="big">${v}${u ? ` <small>${u}</small>` : ''}</b></button>`;
+  return `<div class="ov" style="background:var(--bg)"><div class="scr c-${K.c}" style="background:transparent">
+  <div class="row between"><button class="icon" data-a="detail-close" aria-label="${t('close')}" style="background:var(--card)">${ic('back', 20)}</button><span class="pill c-${K.c}">${ic(K.ic, 16)}${t(a.kind)}</span><button class="icon" data-a="detail-share" aria-label="${t('share')}" style="background:var(--card)">${ic('share', 20)}</button></div>
+  ${S.actName ? `<div class="row"><input id="actName" class="txt grow" maxlength="40" value="${esc(actTitle(a))}" aria-label="${t('shTitleL')}"><button class="btn" data-a="act-name-ok">${t('save')}</button></div>` : `<button data-a="act-name" style="text-align:start;min-height:48px"><h2 style="font-size:24px" dir="auto">${esc(actTitle(a))} <span style="color:var(--mut)">${ic('edit', 16)}</span></h2><div class="mut">${new Date(a.ts).toLocaleString(LOC(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div></button>`}
+  ${has ? '<div class="map dmap" id="dMap"></div>' : noMapCard(a)}
+  <div class="card g2 dst">${st('km', approx(a) + num(a.km, 2), t('km'), t('sDist'))}${st('time', clock(a.secs), '', t('time'))}${st('pace', ride ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000), t(ride ? 'uKmh' : 'uPace'), t(ride ? 'sSpeed' : 'sPace'))}${st('co2', num(a.co2, 2), 'kg', t('sCo2'))}${a.steps ? st('steps', num(a.steps), '', t('shareSteps')) : ''}${a.gain ? st('gain', num(a.gain), t('uM'), t('sClimb')) : ''}</div>
+  ${has ? paceBars(a) : ''}
+  ${isYoung() ? '' : `<div class="card col" style="gap:10px"><b>${t('actPics')}</b>${picStrip(a)}</div>`}
+  <div class="card" style="padding:4px 18px"><div class="set"><div class="grow"><b>${t('shareCommuteSw')}</b><div class="mut">${t('shareCommuteHint')}</div></div>${sw2('act-commute', !!a.commute, t('shareCommuteSw'))}</div></div>
+  <button class="btn" data-a="detail-share">${ic('share', 18)}${t('share')}</button><button class="btn line c-pink" data-a="detail-del">${t(S.confirmDelAct ? 'deleteSure' : 'deleteAct')}</button></div></div>`; }
+// Why there is no map, and the one tap that changes it for next time
+function noMapCard(a) { const auto = a.auto && !a.gps, off = native && auto && !(D.settings.autoGps && S.gpsOk), why = a.noMap || '';
+  return `<div class="card col c-sun" style="gap:10px"><div class="row" style="align-items:flex-start;gap:12px"><div class="icon">${ic('map', 22)}</div><div class="grow"><b>${t('noMapT')}</b><div class="mut">${t(why ? 'noMap_' + why : auto ? (off ? 'noMapAuto' : 'noMapAuto2') : 'noMapOld')}</div></div></div>${off ? `<button class="btn" data-a="autogps">${ic('route', 18)}${t('mapCardBtn')}</button>` : native ? `<button class="btn soft" data-a="gps-page">${ic('aim', 18)}${t('gpsPage')}</button>` : ''}</div>`; }
+// Pace per kilometre, longest bar = fastest
+function paceBars(a) { const P = a.pts, ride = isRide(a.kind); if (a.km < 1.5) return ''; const rows = []; let cum = 0, tm = 0, d0 = 0, t0 = 0; const T = P.reduce((q, p, i) => i ? q + hav({ la: P[i - 1][0], lo: P[i - 1][1] }, { la: p[0], lo: p[1] }) / Math.max(0.4, p[2] || 1.4) : 0, 0), f = a.secs / Math.max(1, T);
+  for (let i = 1; i < P.length; i++) { const d = hav({ la: P[i - 1][0], lo: P[i - 1][1] }, { la: P[i][0], lo: P[i][1] }); cum += d; tm += d / Math.max(0.4, P[i][2] || 1.4) * f; if (cum - d0 >= 1000 || (i === P.length - 1 && cum - d0 > 300)) { rows.push([cum - d0, tm - t0]); d0 = cum; t0 = tm; } }
+  if (rows.length < 2) return ''; const step = Math.ceil(rows.length / 12), R2 = []; for (let i = 0; i < rows.length; i += step) { const q = rows.slice(i, i + step); R2.push([Math.min(i + step, rows.length), sum(q, (x) => x[0]), sum(q, (x) => x[1])]); }
+  const v = R2.map((r) => r[1] / Math.max(1, r[2])), mx = Math.max(...v); return `<div class="card col" style="gap:8px"><b>${t(ride ? 'kmSpeed' : 'kmPace')}</b>${R2.map((r, i) => `<div class="kmr"><span>${num(r[0])}</span><i><u style="width:${Math.max(12, v[i] / mx * 100)}%"></u></i><b>${ride ? num(v[i] * 3.6, 1) : paceTxt(r[2], r[1])}</b></div>`).join('')}</div>`; }
+
+// ---------- pictures that stay on the phone: photos of activities and the large copies of my profile photos ----------
+const Pics = (() => { let db = null; const open = () => db || (db = new Promise((ok) => { try { const r = indexedDB.open('breath-pics', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } }));
+  const run = async (mode, f) => { const d = await open(); if (!d) return null; return new Promise((ok) => { try { const r = f(d.transaction('p', mode).objectStore('p')); r.onsuccess = () => ok(r.result === undefined ? null : r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } }); };
+  return { put: (k, v) => run('readwrite', (q) => q.put(v, k)), get: (k) => run('readonly', (q) => q.get(k)), del: (k) => run('readwrite', (q) => q.delete(k)), clear: () => run('readwrite', (q) => q.clear()) }; })();
+const strKey = (u) => { let h = 5381; for (let i = 0; i < u.length; i += 7) h = (h * 33) ^ u.charCodeAt(i); return 'g' + (h >>> 0).toString(36) + u.length; };
+const picMem = {};
+async function actPhotos(a) { const ids = a.list ? a.list.flatMap((q) => q.photos || []) : (a.photos || (a.base && (findAct(a.base) || {}).photos) || []), o = []; for (const k of ids) { const u = picMem[k] || await Pics.get(k); if (u) { picMem[k] = u; o.push({ k, big: u }); } } return o; }
+async function addActPhoto(id, u) { const a = D.acts.find((q) => q.id === id); if (!a) return; const k = 'a' + id + '_' + Date.now().toString(36); if (await Pics.put(k, u) == null) { toast(t('mediaErr')); return; } picMem[k] = u; a.photos = (a.photos || []).concat(k).slice(0, 10); save(); S.actPics = null; render(true); toast(t('picSaved')); }
+function picStrip(a) { const L = a.photos || []; return `<div class="hrow pics">${L.map((k, i) => `<button class="pic" data-a="view" data-g="a:${esc(a.id)}" data-i="${i}" aria-label="${t('photo')} ${num(i + 1)}"><img data-pk="${esc(k)}" alt=""${picMem[k] ? ` src="${picMem[k]}"` : ''}></button>`).join('')}${L.length < 10 ? `<button class="pic add" data-a="act-photo" data-v="${esc(a.id)}">${ic('camera', 26)}<span>${t('addPhoto1')}</span></button>` : ''}</div>`; }
+function fillPics() { app.querySelectorAll('img[data-pk]:not([src])').forEach(async (im) => { const k = im.dataset.pk, u = picMem[k] || await Pics.get(k); if (u) { picMem[k] = u; im.src = u; } }); }
+const ratioOf = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(+(i.width / Math.max(1, i.height)).toFixed(3)); i.onerror = () => ok(0.8); i.src = u; });
+
+// ---------- full-screen viewer: swipe between photos, double-tap to zoom ----------
+function viewList(g) { if (g === 'page') return ((S.page && S.page.photos) || []).map((x) => ({ pm: x })); if (g === 'mine') return D.photos.map((u, i) => ({ src: u, pm: D.gal[i] || '' })); if (g[0] === 'a') { const a = D.acts.find((q) => q.id === g.slice(2)); return ((a && a.photos) || []).map((k) => ({ pk: k })); } const p = findPost(g.slice(2)), o = p && p.orig && !p.orig.gone ? p.orig : p; return o ? (o.photos && o.photos.length ? o.photos : o.photo ? [o.photo] : []).map((x) => ({ pm: x })) : []; }
+function openView(g, i) { S.view = { g, i: i || 0 }; render(true); }
+function vView() { const V = S.view, L = viewList(V.g); if (!L.length) return ''; const mine = V.g === 'mine', act = V.g[0] === 'a';
+  return `<div class="ov view" role="dialog" aria-label="${t('photo')}"><div class="vw-top"><button class="icon" data-a="view-x" aria-label="${t('close')}">${ic('x', 24)}</button><b id="vwN">${num(V.i + 1)} / ${num(L.length)}</b>${act ? `<button class="icon" data-a="act-photo-x" data-v="${esc(V.g.slice(2))}" data-i="${V.i}" id="vwDel" aria-label="${t('remove')}">${ic('trash', 20)}</button>` : '<span style="width:44px"></span>'}</div>
+   <div class="car vw" id="vwCar">${L.map((x) => `<div class="csl"><img ${x.pm ? (pmUrls.has(x.pm) ? `src="${pmUrls.get(x.pm)}"` : `data-pm="${esc(x.pm)}"${x.src ? '' : ''}`) : x.pk ? `data-pk="${esc(x.pk)}"${picMem[x.pk] ? ` src="${picMem[x.pk]}"` : ''}` : `src="${x.src}"`} alt="${t('photo')}"></div>`).join('')}</div></div>`; }
+function viewMount() { const c = document.getElementById('vwCar'), V = S.view; if (!c || c.dataset.m) return; c.dataset.m = '1'; const k = c.children[V.i]; if (k) k.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'instant' });
+  c.addEventListener('scroll', () => { const i = Math.round(Math.abs(c.scrollLeft) / Math.max(1, c.clientWidth)); if (i !== V.i) { V.i = i; const n = document.getElementById('vwN'), d = document.getElementById('vwDel'); if (n) n.textContent = num(i + 1) + ' / ' + num(c.children.length); if (d) d.dataset.i = i; } });
+  let last = 0; c.addEventListener('click', (e) => { const im = e.target.closest('img'); if (!im) return; const now = Date.now(); if (now - last < 320) { const on = im.classList.toggle('zoom'), b = im.parentElement, r = im.getBoundingClientRect(); if (on) { b.scrollLeft = (b.scrollWidth - b.clientWidth) * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); b.scrollTop = (b.scrollHeight - b.clientHeight) * Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)); } last = 0; } else last = now; }); }
+
+// ---------- crop: drag to place, pinch or slide to zoom ----------
+let cropDone = null;
+async function cropAsk(src, ar, list, round) { const im = new Image(); await new Promise((ok) => { im.onload = im.onerror = ok; im.src = src; }); if (!im.width) return null; if (cropDone) cropDone(null); S.crop = { src, w: im.width, h: im.height, ar, list: list || null, round: !!round, z: 1, x: 0, y: 0, im }; render(true); return new Promise((ok) => { cropDone = ok; }); }
+function cropEnd(u) { const f = cropDone; cropDone = null; S.crop = null; render(true); if (f) f(u); }
+function vCrop() { const C = S.crop; return `<div class="ov view crop" role="dialog" aria-label="${t('cropT')}"><div class="vw-top"><button class="icon" data-a="crop-x" aria-label="${t('cancel')}">${ic('x', 24)}</button><b>${t('cropT')}</b><button class="btn sm" data-a="crop-ok">${t('done')}</button></div>
+   <div class="cr-area" id="crArea"><div class="cr-box${C.round ? ' round' : ''}" id="crBox"><img id="crImg" src="${C.src}" alt="" draggable="false"></div></div>
+   <div class="cr-bar"><input type="range" id="crZ" min="100" max="400" value="${Math.round(C.z * 100)}" aria-label="${t('cropZoom')}">${C.list ? `<div class="row" style="justify-content:center;gap:8px">${C.list.map((r) => `<button class="chip${C.ar === r ? ' on' : ''}" data-a="crop-ar" data-v="${r}">${r === 1 ? '1:1' : r === 0.8 ? '4:5' : '3:2'}</button>`).join('')}</div>` : `<div class="mut" style="text-align:center;color:#cfd8d2">${t('cropHint')}</div>`}</div></div>`; }
+function cropPlace() { const C = S.crop, b = document.getElementById('crBox'), im = document.getElementById('crImg'), A2 = document.getElementById('crArea'); if (!C || !b || !A2) return; const aw = A2.clientWidth - 24, ah = A2.clientHeight - 24, w = Math.min(aw, ah * C.ar), h = w / C.ar; b.style.width = w + 'px'; b.style.height = h + 'px';
+  const k = Math.max(w / C.w, h / C.h) * C.z, iw = C.w * k, ih = C.h * k; C.x = Math.max(-(iw - w) / 2 / w, Math.min((iw - w) / 2 / w, C.x)); C.y = Math.max(-(ih - h) / 2 / h, Math.min((ih - h) / 2 / h, C.y)); C.bw = w; C.bh = h; C.k = k; im.style.width = iw + 'px'; im.style.height = ih + 'px'; im.style.transform = `translate(${(w - iw) / 2 + C.x * w}px,${(h - ih) / 2 + C.y * h}px)`; }
+function cropMount() { cropPlace(); const b = document.getElementById('crArea'), C = S.crop; if (!b || b.dataset.m) return; b.dataset.m = '1'; const P = new Map(); let d0 = 0, z0 = 1;
+  b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const q = [...P.values()]; d0 = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); z0 = C.z; } });
+  b.addEventListener('pointermove', (e) => { const o = P.get(e.pointerId); if (!o) return; if (P.size === 1) { C.x += (e.clientX - o[0]) / C.bw; C.y += (e.clientY - o[1]) / C.bh; } P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const q = [...P.values()], d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); C.z = Math.max(1, Math.min(4, z0 * d / Math.max(20, d0))); const r = document.getElementById('crZ'); if (r) r.value = C.z * 100; } cropPlace(); });
+  const up = (e) => P.delete(e.pointerId); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); const r = document.getElementById('crZ'); if (r) r.addEventListener('input', () => { C.z = r.value / 100; cropPlace(); }); }
+function cropCut() { const C = S.crop, sw = C.bw / C.k, sh = C.bh / C.k, sx = (C.w - sw) / 2 - C.x * C.bw / C.k, sy = (C.h - sh) / 2 - C.y * C.bh / C.k, W = Math.min(1600, Math.round(sw)), c = document.createElement('canvas'); c.width = W; c.height = Math.round(W / C.ar); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(C.im, sx, sy, sw, sh, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.88); }
 
 function vNav() {
   const b = (k, n, c) => `<button data-a="nav" data-v="${k}" class="c-${c}${S.screen === k ? ' on' : ''}">${ic(n, 24)}${t('nav_' + k)}</button>`;
@@ -2300,29 +2370,28 @@ function vHcHelp() { return `<div class="ov" style="background:rgba(17,24,39,.5)
   <div class="tint col" style="gap:6px"><b>${t('hcHelpWatchT')}</b><div>${t('hcHelpWatch')}</div></div>
   ${S.hcAvail ? `<button class="btn" data-a="hc">${t('connect')}</button>` : `<p class="mut" style="margin:0">${t('hcHelpMissing')}</p><button class="btn soft" data-a="hc-get">${t('hcGet')}</button>`}
   <button class="btn line" data-a="hc-close">${t('close')}</button></div></div>`; }
-function vShare() { const s = S.share, a = findAct(s.id); if (!a) return '';
-  const chip = (act, v, on, label, dis) => `<button class="chip${on ? ' on' : ''}" data-a="${act}" data-v="${v}" aria-pressed="${!!on}"${dis ? ' disabled aria-disabled="true"' : ''} style="min-height:44px;flex:none">${label}</button>`;
-  const stl = { km: t('distanceKm'), time: t('time'), pace: isRide(a.kind) ? t('avgSpeed') : t('avgPace'), gain: t('elevation'), co2: t('co2Saved'), pts: t('greenPoints'), steps: t('shareSteps') };
-  const sw = (act, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${act}"><i></i></button></div>`;
-  const start = a.list ? null : (a.pts || [])[0], inZone = start && zones().some((z) => hav(z, { la: start[0], lo: start[1] }) < (z.r || ZONE_R)), mapOff = isYoung() || !native, clear = s.tpl === 'sticker' || s.tpl === 'route';
-  const TI = { map: 'map', photo: 'photo', color: 'palette', sticker: 'sticker', route: 'route' };
-  const dest = (v, icon, label) => `<button class="dest" data-a="sh-to" data-v="${v}" ${s.url ? '' : 'disabled'}><span>${ic(icon, 24)}</span>${label}</button>`;
-  return `<div class="ov" style="background:var(--bg)"><div class="scr c-green" style="background:transparent">
-  <div class="row between"><button class="icon" data-a="sh-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><div class="row" style="gap:6px"><h2 style="font-size:20px">${t('shareTitle')}</h2>${ib('share')}</div><span style="width:44px"></span></div>
-  <div class="shprev${s.fmt === 'story' && !clear ? ' tall' : ''}${clear ? ' clear' : ''}"><img id="shImg" alt="${t('shareTitle')}" src="${s.url || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" style="opacity:${s.url ? 1 : 0.3}"></div>
-  <div class="mut" id="shNote" style="font-weight:700;text-align:center;min-height:20px">${s.note ? t(s.note) : clear ? t('shClearHint') : ''}</div>
-  <div class="tpls" role="group" aria-label="${t('shareStyle')}">${SHARE_TPL.map((k) => `<button class="tpl${s.tpl === k ? ' on' : ''}" data-a="sh-tpl" data-v="${k}" aria-pressed="${s.tpl === k}"${k === 'map' && mapOff ? ' disabled aria-disabled="true"' : ''}>${ic(TI[k], 24)}<span>${t('tp_' + k)}</span></button>`).join('')}</div>
-  ${isYoung() ? `<div class="mut">${t('mapYoung')}</div>` : !native ? `<div class="mut">${t('mapAppOnly')}</div>` : ''}
-  ${s.tpl === 'photo' ? `<button class="btn sm soft" data-a="sh-photo">${ic('photo', 18)}${t('shPhotoChange')}</button>` : ''}
-  ${s.tpl === 'map' ? `<b>${t('shMapLook')}</b><div class="hrow">${Object.keys(MAP_ST).map((k) => chip('sh-map', k, s.map === k, t('ms_' + k))).join('')}</div>` : ''}
-  ${clear ? '' : `<b>${t('shShape')}</b><div class="hrow">${['post', 'story'].map((k) => chip('sh-fmt', k, s.fmt === k, t('fm_' + k))).join('')}</div>`}
-  <b>${t('shLine')}</b><div class="hrow">${Object.keys(SHARE_COL).map((k) => `<button class="swt${s.col === k ? ' on' : ''}" data-a="sh-col" data-v="${k}" aria-pressed="${s.col === k}" aria-label="${t('cl_' + k)}"><i style="background:${SHARE_COL[k] || 'linear-gradient(90deg,#22C55E,#FACC15,#F43F5E)'}"></i></button>`).join('')}</div>
-  ${s.tpl === 'route' ? '' : `<b>${t('shareShow')}</b><div class="row wrap" style="gap:8px">${SHARE_ST.filter((k) => (k !== 'steps' || a.steps) && (k !== 'gain' || a.gain)).map((k) => chip('sh-st', k, s.st[k], stl[k])).join('')}</div>
-  <div class="card" style="padding:4px 18px">${sw('sh-gift', s.gift, t('shGift'), t('shGiftHint'))}${clear || a.list ? '' : sw('sh-commute', s.commute, t('shareCommuteSw'), t('shareCommuteHint'))}</div>`}
-  <div class="tint c-green col" style="gap:8px"><div class="row" style="gap:8px">${ic('shield', 20)}<b class="grow">${tf('sharePrivacy', { m: num(hideM()) })}${zones().length ? ' ' + tf('shareZones', { n: num(zones().length) }) : ''}</b></div>
-   ${start && !inZone ? `<button class="btn sm soft" data-a="sh-zone">${ic('pin', 16)}${t('zoneAddStart')}</button>` : ''}</div>
-  ${Cloud.enabled ? `<button class="btn soft" data-a="post-new" data-v="${esc(a.id)}">${ic('users', 18)}${t('postBtnDetail')}</button>` : ''}
-  <div class="dests" id="shGo">${native ? dest('ig', 'instagram', 'Instagram') + dest('wa', 'whatsapp', 'WhatsApp') : ''}${dest('save', 'download', t('shSave'))}${dest('copy', 'copy', t('shCopy'))}${dest('more', 'share', t('shMore'))}</div></div></div>`; }
+function vShare() { const s = S.share, a = findAct(s.id); if (!a) return ''; const L = shareTpls(a), b = findAct(s.base), can = !b.list && !b.part && (b.pts || []).length > 12, mapT = s.tpl === 'map' || s.tpl === 'map3';
+  const dest = (v, icon, label, pic) => `<button class="dest" data-a="sh-to" data-v="${v}"${pic ? ` data-pic="1"${s.img[s.tpl] ? '' : ' disabled'}` : ''}><span class="d-${v}">${ic(icon, 24)}</span>${label}</button>`;
+  const tool = (k, icon, label) => `<button class="stool${s.tool === k ? ' on' : ''}" data-a="sh-tool" data-v="${k}" aria-pressed="${s.tool === k}">${ic(icon, 20)}<span>${label}</span></button>`;
+  const chip = (act, v, on, label) => `<button class="chip${on ? ' on' : ''}" data-a="${act}" data-v="${v}" aria-pressed="${!!on}" style="min-height:44px;flex:none">${label}</button>`;
+  const stl = { km: t('sDist'), time: t('time'), pace: t(isRide(a.kind) ? 'sSpeed' : 'sPace'), gain: t('sClimb'), co2: t('sCo2'), pts: t('greenPoints'), steps: t('shareSteps') };
+  const tray = s.tool === 'text' ? `<input id="shTitle" class="txt" maxlength="40" value="${esc(s.title == null ? actTitle(a) : s.title)}" aria-label="${t('shTitleL')}"><button class="btn sm" data-a="sh-title">${t('save')}</button>`
+    : s.tool === 'nums' ? `<div class="row wrap" style="gap:8px">${SHARE_ST.filter((k) => (k !== 'steps' || a.steps) && (k !== 'gain' || a.gain)).map((k) => chip('sh-st', k, s.st[k], stl[k])).join('')}${chip('sh-gift', '1', s.gift, '🌿 ' + t('shGift'))}</div>`
+    : s.tool === 'color' ? `<div class="hrow" style="justify-content:center">${Object.keys(SHARE_COL).map((k) => `<button class="swt${s.col === k ? ' on' : ''}" data-a="sh-col" data-v="${k}" aria-pressed="${s.col === k}" aria-label="${t('cl_' + k)}"><i style="background:${SHARE_COL[k] || 'linear-gradient(90deg,#22C55E,#FACC15,#F43F5E)'}"></i></button>`).join('')}</div>`
+    : s.tool === 'look' ? `<div class="hrow">${['std', 'light', 'topo'].map((k) => chip('sh-map', k, s.map === k, t('ms_' + k))).join('')}</div>`
+    : s.tool === 'part' ? `<div class="mut" id="shPart">${partTxt(a)}</div><label class="mut" for="shF0">${t('saFrom')}</label><input type="range" id="shF0" min="0" max="95" value="${Math.round(s.f0 * 100)}"><label class="mut" for="shF1">${t('saTo')}</label><input type="range" id="shF1" min="5" max="100" value="${Math.round(s.f1 * 100)}">`
+    : s.tool === 'priv' ? `<div class="row" style="gap:8px;align-items:flex-start">${ic('shield', 20)}<div class="grow">${tf('sharePrivacy', { m: num(hideM()) })}${zones().length ? ' ' + tf('shareZones', { n: num(zones().length) }) : ''}</div></div>${b.list || !(b.pts || []).length ? '' : `<button class="btn sm soft" data-a="sh-zone">${ic('pin', 16)}${t('zoneAddStart')}</button>`}` : '';
+  return `<div class="ov studio"><div class="sh-top"><button class="icon" data-a="sh-close" aria-label="${t('close')}">${ic('x', 22)}</button><b>${t('share')}</b><button class="chip" data-a="sh-fmt" aria-label="${t('shShape')}">${t('fm_' + s.fmt)}</button></div>
+   <div class="sh-car ${s.fmt}" id="shCar">${L.map((k) => `<div class="sh-card${s.img[k] || (k === 'photo' && !s.photo) ? '' : ' wait'}${CLEAR[k] ? ' clear' : ''}" data-k="${k}" data-a="sh-card" data-v="${k}">${k === 'photo' && !s.photo ? `<span class="sh-add">${ic('photo', 44)}<b>${t('shAddPhoto')}</b></span>` : `<img alt="${t('tp_' + k)}" ${s.img[k] ? `src="${s.img[k]}"` : ''}>`}</div>`).join('')}</div>
+   <div class="sh-dots" id="shDots" aria-hidden="true">${L.map((k) => `<i data-k="${k}" class="${k === s.tpl ? 'on' : ''}"></i>`).join('')}</div><div class="sh-note" id="shNote" role="status">${s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl)}</div>
+   ${tray ? `<div class="sh-tray">${tray}</div>` : ''}
+   <div class="hrow sh-tools">${tool('photo', 'photo', t('photo'))}${tool('text', 'words', t('shTitleL'))}${tool('nums', 'list', t('shNums'))}${tool('color', 'palette', t('shLine'))}${mapsOn() && L.includes('map') ? tool('look', 'map', t('shMapLook')) : ''}${can ? tool('part', 'cut', t('saCut')) : ''}${(b.pts || []).length ? tool('priv', 'shield', t('shPriv')) : ''}</div>
+   <div class="hrow sh-dest" id="shGo">${Cloud.enabled ? dest('page', 'user', t('saPost')) + dest('chat', 'chat', t('shChat')) : ''}${native ? dest('ig', 'instagram', 'Instagram', 1) + dest('wa', 'whatsapp', 'WhatsApp', 1) : ''}${dest('save', 'download', t('shSave'), 1)}${dest('copy', 'copy', t('shCopy'), 1)}${dest('more', 'share', t('shMore'), 1)}</div></div>`; }
+const partTxt = (a) => `${num(a.km, 2)} ${t('km')} · ${clock(a.secs)}`;
+document.addEventListener('input', (e) => { const s = S.share, id = e.target && e.target.id; if (!s || !/^shF[01]$/.test(id)) return; const v = +e.target.value / 100;
+  if (id === 'shF0') { s.f0 = Math.min(v, s.f1 - 0.05); e.target.value = s.f0 * 100; } else { s.f1 = Math.max(v, s.f0 + 0.05); e.target.value = s.f1 * 100; }
+  const b = findAct(s.base), a = s.f0 <= 0.005 && s.f1 >= 0.995 ? b : partAct(b, s.f0, s.f1); s.id = a.id; const el = document.getElementById('shPart'); if (el) el.textContent = partTxt(a); });
+document.addEventListener('change', (e) => { if (S.share && e.target && /^shF[01]$/.test(e.target.id)) shRedo(); });
 
 // ---------- actions ----------
 const A = {
@@ -2340,17 +2409,33 @@ const A = {
   'trk-go': () => { trkStart(); if (S.screen !== 'track') render(true); }, 'trk-fin': () => trkFinish(), 'trk-close': () => trkClose(), 'trk-open': () => go('track'),
   'share-act': () => openSa(S.sum.a.id),
   'sh-close': () => { S.share = null; shareSeq++; render(true); },
-  'sh-tpl': (el) => { const s = S.share, v = el.dataset.v; if (v === 'map' && (isYoung() || !native)) return; if (v === 'photo' && !s.photo) return pickPhoto('share'); s.tpl = v; shRedo(); },
+  'sh-card': (el) => { const s = S.share, k = el.dataset.v; if (k === 'photo' && !s.photo) return pickPhoto('share'); if (k !== s.tpl) { s.tpl = k; shSnap(k); shState(); } },
+  'sh-tool': (el) => { const s = S.share, k = el.dataset.v; if (k === 'photo') return pickPhoto('share'); s.tool = s.tool === k ? '' : k; render(true); shSnap(s.tpl); if (s.tool === 'text') { const i = document.getElementById('shTitle'); if (i) i.focus(); } },
+  'sh-title': () => { const v = (document.getElementById('shTitle') || {}).value || ''; S.share.title = v; S.share.tool = ''; const a = findAct(S.share.base); if (a && !a.virt && v.trim()) { a.title = v.trim(); save(); } shRedo(); },
+  'map-me': () => { if (window.BMap) BMap.recenter(); },
+  'map-big': () => { S.mapBig = !S.mapBig; render(true); },
+  'gps-fix': (el) => gpsFix(el.dataset.v),
+  'gps-page': () => { S.detail = null; S.sum = S.screen === 'summary' ? S.sum : null; go('me'); S.meSub = 'gps'; render(); loadGpsState(); },
+  'gps-test': () => gpsTestGo(), 'gps-copy': async () => { try { await navigator.clipboard.writeText(gpsReport()); toast(t('copied')); } catch (e) { shareText(gpsReport()); } },
+  'mapcard-x': () => { D.mapCardOff = today(); save(); render(true); },
+  'act-photo': (el) => { S.actPh = el.dataset.v; pickPhoto('act'); },
+  'act-photo-x': async (el) => { const a = D.acts.find((q) => q.id === el.dataset.v); if (!a) return; const k = a.photos.splice(+el.dataset.i, 1)[0]; save(); Pics.del(k); S.actPics = null; S.view = null; render(true); },
+  'act-commute': () => { const a = D.acts.find((q) => q.id === S.detail); if (a) { a.commute = !a.commute; save(); if (Cloud.enabled) Cloud.queue(a); render(true); } },
+  'act-name': () => { S.actName = !S.actName; render(true); const i = document.getElementById('actName'); if (i) i.focus(); },
+  'act-name-ok': () => { const a = D.acts.find((q) => q.id === S.detail), v = ((document.getElementById('actName') || {}).value || '').trim(); if (a) { a.title = v; save(); } S.actName = false; render(true); },
+  view: (el) => openView(el.dataset.g, +el.dataset.i), 'view-x': () => { S.view = null; render(true); },
+  'crop-x': () => cropEnd(null), 'crop-ok': () => cropEnd(cropCut()), 'crop-ar': (el) => { S.crop.ar = +el.dataset.v; S.crop.z = 1; S.crop.x = S.crop.y = 0; render(true); },
+  'post-photo-crop': async (el) => { keepBody(); const i = +el.dataset.v, u = await cropAsk(S.posting.orig && S.posting.orig[i] || S.posting.photos[i], 0.8, [0.8, 1, 1.5]); if (u && S.posting) { S.posting.orig = S.posting.orig || {}; S.posting.orig[i] = S.posting.orig[i] || S.posting.photos[i]; S.posting.photos[i] = u; } render(true); },
+  'post-map': () => { keepBody(); S.posting.noMap = !S.posting.noMap; render(true); },
   'map-look': () => { const k = Object.keys(MAP_ST), n = k[(k.indexOf(D.settings.mapLook || 'std') + 1) % k.length]; D.settings.mapLook = n; save(); toast(t('ms_' + n)); render(true); },
   'sh-photo': () => pickPhoto('share'),
   'sh-map': (el) => { S.share.map = el.dataset.v; shRedo(); },
-  'sh-fmt': (el) => { S.share.fmt = el.dataset.v; shRedo(); },
+  'sh-fmt': () => { S.share.fmt = S.share.fmt === 'story' ? 'post' : 'story'; shRedo(['map', 'map3', 'night', 'poster', 'photo', 'meadow']); },
   'sh-col': (el) => { S.share.col = el.dataset.v; shRedo(); },
   'sh-gift': () => { S.share.gift = !S.share.gift; shRedo(); },
   'sh-st': (el) => { const s = S.share; s.st[el.dataset.v] = !s.st[el.dataset.v]; shRedo(); },
-  'sh-commute': () => { const s = S.share; s.commute = !s.commute; const a = D.acts.find((q) => q.id === s.id); if (a) { a.commute = s.commute; save(); } shRedo(); },
-  'sh-zone': () => { const a = findAct(S.share.id); if (!a || !a.pts || !a.pts.length) return; zones().push({ la: a.pts[0][0], lo: a.pts[0][1], r: ZONE_R }); save(); toast(t('zoneAdded')); render(true); paintShare(); },
-  'sh-to': (el) => sendShare(el.dataset.v),
+  'sh-zone': () => { const a = findAct(S.share.id); if (!a || !a.pts || !a.pts.length) return; zones().push({ la: a.pts[0][0], lo: a.pts[0][1], r: ZONE_R }); save(); toast(t('zoneAdded')); shRedo(); },
+  'sh-to': (el) => { const v = el.dataset.v, s = S.share; if (v === 'page') return A['post-new']({ dataset: { v: s.id } }); if (v === 'chat') return A['send-act']({ dataset: { v: s.id } }); sendShare(v); },
   score: () => { S.scoreOpen = !S.scoreOpen; render(true); },
   breathe: () => { S.breathe = true; S.bt = 0; render(true); },
   'breathe-close': () => { S.breathe = false; render(true); },
@@ -2464,12 +2549,13 @@ const A = {
   'more-posts': (el) => morePosts(el.dataset.v),
   'cmt-del': async (el) => { try { await Cloud.commentDelete(el.dataset.v); S.comments = await Cloud.comments(S.post); } catch (e) { toast(t('cloudErr')); } render(true); },
   'cmt-report': (el) => { S.rep = { target: 'comment', id: el.dataset.v }; render(true); },
-  'post-new': async (el) => { const ph = S.share && S.share.tpl === 'photo' && !isYoung() ? S.share.photo : null; if (S.share) { S.share = null; shareSeq++; } S.posting = { id: el.dataset.v, grp: el.grp || S.group || '', body: '', vis: D.settings.postVis || 'friends', photos: ph ? [ph] : [] }; render(true); await postingReady(); },
+  'post-new': async (el) => { const own = S.share && S.share.tpl === 'photo' && !isYoung() ? S.share.photo : null; if (S.share) { S.share = null; shareSeq++; } const P = S.posting = { id: el.dataset.v, grp: el.grp || S.group || '', body: '', vis: D.settings.postVis || 'friends', photos: own ? [own] : [], noMap: false }; render(true);
+    const a = findAct(P.id); if (a && !isYoung()) { const L = await actPhotos(a); if (S.posting === P && L.length) { const b = L.map((x) => x.big).filter((u) => u !== own); P.photos = P.photos.concat(b).slice(0, 6); keepBody(); render(true); } } await postingReady(); },
   'posting-close': () => { S.posting = null; render(true); },
   'post-send': async () => { const P = S.posting, a = P.ro ? null : findAct(P.id); keepBody(); if (!a && !P.ro && !P.photos.length && !P.body.trim()) { toast(t('postEmpty')); return; } const sel = document.getElementById('postTo'); P.grp = (sel && sel.value) || ''; P.busy = true; render(true);
-    try { const photos = []; for (const u of P.photos) photos.push(await Cloud.uploadPost(await (await fetch(u)).blob()));
+    try { const photos = []; if (P.photos.length) P.ar = await ratioOf(P.photos[0]); for (const u of P.photos) photos.push(await Cloud.uploadPost(await (await fetch(u)).blob()));
       const base = { group_id: P.grp || null, visibility: P.grp ? 'friends' : P.vis, body: P.body.trim() };
-      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })) } : {}), ...(a.part ? { part: true } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
+      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
       if (!P.grp && !P.ro) { D.settings.postVis = P.vis; save(); }
       S.posting = null; S.detail = null; S.day = null; S.post = null; S.person = null; S.feedEnd = false; toast(t(P.ro ? 'resharedT' : 'posted')); haptic('success'); go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
     catch (e) { P.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('suspended') ? 'suspendedT' : m.includes('page_not_public') ? 'visNeedPage' : 'cloudErr')); render(true); } },
@@ -2619,17 +2705,12 @@ const A = {
   'impact-next': () => { if (S.slide < 3) { S.slide++; render(); } else { S.impactFirst = false; go('home'); } },
   'impact-close': () => { S.impactFirst = false; go('home'); },
   detail: (el) => { S.detail = el.dataset.v; S.confirmDelAct = false; render(true); },
-  'detail-close': () => { S.detail = null; render(true); },
+  'detail-close': () => { S.detail = null; S.actName = false; S.mapBig = false; S.actPics = null; render(true); },
   'detail-share': () => openSa(S.detail),
-  'send-act': (el) => { const a = findAct(el.dataset.v); S.sa = null; if (!a) return; const id = a.id; shareCard(actCard(a), () => openShare(id)); },
+  'send-act': (el) => { const a = findAct(el.dataset.v); if (!a) return; const id = a.id; S.share = null; shareSeq++; shareCard(actCard(a), () => openShare(id)); },
   'share-day': (el) => { const k = el.dataset.v, L = D.acts.filter((a) => dk(a.ts) === k); if (!L.length) { const c = dayCard(k); if (Cloud.enabled && D.cloud.uid) shareCard(c, () => shareOutSummary(c)); else shareOutSummary(c); return; }
     openSa(combineActs(L, L.length > 1 ? new Date(k + 'T12:00:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : '').id); },
   'share-week': () => { const L = rangeActs('week'); if (!L.length) { toast(t('histNone')); return; } openSa(combineActs(L, t('cardWeekTitle')).id); },
-  'sa-close': () => { S.sa = null; render(true); },
-  'sa-pic': () => { const id = S.sa.id; S.sa = null; openShare(id); },
-  'sa-post': () => { const id = S.sa.id; S.sa = null; A['post-new']({ dataset: { v: id } }); },
-  'sa-send': () => A['send-act']({ dataset: { v: S.sa.id } }),
-  'sa-cut': () => { const s = S.sa; s.cut = !s.cut; s.id = s.cut ? partAct(findAct(s.base), s.f0, s.f1).id : s.base; render(true); },
   'h-sel': () => { S.hSel = S.hSel ? null : {}; render(true); },
   'h-tog': (el) => { const v = el.dataset.v; if (S.hSel[v]) delete S.hSel[v]; else S.hSel[v] = 1; render(true); },
   'h-share': () => { const L = D.acts.filter((a) => S.hSel[a.id]); if (!L.length) { toast(t('selHint')); return; } S.hSel = null; openSa(combineActs(L).id); },
@@ -2642,7 +2723,7 @@ const A = {
   'ch-share': (el) => { const c = (Array.isArray(S.chs) ? S.chs : []).concat(Array.isArray(S.gChs) ? S.gChs : []).find((x) => x.id === el.dataset.v) || {}; const card = { t: 'ch', id: el.dataset.v, n: c.title || '', d: Date.parse(c.meet_at || c.ends_at || '') || Date.now(), k: c.kind || '' };
     shareCard(card, () => shareText(cardText(card) + ' 🌿 decelio.com/breath.html')); },
 
-  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; D.acts = D.acts.filter((x) => x.id !== id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
+  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; const gone = D.acts.find((x) => x.id === id); ((gone && gone.photos) || []).forEach((k) => Pics.del(k)); D.acts = D.acts.filter((x) => x.id !== id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; render(true); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': async () => { D.profile.offer = true; save();

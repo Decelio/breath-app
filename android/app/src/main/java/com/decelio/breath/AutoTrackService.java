@@ -59,7 +59,7 @@ public class AutoTrackService extends Service {
     }
 
     static void begin(Context ctx, String kind) {
-        if (!AutoDetectPlugin.prefs(ctx).getBoolean("gps", false) || !allowed(ctx)) return;
+        if (!AutoDetectPlugin.prefs(ctx).getBoolean("gps", false) || !allowed(ctx) || RouteService.running) return;   // already being recorded by hand
         try { ContextCompat.startForegroundService(ctx, new Intent(ctx, AutoTrackService.class).setAction("start").putExtra("kind", kind)); }
         catch (Exception ignored) { }   // Android may refuse in rare cases (battery saver); the activity is then saved as an estimate
     }

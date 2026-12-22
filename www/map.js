@@ -1,0 +1,156 @@
+// Breath maps (1.0.21). Vector maps from OpenFreeMap (free, no key, OpenStreetMap data) drawn by MapLibre in Breath's own colours.
+// BMap.show()  = an interactive map that survives re-drawing the screen; BMap.snap() = a sharp picture of a place for cards and sharing.
+{
+const PAL = {
+  std:   { bg: '#F4F1E6', res: '#EFEBDD', wood: '#BFD8A6', grass: '#D5E5BD', park: '#CBE0B0', sand: '#F3E9C9', water: '#A5D0DB', way: '#A5D0DB', b: '#E3DCCB', b3: '#E9E2D2', cas: '#DDD5C2', road: '#FFFFFF', main: '#FFF3D3', mainC: '#E6D3A0', path: '#D0A878', rail: '#C9C2B4', txt: '#5B5A4C', halo: '#FBF9F1', wtxt: '#3E7C8C' },
+  light: { bg: '#F6F6F3', res: '#F1F1ED', wood: '#E1E9DA', grass: '#E9EEE2', park: '#E2EBDA', sand: '#F3F1E8', water: '#D3E1E5', way: '#D3E1E5', b: '#EAEAE5', b3: '#EDEDE8', cas: '#E4E4DE', road: '#FFFFFF', main: '#FFFFFF', mainC: '#DCDCD5', path: '#D9D9D1', rail: '#DDDDD6', txt: '#8A8B82', halo: '#FFFFFF', wtxt: '#8FA9B0' },
+  dark:  { bg: '#13201A', res: '#16251E', wood: '#1B3326', grass: '#1A2E23', park: '#1D3829', sand: '#26301F', water: '#0D2B36', way: '#123743', b: '#1C2C24', b3: '#22342B', cas: '#101B16', road: '#2B3F35', main: '#3A5246', mainC: '#101B16', path: '#4C5B45', rail: '#32443A', txt: '#9DB3A5', halo: '#13201A', wtxt: '#5E94A3' }
+};
+const NAME = ['coalesce', ['get', 'name:latin'], ['get', 'name_en'], ['get', 'name']];
+const W = (a) => ['interpolate', ['exponential', 1.45], ['zoom'], ...a];
+function vecStyle(look, d3) {
+  const c = PAL[look] || PAL.std, tr = (id, cls, color, width, o) => Object.assign({ id, type: 'line', source: 'o', 'source-layer': 'transportation', filter: ['all', ['match', ['get', 'class'], cls, true, false], ['!=', ['get', 'brunnel'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': W(width) } }, o || {});
+  const MAIN = ['motorway', 'trunk', 'primary'], MID = ['secondary', 'tertiary'], SMALL = ['minor', 'service', 'track', 'busway'], PATH = ['path', 'pedestrian'];
+  const fill = (id, layer, cls, color, op) => ({ id, type: 'fill', source: 'o', 'source-layer': layer, ...(cls ? { filter: ['match', ['get', 'class'], cls, true, false] } : {}), paint: { 'fill-color': color, 'fill-opacity': op == null ? 1 : op, 'fill-antialias': true } });
+  const lbl = (id, layer, filter, size, o, font) => ({ id, type: 'symbol', source: 'o', 'source-layer': layer, ...(filter ? { filter } : {}), minzoom: (o && o.minzoom) || 0, layout: Object.assign({ 'text-field': NAME, 'text-font': [font || 'Noto Sans Regular'], 'text-size': size, 'text-max-width': 8, 'text-padding': 6 }, (o && o.layout) || {}), paint: Object.assign({ 'text-color': c.txt, 'text-halo-color': c.halo, 'text-halo-width': 1.6 }, (o && o.paint) || {}) });
+  return { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: { o: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap' } },
+    layers: [{ id: 'bg', type: 'background', paint: { 'background-color': c.bg } },
+      fill('res', 'landuse', ['residential', 'suburb', 'neighbourhood'], c.res), fill('sand', 'landcover', ['sand'], c.sand), fill('grass', 'landcover', ['grass', 'farmland', 'wetland'], c.grass), fill('wood', 'landcover', ['wood'], c.wood),
+      fill('park', 'park', null, c.park, 0.75), fill('pitch', 'landuse', ['pitch', 'track', 'playground', 'cemetery', 'stadium'], c.park),
+      { id: 'way', type: 'line', source: 'o', 'source-layer': 'waterway', layout: { 'line-cap': 'round' }, paint: { 'line-color': c.way, 'line-width': W([10, 0.8, 14, 2.4, 18, 10]) } }, fill('water', 'water', null, c.water),
+      { id: 'tun', type: 'line', source: 'o', 'source-layer': 'transportation', minzoom: 13, filter: ['==', ['get', 'brunnel'], 'tunnel'], paint: { 'line-color': c.cas, 'line-width': W([13, 1, 18, 8]), 'line-dasharray': [2, 2] } },
+      { ...fill('b', 'building', null, c.b), minzoom: 13.5, ...(d3 ? { maxzoom: 14 } : {}) },
+      tr('path', PATH, c.path, [13, 0.6, 16, 1.8, 19, 5], { minzoom: 13.5, paint: { 'line-color': c.path, 'line-width': W([13, 0.6, 16, 1.8, 19, 5]), 'line-dasharray': [1.6, 1.3] } }),
+      tr('smallC', SMALL, c.cas, [12.5, 0.6, 15, 5, 19, 22], { minzoom: 12.5 }), tr('midC', MID, c.mainC, [9, 0.8, 14, 6.2, 19, 28]), tr('mainC', MAIN, c.mainC, [6, 0.8, 13, 6.2, 19, 34]),
+      tr('small', SMALL, c.road, [12.5, 0.4, 15, 3.6, 19, 19], { minzoom: 12.5 }), tr('mid', MID, c.road, [9, 0.5, 14, 4.6, 19, 25]), tr('main', MAIN, c.main, [6, 0.5, 13, 4.6, 19, 31]),
+      tr('rail', ['rail', 'transit'], c.rail, [12, 0.6, 16, 2], { minzoom: 12, paint: { 'line-color': c.rail, 'line-width': W([12, 0.6, 16, 2]), 'line-dasharray': [3, 2] } }),
+      ...(d3 ? [{ id: 'b3', type: 'fill-extrusion', source: 'o', 'source-layer': 'building', minzoom: 13.5, paint: { 'fill-extrusion-color': c.b3, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.88 } }] : []),
+      lbl('rn', 'transportation_name', ['match', ['get', 'class'], MAIN.concat(MID, SMALL, PATH), true, false], W([13, 10, 18, 14]), { minzoom: 14.2, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-rotation-alignment': 'map' } }),
+      lbl('wn', 'water_name', null, 12, { paint: { 'text-color': c.wtxt } }, 'Noto Sans Italic'), lbl('wl', 'waterway', null, 12, { minzoom: 13, layout: { 'symbol-placement': 'line', 'symbol-spacing': 400 }, paint: { 'text-color': c.wtxt } }, 'Noto Sans Italic'),
+      lbl('pn', 'poi', ['all', ['match', ['get', 'class'], ['park', 'garden'], true, false], ['<', ['get', 'rank'], 12]], 11.5, { minzoom: 14, paint: { 'text-color': look === 'dark' ? '#7FB08E' : '#4F8A4C' } }, 'Noto Sans Italic'),
+      lbl('p1', 'place', ['match', ['get', 'class'], ['suburb', 'quarter', 'neighbourhood', 'village', 'hamlet'], true, false], 12.5, { minzoom: 11, layout: { 'text-transform': 'uppercase', 'text-letter-spacing': 0.06 } }), lbl('p2', 'place', ['match', ['get', 'class'], ['city', 'town'], true, false], W([6, 12, 14, 20]), null, 'Noto Sans Bold')] };
+}
+const rasStyle = (url, max, att) => ({ version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { r: { type: 'raster', tiles: url, tileSize: 256, maxzoom: max, attribution: att } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#EFEDE4' } }, { id: 'r', type: 'raster', source: 'r' }] });
+const TOPO = () => rasStyle(['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`), 17, '© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)');
+const OSM = () => rasStyle(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], 19, '© OpenStreetMap contributors');
+const styleOf = (look, d3) => look === 'topo' ? TOPO() : vecStyle(look, d3);
+const CREDIT = { topo: '© OpenStreetMap, SRTM · OpenTopoMap', std: 'OpenFreeMap · © OpenStreetMap' };
+const LOOKS = ['std', 'light', 'dark', 'topo'];
+
+let lib = null;
+function load() { return lib || (lib = new Promise((ok, no) => { if (window.maplibregl) return ok(window.maplibregl);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/maplibre-gl.css'; document.head.appendChild(l);
+  const s = document.createElement('script'); s.src = 'vendor/maplibre-gl.js'; s.onload = () => (window.maplibregl ? ok(window.maplibregl) : no(new Error('lib'))); s.onerror = () => { lib = null; no(new Error('lib')); }; document.head.appendChild(s); })); }
+let gl = null;
+const canGL = () => { if (gl == null) { try { const c = document.createElement('canvas'); gl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { gl = false; } } return gl; };
+
+const FC = (f) => ({ type: 'FeatureCollection', features: f });
+const LN = (co, p) => ({ type: 'Feature', properties: p || {}, geometry: { type: 'LineString', coordinates: co } });
+const PT = (la, lo, p) => ({ type: 'Feature', properties: p || {}, geometry: { type: 'Point', coordinates: [lo, la] } });
+function ring(la, lo, m) { const o = []; for (let i = 0; i <= 48; i++) { const a = i / 24 * Math.PI; o.push([lo + Math.cos(a) * m / (111320 * Math.cos(la * Math.PI / 180)), la + Math.sin(a) * m / 110540]); } return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [o] } }; }
+const ptsOf = (routes) => routes.flatMap((r) => r.segs.flat());
+function bounds(pts) { let a = 90, b = -90, c = 180, d = -180; for (const p of pts) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); } return [[c, a], [d, b]]; }
+// one coloured line per run of the same colour, so a long route stays light
+function lines(routes, colorOf) { const f = []; for (const r of routes) for (const s of r.segs) { if (s.length < 2) continue;
+  if (r.color) { f.push(LN(s.map((p) => [p[1], p[0]]), { c: r.color })); continue; }
+  let cur = [[s[0][1], s[0][0]]], col = null; for (let i = 1; i < s.length; i++) { const c = colorOf(s[i][2] || 1.4); if (col && c !== col) { f.push(LN(cur, { c: col })); cur = [cur[cur.length - 1]]; } col = c; cur.push([s[i][1], s[i][0]]); } f.push(LN(cur, { c: col })); }
+  return f; }
+function overlay(m, look) {
+  const E = FC([]), dark = look === 'dark';
+  for (const id of ['acc', 'rt', 'here', 'dots']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: E });
+  const add = (l) => { if (!m.getLayer(l.id)) m.addLayer(l); }, lw = W([8, 2.5, 13, 5, 17, 9]), J = { 'line-cap': 'round', 'line-join': 'round' };
+  add({ id: 'x-acc', type: 'fill', source: 'acc', paint: { 'fill-color': '#2F8F5B', 'fill-opacity': 0.13 } });
+  add({ id: 'x-cas', type: 'line', source: 'rt', layout: J, paint: { 'line-color': dark ? 'rgba(0,0,0,.6)' : '#fff', 'line-width': W([8, 5, 13, 9.5, 17, 15]) } });
+  add({ id: 'x-rt', type: 'line', source: 'rt', layout: J, paint: { 'line-color': ['get', 'c'], 'line-width': lw } });
+  add({ id: 'x-dots', type: 'circle', source: 'dots', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+  add({ id: 'x-km', type: 'symbol', source: 'dots', filter: ['has', 'n'], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': 10.5, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
+  add({ id: 'x-here0', type: 'circle', source: 'here', paint: { 'circle-radius': 17, 'circle-color': '#2F8F5B', 'circle-opacity': 0.22 } });
+  add({ id: 'x-here', type: 'circle', source: 'here', paint: { 'circle-radius': 8.5, 'circle-color': '#1F9D5B', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3.5 } });
+}
+
+// ---------- the map on the screen ----------
+let cur = null;   // { key, box, m, ... }
+function drop() { if (!cur) return; const c = cur; cur = null; clearTimeout(c.t); try { c.m && c.m.remove(); } catch (e) {} c.box.remove(); }
+// Before the screen is drawn again the living map is lifted out; show() puts it back when the same map is wanted.
+function lift() { if (cur) { cur.box.remove(); cur.idle = true; } }
+function settle() { if (cur && cur.idle) drop(); }
+/** o: { key, routes, look, here, center, colorOf, live, d3, pad, onfail(kind), ends, km } */
+async function show(el, o) {
+  if (!el) return null;
+  if (cur && cur.key === o.key && cur.look === o.look) { el.appendChild(cur.box); cur.idle = false; cur.o = Object.assign(cur.o, o); if (cur.m) { cur.m.resize(); } data(cur); return cur; }
+  drop(); if (!canGL()) { o.onfail && o.onfail('gl'); return null; }
+  const box = document.createElement('div'); box.className = 'bmap'; el.appendChild(box);
+  const c = cur = { key: o.key, look: o.look, box, o, follow: true, idle: false, m: null, ok: false, bad: 0, raster: o.look === 'topo' };
+  let G; try { G = await load(); } catch (e) { if (cur === c) { drop(); o.onfail && o.onfail('lib'); } return null; }
+  if (cur !== c) return null;
+  const P = ptsOf(o.routes || []), st = o.here ? [o.here.lo, o.here.la] : o.center ? [o.center[1], o.center[0]] : P.length ? [P[P.length - 1][1], P[P.length - 1][0]] : [7.6869, 45.0703];
+  try { c.m = new G.Map({ container: box, style: styleOf(o.look, o.d3), center: st, zoom: o.here || P.length ? 16 : o.center ? 15 : 11, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false, maxZoom: 19, fadeDuration: 150 }); }
+  catch (e) { drop(); o.onfail && o.onfail('gl'); return null; }
+  const m = c.m; try { m.touchZoomRotate.disableRotation(); } catch (e) {}
+  m.on('style.load', () => { if (cur !== c) return; overlay(m, o.look); data(c); });
+  m.on('dragstart', () => { c.follow = false; box.parentElement && box.parentElement.classList.add('moved'); });
+  m.on('sourcedata', (e) => { if ((e.sourceId === 'o' || e.sourceId === 'r') && e.tile) { c.ok = true; } });
+  m.on('error', (e) => { c.last = String((e && e.error && e.error.message) || 'error').slice(0, 120); BMap.lastError = c.last; if (c.ok || (e && /glyph|font|sprite/i.test(c.last))) return; if (++c.bad >= 3) other(c); });
+  c.t = setTimeout(() => { if (cur === c && !c.ok) other(c); }, 9000);
+  if (P.length > 1 && !o.live) fit(c);
+  return c;
+}
+// the vector map can't be reached: try the plain OpenStreetMap picture tiles, then keep the route on a quiet background
+function other(c) { if (cur !== c || !c.m) return; if (!c.raster) { c.raster = true; c.bad = 0; c.m.setStyle(OSM()); clearTimeout(c.t); c.t = setTimeout(() => { if (cur === c && !c.ok) other(c); }, 8000); return; }
+  if (!c.off) { c.off = true; c.o.onfail && c.o.onfail('tiles'); } }
+function data(c) { const m = c.m, o = c.o; if (!m || !m.getSource || !m.getSource('rt')) return;
+  m.getSource('rt').setData(FC(lines(o.routes || [], o.colorOf)));
+  const h = o.here; m.getSource('here').setData(FC(h ? [PT(h.la, h.lo)] : [])); m.getSource('acc').setData(FC(h && h.acc > 12 ? [ring(h.la, h.lo, Math.min(h.acc, 400))] : []));
+  const d = []; if (o.ends) for (const r of o.routes || []) if (r.segs.length) { const s = r.segs[0], e = r.segs[r.segs.length - 1]; d.push(PT(s[0][0], s[0][1], { r: 7, c: '#2FA35B' })); if (e.length > 1) d.push(PT(e[e.length - 1][0], e[e.length - 1][1], { r: 7, c: '#23352B' })); }
+  for (const k of o.km || []) d.push(PT(k[0], k[1], { r: 9, c: '#23352B', n: String(k[2]) }));
+  m.getSource('dots').setData(FC(d)); }
+function update(o) { if (!cur) return; Object.assign(cur.o, o); data(cur); if (o.here && cur.follow && cur.o.live && cur.m && !cur.idle) cur.m.easeTo({ center: [o.here.lo, o.here.la], duration: cur.placed ? 900 : 0, ...(cur.placed ? {} : { zoom: 16.5 }) }), cur.placed = true; }
+function recenter() { if (!cur || !cur.m) return; cur.follow = true; cur.box.parentElement && cur.box.parentElement.classList.remove('moved'); const h = cur.o.here; if (h) cur.m.easeTo({ center: [h.lo, h.la], zoom: Math.max(15.5, cur.m.getZoom()), duration: 500 }); else fit(cur); }
+function fit(c) { const P = ptsOf(c.o.routes || []); if (P.length > 1) c.m.fitBounds(bounds(P), { padding: c.o.pad || 34, maxZoom: 17, duration: 0 }); }
+
+// ---------- pictures of maps ----------
+let shot = null, line = Promise.resolve();
+const idle = (m, ms) => new Promise((res) => { let done = false; const end = (v) => { if (!done) { done = true; res(v); } }; m.once('idle', () => end(true)); setTimeout(() => end(false), ms); });
+/** A map picture of w x h (canvas pixels) with the route inside "box"; gives { canvas, P(la,lo) -> [x,y], credit } or null when no map can be drawn. */
+function snap(o) { const job = line.then(() => snap1(o)).catch(() => null); line = job; return job; }
+async function snap1(o) {
+  if (!canGL() || navigator.onLine === false) return null; const G = await load(), ratio = o.ratio || 2, w = Math.round(o.w / ratio), h = Math.round(o.h / ratio), key = o.look + (o.d3 ? '3' : '');
+  if (!shot) { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-6000px;top:0;visibility:hidden;pointer-events:none'; document.body.appendChild(box); shot = { box, m: null, key: '' }; }
+  clearTimeout(shot.t); shot.t = setTimeout(() => { if (shot) { try { shot.m && shot.m.remove(); } catch (e) {} shot.box.remove(); shot = null; } }, 45000);
+  shot.box.style.width = w + 'px'; shot.box.style.height = h + 'px'; let m = shot.m, ok = false;
+  if (!m) { m = shot.m = new G.Map({ container: shot.box, style: styleOf(o.look, o.d3), center: [0, 0], zoom: 2, attributionControl: false, interactive: false, fadeDuration: 0, pixelRatio: ratio, canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true } }); shot.key = key; }
+  else { m.setPixelRatio(ratio); m.resize(); if (shot.key !== key) { m.setStyle(styleOf(o.look, o.d3), { diff: false }); shot.key = key; } }
+  const seen = (e) => { if ((e.sourceId === 'o' || e.sourceId === 'r') && e.tile) ok = true; }; m.on('sourcedata', seen);
+  const b = o.box || { x: 0, y: 0, w: o.w, h: o.h }, pd = (o.pad == null ? 60 : o.pad), pad = { left: (b.x + pd) / ratio, top: (b.y + pd) / ratio, right: (o.w - b.x - b.w + pd) / ratio, bottom: (o.h - b.y - b.h + pd) / ratio };
+  const bearing = o.bearing || 0, cam = m.cameraForBounds(bounds(o.pts), { padding: pad, maxZoom: 16.6, bearing, pitch: 0 });
+  if (!cam) { m.off('sourcedata', seen); return null; }
+  m.jumpTo({ center: cam.center, zoom: cam.zoom - (o.pitch ? 0.35 : 0), bearing, pitch: o.pitch || 0 });
+  let full = await idle(m, o.ms || 12000);
+  if (!full) full = m.areTilesLoaded && m.areTilesLoaded();
+  if (!ok) ok = (() => { try { return m.querySourceFeatures(o.look === 'topo' ? 'r' : 'o', { sourceLayer: 'transportation' }).length > 0; } catch (e) { return o.look === 'topo' && full; } })();
+  m.off('sourcedata', seen); if (!ok) return null;
+  const c = document.createElement('canvas'); c.width = o.w; c.height = o.h; const x = c.getContext('2d'); m.redraw && m.redraw(); x.drawImage(m.getCanvas(), 0, 0, o.w, o.h);
+  // where every point of the route lies in the picture (also right for the tilted 3D view)
+  const T = m.transform && m.transform.clone ? m.transform.clone() : null, prj = (la, lo) => { const q = m.project([lo, la]); return [q.x * ratio, q.y * ratio]; };
+  const segs = (o.segs || []).map((s) => s.map((p) => { const q = prj(p[0], p[1]); return [q[0], q[1], p[2]]; }));
+  return { canvas: c, segs, credit: CREDIT[o.look] || CREDIT.std };
+}
+
+// ---------- small map pictures for cards, kept on the phone ----------
+const mem = new Map(); let db = null;
+const open = () => db || (db = new Promise((ok) => { try { const r = indexedDB.open('breath-maps', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } }));
+const get = async (k) => { const d = await open(); if (!d) return null; return new Promise((ok) => { const r = d.transaction('m').objectStore('m').get(k); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); };
+const put = async (k, v) => { const d = await open(); if (!d) return; try { const s = d.transaction('m', 'readwrite').objectStore('m'); s.put(v, k); const n = s.count(); n.onsuccess = () => { if (n.result > 300) { let left = 80; s.openKeyCursor().onsuccess = (e) => { const c = e.target.result; if (c && left-- > 0) { s.delete(c.key); c.continue(); } }; } }; } catch (e) {} };
+const hash = (s) => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+/** The picture (object URL) of a card map with its route drawn on it, or null. draw(ctx, segs, w, h) paints the route. */
+async function card(route, o, draw) {
+  const k = hash(JSON.stringify(route) + o.w + 'x' + o.h + o.look + (o.color || '')) + 'b'; if (mem.has(k)) return mem.get(k);
+  const old = await get(k); if (old) { const u = URL.createObjectURL(old); mem.set(k, u); return u; }
+  const s = await snap({ w: o.w, h: o.h, look: o.look, pts: route.flat(), segs: route, pad: o.pad || 90, ms: 9000 }); if (!s) return null;
+  const x = s.canvas.getContext('2d'); draw(x, s.segs, o.w, o.h);
+  const b = await new Promise((ok) => s.canvas.toBlob(ok, 'image/jpeg', 0.86)); if (!b) return null; put(k, b); const u = URL.createObjectURL(b); mem.set(k, u); return u;
+}
+const cardKey = (route, o) => mem.get(hash(JSON.stringify(route) + o.w + 'x' + o.h + o.look + (o.color || '')) + 'b') || '';
+window.BMap = { show, update, recenter, lift, settle, drop, snap, card, cardKey, LOOKS, canGL, get cur() { return cur; }, lastError: '' };
+}
