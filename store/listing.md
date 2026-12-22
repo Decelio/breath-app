@@ -108,7 +108,7 @@ Geen advertenties. Geen verkoop van gegevens. Je activiteiten blijven op je tele
 ---
 
 ## Data safety form (Play Console → App content → Data safety)
-(updated for 1.0.20)
+(checked for 1.0.21: nothing new is collected; photos added to an activity stay on the phone; map data comes from OpenFreeMap or OpenStreetMap, which see the IP address and the area shown)
 
 | Data type | Collected? | Shared? | Purpose | Optional? |
 |---|---|---|---|---|
@@ -151,6 +151,6 @@ Only **personal** Play accounts created after 13 Nov 2023 need this. If you regi
 
 **Why it can't be done in the foreground:** trips start while the phone is in a pocket and the app is closed; the user cannot be expected to open the app at every trip.
 
-**User control:** off by default; the user turns it on in Settings → Tracking; Android asks for "Allow all the time"; a notification is shown during every recording; it stops by itself after 12 minutes without movement or 4 hours; recorded routes stay on the phone (only a trimmed line is uploaded if the user posts an activity).
+**User control:** off by default; the user turns it on in Settings → Tracking; an explanation screen (what is recorded, when, also with the app closed) comes before the Android dialog; Android asks for "Allow all the time"; a notification is shown during every recording; it stops by itself after 12 minutes without movement or 4 hours; recorded routes stay on the phone (only a trimmed line is uploaded if the user posts an activity).
 
 **Video for the declaration (30 s):** open Settings → Tracking → turn on "Record routes automatically" → Android permission dialog → choose "Allow all the time" → walk → notification "Breath is recording your route" → open Breath → the detected walk appears with its map in Home → Detected.

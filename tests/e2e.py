@@ -20,7 +20,7 @@ CHECK_JS = r"""
       const s = getComputedStyle(el);
       if (s.overflow === 'visible' && s.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0) out.push('text cut: "' + own.slice(0, 40) + '"');
     }
-    if ((el.tagName === 'BUTTON' || el.tagName === 'A') && !el.closest('.leaflet-container')) {
+    if ((el.tagName === 'BUTTON' || el.tagName === 'A') && !el.closest('.bmap')) {
       const r = el.getBoundingClientRect(); if (r.height < 34 || r.width < 34) out.push('small tap target (' + Math.round(r.width) + 'x' + Math.round(r.height) + '): ' + (el.getAttribute('aria-label') || el.textContent.trim()).slice(0, 30));
       if (!el.textContent.trim() && !el.getAttribute('aria-label') && !el.querySelector('img[alt]:not([alt=""])')) out.push('button without label: ' + (el.dataset.a || el.outerHTML.slice(0, 60)));
     }
