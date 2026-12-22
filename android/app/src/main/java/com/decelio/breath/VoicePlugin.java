@@ -16,6 +16,8 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognitionService;
+import android.speech.RecognitionSupport;
+import android.speech.RecognitionSupportCallback;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import androidx.activity.result.ActivityResult;
@@ -28,7 +30,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Listening for Breath's voice commands. It tells the app everything as it happens ("voice" events: ready, begin, level, partial, end, final, error)
@@ -44,6 +48,7 @@ public class VoicePlugin extends Plugin {
     private final List<ComponentName> services = new ArrayList<>();
     private SpeechRecognizer rec;
     private int attempt, quietTries, session;
+    private boolean loud; private int loudN;
     private boolean heard, sound;          // sound: the microphone level moved, so this service does hear something
     private float low, high;
     private final StringBuilder log = new StringBuilder();
@@ -53,15 +58,16 @@ public class VoicePlugin extends Plugin {
     private void note(String x) { if (log.length() < 6000) log.append(System.currentTimeMillis() - t0).append(' ').append(x).append('\n'); }
     private String name() { ComponentName c = attempt < services.size() ? services.get(attempt) : null; return c == null ? "default" : c.getPackageName(); }
     private String lang = "en-GB";
+    private String bestKey() { return "best_" + lang.substring(0, 2); }   // what works is remembered for each language
 
     @PluginMethod
     public void start(PluginCall call) {
-        lang = call.getString("lang", "en-GB");
+        lang = call.getString("lang", "en-GB"); call.setKeepAlive(true); if (ghost != null) ghost.release(getBridge()); ghost = call;
         main.post(() -> {
             findServices(); attempt = 0; quietTries = 0; log.setLength(0); t0 = System.currentTimeMillis(); note("lang " + lang + ", services " + services.size());
-            boolean none = services.size() == 1 && !SpeechRecognizer.isRecognitionAvailable(getContext());
-            if (none || "window".equals(prefs().getString("best", ""))) { note(none ? "no service" : "window is remembered"); popup(call); return; }
-            listen(); call.resolve();
+            boolean none = services.size() == 1 && services.get(0) == null && !SpeechRecognizer.isRecognitionAvailable(getContext());
+            if (none || "window".equals(prefs().getString(bestKey(), ""))) { note(none ? "no service" : "window is remembered"); popup(call); return; }
+            keepCapable(() -> { if (services.isEmpty()) { note("no service speaks " + lang); popup(call); } else { listen(); } });
         });
     }
 
@@ -76,9 +82,12 @@ public class VoicePlugin extends Plugin {
     @PluginMethod
     public void window(PluginCall call) { lang = call.getString("lang", lang); main.post(() -> { session++; release(); popup(call); }); }
 
+    private PluginCall ghost;   // the call that started listening, kept for the system window
     private void popup(PluginCall call) {
         note("window");
         send("window", "", 0, null);
+        if (call == null) call = ghost;
+        if (call == null) { send("error", "quiet", 0, null); return; }
         try { startActivityForResult(call, intent().putExtra(RecognizerIntent.EXTRA_PROMPT, "Breath"), "popupDone"); } catch (Exception e) { note("no window: " + e.getClass().getSimpleName()); send("error", "none", 0, null); call.reject("none"); }
     }
 
@@ -86,8 +95,7 @@ public class VoicePlugin extends Plugin {
     private void popupDone(PluginCall call, ActivityResult r) {
         ArrayList<String> m = r.getResultCode() == Activity.RESULT_OK && r.getData() != null ? r.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
         note("window result " + r.getResultCode() + " words " + (m == null ? 0 : m.size()));
-        if (m != null && !m.isEmpty()) { if (!heardBefore) prefs().edit().putString("best", "window").apply(); send("final", m.get(0), 0, m); } else { prefs().edit().remove("best").apply(); send("error", "quiet", 0, null); }
-        if (call != null) call.resolve();
+        if (m != null && !m.isEmpty()) { if (!heardBefore) prefs().edit().putString(bestKey(), "window").apply(); send("final", m.get(0), 0, m); } else { prefs().edit().remove(bestKey()).apply(); send("error", "quiet", 0, null); }
     }
 
     private void findServices() {
@@ -96,9 +104,43 @@ public class VoicePlugin extends Plugin {
         List<ResolveInfo> found = pm.queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), 0);
         for (String p : PREFERRED) for (ResolveInfo i : found)
             if (i.serviceInfo != null && p.equals(i.serviceInfo.packageName)) services.add(new ComponentName(p, i.serviceInfo.name));
-        services.add(null);   // null = whatever the phone uses by default
-        String best = prefs().getString("best", "");   // the one that worked last time goes first
+        String def = Settings.Secure.getString(getContext().getContentResolver(), "voice_recognition_service"); boolean known = false;
+        for (ComponentName c : services) if (def != null && c.equals(ComponentName.unflattenFromString(def))) known = true;
+        if (!known) services.add(null);   // null = whatever the phone uses by default
+        String best = prefs().getString(bestKey(), "");   // the one that worked last time goes first
         for (int i = 1; i < services.size(); i++) { ComponentName c = services.get(i); if (best.equals(c == null ? "default" : c.getPackageName())) { services.remove(i); services.add(0, c); break; } }
+    }
+
+    interface Known { void is(int yes); }   // 1 = speaks this language, 0 = does not, -1 = the phone can't tell
+
+    /** Asks a service (Android 13+) whether it understands the language. The ones inside newer phones often know only a few, and answer "nothing heard" for the rest. */
+    private void speaks(ComponentName c, String tag, StringBuilder words, Known k) {
+        if (Build.VERSION.SDK_INT < 33) { k.is(-1); return; }
+        final boolean[] done = { false };
+        try {
+            final SpeechRecognizer r = c == null ? SpeechRecognizer.createSpeechRecognizer(getContext()) : SpeechRecognizer.createSpeechRecognizer(getContext(), c);
+            final Known once = y -> { if (done[0]) return; done[0] = true; try { r.destroy(); } catch (Exception ignored) { } k.is(y); };
+            r.checkRecognitionSupport(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag), main::post, new RecognitionSupportCallback() {
+                @Override public void onSupportResult(RecognitionSupport p) {
+                    List<String> on = p.getInstalledOnDeviceLanguages(), net = p.getOnlineLanguages(), can = p.getSupportedOnDeviceLanguages(); String two = tag.substring(0, 2).toLowerCase(Locale.ROOT);
+                    if (words != null) words.append("installed ").append(on).append(" online ").append(net.size() > 12 ? net.size() + " languages" : net).append(" possible ").append(can.size() > 12 ? can.size() + " languages" : can);
+                    if (on.isEmpty() && net.isEmpty()) { once.is(can.isEmpty() ? -1 : 0); return; }
+                    boolean y = false; for (List<String> l : Arrays.asList(on, net)) for (String x : l) if (x.toLowerCase(Locale.ROOT).startsWith(two)) y = true;
+                    once.is(y ? 1 : 0);
+                }
+                @Override public void onError(int e) { if (words != null) words.append("error ").append(e); once.is(-1); }
+            });
+            main.postDelayed(() -> once.is(-1), 1500);
+        } catch (Exception e) { if (!done[0]) { done[0] = true; k.is(-1); } }
+    }
+
+    private void keepCapable(Runnable then) {
+        final int[] left = { services.size() }; final List<ComponentName> out = new ArrayList<>();
+        if (left[0] == 0) { then.run(); return; }
+        for (final ComponentName c : new ArrayList<>(services)) speaks(c, lang, null, y -> {
+            note("speaks " + (c == null ? "default" : c.getPackageName()) + " " + y); if (y == 0) out.add(c);
+            if (--left[0] == 0) { services.removeAll(out); then.run(); }
+        });
     }
 
     private Intent intent() {
@@ -113,7 +155,7 @@ public class VoicePlugin extends Plugin {
     private void release() { if (rec != null) { try { rec.cancel(); rec.destroy(); } catch (Exception ignored) { } rec = null; } }
 
     private void listen() {
-        release(); heard = false; sound = false; low = 99; high = -99; final int me = ++session; ready = false; note("try " + name());
+        release(); heard = false; sound = false; loud = false; loudN = 0; low = 99; high = -99; final int me = ++session; ready = false; note("try " + name());
         try {
             ComponentName c = services.get(attempt);
             rec = c == null ? SpeechRecognizer.createSpeechRecognizer(getContext()) : SpeechRecognizer.createSpeechRecognizer(getContext(), c);
@@ -135,7 +177,7 @@ public class VoicePlugin extends Plugin {
 
     /** The words were understood: this service works on this phone, so it is used first from now on. */
     private boolean heardBefore;
-    private void worked() { heardBefore = true; prefs().edit().putString("best", name()).apply(); note("worked"); }
+    private void worked() { heardBefore = true; prefs().edit().putString(bestKey(), name()).apply(); note("worked"); }
 
     /** What happened during the last try, and what this phone offers: for the "voice check" in Settings. */
     @PluginMethod
@@ -143,11 +185,14 @@ public class VoicePlugin extends Plugin {
         JSObject o = new JSObject(); PackageManager pm = getContext().getPackageManager(); if (services.isEmpty()) findServices();
         JSArray a = new JSArray(); for (ComponentName c : services) a.put(c == null ? "default" : c.flattenToShortString()); o.put("services", a);
         o.put("default", Settings.Secure.getString(getContext().getContentResolver(), "voice_recognition_service"));
-        o.put("available", SpeechRecognizer.isRecognitionAvailable(getContext())); o.put("best", prefs().getString("best", ""));
+        o.put("available", SpeechRecognizer.isRecognitionAvailable(getContext())); o.put("best", prefs().getString(bestKey(), ""));
         o.put("mic", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);
         try { o.put("google", pm.getPackageInfo(PREFERRED[0], 0).versionName); o.put("googleMic", pm.checkPermission(Manifest.permission.RECORD_AUDIO, PREFERRED[0]) == PackageManager.PERMISSION_GRANTED); } catch (Exception e) { o.put("google", "none"); }
         o.put("window", intent().resolveActivity(pm) != null); o.put("lang", lang); o.put("log", log.toString()); o.put("android", Build.VERSION.SDK_INT); o.put("phone", Build.MANUFACTURER + " " + Build.MODEL);
-        call.resolve(o);
+        ComponentName w = intent().resolveActivity(pm); o.put("windowApp", w == null ? "none" : w.getPackageName());
+        final JSObject sp = new JSObject(); final String[] tags = { lang, "en-GB" }; final int[] left = { services.size() * tags.length };
+        if (left[0] == 0) { call.resolve(o); return; }
+        main.post(() -> { for (String tag : tags) for (ComponentName c : services) { StringBuilder b = new StringBuilder(); speaks(c, tag, b, y -> { sp.put((c == null ? "default" : c.getPackageName()) + " " + tag, y + " " + b); if (--left[0] == 0) { o.put("support", sp); call.resolve(o); } }); } });
     }
 
     /** Settings page of the Google app, where its microphone permission lives. */
@@ -172,7 +217,7 @@ public class VoicePlugin extends Plugin {
         private boolean old() { return me != session; }
         @Override public void onReadyForSpeech(Bundle b) { if (old()) return; ready = true; note("ready"); send("ready", name(), 0, null); deafCheck(me); }
         @Override public void onBeginningOfSpeech() { if (old()) return; ready = true; heard = true; note("speech begins"); send("begin", "", 0, null); }
-        @Override public void onRmsChanged(float v) { if (old()) return; low = Math.min(low, v); high = Math.max(high, v); if (high - low > 2.5f) sound = true; send("level", "", v, null); }
+        @Override public void onRmsChanged(float v) { if (old()) return; low = Math.min(low, v); high = Math.max(high, v); if (high - low > 2.5f) sound = true; if (v > 6f) loudN++; if (loudN > 6) loud = true; send("level", "", v, null); }
         @Override public void onBufferReceived(byte[] b) { }
         @Override public void onEndOfSpeech() { if (old()) return; note("speech ends"); send("end", "", 0, null); }
         @Override public void onEvent(int t, Bundle b) { }
@@ -190,10 +235,12 @@ public class VoicePlugin extends Plugin {
         @Override public void onError(int e) {
             if (old()) return; ready = true; note("error " + e + " heard " + heard + " sound " + sound);
             if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                if (!heard && !sound && attempt + 1 < services.size()) { next("quiet"); return; }   // a deaf service: ask the next one
+                if (!heard && attempt + 1 < services.size()) { next("quiet"); return; }   // deaf, or it doesn't know the language: ask the next one
+                if (!heard && loud) { note("sound but no words"); session++; release(); popup(null); return; }   // somebody spoke and nobody understood: the phone's own window
                 if (!heard && quietTries++ < 1) { listen(); return; }   // nothing said yet: keep listening a little longer
                 session++; release(); send("error", "quiet", 0, null); return;
             }
+            if (e == 12 || e == 13) { if (attempt + 1 < services.size()) next("service"); else { session++; release(); popup(null); } return; }   // language not supported / not downloaded
             next(e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "net" : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "gperm" : "service");
         }
     }

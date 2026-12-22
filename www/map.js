@@ -2,7 +2,7 @@
 // BMap.show()  = an interactive map that survives re-drawing the screen; BMap.snap() = a sharp picture of a place for cards and sharing.
 {
 const PAL = {
-  std:   { bg: '#F4F1E6', res: '#EFEBDD', wood: '#BFD8A6', grass: '#D5E5BD', park: '#CBE0B0', sand: '#F3E9C9', water: '#A5D0DB', way: '#A5D0DB', b: '#E3DCCB', b3: '#E9E2D2', cas: '#DDD5C2', road: '#FFFFFF', main: '#FFF3D3', mainC: '#E6D3A0', path: '#D0A878', rail: '#C9C2B4', txt: '#5B5A4C', halo: '#FBF9F1', wtxt: '#3E7C8C' },
+  std:   { bg: '#F4F1E6', res: '#EFEBDD', wood: '#BFD8A6', grass: '#D5E5BD', park: '#CBE0B0', sand: '#F3E9C9', water: '#A5D0DB', way: '#A5D0DB', b: '#E3DCCB', b3: '#E9E2D2', cas: '#DDD5C2', road: '#FFFFFF', main: '#FFF3D3', mainC: '#E6D3A0', path: '#D9C3A0', rail: '#C9C2B4', txt: '#5B5A4C', halo: '#FBF9F1', wtxt: '#3E7C8C' },
   light: { bg: '#F6F6F3', res: '#F1F1ED', wood: '#E1E9DA', grass: '#E9EEE2', park: '#E2EBDA', sand: '#F3F1E8', water: '#D3E1E5', way: '#D3E1E5', b: '#EAEAE5', b3: '#EDEDE8', cas: '#E4E4DE', road: '#FFFFFF', main: '#FFFFFF', mainC: '#DCDCD5', path: '#D9D9D1', rail: '#DDDDD6', txt: '#8A8B82', halo: '#FFFFFF', wtxt: '#8FA9B0' },
   dark:  { bg: '#13201A', res: '#16251E', wood: '#1B3326', grass: '#1A2E23', park: '#1D3829', sand: '#26301F', water: '#0D2B36', way: '#123743', b: '#1C2C24', b3: '#22342B', cas: '#101B16', road: '#2B3F35', main: '#3A5246', mainC: '#101B16', path: '#4C5B45', rail: '#32443A', txt: '#9DB3A5', halo: '#13201A', wtxt: '#5E94A3' }
 };
@@ -21,7 +21,7 @@ function vecStyle(look, d3) {
       { id: 'way', type: 'line', source: 'o', 'source-layer': 'waterway', layout: { 'line-cap': 'round' }, paint: { 'line-color': c.way, 'line-width': W([10, 0.8, 14, 2.4, 18, 10]) } }, fill('water', 'water', null, c.water),
       { id: 'tun', type: 'line', source: 'o', 'source-layer': 'transportation', minzoom: 13, filter: ['==', ['get', 'brunnel'], 'tunnel'], paint: { 'line-color': c.cas, 'line-width': W([13, 1, 18, 8]), 'line-dasharray': [2, 2] } },
       { ...fill('b', 'building', null, c.b), minzoom: 13.5, ...(d3 ? { maxzoom: 14 } : {}) },
-      tr('path', PATH, c.path, [13, 0.6, 16, 1.8, 19, 5], { minzoom: 13.5, paint: { 'line-color': c.path, 'line-width': W([13, 0.6, 16, 1.8, 19, 5]), 'line-dasharray': [1.6, 1.3] } }),
+      tr('path', PATH, c.path, [13, 0.6, 16, 1.8, 19, 5], { minzoom: 13.5, paint: { 'line-color': c.path, 'line-width': W([13, 0.5, 16, 1.4, 19, 4]), 'line-opacity': 0.8, 'line-dasharray': [1.8, 1.4] } }),
       tr('smallC', SMALL, c.cas, [12.5, 0.6, 15, 5, 19, 22], { minzoom: 12.5 }), tr('midC', MID, c.mainC, [9, 0.8, 14, 6.2, 19, 28]), tr('mainC', MAIN, c.mainC, [6, 0.8, 13, 6.2, 19, 34]),
       tr('small', SMALL, c.road, [12.5, 0.4, 15, 3.6, 19, 19], { minzoom: 12.5 }), tr('mid', MID, c.road, [9, 0.5, 14, 4.6, 19, 25]), tr('main', MAIN, c.main, [6, 0.5, 13, 4.6, 19, 31]),
       tr('rail', ['rail', 'transit'], c.rail, [12, 0.6, 16, 2], { minzoom: 12, paint: { 'line-color': c.rail, 'line-width': W([12, 0.6, 16, 2]), 'line-dasharray': [3, 2] } }),
