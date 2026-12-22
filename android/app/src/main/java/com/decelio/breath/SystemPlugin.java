@@ -32,6 +32,19 @@ import java.io.OutputStream;
  */
 @CapacitorPlugin(name = "BreathSystem", permissions = { @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }) })
 public class SystemPlugin extends Plugin {
+    /** The strips behind the clock and the gesture bar take the colour of the screen. */
+    @PluginMethod
+    public void bars(PluginCall call) {
+        final int c = android.graphics.Color.parseColor(call.getString("color", "#F4F1E6")); final boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+        getActivity().runOnUiThread(() -> {
+            android.view.Window w = getActivity().getWindow(); w.getDecorView().setBackgroundColor(c);
+            android.view.View v = getBridge().getWebView(); if (v != null && v.getParent() instanceof android.view.View) ((android.view.View) v.getParent()).setBackgroundColor(c);
+            if (android.os.Build.VERSION.SDK_INT < 35) { w.setStatusBarColor(c); w.setNavigationBarColor(c); }
+            androidx.core.view.WindowInsetsControllerCompat k = androidx.core.view.WindowCompat.getInsetsController(w, w.getDecorView()); k.setAppearanceLightStatusBars(!dark); k.setAppearanceLightNavigationBars(!dark);
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void micState(PluginCall call) {
         JSObject r = new JSObject(); r.put("mic", getPermissionState("mic").toString()); call.resolve(r);

@@ -67,6 +67,10 @@ public class VoicePlugin extends Plugin {
             findServices(); attempt = 0; quietTries = 0; log.setLength(0); t0 = System.currentTimeMillis(); note("lang " + lang + ", services " + services.size());
             boolean none = services.size() == 1 && services.get(0) == null && !SpeechRecognizer.isRecognitionAvailable(getContext());
             if (none || "window".equals(prefs().getString(bestKey(), ""))) { note(none ? "no service" : "window is remembered"); popup(call); return; }
+            // Persian: the recognisers inside phones don't know it, Google's own window does. Unless the Google app offers its service directly, start there.
+            boolean google = false; for (ComponentName c : services) if (c != null && PREFERRED[0].equals(c.getPackageName())) google = true;
+            ComponentName w = intent().resolveActivity(getContext().getPackageManager());
+            if (lang.startsWith("fa") && !google && prefs().getString(bestKey(), "").isEmpty() && w != null && PREFERRED[0].equals(w.getPackageName())) { note("persian: google window first"); popup(call); return; }
             keepCapable(() -> { if (services.isEmpty()) { note("no service speaks " + lang); popup(call); } else { listen(); } });
         });
     }

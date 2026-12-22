@@ -562,7 +562,7 @@ function trkStart() { const T = S.trk; let first = false; if (T.state === 'auto'
     if (T.kf && T.here && T.here.acc <= 30 && (T.gps === 'ok' || T.gps === 'weak') && first) { T.pts.push({ la: T.kf.la, lo: T.kf.lo, t: Date.now() }); T.brk = false; } }   // the route starts right where you stand
   if (first && RouteP && native) { T.line = 1; RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg'), every: D.settings.saver ? 4000 : 1000 }).catch((e) => { T.err = String((e && e.message) || e); if (S.trk === T) { gpsReady(true).then((ok) => { if (ok) RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg') }).catch(() => {}); }); } }); }
   else if (native) markRoute();
-  drawHere(true); updateTrack(); }
+  if (first && S.screen === 'track') render(true); drawHere(true); updateTrack(); }
 async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.stop(); } catch (e) {} S.motionOn = false; S.motion = null; }
   if (!T) return; if (RouteP) { try { await RouteP.warm({ on: false }); await RouteP.stop(); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
 async function trkFinish() {
@@ -789,7 +789,8 @@ async function brandBar(x, y, W, dark) {
   cText(x, 'Breath', logo ? 170 : 100, y + 66, 900, 44, dark ? '#fff' : '#15803D', 'start');
   cText(x, 'decelio.com', W - 90, y + 64, 700, 30, dark ? 'rgba(255,255,255,.8)' : '#4B5563', 'end');
 }
-async function treeImg(mood, z) { return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Nafi(mood, z, level()).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), 2000, true); }
+async function treeImg(mood, z) { let v = Nafi(mood, z, level()); if (!/<svg[^>]*xmlns=/.test(v)) v = v.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  for (const src of ['data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v), URL.createObjectURL(new Blob([v], { type: 'image/svg+xml' }))]) { const im = await loadImg(src, 9000, true); if (im) return im; } return null; }
 let logoIm = null;
 const sharePal = { deep: '#12382A', paper: '#F4EFE0', ink: '#1C3A2B', leaf: '#CFE8C4' };
 async function drawShare(a, o) {
@@ -1416,6 +1417,9 @@ async function loadPeople() {
 }
 async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30, S.rankKind === 'total' ? null : S.rankKind); } catch (e) { S.board = 'error'; } if (S.screen === 'insights') render(true); }
 
+let barSig = '';
+function paintBars() { if (!Sys || !Sys.bars) return; const cs = getComputedStyle(document.documentElement), hx = (n, f) => { const v = cs.getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : f; }, dk2 = D.settings.theme === 'dark';
+  const c = S.view || S.crop ? '#000000' : S.share ? '#101A15' : S.screen === 'track' && !S.cv ? hx('--card', dk2 ? '#1A231E' : '#FFFFFF') : hx('--bg', dk2 ? '#0E1512' : '#F6F1E6'), d = dk2 || c === '#000000' || c === '#101A15'; if (barSig === c + d) return; barSig = c + d; Sys.bars({ color: c, dark: d }).catch(() => {}); }
 function render(keepScroll) {
   const root = document.documentElement; root.lang = D.lang; root.dir = D.lang === 'fa' ? 'rtl' : 'ltr'; root.dataset.theme = D.settings.theme;
   app.classList.toggle('playful', playful());
@@ -1436,6 +1440,7 @@ function render(keepScroll) {
   if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a); }
   else if (S.screen === 'insights' && S.insTab === 'mapTab') makeMultiMap('allMap', D.acts.filter((a) => a.pts && a.pts.length > 1 && (S.mapKind === 'all' || a.kind === S.mapKind)));
   if (window.BMap) BMap.settle(); fillCards(); fillPics(); if (S.crop) cropMount(); if (S.view) viewMount();
+  paintBars();
   if (S.screen === 'impact') { const el = document.getElementById('slides'); let x0 = null;
     if (el) { el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
       el.addEventListener('touchend', (e) => { if (x0 == null) return; let dx = e.changedTouches[0].clientX - x0; x0 = null; if (D.lang === 'fa') dx = -dx;

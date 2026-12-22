@@ -94,6 +94,7 @@ async function show(el, o) {
   m.on('error', (e) => { c.last = String((e && e.error && e.error.message) || 'error').slice(0, 120); BMap.lastError = c.last; if (c.ok || (e && /glyph|font|sprite/i.test(c.last))) return; if (++c.bad >= 3) other(c); });
   c.t = setTimeout(() => { if (cur === c && !c.ok) other(c); }, 9000);
   if (P.length > 1 && !o.live) fit(c);
+  setTimeout(() => { const q = box.querySelector('.maplibregl-ctrl-attrib'); if (q) { q.classList.remove('maplibregl-compact-show'); q.removeAttribute('open'); } }, 6000);   // the credit stays one tap away
   return c;
 }
 // the vector map can't be reached: try the plain OpenStreetMap picture tiles, then keep the route on a quiet background
@@ -125,7 +126,12 @@ async function snap1(o) {
   const b = o.box || { x: 0, y: 0, w: o.w, h: o.h }, pd = (o.pad == null ? 60 : o.pad), pad = { left: (b.x + pd) / ratio, top: (b.y + pd) / ratio, right: (o.w - b.x - b.w + pd) / ratio, bottom: (o.h - b.y - b.h + pd) / ratio };
   const bearing = o.bearing || 0, cam = m.cameraForBounds(bounds(o.pts), { padding: pad, maxZoom: 16.6, bearing, pitch: 0 });
   if (!cam) { m.off('sourcedata', seen); return null; }
-  m.jumpTo({ center: cam.center, zoom: cam.zoom - (o.pitch ? 0.35 : 0), bearing, pitch: o.pitch || 0 });
+  m.jumpTo({ center: cam.center, zoom: cam.zoom, bearing, pitch: o.pitch || 0 });
+  if (o.pitch) {   // tilted: place the route in its box and come as close as it allows
+    const bx = () => { let a = 1e9, b2 = -1e9, c = 1e9, d = -1e9; for (const p of o.pts) { const q = m.project([p[1], p[0]]); a = Math.min(a, q.x); b2 = Math.max(b2, q.x); c = Math.min(c, q.y); d = Math.max(d, q.y); } return [a, b2, c, d]; };
+    for (let i = 0; i < 14; i++) { const [a, b2, c, d] = bx(), W0 = w - pad.left - pad.right, H0 = h - pad.top - pad.bottom, k = Math.min(W0 / Math.max(1, b2 - a), H0 / Math.max(1, d - c)), dz = Math.max(-1, Math.min(1, Math.log2(k) * 0.8)), z = Math.min(16.9, m.getZoom() + dz);
+      m.jumpTo({ zoom: z }); const e = bx(); m.jumpTo({ center: m.unproject([w / 2 + (e[0] + e[1]) / 2 - (pad.left + W0 / 2), h / 2 + (e[2] + e[3]) / 2 - (pad.top + H0 / 2)]) }); if (Math.abs(dz) < 0.03) break; }
+  }
   let full = await idle(m, o.ms || 12000);
   if (!full) full = m.areTilesLoaded && m.areTilesLoaded();
   if (!ok) ok = (() => { try { return m.querySourceFeatures(o.look === 'topo' ? 'r' : 'o', { sourceLayer: 'transportation' }).length > 0; } catch (e) { return o.look === 'topo' && full; } })();
