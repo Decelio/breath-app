@@ -9,7 +9,7 @@ const Geo = plug('Geolocation'), Notif = plug('LocalNotifications'), Hap = plug(
   Share = plug('Share'), FS = plug('Filesystem'), AppP = plug('App'), Steps = plug('StepCounter'),
   AutoDet = plug('AutoDetect'), Speech = plug('SpeechRecognition'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher'), MotionP = plug('Motion'), Health = plug('Health');
 const CFG = window.BREATH_CONFIG || {};
-const DOWNLOAD_URL = CFG.downloadUrl || 'https://github.com/HadiGhavi/breath-app/releases/latest/download/Breath.apk';
+const DOWNLOAD_URL = CFG.downloadUrl || 'https://github.com/Decelio/breath-app/releases/latest/download/Breath.apk';
 const JOIN_URL = CFG.joinUrl || 'https://decelio.com/join.html';
 const CO2_PER_KM = 0.17;                       // kg CO2 avoided vs an average car
 // Activity types: color, max plausible km/h (anti-cheat), Green Points per km, demo speed, icon

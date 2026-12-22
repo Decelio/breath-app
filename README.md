@@ -19,7 +19,7 @@ open it on the phone and allow "Install unknown apps". Requires Android 6+.
 
 ## Turn on the free cloud (real leaderboards, support circle, reports)
 1. Create a free project at https://supabase.com.
-2. SQL Editor → New query → paste `supabase/schema.sql` **from the newest `release/…` branch** (not `main`, which is old), e.g. https://raw.githubusercontent.com/HadiGhavi/breath-app/release/1.0.11/supabase/schema.sql → Run. It is safe to run again after every update; Together → People shows "The Breath server needs an update" when it is behind the app.
+2. SQL Editor → New query → paste `supabase/schema.sql` **from the newest `release/…` branch** (not `main`, which is old), e.g. https://raw.githubusercontent.com/Decelio/breath-app/release/1.0.11/supabase/schema.sql → Run. It is safe to run again after every update; Together → People shows "The Breath server needs an update" when it is behind the app.
 3. Authentication → Sign In / Providers → turn on **Allow anonymous sign-ins**.
 4. Project Settings → API: copy the **Project URL** and **anon public** key into `www/config.js`.
 5. Push to GitHub (or run the build) — the new APK is connected.
