@@ -159,6 +159,7 @@ window.Cloud = (() => {
     friends: () => rpc('my_friends'),
     unfriend: (other) => rpc('unfriend', { other }),
     profile: async (uid) => (await rpc('profile_view', { uid }))[0] || null,
+    friendActs: async (uid, days) => (await rpc('friend_activities', { uid, days: days || 60 })) || [],
     postsOf: (uid, before) => rpc('posts_of', { uid, before: before || null }),
     notifs: () => rpc('my_notifications'),
     notifsRead: () => rpc('notifications_read'),

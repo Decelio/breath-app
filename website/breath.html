@@ -15,14 +15,20 @@
 <meta property="og:image" content="https://decelio.com/img/og-breath.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:400;font-display:swap;src:url(fonts/vazirmatn-arabic-400-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:700;font-display:swap;src:url(fonts/vazirmatn-arabic-700-normal.woff2) format('woff2')}
 :root{--ink:#0F1F1A;--mut:#4B5E57;--bg:#F6FBF8;--card:#fff;--green:#10B981;--green-d:#047857;--teal:#0F766E;--deep:#0B3B32;--sun:#F59E0B;--pink:#EC4899;--sky:#0EA5E9;--line:rgba(15,31,26,.09);--r:24px}
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
-body{background:var(--bg);color:var(--ink);font:17px/1.65 Inter,Vazirmatn,Tahoma,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 Inter,Vazirmatn,Tahoma,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
 a{color:inherit}img{max-width:100%;display:block}
 .wrap{max-width:1160px;margin:0 auto;padding:0 22px}
 h1,h2,h3{line-height:1.15;letter-spacing:-.02em}
-h2{font-size:clamp(28px,4.2vw,44px);margin-bottom:14px}
+h2{font-size:clamp(26px,3.2vw,38px);margin-bottom:12px;font-weight:700}
+[dir=rtl] body{font-family:Vazirmatn,Inter,sans-serif;line-height:1.85}[dir=rtl] h1,[dir=rtl] h2{line-height:1.4;letter-spacing:0}
 .lead{font-size:clamp(17px,2vw,20px);color:var(--mut);max-width:680px}
 .eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--green-d);margin-bottom:12px}
 .btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border-radius:999px;font-weight:800;text-decoration:none;border:0;cursor:pointer;font-size:16px;transition:transform .15s,box-shadow .15s}
@@ -48,16 +54,15 @@ nav a:hover{opacity:1}
 @media (max-width:860px){#menu{display:block}nav ul{display:none;position:absolute;top:68px;inset-inline:0;background:var(--deep);flex-direction:column;padding:18px 22px 26px;gap:16px;align-items:flex-start}nav ul.open{display:flex}}
 /* hero */
 .hero{min-height:100vh;display:flex;align-items:center;padding:120px 0 80px;color:#fff;position:relative;overflow:hidden;
- background:radial-gradient(1000px 600px at 85% 20%,rgba(16,185,129,.45),transparent 60%),radial-gradient(800px 500px at 0% 100%,rgba(14,165,233,.28),transparent 60%),linear-gradient(160deg,#0B3B32,#0F5A4B 60%,#0E6B58)}
+ background:radial-gradient(1000px 600px at 85% 20%,rgba(16,185,129,.45),transparent 60%),radial-gradient(800px 500px at 0% 100%,rgba(14,165,233,.28),transparent 60%),linear-gradient(160deg,rgba(11,59,50,.92),rgba(6,40,32,.85)),url(img/photos/cycle.webp) center/cover,linear-gradient(160deg,#0B3B32,#0F5A4B 60%,#0E6B58)}
 .hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
-.hero h1{font-size:clamp(40px,6.4vw,74px);margin:10px 0 18px}
+.hero h1{font-size:clamp(34px,5vw,56px);font-weight:700;margin:10px 0 18px}
 .hero h1 em{font-style:normal;color:#6EE7B7}
-.hero p{font-size:clamp(18px,2.1vw,21px);opacity:.92;max-width:560px}
+.hero p{font-size:18px;opacity:.92;max-width:560px}
 .badge{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:7px 14px;border-radius:999px;font-weight:700;font-size:14px}
 .ctas{display:flex;gap:14px;flex-wrap:wrap;margin-top:30px}
 .phone{justify-self:center;width:min(320px,80vw);border-radius:38px;overflow:hidden;box-shadow:0 40px 80px rgba(0,0,0,.4);border:8px solid #0A1F1A;transform:rotate(3deg);animation:float 6s ease-in-out infinite}
 @keyframes float{50%{transform:rotate(3deg) translateY(-12px)}}
-.tree{position:absolute;width:110px;bottom:-6px;inset-inline-end:4%;opacity:.95;animation:sway 4s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 .stats{display:flex;gap:28px;margin-top:38px;flex-wrap:wrap}.stats b{display:block;font-size:28px}.stats span{opacity:.8;font-size:14px}
 @media (max-width:860px){.hero .wrap{grid-template-columns:1fr}.phone{display:none}}
@@ -73,10 +78,10 @@ nav a:hover{opacity:1}
 .c-g{background:#D1FAE5}.c-s{background:#E0F2FE}.c-p{background:#FCE7F3}.c-y{background:#FEF3C7}.c-v{background:#EDE9FE}
 /* tiny tree band */
 .band{background:linear-gradient(150deg,#ECFDF5,#D1FAE5 55%,#CCFBF1);border-radius:36px;padding:56px;display:grid;grid-template-columns:220px 1fr;gap:40px;align-items:center}
-.band svg{width:200px;height:auto;animation:sway 4s ease-in-out infinite;transform-origin:50% 100%}
+.band img{width:220px;height:220px;object-fit:cover;border-radius:50%;box-shadow:0 14px 30px rgba(0,0,0,.15)}
 .band ul{list-style:none;margin-top:18px;display:grid;gap:12px}
 .band li{display:flex;gap:12px;align-items:flex-start;font-weight:600}.band li::before{content:"🌱";flex:none}
-@media (max-width:760px){.band{grid-template-columns:1fr;padding:34px 24px;text-align:center}.band svg{margin:0 auto}.band li{text-align:start}}
+@media (max-width:760px){.band{grid-template-columns:1fr;padding:34px 24px;text-align:center}.band img{margin:0 auto}.band li{text-align:start}}
 /* steps */
 .steps{counter-reset:s;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:40px}
 .step{background:#fff;border-radius:var(--r);padding:26px;border:1px solid var(--line);position:relative}
@@ -119,7 +124,7 @@ footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px}footer 
  <a class="logo" href="#top"><img src="img/breath-icon.png" alt="">Breath</a> <a href="/" style="opacity:.6;font-weight:700;font-size:14px;text-decoration:none;color:inherit" data-t="t1">by Decelio</a>
  <select id="lang" aria-label="Language" style="background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;min-height:40px;padding:0 10px;font:inherit;font-weight:700;margin-inline-start:auto;margin-inline-end:12px"><option value="en">English</option><option value="fa">فارسی</option><option value="it">Italiano</option><option value="de">Deutsch</option><option value="nl">Nederlands</option></select>
  <nav aria-label="Main"><button id="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <ul id="links"><li><a href="/">Decelio</a><a href="#why" data-t="t2">Why</a></li><li><a href="#you" data-t="t3">Your role</a></li><li><a href="#how" data-t="t4">How it works</a></li><li><a href="#guardians" data-t="t5">Guardians</a></li><li><a href="#future" data-t="t6">Rewards</a></li><li><a href="#cities" data-t="t7">For cities</a></li><li><a class="btn btn-main" style="min-height:42px;padding:0 18px" href="https://github.com/HadiGhavi/breath-app/releases/latest/download/Breath.apk" data-t="t8">Get the app</a></li></ul></nav>
+  <ul id="links"><li><a href="#why" data-t="t2">Why</a></li><li><a href="#you" data-t="t3">Your role</a></li><li><a href="#how" data-t="t4">How it works</a></li><li><a href="#guardians" data-t="t5">Guardians</a></li><li><a href="#future" data-t="t6">Rewards</a></li><li><a href="#cities" data-t="t7">For cities</a></li><li><a class="btn btn-main" style="min-height:42px;padding:0 18px" href="https://github.com/HadiGhavi/breath-app/releases/latest/download/Breath.apk" data-t="t8">Get the app</a></li></ul></nav>
 </div></header>
 
 <main id="top">
@@ -133,7 +138,6 @@ footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px}footer 
  </div>
  <img class="phone reveal" src="img/app-home.webp" alt="Breath home screen: today's steps, CO₂ saved and Earth Score" width="320" height="690">
 </div>
-<svg class="tree" viewBox="0 0 120 140" aria-hidden="true"><ellipse cx="60" cy="134" rx="30" ry="5" fill="rgba(0,0,0,.25)"/><path d="M54 132c2-18 2-30 0-44h12c-2 14-2 26 0 44z" fill="#9A6B3F"/><circle cx="60" cy="58" r="40" fill="#34D399"/><circle cx="38" cy="66" r="22" fill="#10B981"/><circle cx="82" cy="66" r="22" fill="#10B981"/><circle cx="48" cy="54" r="5" fill="#0F1F1A"/><circle cx="72" cy="54" r="5" fill="#0F1F1A"/><path d="M50 70q10 9 20 0" stroke="#0F1F1A" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="40" cy="66" r="5" fill="#FCA5A5" opacity=".7"/><circle cx="80" cy="66" r="5" fill="#FCA5A5" opacity=".7"/></svg>
 </section>
 
 <section id="why"><div class="wrap">
@@ -147,7 +151,7 @@ footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px}footer 
 
 <section id="you" style="padding-top:0"><div class="wrap">
  <div class="band reveal">
-  <svg viewBox="0 0 120 140" aria-hidden="true"><ellipse cx="60" cy="134" rx="30" ry="5" fill="rgba(0,0,0,.12)"/><path d="M54 132c2-18 2-30 0-44h12c-2 14-2 26 0 44z" fill="#9A6B3F"/><circle cx="60" cy="58" r="40" fill="#34D399"/><circle cx="38" cy="66" r="22" fill="#10B981"/><circle cx="82" cy="66" r="22" fill="#10B981"/><circle cx="48" cy="54" r="5" fill="#0F1F1A"/><circle cx="72" cy="54" r="5" fill="#0F1F1A"/><path d="M50 70q10 9 20 0" stroke="#0F1F1A" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>
+  <img src="img/photos/friends.webp" alt="" loading="lazy" width="1200" height="675">
   <div><span class="eyebrow" data-t="t3">Your role</span><h2 data-t="t27">You are a Sapling.</h2>
    <p class="lead" style="color:var(--ink)" data-t="t28">Everyone in Breath is a Sapling — an ambassador of the Earth. Your tree grows with every walk and ride, and the city breathes a little easier.</p>
    <ul><li data-t="t29">Move on your own power when you can — even ten minutes counts.</li><li data-t="t30">Help one friend do the same; you become their first Guardian.</li><li data-t="t31">Plan walks and rides together, cheer each other on, and grow a forest.</li></ul></div>

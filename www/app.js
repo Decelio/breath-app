@@ -729,6 +729,45 @@ function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w
 async function shareText(text) { if (native && Share) { try { await Share.share({ text }); return; } catch (e) { return; } }
   try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch (e) { toast(text); } }
 
+
+// ---------- sharing (1.0.17): one sheet for everything — send a card to a friend or group inside Breath, post to the feed, or share an image outside ----------
+// A card travels inside a normal chat message as ⟦breath:{json}⟧, so the server needs nothing new; Breath draws it as a card.
+const cardTag = (c) => '\u27E6breath:' + JSON.stringify(c) + '\u27E7';
+function cardText(c) {
+  if (c.t === 'act') return tf('cardActText', { kind: t(c.k), km: num(c.km, 1), min: num(Math.max(1, Math.round(c.s / 60))) });
+  if (c.t === 'day') return tf('cardDayText', { steps: num(c.st), km: num(c.km, 1) });
+  if (c.t === 'week') return tf('cardWeekText', { km: num(c.km, 1), co2: num(c.c, 1) });
+  if (c.t === 'ch') return tf('cardChText', { n: c.n });
+  return '';
+}
+function shareCard(c, out) { S.shareOut = out || null; window.Chat.share(cardText(c) + '\n' + cardTag(c), c); }
+function weekCard() { const from = Date.now() - 7 * 864e5, A = D.acts.filter((a) => a.ts >= from && !a.est);
+  return { t: 'week', km: +sum(A, (a) => a.km).toFixed(2), c: +sum(A, (a) => a.co2 || 0).toFixed(2), n: A.length, d: Date.now() }; }
+function dayCard(k) { const x = dayData(k); return { t: 'day', st: x.steps, km: +x.km.toFixed(2), c: +x.co2.toFixed(2), n: x.acts.length, d: new Date(k + 'T12:00:00').getTime() }; }
+function actCard(a) { return { t: 'act', k: a.kind, km: +(+a.km).toFixed(2), s: Math.round(a.secs || 0), c: +(+(a.co2 || 0)).toFixed(2), d: a.ts }; }
+// a simple, beautiful picture for days and weeks (activities keep their map card)
+async function drawSummary(c) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), rtl = D.lang === 'fa';
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0E3B2E'); g.addColorStop(1, '#1F6B4E'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(155,231,196,.14)'; for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(140 + i * 110, 1050 + (i % 3) * 40, 60, 26, (i % 2 ? .6 : -.6), 0, Math.PI * 2); x.fill(); }
+  x.textAlign = 'center'; x.fillStyle = '#9BE7C4'; x.font = '800 40px Nunito, Vazirmatn, sans-serif';
+  x.fillText(c.t === 'week' ? t('cardWeekTitle') : new Date(c.d).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, 170);
+  x.fillStyle = '#fff'; x.font = '900 150px Nunito, Vazirmatn, sans-serif';
+  const big = c.t === 'day' && c.st ? num(c.st) : num(c.km, 1) + ' ' + t('km'); x.fillText(big, W / 2, 420);
+  x.font = '700 44px Nunito, Vazirmatn, sans-serif'; x.fillStyle = 'rgba(255,255,255,.85)';
+  x.fillText(c.t === 'day' && c.st ? t('steps') + ' · ' + num(c.km, 1) + ' ' + t('km') : tf('cardActsN', { n: num(c.n || 0) }), W / 2, 500);
+  x.font = '800 64px Nunito, Vazirmatn, sans-serif'; x.fillStyle = '#9BE7C4'; x.fillText('🌿 ' + num(c.c || 0, 2) + ' kg CO₂', W / 2, 680);
+  x.font = '600 40px Nunito, Vazirmatn, sans-serif'; x.fillStyle = 'rgba(255,255,255,.8)'; x.fillText(t('co2Saved'), W / 2, 740);
+  x.font = 'italic 600 42px Georgia, Vazirmatn, serif'; x.fillStyle = '#fff'; x.direction = rtl ? 'rtl' : 'ltr'; x.fillText(t('cardPoem'), W / 2, 900);
+  await brandBar(x, H - 150, W, true);
+  return cv.toDataURL('image/png');
+}
+async function shareImage(url, text, name) {
+  if (native && FS && Share) { try { const w = await FS.writeFile({ path: name || 'breath-share.png', data: url.split(',')[1], directory: 'CACHE' }); await Share.share({ title: 'Breath', text, files: [w.uri], dialogTitle: t('shareTitle') }); } catch (e) { /* cancelled */ } return; }
+  try { const blob = await (await fetch(url)).blob(), f = new File([blob], name || 'breath.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const l = document.createElement('a'); l.href = url; l.download = name || 'breath.png'; document.body.appendChild(l); l.click(); l.remove(); toast(t('imgSaved')); }
+async function shareOutSummary(c) { try { const url = await drawSummary(c); await shareImage(url, cardText(c) + ' 🌿 decelio.com/breath.html', 'breath-' + c.t + '.png'); } catch (e) { shareText(cardText(c) + ' 🌿 decelio.com/breath.html'); } }
 // ---------- reports ----------
 const photoIn = document.getElementById('photoIn');
 photoIn.addEventListener('change', async () => {
@@ -1088,8 +1127,8 @@ function notifGo(n) {
   if (n.type === 'group') { go('together'); S.togTab = 'groups'; render(true); return loadGroups(); }
   go('together'); S.togTab = 'people'; render(true); openPerson(who, n.actor_name);
 }
-async function openPerson(id, name) { S.person = id; S.personName = name || ''; S.prof = null; S.profPosts = null; S.unfriendAsk = S.blockAsk = null; S.personMore = false; render(true);
-  try { const [pv, ps] = await Promise.all([Cloud.profile(id), Cloud.postsOf(id).catch(() => [])]); if (S.person !== id) return; S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; }
+async function openPerson(id, name) { S.person = id; S.personName = name || ''; S.prof = null; S.profPosts = null; S.profActs = null; S.pDay = null; S.unfriendAsk = S.blockAsk = null; S.personMore = false; render(true);
+  try { const [pv, ps, pa] = await Promise.all([Cloud.profile(id), Cloud.postsOf(id).catch(() => []), Cloud.friendActs(id, 60).catch(() => [])]); if (S.person !== id) return; S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; S.profActs = pa || []; }
   catch (e) { if (S.person === id) S.prof = { user_id: id, err: true }; }
   if (S.person === id) render(true); }
 
@@ -1155,7 +1194,7 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
   if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
+  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.posting) html += vPosting(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.post) html += vPostSheet(); if (S.person) html += vPerson(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.info) html += vInfo();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   app.innerHTML = html; paintToast(); refreshLive();
@@ -1252,8 +1291,8 @@ function vHome() {
   <button class="banner b-purple" data-a="impact"><div class="icon" style="background:rgba(255,255,255,.2);color:#fff">${ic('trophy')}</div><div class="grow col" style="gap:6px"><b style="font-size:16px">${t('impactBanner')}</b>
    <span style="font-size:13px;opacity:.92">${nt ? tf('toTier', { n: num(nt.v - D.points), tier: t('tier_' + nt.id) }) : t('allTiers')}</span>
    <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${nt ? Math.min(100, D.points / nt.v * 100) : 100}%;background:#fff"></i></div></div></button>
-  <div class="card c-green col"><div class="row between" style="flex-wrap:wrap;gap:6px"><div class="row" style="gap:6px"><h3>${t('thisWeek')}</h3>${ib('week')}</div><span class="pill" style="white-space:nowrap;flex-shrink:0">${num(E.km, 1)} ${t('km')} · ${num(E.co2, 1)} kg CO₂</span></div>
-   <div class="week">${wk.map((w, i) => `<div><i style="height:${Math.max(6, w.km / mx * 100)}%;background:linear-gradient(180deg,var(--green),var(--green-d));${i === 6 ? '' : 'opacity:.6'}"></i><span class="mut" style="font-size:11px">${w.d.toLocaleDateString(LOC(), { weekday: 'narrow' })}</span></div>`).join('')}</div></div>
+  <div class="card c-green col"><div class="row between" style="flex-wrap:wrap;gap:6px"><div class="row" style="gap:6px"><h3>${t('thisWeek')}</h3>${ib('week')}<button class="icon" data-a="share-week" aria-label="${t('shareWeek')}" style="width:40px;height:40px;background:rgba(255,255,255,.5)">${ic('share', 18)}</button></div><span class="pill" style="white-space:nowrap;flex-shrink:0">${num(E.km, 1)} ${t('km')} · ${num(E.co2, 1)} kg CO₂</span></div>
+   <div class="week">${wk.map((w, i) => `<button data-a="day-open" data-v="${w.k}" aria-label="${esc(w.d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:32px"><i style="height:${Math.max(6, w.km / mx * 100)}%;background:linear-gradient(180deg,var(--green),var(--green-d));${i === 6 ? '' : 'opacity:.6'}"></i><span class="mut" style="font-size:11px">${w.d.toLocaleDateString(LOC(), { weekday: 'narrow' })}</span></button>`).join('')}</div></div>
   <div class="g2">
    <button class="card col c-sky" data-a="breathe" style="gap:8px;text-align:start"><div class="icon" style="background:var(--b4);color:#fff">${ic('wind')}</div><b>${t('breatheTitle')}</b><span class="mut">${t('breatheSub')}</span></button>
    <button class="card col c-sun" data-a="report" style="gap:8px;text-align:start"><div class="icon" style="background:linear-gradient(140deg,var(--sun),var(--sun-d));color:#fff">${ic('wrench')}</div><b>${t('reportTitle')}</b><span class="mut">${t('reportSub')}</span></button></div>
@@ -1318,12 +1357,44 @@ function vMapTab() {
   ${acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${acts.slice(-8).reverse().map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('mapEmpty')}</div></div>`}`;
 }
 // Every activity, day by day, with a kind filter; tap one for its route, sharing or deleting.
+// History by day (1.0.17): a month calendar — steps and km on every day — and a page for any day you tap.
+function dayData(k) { const acts = D.acts.filter((a) => dk(a.ts) === k).sort((x, y) => x.ts - y.ts), real = acts.filter((a) => !a.est);
+  const steps = k === today() ? stepsToday() : (D.stepHist && D.stepHist[k]) || 0;
+  return { k, acts, steps, km: sum(real, (a) => a.km), co2: sum(real, (a) => a.co2 || 0), pts: Math.round(sum(real, (a) => a.km * (PTS_PER_KM[a.kind] || 1))), secs: sum(acts, (a) => a.secs || 0) }; }
+function vCalendar() {
+  const base = new Date(); base.setDate(1); base.setHours(12, 0, 0, 0); base.setMonth(base.getMonth() + (S.calM || 0));
+  const y = base.getFullYear(), m = base.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), goal = D.profile.goalSteps || 6000, tk = today();
+  const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOC(), { weekday: 'narrow' }));
+  const cells = []; for (let i = 0; i < first; i++) cells.push('<span></span>');
+  for (let d = 1; d <= n; d++) { const k = dk(new Date(y, m, d, 12).getTime()), x = dayData(k), fut = k > tk, f = Math.min(1, x.steps / goal);
+    const ring = x.steps || x.acts.length ? `background:conic-gradient(var(--green) ${Math.round(f * 360)}deg, var(--line) 0)` : '';
+    cells.push(fut ? `<span class="cal-d" style="opacity:.35"><b>${num(d)}</b></span>`
+      : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(new Date(y, m, d).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i>${x.acts.length ? `<em>${num(x.km || sum(x.acts, (a) => a.km), 1)}</em>` : '<em></em>'}</button>`); }
+  return `<div class="card col" style="gap:10px"><div class="row between"><button class="icon" data-a="cal-m" data-v="-1" aria-label="${t('prevMonth')}">${ic('back', 18)}</button>
+    <b>${base.toLocaleDateString(LOC(), { month: 'long', year: 'numeric' })}</b>
+    <button class="icon" data-a="cal-m" data-v="1" aria-label="${t('nextMonth')}" ${(S.calM || 0) >= 0 ? 'disabled style="opacity:.3"' : ''}><span style="display:inline-block;transform:scaleX(-1)">${ic('back', 18)}</span></button></div>
+    <div class="cal">${wd.map((w) => `<span class="cal-w">${w}</span>`).join('')}${cells.join('')}</div><div class="mut" style="font-size:13px">${t('calHint')}</div></div>`;
+}
+function vDay() { const k = S.day, x = dayData(k), d = new Date(k + 'T12:00:00'), goal = D.profile.goalSteps || 6000, tk = today();
+  const prev = dk(d.getTime() - 864e5), next = dk(d.getTime() + 864e5);
+  const tile = (v, l) => `<div class="tint col" style="gap:2px;align-items:center;padding:12px 6px"><b style="font-size:20px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`;
+  return `<div class="ov" style="background:var(--bg)"><div class="scr c-purple" style="background:transparent">
+   <div class="row between"><button class="icon" data-a="day-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button>
+    <div style="text-align:center"><h2 style="font-size:20px">${d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</h2>${k === tk ? `<span class="pill c-green">${t('today')}</span>` : ''}</div><span style="width:48px"></span></div>
+   <div class="row" style="gap:8px"><button class="btn soft grow" data-a="day-open" data-v="${prev}">${ic('back', 16)} ${t('prevDay')}</button>${next <= tk ? `<button class="btn soft grow" data-a="day-open" data-v="${next}">${t('nextDay')} <span style="display:inline-block;transform:scaleX(-1)">${ic('back', 16)}</span></button>` : ''}</div>
+   <div class="card col" style="align-items:center;gap:6px">${Nafi(x.steps >= goal ? 'cheer' : x.steps || x.acts.length ? 'happy' : 'calm', 84, level())}
+    <div style="font-size:34px;font-weight:900">${num(x.steps)}</div><div class="mut">${t('steps')} · ${num(Math.min(100, Math.round(x.steps / goal * 100)))}% ${t('ofGoal')}</div>
+    <div class="bar" style="width:100%"><i style="width:${Math.min(100, x.steps / goal * 100)}%"></i></div></div>
+   <div class="g3" style="gap:8px">${tile(num(x.km, 1), t('km'))}${tile(num(x.co2, 2), t('co2Kg'))}${tile(num(x.pts), t('greenPoints'))}</div>
+   ${x.acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${x.acts.map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 56, level())}<div class="mut grow">${t('dayNone')}</div></div>`}
+   ${x.acts.length || x.steps ? `<button class="btn" data-a="share-day" data-v="${k}">${ic('share', 18)}${t('shareDay')}</button>` : ''}</div></div>`;
+}
 function vHistory() {
   const chips = ['all'].concat(KIND_IDS.filter((k) => D.acts.some((a) => a.kind === k))).map((k) => `<button class="chip${S.histKind === k ? ' on' : ''}" data-a="hist-kind" data-v="${k}" style="min-height:40px">${k === 'all' ? t('allKinds') : t(k)}</button>`).join('');
   const from = Date.now() - S.histDays * 864e5, list = D.acts.filter((a) => a.ts >= from && (S.histKind === 'all' || a.kind === S.histKind)).sort((x, y) => y.ts - x.ts);
   const days = []; list.forEach((a) => { const k = dk(a.ts); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, ts: a.ts, acts: [] }); d.acts.push(a); });
   const older = D.acts.some((a) => a.ts < from);
-  return `<div class="row wrap" style="gap:8px">${chips}</div>
+  return `${vCalendar()}<div class="row wrap" style="gap:8px">${chips}</div>
   ${days.length ? days.map((d) => { const km = sum(d.acts.filter((a) => !a.est), (a) => a.km), est = d.acts.some((a) => a.est);
     return `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</b><span class="mut">${num(d.acts.length)} · ${est && !km ? '≈ ' : ''}${num(km || sum(d.acts, (a) => a.km), 1)} ${t('km')} · +${num(Math.round(sum(d.acts, actPts)))}</span></div>
      <div class="card col" style="padding:6px 16px;gap:0">${d.acts.map(actRow).join('')}</div></div>`; }).join('')
@@ -1511,7 +1582,7 @@ function chCard(c) {
      <div class="mut" style="font-size:13px">${K ? ic(K.ic, 13) + ' ' + t(c.kind) + ' · ' : ''}${c.group_name ? esc(c.group_name) + ' · ' : ''}${tf('chBy', { n: esc(c.creator_name) })}</div></div></div>
    ${tog ? '' : `<div class="row between"><b>${num(+c.total_km, 1)} / ${num(+c.goal_km)} ${t('km')}</b><span class="mut">${tf('chMine', { km: num(+c.my_km, 1) })}</span></div><div class="bar"><i style="width:${pct}%;background:linear-gradient(90deg,var(--sun),var(--sun-d))"></i></div>`}
    <div class="row" style="gap:8px;align-items:center"><span class="row" style="gap:0">${dots}</span><span class="mut grow" style="font-size:13px">${tf('chJoined', { n: num(going) })}</span>
-    <button class="btn sm soft" data-a="chx-open" data-v="${esc(c.id)}">${t('chBoard')}</button></div>
+    <button class="btn sm soft" data-a="chx-open" data-v="${esc(c.id)}">${t('chBoard')}</button><button class="icon" data-a="ch-share" data-v="${esc(c.id)}" aria-label="${t('shareTitle')}" style="width:44px;height:44px;background:var(--line)">${ic('share', 18)}</button></div>
    <div class="row" style="gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px">
     ${c.my_status === 'invited' ? `<button class="btn sm" data-a="chx-yes" data-v="${esc(c.id)}">${ic('check', 16)}${t(tog ? 'rsvpGoing' : 'joinBtn')}</button><button class="btn sm soft" data-a="chx-no" data-v="${esc(c.id)}">${t(tog ? 'rsvpNo' : 'decline')}</button>`
       : `<span class="pill c-green">${ic('check', 14)}${t(tog ? 'rsvpYouGo' : 'chYouIn')}</span>`}
@@ -1572,7 +1643,7 @@ function vGroup() {
   const M = Array.isArray(S.gMembers) ? S.gMembers : [], F = (Array.isArray(S.friends) ? S.friends : []).filter((f) => !M.some((m) => m.user_id === f.user_id));
   let body = '';
   if (S.gTab === 'feed') body = vFeed(g.id);
-  else body = `${vGroupLink(g)}<div class="card col">${M.map((m) => `<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><div class="av sm" style="background:var(--purple)">${esc((m.name || '?')[0])}</div><div class="grow"><b>${esc(m.name)}</b><div class="mut">${m.handle ? '<span dir="ltr">@' + esc(m.handle) + '</span> · ' : ''}${t('role_' + m.role)}</div></div>
+  else body = `${vGroupLink(g)}<div class="card col">${M.map((m) => `<div class="row" style="padding:8px 0;border-bottom:1.5px solid var(--line)"><button class="row grow" data-a="${m.user_id === D.cloud.uid ? 'noop' : 'ppl-open'}" data-v="${esc(m.user_id)}" data-n="${esc(m.name)}" style="gap:10px;background:none;border:0;padding:0;text-align:start;color:inherit;font:inherit;min-width:0"><div class="av sm" style="background:var(--purple)">${esc((m.name || '?')[0])}</div><div class="grow"><b>${esc(m.name)}</b><div class="mut">${m.handle ? '<span dir="ltr">@' + esc(m.handle) + '</span> · ' : ''}${t('role_' + m.role)}</div></div></button>
      ${admin && m.role !== 'owner' && m.user_id !== D.cloud.uid ? `${g.role === 'owner' ? `<button class="btn sm soft" data-a="g-admin" data-v="${esc(m.user_id)}" data-k="${m.role === 'admin' ? '0' : '1'}">${t(m.role === 'admin' ? 'gUnadmin' : 'gMakeAdmin')}</button>` : ''}<button class="icon" data-a="g-kick" data-v="${esc(m.user_id)}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('x', 16)}</button>` : ''}</div>`).join('')}</div>
     <div class="card col"><h3>${t('gInviteFriends')}</h3>${F.length ? F.map((f) => `<div class="row" style="padding:6px 0"><b class="grow">${esc(f.name)}</b><button class="btn sm" data-a="g-invite" data-v="${esc(f.user_id)}">${t('inviteBtn')}</button></div>`).join('') : `<div class="mut">${t('gNoFriendsToInvite')}</div>`}</div>
     ${S.gLeaveAsk ? `<button class="btn c-pink" data-a="g-leave">${t('removeSure')}</button>` : `<button class="btn line" data-a="g-leave-ask">${t('gLeave')}</button>`}`;
@@ -1638,11 +1709,23 @@ function vPerson() {
   const more = `${guardsMe || iGuard ? b('live-rm-yes', t('endGuardian')) : ''}
    ${isF ? (S.unfriendAsk === id ? b('ppl-unfriend', t('removeSure'), 'c-pink') : b('ppl-unfriend-ask', t('unfriend'))) : ''}
    ${S.blockAsk === id ? `<div class="mut">${t('blockHint')}</div>` + b('ppl-block', t('blockSure'), 'c-pink') : b('ppl-block-ask', t('block'), 'line')}`;
-  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="ppl-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:10px;max-height:92vh;overflow-y:auto">
-   <div class="row">${avHtml(p.avatar, p.name)}<div class="grow" style="min-width:0"><h3>${esc(p.name)}</h3><div class="mut" dir="ltr" style="text-align:start">${p.handle ? '@' + esc(p.handle) : ''}</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${tags}</div></div>
-    <button class="icon" data-a="ppl-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
-   ${contact}${guard}${asks}${stats}${posts}
-   ${S.personMore ? more : `<button class="btn line" data-a="prof-more">${t('moreOpts')}</button>`}</div></div>`;
+  const big = okAv(p.avatar) ? `<button data-a="av-zoom" aria-label="${esc(tf('photoOf', { n: p.name }))}" style="border:0;padding:0;background:none;border-radius:50%;cursor:zoom-in"><img class="av" src="${p.avatar}" alt="" style="width:112px;height:112px;border-radius:50%;object-fit:cover;box-shadow:0 10px 24px rgba(0,0,0,.18);border:4px solid #fff"></button>`
+    : `<div aria-hidden="true" style="width:112px;height:112px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:900;color:#fff;background:var(--pink);border:4px solid #fff;box-shadow:0 10px 24px rgba(0,0,0,.12)">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>`;
+  const A = Array.isArray(S.profActs) ? S.profActs : null;
+  const days = []; for (let i = 0; i < 14; i++) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); const k = dk(d.getTime()), L = (A || []).filter((x) => dk(new Date(x.started_at).getTime()) === k); days.push({ k, ts: d.getTime(), km: sum(L.filter((x) => !x.estimated), (x) => +x.km), n: L.length, L }); }
+  const sel = days.find((d) => d.k === S.pDay);
+  const fRow = (x) => { const K = KINDS[x.kind] || KINDS.walk; return `<div class="row c-${K.c}" style="padding:10px 0;border-bottom:1.5px solid var(--line)"><div class="icon k-${x.kind}" style="width:40px;height:40px;color:#fff">${ic(K.ic, 18)}</div><div class="grow"><b>${t(x.kind)}</b><div class="mut">${new Date(x.started_at).toLocaleString(LOC(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${num(Math.max(1, Math.round(x.seconds / 60)))} min</div></div><b style="white-space:nowrap">${x.estimated ? '≈ ' : ''}${num(+x.km, 1)} ${t('km')}</b></div>`; };
+  const daysHtml = !linked || !hasStats || !A ? '' : `<div class="card col" style="gap:10px"><b>${t('pDays14')}</b>
+     <div class="row" style="gap:8px;overflow-x:auto;padding-bottom:4px">${days.slice().reverse().map((d) => `<button class="chip${S.pDay === d.k ? ' on' : ''}" data-a="p-day" data-v="${d.k}" style="flex-direction:column;min-width:58px;min-height:64px;gap:2px;${d.n ? '' : 'opacity:.55'}"><span style="font-size:12px">${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'short' })}</span><b style="font-size:15px">${new Date(d.ts).getDate()}</b><span style="font-size:11px">${d.n ? num(d.km || 0, 1) : '–'}</span></button>`).join('')}</div>
+     ${sel ? (sel.L.length ? sel.L.map(fRow).join('') : `<div class="mut">${t('pDayNone')}</div>`) : ''}</div>
+    <div class="card col" style="gap:0"><b style="margin-bottom:6px">${t('pRecent')}</b>${A.length ? A.slice(0, 8).map(fRow).join('') : `<div class="mut">${t('pNoActs')}</div>`}</div>`;
+  return `<div class="ov" style="background:var(--bg)"><div class="scr" style="background:transparent">
+   <div class="row between"><button class="icon" data-a="ppl-close" aria-label="${t('back')}" style="background:var(--card)">${ic('back', 20)}</button><b>${t('profileT')}</b><span style="width:48px"></span></div>
+   <div class="card col c-pink" style="align-items:center;text-align:center;gap:6px;padding-top:26px">${big}
+    <h2 style="font-size:24px;margin-top:6px">${esc(p.name)}</h2><div class="mut" dir="ltr">${p.handle ? '@' + esc(p.handle) : ''}</div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center">${tags}</div></div>
+   ${contact}${guard}${asks}<div class="card col" style="gap:10px">${stats}</div>${daysHtml}<div class="col" style="gap:10px">${posts}</div>
+   ${S.personMore ? `<div class="card col" style="gap:10px">${more}</div>` : `<button class="btn line" data-a="prof-more">${t('moreOpts')}</button>`}</div>
+   ${S.avZoom ? `<div class="ov" data-a="av-zoom-close" style="background:rgba(0,0,0,.92);align-items:center;justify-content:center;z-index:90"><img src="${p.avatar}" alt="${esc(p.name)}" style="max-width:92vw;max-height:80vh;border-radius:24px"><button class="icon" data-a="av-zoom-close" aria-label="${t('close')}" style="position:absolute;top:18px;inset-inline-end:18px;background:rgba(255,255,255,.15);color:#fff">${ic('x', 22)}</button></div>` : ''}</div>`;
 }
 function vTogether() {
   const P = D.profile, SE = D.settings, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
@@ -1866,7 +1949,7 @@ function vDetail() { const a = D.acts.find((x) => x.id === S.detail); if (!a) re
   <div class="card g2"><div><div class="big">${approx(a)}${num(a.km, 2)}</div><div class="mut">${t('distanceKm')}</div></div><div><div class="big">${clock(a.secs)}</div><div class="mut">${t('time')}</div></div>
    <div><div class="big">${num(a.co2, 2)}</div><div class="mut">${t('co2Saved')}</div></div><div><div class="big">${isRide(a.kind) ? num(a.km / Math.max(1, a.secs) * 3600, 1) : paceTxt(a.secs, a.km * 1000)}</div><div class="mut">${isRide(a.kind) ? t('avgSpeed') : t('avgPace')}</div></div>
    ${a.steps ? `<div><div class="big">${num(a.steps)}</div><div class="mut">${t('shareSteps')}</div></div>` : ''}${a.gain ? `<div><div class="big">${num(a.gain)} m</div><div class="mut">${t('elevation')}</div></div>` : ''}</div>
-  ${Cloud.enabled ? `<button class="btn c-green" data-a="post-new" data-v="${esc(a.id)}">${ic('send', 18)}${t('postBtnDetail')}</button>` : ''}<div class="row"><button class="btn grow c-purple" data-a="detail-share">${ic('share', 18)}${t('shareCard')}</button>${S.confirmDelAct ? `<button class="btn grow c-pink" data-a="detail-del">${t('deleteSure')}</button>` : `<button class="btn line grow c-pink" data-a="detail-del">${t('deleteAct')}</button>`}</div></div></div>`; }
+  ${Cloud.enabled ? `<button class="btn c-green" data-a="post-new" data-v="${esc(a.id)}">${ic('send', 18)}${t('postBtnDetail')}</button>` : ''}${Cloud.enabled ? `<button class="btn soft" data-a="send-act" data-v="${esc(a.id)}">${ic('chat', 18)}${t('sendToFriends')}</button>` : ''}<div class="row"><button class="btn grow c-purple" data-a="detail-share">${ic('share', 18)}${t('shareCard')}</button>${S.confirmDelAct ? `<button class="btn grow c-pink" data-a="detail-del">${t('deleteSure')}</button>` : `<button class="btn line grow c-pink" data-a="detail-del">${t('deleteAct')}</button>`}</div></div></div>`; }
 
 function vNav() {
   const b = (k, n, c) => `<button data-a="nav" data-v="${k}" class="c-${c}${S.screen === k ? ' on' : ''}">${ic(n, 24)}${t('nav_' + k)}</button>`;
@@ -1947,6 +2030,9 @@ const A = {
   'rank-kind': (el) => { S.rankKind = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   'hist-kind': (el) => { S.histKind = el.dataset.v; render(true); },
   'hist-more': () => { S.histDays += 60; render(true); },
+  'day-open': (el) => { S.day = el.dataset.v; render(true); },
+  'day-close': () => { S.day = null; render(true); },
+  'cal-m': (el) => { S.calM = Math.min(0, (S.calM || 0) + (+el.dataset.v)); render(true); },
   consent: async () => { D.settings.shareGuardian = true; save(); try { await cloudSync(); } catch (e) {} render(true); },
   'share-code': () => shareText(tf('codeShare', { code: D.cloud.code, link: joinLink('s') })),
   info: (el) => { S.info = el.dataset.v; render(true); }, 'info-close': () => { S.info = null; render(true); }, noop: () => {},
@@ -1959,6 +2045,9 @@ const A = {
     try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } S.pplBusy = false; render(true); const q = document.getElementById('pplQ'); if (q) q.value = S.pplQ; },
   'cloud-new': async () => { Cloud.startOver(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); checkServer(); setupPush(true); toast(t('done')); },
   'ppl-open': (el) => { openPerson(el.dataset.v, el.dataset.n); },
+  'av-zoom': () => { S.avZoom = true; render(true); },
+  'av-zoom-close': () => { S.avZoom = false; render(true); },
+  'p-day': (el) => { S.pDay = S.pDay === el.dataset.v ? null : el.dataset.v; render(true); },
   'prof-more': () => { S.personMore = true; render(true); },
   'bell': () => openBell(),
   'bell-close': () => closeBell(),
@@ -1977,7 +2066,7 @@ const A = {
   'vis-phone': () => { const on = (D.settings.vis || {}).phone === 'friends'; D.settings.vis = Object.assign({}, D.settings.vis, { phone: on ? 'nobody' : 'friends' }); save(); render(true); cloudSync(); },
   'phone-save': () => { const v = ((document.getElementById('phoneIn') || {}).value || '').trim();
     if (v && !/^\+?[0-9 ()-]{6,24}$/.test(v)) { toast(t('phoneBad')); return; } D.profile.phone = v; save(); toast(t('phoneSaved')); render(true); cloudSync(); },
-  'ppl-close': () => { S.person = null; S.prof = null; S.profPosts = null; render(true); },
+  'ppl-close': () => { S.person = null; S.prof = null; S.profPosts = null; S.profActs = null; S.avZoom = false; render(true); },
   'ppl-req-friend': (el) => peopleReq(el.dataset.v, 'friend'),
   'ppl-req-guardme': (el) => peopleReq(el.dataset.v, 'guard_me'),
   'ppl-req-guardyou': (el) => peopleReq(el.dataset.v, 'guard_you'),
@@ -2149,6 +2238,12 @@ const A = {
   detail: (el) => { S.detail = el.dataset.v; S.confirmDelAct = false; render(true); },
   'detail-close': () => { S.detail = null; render(true); },
   'detail-share': () => openShare(S.detail),
+  'send-act': (el) => { const a = D.acts.find((q) => q.id === el.dataset.v); if (!a) return; const id = a.id; shareCard(actCard(a), () => openShare(id)); },
+  'share-day': (el) => { const c = dayCard(el.dataset.v); if (Cloud.enabled && D.cloud && D.cloud.uid) shareCard(c, () => shareOutSummary(c)); else shareOutSummary(c); },
+  'share-week': () => { const c = weekCard(); if (Cloud.enabled && D.cloud && D.cloud.uid) shareCard(c, () => shareOutSummary(c)); else shareOutSummary(c); },
+  'ch-share': (el) => { const c = (Array.isArray(S.chs) ? S.chs : []).concat(Array.isArray(S.gChs) ? S.gChs : []).find((x) => x.id === el.dataset.v) || {}; const card = { t: 'ch', id: el.dataset.v, n: c.title || '', d: Date.parse(c.meet_at || c.ends_at || '') || Date.now(), k: c.kind || '' };
+    shareCard(card, () => shareText(cardText(card) + ' 🌿 decelio.com/breath.html')); },
+
   'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; D.acts = D.acts.filter((x) => x.id !== id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; render(true); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
@@ -2224,7 +2319,7 @@ if (AppP) {
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
-window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText };
+window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText };
 if (!native) window.BreathTest = { D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();

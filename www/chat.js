@@ -4,7 +4,7 @@
 // Loaded after app.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, plug, onLink, openLink, shareText } = window.BreathApp;
+const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {
@@ -27,6 +27,10 @@ Object.assign(ICON, {
 .tg-h .who{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;text-align:start;min-height:48px;padding:0}
 .tg-h .who b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-h .who small{color:var(--mut);font-size:13px}
 .tg-av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px;object-fit:cover}
+.tg-card{display:block;min-width:220px;max-width:280px;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--line);margin-bottom:4px;color:var(--ink)}
+.tg-card-h{display:flex;align-items:center;gap:8px;padding:10px 12px;color:#fff}
+.tg-card-r{display:flex;justify-content:space-around;gap:6px;padding:10px 6px}
+.tg-card-r span{display:flex;flex-direction:column;align-items:center}.tg-card-r b{font-size:17px}.tg-card-r small{font-size:11px;color:var(--mut)}
 .tg-av.lg{width:54px;height:54px;font-size:22px}
 .tg-body{flex:1;overflow-y:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:3px;
   /* Breath wallpaper: route line, bike, footsteps and a leaf on a fresh green gradient */
@@ -136,7 +140,19 @@ window.Chat = (() => {
     if (age < 6 * 864e5) return d.toLocaleDateString(LOC(), { weekday: 'short' });
     return d.toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
   }
-  const preview = (kind, body) => kind === 'image' ? '📷 ' + (body || t('photo')) : kind === 'voice' ? '🎤 ' + t('voiceMsg') : (body || '');
+  // shared Breath cards travel as ⟦breath:{json}⟧ inside a message (1.0.17)
+  const CARD_RE = /\u27E6breath:(\{[^\u27E7]{1,600}\})\u27E7/;
+  const cardOf = (body) => { const m = CARD_RE.exec(body || ''); if (!m) return null; try { const c = JSON.parse(m[1]); return c && typeof c === 'object' && ['act', 'day', 'week', 'ch'].includes(c.t) ? c : null; } catch (e) { return null; } };
+  const noCard = (body) => String(body || '').replace(CARD_RE, '').trim();
+  const preview = (kind, body) => kind === 'image' ? '📷 ' + (body || t('photo')) : kind === 'voice' ? '🎤 ' + t('voiceMsg') : (cardOf(body) ? '🌿 ' : '') + noCard(body);
+  function cardHtml(c) { const n = (v, d) => num(+v || 0, d), K = c.k && KINDS[c.k];
+    const icon = c.t === 'ch' ? 'flag' : c.t === 'act' && K ? K.ic : 'leaf', bg = c.t === 'ch' ? 'linear-gradient(135deg,#F59E0B,#B45309)' : 'linear-gradient(135deg,#10B981,#047857)';
+    const title = c.t === 'act' ? t(c.k) : c.t === 'day' ? new Date(+c.d || Date.now()).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'short' }) : c.t === 'week' ? t('cardWeekTitle') : esc(String(c.n || '').slice(0, 80));
+    const rows = c.t === 'act' ? [[n(c.km, 1), t('km')], [n(Math.max(1, Math.round((+c.s || 0) / 60))), 'min'], [n(c.c, 2), 'kg CO₂']]
+      : c.t === 'day' ? [[n(c.st), t('steps')], [n(c.km, 1), t('km')], [n(c.c, 2), 'kg CO₂']]
+      : c.t === 'week' ? [[n(c.km, 1), t('km')], [n(c.n), t('cardActs')], [n(c.c, 2), 'kg CO₂']] : [];
+    return `<span class="tg-card" ${c.t === 'ch' ? 'data-a="cv-card-ch" role="button" tabindex="0"' : ''}><span class="tg-card-h" style="background:${bg}">${ic(icon, 18)}<b dir="auto">${title}</b></span>
+      ${rows.length ? `<span class="tg-card-r">${rows.map((r) => `<span><b>${r[0]}</b><small>${r[1]}</small></span>`).join('')}</span>` : `<span class="tg-card-r" style="padding:10px 12px">${esc(t('cardChOpen'))}</span>`}</span>`; }
   // web addresses in messages become tappable; Breath invite links (decelio.com/join…) open right here in the app
   const linkify = (txt) => esc(txt).replace(/https?:\/\/[^\s<>"']+/g, (u) => { const raw = u.replace(/&amp;/g, '&'); return `<span role="link" tabindex="0" class="tg-link" data-a="cv-link" data-v="${esc(raw)}" style="color:#1D73D2;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer">${u}</span>`; });
   const fmtSecs = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -299,7 +315,8 @@ window.Chat = (() => {
     if (m.kind === 'image') { const u = urls.get(m.media); content = `<img class="tg-img" data-media="${esc(m.media)}" data-a="cv-view" data-v="${esc(m.id)}" ${u ? `src="${u}"` : ''} alt="${t('photo')}">${m.body ? `<span dir="auto">${esc(m.body)}</span>` : ''}`; }
     else if (m.kind === 'voice') { const on = S.cvPlay === m.id && audio && !audio.paused;
       content = `<span class="tg-v"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-wave"><i id="pl-${esc(m.id)}"></i></span><small id="pt-${esc(m.id)}">${fmtSecs(m.secs)}</small></span>`; }
-    else content = `<span dir="auto">${linkify(m.body)}</span>`;
+    else { const cd = cardOf(m.body), rest = cd ? noCard(m.body) : m.body;
+      content = cd ? `${cardHtml(cd)}${rest && rest !== cardText(cd) ? `<span dir="auto">${linkify(rest)}</span>` : ''}` : `<span dir="auto">${linkify(m.body)}</span>`; }
     return `<div class="tg-row ${m.mine ? 'me' : ''}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-mid="${esc(m.id)}" tabindex="0" aria-label="${t('msgHoldHint')}">${name}${quote}${content}${meta}</div></div>`;
   }
   function vChat() {
@@ -393,13 +410,13 @@ window.Chat = (() => {
   }
 
   // ---------- share: first into a Breath chat (Android's own share list doesn't show Breath), then other apps ----------
-  async function share(text) { S.shareTxt = text; S.shareSent = {}; render(true); if (!Array.isArray(S.dmchats)) await loadChats(); render(true); }
+  async function share(text, card) { S.shareTxt = text; S.shareCard = card || null; S.shareSent = {}; render(true); if (!Array.isArray(S.dmchats)) await loadChats(); render(true); }
   function vShare() {
     const rows = (Array.isArray(S.dmchats) ? S.dmchats : []).map((x) => ({ k: 'dm', id: x.other, name: x.name, av: x.avatar }))
       .concat((Array.isArray(S.gchats) ? S.gchats : []).map((x) => ({ k: 'g', id: x.id, name: x.name })))
       .concat((Array.isArray(S.friends) ? S.friends : []).filter((f) => !(S.dmchats || []).some((d) => d.other === f.user_id)).map((f) => ({ k: 'dm', id: f.user_id, name: f.name, av: f.avatar })));
     return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="shr-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:18px;gap:8px;max-height:80%">
-      <h3>${ic('share', 20)} ${t('shareTo')}</h3><div class="tint mut" dir="auto" style="font-size:13px;overflow-wrap:anywhere">${esc(S.shareTxt)}</div>
+      <h3>${ic('share', 20)} ${t('shareTo')}</h3>${S.shareCard ? `<div style="max-width:300px">${cardHtml(S.shareCard)}</div>` : `<div class="tint mut" dir="auto" style="font-size:13px;overflow-wrap:anywhere">${esc(S.shareTxt)}</div>`}
       <b style="margin-top:4px">${t('shareInBreath')}</b>
       <div class="col tg-list" style="gap:0;overflow-y:auto;min-height:60px">${rows.length ? rows.map((r) => `<div class="r" data-a="shr-send" data-k="${r.k}" data-v="${esc(r.id)}" role="button" tabindex="0">
         ${r.k === 'g' ? `<div class="tg-av" style="background:${colorOf(r.id)}">${ic('users', 20)}</div>` : avatar(r.av, r.name, r.id)}<b class="grow" dir="auto">${esc(r.name)}</b>${S.shareSent[r.k + r.id] ? `<span class="pill c-green">${ic('check', 14)}${t('sentOk')}</span>` : ic('send', 18)}</div>`).join('') : `<div class="mut">${t('chatsNone')}</div>`}</div>
@@ -412,8 +429,9 @@ window.Chat = (() => {
       open(k, el.dataset.v, el.dataset.n, { sub: el.dataset.s || '', avatar: x && x.avatar }); },
     'cv-close': () => close(),
     'cv-person': (el) => { close(); openPerson(el.dataset.v, el.dataset.n); },
-    'shr-close': () => { S.shareTxt = null; render(true); },
-    'shr-other': () => { const x = S.shareTxt; S.shareTxt = null; render(true); shareText(x); },
+    'shr-close': () => { S.shareTxt = null; S.shareCard = null; S.shareOut = null; render(true); },
+    'shr-other': () => { const x = S.shareTxt, out = S.shareOut, cd = S.shareCard; S.shareTxt = null; S.shareCard = null; S.shareOut = null; render(true); if (out) out(); else shareText(cd ? cardText(cd) : x); },
+    'cv-card-ch': () => { close(); A.nav({ dataset: { v: 'together' } }); A['tog-tab']({ dataset: { v: 'challenges' } }); },
     'shr-send': async (el) => { const k = el.dataset.k, id = el.dataset.v, key = k + id; if (S.shareSent[key]) return;
       try { if (k === 'dm') await Cloud.dmPost(id, S.shareTxt); else await Cloud.groupPost(id, S.shareTxt); S.shareSent[key] = true; haptic('light'); render(true); }
       catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } },

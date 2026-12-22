@@ -74,6 +74,11 @@ def run(lang, theme, full):
             for tab in ['ranks', 'patterns', 'mapTab']:
                 click('[data-a=nav][data-v=insights]'); click(f'[data-a=ins][data-v={tab}]'); check('insights ' + tab)
             click('[data-a=map-kind][data-v=hike]'); check('map filtered')
+            # 1.0.17: history calendar, a day page, sharing a day/week (no cloud here: straight to the picture)
+            click('[data-a=ins][data-v=history]'); check('history calendar'); click('.cal-d.now'); check('day page')
+            click('.ov [data-a=day-open]'); check('previous day'); click('[data-a=day-close]')
+            click('[data-a=cal-m][data-v="-1"]'); check('calendar last month')
+            click('[data-a=nav][data-v=home]'); click('.week [data-a=day-open]'); check('day from home week'); click('[data-a=day-close]')
             click('[data-a=nav][data-v=together]'); check('together empty')
             click('[data-a=g-add]'); check('guardian form'); click('[data-a=gf-via][data-v=email]'); check('guardian form email')
             pg.fill('#gfName', 'Mum'); pg.fill('#gfEmail', 'mum@example.com'); click('[data-a=gf-save]'); check('together with guardian')

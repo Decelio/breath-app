@@ -527,6 +527,13 @@ select t.ok((select count(*) from my_mutes()) = 0, 'and unmuted');
 select t.fails($$select chat_mute('anything', 8)$$, 'chat_mutes_chat_check');
 select t.fails($$select is_muted(auth.uid(), 'x')$$, 'permission denied');
 select t.as_user('00000000-0000-0000-0000-0000000000f5');
+-- 1.0.17: a friend's recent activities (never for strangers)
+select t.as_user('00000000-0000-0000-0000-0000000000fa'); insert into activities (kind, km, seconds) values ('walk', 2, 1500);
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from friend_activities('00000000-0000-0000-0000-0000000000fa', 30)) = 1, 'a friend sees my recent walks');
+select t.as_user('00000000-0000-0000-0000-0000000000f7'); select t.ok((select count(*) from friend_activities('00000000-0000-0000-0000-0000000000fa', 30)) = 0, 'a stranger sees none');
+select t.as_user('00000000-0000-0000-0000-0000000000fa'); update profiles set stats_vis = 'nobody' where id = auth.uid();
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from friend_activities('00000000-0000-0000-0000-0000000000fa', 30)) = 0, 'hidden stats hide the activities too');
+select t.as_user('00000000-0000-0000-0000-0000000000f5');
 -- push diagnostics
 select t.ok((push_status()->>'my_phones')::int = 0 and (push_status()->>'configured')::boolean = false, 'push status works without set-up');
 select t.ok(push_test() ? 'my_log', 'push test answers with the status');

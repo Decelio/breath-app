@@ -1995,10 +1995,29 @@ do $$ declare f text; begin
 end $$;
 
 -- =====================================================================
+-- 1.0.17: a friend's profile shows their recent days and activities (only when they share stats with friends; never routes)
+-- =====================================================================
+create or replace function public.friend_activities(uid uuid, days int default 60)
+returns table(id uuid, kind text, km numeric, seconds int, co2_kg numeric, estimated boolean, started_at timestamptz)
+language sql security definer set search_path = public stable as $$
+  select a.id, a.kind, a.km, a.seconds, a.co2_kg, a.estimated, a.started_at
+  from activities a join profiles p on p.id = a.user_id
+  where a.user_id = friend_activities.uid
+    and (friend_activities.uid = auth.uid() or (linked(auth.uid(), friend_activities.uid) and not blocked_between(auth.uid(), friend_activities.uid)
+         and p.stats_vis = 'friends' and coalesce(p.share_km, true)))
+    and a.started_at > now() - make_interval(days => least(greatest(coalesce(friend_activities.days, 60), 1), 120))
+  order by a.started_at desc limit 300;
+$$;
+do $$ begin
+  execute 'revoke execute on function public.friend_activities(uuid, int) from public, anon';
+  execute 'grant execute on function public.friend_activities(uuid, int) to authenticated';
+end $$;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.16' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.17' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

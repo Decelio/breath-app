@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.17 — 2026-12-22 (friend profiles, history by day, sharing)
+- **Full friend profile:** a whole page instead of a small sheet — large photo (tap to open it big), stats, their last 14 days (tap a day for that day's walks and rides), recent activities and posts. Group members open it too. Server: `friend_activities(uid, days)` — only for friends/Guardians who share stats with friends, never routes.
+- **History by day:** a month calendar in Insights → History (green ring = share of the step goal, km under each day). Tap any day — or a bar of "This week" on Home — for that day's page: steps, km, CO₂, points, every activity, previous/next day.
+- **Sharing:** one sheet for everything. Send an activity, a day, your week or a challenge as a card to a friend or group inside Breath (cards travel as ⟦breath:{json}⟧ in a normal message and are drawn as cards), or share outside as a picture (new day/week picture) or text.
+- Website: calm redesign with real photos (Unsplash licence), self-hosted Inter/Vazirmatn, apps shown as a growing family, how the apps connect; Breath page lost the drawn tree.
+
 ## 1.0.16 — 2026-12-21 (Telegram-style notifications, mute, long press, automatic saving, guide, new website)
 - **Walks and rides are saved automatically** (no question each time) — on by default, chosen at the start (Permissions step), switchable in Settings; Home says how many were saved and links to History.
 - **Chat notifications like Telegram:** one notification per chat with its last lines and the number of new messages ("Sara (3)"), group name as title; several chats are bundled. Opening the chat clears it; tapping opens that chat. (Chat pushes are now data messages built by `BreathMessagingService` / `ChatNotifier`.)

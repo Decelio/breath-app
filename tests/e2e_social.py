@@ -242,6 +242,10 @@ def cloud_flow(p, lang):
             uid = json.loads(body_in)['uid']
             body = [] if uid not in ('p-ana', 'p-kid') else [{'user_id': uid, 'name': 'Ana' if uid == 'p-ana' else 'Kid', 'handle': 'ana.k', 'avatar': AV, 'phone': '+39 333 1234567' if uid == 'p-ana' else None, 'friend': True,
                      'guards_me': uid == 'p-ana', 'i_guard': uid == 'p-kid', 'linked': True, 'week_km': 14.2, 'total_km': 321.5, 'total_pts': 4100, 'total_co2': 55.3, 'activities': 88, 'active_days_30': 19, 'since': None}]
+        elif path.endswith('/rpc/friend_activities'):
+            now = _dt.datetime.now(_dt.timezone.utc)
+            body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'fa1', 'kind': 'walk', 'km': 3.2, 'seconds': 2400, 'co2_kg': 0.55, 'estimated': False, 'started_at': (now - _dt.timedelta(hours=2)).isoformat()},
+                     {'id': 'fa2', 'kind': 'bike', 'km': 8.4, 'seconds': 1800, 'co2_kg': 1.4, 'estimated': False, 'started_at': (now - _dt.timedelta(days=2)).isoformat()}]
         elif path.endswith('/rpc/posts_of'): body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'po9', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'walk', 'km': 2.4, 'seconds': 1800, 'co2_kg': 0.4, 'estimated': False, 'commute': True,
                      'route': None, 'body': 'Got off two stops early', 'created_at': '2026-12-16T07:30:00Z', 'cheers': 1, 'cheered': False, 'comments': 0, 'mine': False}]
         elif path.endswith('/rpc/dm_thread') or path.endswith('/rpc/dm_thread2'): body = state['dm']
@@ -329,6 +333,12 @@ def cloud_flow(p, lang):
 
     # --- posting an activity sends only the privacy-trimmed route
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pa1', kind: 'walk', km: 3.1, secs: 2400, co2: .53, ts: Date.now() - 3600e3, steps: 4000, gain: 0, pts: r }); T.save(); T.S.detail = 'pa1'; T.render(true); }", ROUTE)
+    # 1.0.17: send the activity as a card to a friend inside Breath
+    pg.click('[data-a=send-act][data-v=pa1]'); pg.wait_for_timeout(700); check(pg, tag + ' share sheet with card')
+    if pg.locator('.tg-card').count() < 1: fail(f'{tag} share sheet shows no card preview')
+    n0 = len(state['dm']); pg.locator('[data-a=shr-send][data-k=dm]').first.click(); pg.wait_for_timeout(600)
+    if len(state['dm']) <= n0 or '\u27e6breath:' not in state['dm'][-1]['body']: fail(f'{tag} activity card not sent to the friend')
+    pg.click('button[data-a=shr-close]'); pg.wait_for_timeout(200)
     pg.click('[data-a=post-new][data-v=pa1]'); pg.wait_for_timeout(300); check(pg, tag + ' post sheet'); pg.fill('#postBody', 'Walked to the next tram stop'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(800)
     if not state['posted']: fail(f'{tag} post not sent')
     else:
@@ -387,6 +397,13 @@ def cloud_flow(p, lang):
     if pg.locator('a[href="tel:+393331234567"]').count() != 1 or pg.locator('a[href="https://wa.me/393331234567"]').count() != 1: fail(f'{tag} call / WhatsApp buttons missing')
     if 'Got off two stops early' not in txt: fail(f'{tag} their posts not shown on the profile')
     if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'pPts') not in txt or pg.locator('[data-a=nudge]').count(): fail(f'{tag} stats missing, or nudge shown to someone I do not guard')
+    # 1.0.17: full profile — photo opens large, recent days and activities
+    if pg.locator('[data-a=p-day]').count() != 14: fail(f'{tag} 14 recent days missing on the profile')
+    if pg.locator('.ov .k-bike').count() < 1: fail(f'{tag} friend activities missing')
+    pg.click('[data-a=av-zoom]'); pg.wait_for_timeout(200)
+    if pg.locator('[data-a=av-zoom-close] img').count() != 1: fail(f'{tag} tapping the photo does not open it')
+    pg.locator('[data-a=av-zoom-close]').first.click(); pg.wait_for_timeout(200)
+    pg.locator('[data-a=p-day]').last.click(); pg.wait_for_timeout(200); check(pg, tag + ' profile day')
     pg.click('.ov [data-a=dm-open]'); pg.wait_for_timeout(500)
     if pg.locator('[data-a=cv-mic]').count() != 1: fail(f'{tag} empty message box should offer the microphone')
     pg.fill('#cvIn', 'Ciao Ana! Walk at 8?'); pg.click('[data-a=cv-send]'); pg.wait_for_timeout(700)
@@ -394,7 +411,7 @@ def cloud_flow(p, lang):
     pg.locator('.tg-b').last.click(button='right'); pg.wait_for_timeout(200); pg.click('[data-a=cv-reply]'); pg.wait_for_timeout(200)
     if pg.locator('.tg-reply').count() != 1: fail(f'{tag} reply bar not shown')
     pg.fill('#cvIn', 'Yes, 8 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
-    if state['dm'][-1].get('reply_to') != state['dm'][0]['id'] or pg.locator('.tg-q').count() < 1: fail(f'{tag} reply not sent with its quote')
+    if state['dm'][-1].get('reply_to') != [m['id'] for m in state['dm'][:-1] if 'Walk at 8' in (m['body'] or '')][-1] or pg.locator('.tg-q').count() < 1: fail(f'{tag} reply not sent with its quote')
     check(pg, tag + ' messages')
     # a plain tap does nothing (the menu needs a long press / right click, like Telegram)
     pg.locator('.tg-b').first.click(); pg.wait_for_timeout(200)
