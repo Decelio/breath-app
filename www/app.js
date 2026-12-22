@@ -724,7 +724,7 @@ const CLEAR = { sticker: 1, route: 1 };
 function shareTpls(a) { const seg = actPriv(a).segs.length > 0, mp = seg && mapsOn() && !isYoung();
   return [].concat(mp ? ['map', 'map3', 'night'] : [], seg ? ['poster'] : ['meadow', 'poster'], ['photo'], seg ? ['meadow'] : [], ['sticker'], seg ? ['route'] : []); }
 function shareOpts() { const o = D.settings.share || {};
-  return { fmt: o.fmt === 'story' ? 'story' : 'post', st: Object.assign({ km: true, time: true, pace: true, gain: false, co2: false, pts: false, steps: false }, o.v === 21 ? o.st : null), map: MAP_ST[o.map] && o.map !== 'dark' ? o.map : 'std', col: o.col in SHARE_COL ? o.col : 'orange', gift: o.gift !== false, photo: null, img: {}, note: {}, title: null, tool: '', f0: 0, f1: 1 }; }
+  return { fmt: o.fmt === 'story' ? 'story' : 'post', st: Object.assign({ km: true, time: true, pace: true, gain: false, co2: false, pts: false, steps: false }, o.v === 21 ? o.st : null), map: MAP_ST[o.map] && o.map !== 'dark' ? o.map : 'std', col: o.col in SHARE_COL ? o.col : 'orange', gift: o.gift !== false, photo: null, img: {}, pv: {}, note: {}, title: null, tool: '', f0: 0, f1: 1 }; }
 // value, unit and a short name, so the picture stays airy
 function shareParts(a, st) { const ride = isRide(a.kind), e = approx(a), o = [];
   if (st.km) o.push([e + num(a.km, a.km < 10 ? 2 : 1), t('km'), t('sDist')]);
@@ -845,6 +845,9 @@ async function drawShare(a, o) {
 }
 function statRow1(x, v, u, y, px, ink) { x.font = cFont(900, px); const vw = x.measureText(v).width; x.font = cFont(700, px * 0.42); const uw = u ? x.measureText(u).width + px * 0.14 : 0, x0 = (x.canvas.width - vw - uw) / 2; cText(x, v, x0, y, 900, px, ink, 'start'); if (u) cText(x, u, x0 + vw + px * 0.14, y, 700, px * 0.42, ink, 'start'); }
 const canvasUrl = (c, png) => new Promise((ok) => c.toBlob((b) => ok(b ? URL.createObjectURL(b) : null), png ? 'image/png' : 'image/jpeg', 0.93));
+// the screen shows a half-size copy, so eight pictures don't fill the phone's memory
+const smallUrl = (c, png) => { const q = document.createElement('canvas'); q.width = c.width / 2; q.height = c.height / 2; const x = q.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, q.width, q.height); return canvasUrl(q, png); };
+const freeShare = (s, k) => { for (const m of [s.img, s.pv || {}]) { if (m[k]) URL.revokeObjectURL(m[k]); delete m[k]; } };
 const urlData = async (u) => new Promise(async (ok, no) => { try { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(await (await fetch(u)).blob()); } catch (e) { no(e); } });
 let shareSeq = 0;
 async function openShare(id) { const a = findAct(id); if (!a) return; const o = shareOpts();
@@ -853,11 +856,11 @@ async function openShare(id) { const a = findAct(id); if (!a) return; const o = 
 const openSa = openShare;
 // Draw the picture on screen first, then its neighbours, one after the other.
 async function paintShare() { const s = S.share; if (!s) return; const a = findAct(s.id), seq = ++shareSeq; if (!a) return; const L = shareTpls(a), i = Math.max(0, L.indexOf(s.tpl)), order = [L[i], L[i + 1], L[i - 1], ...L].filter((k, j, q) => k && q.indexOf(k) === j);
-  for (const k of order) { if (seq !== shareSeq || S.share !== s) return; if (s.img[k] || (k === 'photo' && !s.photo)) continue; let r, u = null; try { r = await drawShare(a, Object.assign({}, s, { tpl: k })); u = await canvasUrl(r.canvas, r.png); } catch (e) { r = { note: 'shareErr' }; }
-    if (seq !== shareSeq || S.share !== s) return; if (u) s.img[k] = u; s.note[k] = r.note || ''; const im = document.querySelector(`#shCar [data-k="${k}"] img`); if (im && u) { im.src = u; im.parentElement.classList.remove('wait'); } if (k === s.tpl) shState(); } }
+  for (const k of order) { if (seq !== shareSeq || S.share !== s) return; if (s.img[k] || (k === 'photo' && !s.photo)) continue; let r, u = null, pv = null; try { r = await drawShare(a, Object.assign({}, s, { tpl: k })); u = await canvasUrl(r.canvas, r.png); pv = await smallUrl(r.canvas, r.png); r.canvas.width = r.canvas.height = 1; } catch (e) { r = { note: 'shareErr' }; }
+    if (seq !== shareSeq || S.share !== s) return; if (u) { s.img[k] = u; s.pv[k] = pv || u; } s.note[k] = r.note || ''; const im = document.querySelector(`#shCar [data-k="${k}"] img`); if (im && u) { im.src = s.pv[k]; im.parentElement.classList.remove('wait'); } if (k === s.tpl) shState(); } }
 function shState() { const s = S.share; if (!s) return; const ok = !!s.img[s.tpl], n = document.getElementById('shNote'); if (n) n.textContent = s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl);
   document.querySelectorAll('#shGo [data-pic]').forEach((b) => { b.disabled = !ok; }); document.querySelectorAll('#shDots i').forEach((d) => d.classList.toggle('on', d.dataset.k === s.tpl)); }
-function shRedo(only) { const s = S.share; saveShareOpts(); (only || Object.keys(s.img)).forEach((k) => { if (s.img[k]) URL.revokeObjectURL(s.img[k]); delete s.img[k]; }); render(true); shSnap(s.tpl); paintShare(); }
+function shRedo(only) { const s = S.share; saveShareOpts(); (only || Object.keys(s.img)).forEach((k) => { freeShare(s, k); }); render(true); shSnap(s.tpl); paintShare(); }
 function shSnap(k) { const c = document.getElementById('shCar'), el = c && c.querySelector(`[data-k="${k}"]`); if (el) { c.dataset.lock = '1'; el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); setTimeout(() => { delete c.dataset.lock; }, 120); } }
 document.addEventListener('scroll', (e) => { const c = e.target; if (!c || c.id !== 'shCar' || c.dataset.lock || !S.share) return; clearTimeout(c._t); c._t = setTimeout(() => { const s = S.share; if (!s || !c.isConnected) return; const m = c.getBoundingClientRect(), mid = m.left + m.width / 2; let best = null, bd = 1e9; [...c.children].forEach((el) => { const r = el.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = el; } });
   if (best && best.dataset.k !== s.tpl) { s.tpl = best.dataset.k; if (['look', 'photo'].includes(s.tool)) { s.tool = ''; render(true); shSnap(s.tpl); } shState(); if (!s.img[s.tpl]) paintShare(); } }, 90); }, true);
@@ -2391,7 +2394,7 @@ function vShare() { const s = S.share, a = findAct(s.id); if (!a) return ''; con
     : s.tool === 'part' ? `<div class="mut" id="shPart">${partTxt(a)}</div><label class="mut" for="shF0">${t('saFrom')}</label><input type="range" id="shF0" min="0" max="95" value="${Math.round(s.f0 * 100)}"><label class="mut" for="shF1">${t('saTo')}</label><input type="range" id="shF1" min="5" max="100" value="${Math.round(s.f1 * 100)}">`
     : s.tool === 'priv' ? `<div class="row" style="gap:8px;align-items:flex-start">${ic('shield', 20)}<div class="grow">${tf('sharePrivacy', { m: num(hideM()) })}${zones().length ? ' ' + tf('shareZones', { n: num(zones().length) }) : ''}</div></div>${b.list || !(b.pts || []).length ? '' : `<button class="btn sm soft" data-a="sh-zone">${ic('pin', 16)}${t('zoneAddStart')}</button>`}` : '';
   return `<div class="ov studio"><div class="sh-top"><button class="icon" data-a="sh-close" aria-label="${t('close')}">${ic('x', 22)}</button><b>${t('share')}</b><button class="chip" data-a="sh-fmt" aria-label="${t('shShape')}">${t('fm_' + s.fmt)}</button></div>
-   <div class="sh-car ${s.fmt}" id="shCar">${L.map((k) => `<div class="sh-card${s.img[k] || (k === 'photo' && !s.photo) ? '' : ' wait'}${CLEAR[k] ? ' clear' : ''}" data-k="${k}" data-a="sh-card" data-v="${k}">${k === 'photo' && !s.photo ? `<span class="sh-add">${ic('photo', 44)}<b>${t('shAddPhoto')}</b></span>` : `<img alt="${t('tp_' + k)}" ${s.img[k] ? `src="${s.img[k]}"` : ''}>`}</div>`).join('')}</div>
+   <div class="sh-car ${s.fmt}" id="shCar">${L.map((k) => `<div class="sh-card${s.img[k] || (k === 'photo' && !s.photo) ? '' : ' wait'}${CLEAR[k] ? ' clear' : ''}" data-k="${k}" data-a="sh-card" data-v="${k}">${k === 'photo' && !s.photo ? `<span class="sh-add">${ic('photo', 44)}<b>${t('shAddPhoto')}</b></span>` : `<img alt="${t('tp_' + k)}" ${s.img[k] ? `src="${(s.pv || {})[k] || s.img[k]}"` : ''}>`}</div>`).join('')}</div>
    <div class="sh-dots" id="shDots" aria-hidden="true">${L.map((k) => `<i data-k="${k}" class="${k === s.tpl ? 'on' : ''}"></i>`).join('')}</div><div class="sh-note" id="shNote" role="status">${s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl)}</div>
    ${tray ? `<div class="sh-tray">${tray}</div>` : ''}
    <div class="hrow sh-tools">${tool('photo', 'photo', t('photo'))}${tool('text', 'words', t('shTitleL'))}${tool('nums', 'list', t('shNums'))}${tool('color', 'palette', t('shLine'))}${mapsOn() && L.includes('map') ? tool('look', 'map', t('shMapLook')) : ''}${can ? tool('part', 'cut', t('saCut')) : ''}${(b.pts || []).length ? tool('priv', 'shield', t('shPriv')) : ''}</div>
@@ -2417,7 +2420,7 @@ const A = {
   'trk-kind': (el) => { if (S.trk && !S.trk.start) { S.trk.kind = el.dataset.v; render(); } },
   'trk-go': () => { trkStart(); if (S.screen !== 'track') render(true); }, 'trk-fin': () => trkFinish(), 'trk-close': () => trkClose(), 'trk-open': () => go('track'),
   'share-act': () => openSa(S.sum.a.id),
-  'sh-close': () => { S.share = null; shareSeq++; render(true); },
+  'sh-close': () => { const s = S.share; S.share = null; shareSeq++; render(true); if (s) setTimeout(() => Object.keys(s.img).forEach((k) => freeShare(s, k)), 500); },
   'sh-card': (el) => { const s = S.share, k = el.dataset.v; if (k === 'photo' && !s.photo) return pickPhoto('share'); if (k !== s.tpl) { s.tpl = k; shSnap(k); shState(); } },
   'sh-tool': (el) => { const s = S.share, k = el.dataset.v; if (k === 'photo') return pickPhoto('share'); s.tool = s.tool === k ? '' : k; render(true); shSnap(s.tpl); if (s.tool === 'text') { const i = document.getElementById('shTitle'); if (i) i.focus(); } },
   'sh-title': () => { const v = (document.getElementById('shTitle') || {}).value || ''; S.share.title = v; S.share.tool = ''; const a = findAct(S.share.base); if (a && !a.virt && v.trim()) { a.title = v.trim(); save(); } shRedo(); },

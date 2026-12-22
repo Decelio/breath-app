@@ -118,7 +118,7 @@ function snap(o) { const job = line.then(() => snap1(o)).catch(() => null); line
 async function snap1(o) {
   if (!canGL() || navigator.onLine === false) return null; const G = await load(), ratio = o.ratio || 2, w = Math.round(o.w / ratio), h = Math.round(o.h / ratio), key = o.look + (o.d3 ? '3' : '');
   if (!shot) { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-6000px;top:0;visibility:hidden;pointer-events:none'; document.body.appendChild(box); shot = { box, m: null, key: '' }; }
-  clearTimeout(shot.t); shot.t = setTimeout(() => { if (shot) { try { shot.m && shot.m.remove(); } catch (e) {} shot.box.remove(); shot = null; } }, 45000);
+  clearTimeout(shot.t); shot.t = setTimeout(() => { if (shot) { try { shot.m && shot.m.remove(); } catch (e) {} shot.box.remove(); shot = null; } }, 300000);   // making a new one again and again is hard on a phone's graphics chip
   shot.box.style.width = w + 'px'; shot.box.style.height = h + 'px'; let m = shot.m, ok = false;
   if (!m) { m = shot.m = new G.Map({ container: shot.box, style: styleOf(o.look, o.d3), center: [0, 0], zoom: 2, attributionControl: false, interactive: false, fadeDuration: 0, pixelRatio: ratio, canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true } }); shot.key = key; }
   else { m.setPixelRatio(ratio); m.resize(); if (shot.key !== key) { m.setStyle(styleOf(o.look, o.d3), { diff: false }); shot.key = key; } }
