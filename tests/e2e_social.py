@@ -10,6 +10,36 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
 CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read().split('CHECK_JS = r"""')[1].split('"""')[0]
 PROBLEMS = []
+def back_checks(p):
+    """The phone's back button closes one thing at a time and never leaves the app from an open page."""
+    errs = []; b, pg = new_page(p, errs); tag = '[back]'; onboard(pg, 'en')
+    pg.evaluate("() => { const T = window.BreathTest; T.D.acts = [{ id: 'b1', kind: 'walk', km: 2, secs: 1500, co2: .3, ts: Date.now(), pts: [], steps: 2600 }]; T.save(); T.render(); }"); back = lambda: pg.evaluate('window.BreathTest.goBack()')
+    pg.click('[data-a=nav][data-v=insights]'); pg.click('[data-a=day-open] >> nth=0')
+    if back() != 'closed' or pg.evaluate('window.BreathTest.S.day') or pg.evaluate('window.BreathTest.S.screen') != 'insights': fail(f'{tag} back from a day in History must stay in History')
+    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
+    if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'out']: fail(f'{tag} back does not walk through the visited pages')
+    ov = {'day': "S.day = new Date().toISOString().slice(0, 10)", 'detail': "S.detail = 'b1'", 'sa': "S.sa = { id: 'b1', base: 'b1', f0: 0, f1: 1 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
+    for k, js in ov.items():
+        pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
+        if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
+    # every suggested question gets an answer from the phone itself, in every language
+    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+        pg.evaluate("(l) => { const T = window.BreathTest; T.D.lang = l; T.S.screen = 'home'; T.render(); }", lang)
+        for scr in ['home', 'insights', 'together', 'me']:
+            pg.evaluate("(s) => { const T = window.BreathTest; T.S.screen = s; T.S.meSub = null; T.render(); }", scr); pg.click('.tt-fab')
+            for i in range(4):
+                pg.click(f'[data-a=tt-q] >> nth={i}'); pg.wait_for_timeout(420); a = pg.locator('.tt-msg.tree').last.inner_text(); no = pg.evaluate("window.I18N[window.BreathTest.D.lang].ttNoAnswer")
+                if a == no or a == '…' or pg.evaluate("window.I18N[window.BreathTest.D.lang].netErr") == a: fail(f'{tag} [{lang}] Sapling has no answer to suggested question {scr}/{i}')
+            pg.evaluate("window.BreathTest.S.tt = null; window.BreathTest.render()")
+        # typed or spoken commands
+        for w, want in {'en': ('open my history', 'insights'), 'fa': ('سوابق من را باز کن', 'insights'), 'it': ('apri le impostazioni', 'me'), 'de': ('öffne einstellungen', 'me'), 'nl': ('open instellingen', 'me')}.items():
+            if w != lang: continue
+            pg.evaluate("(x) => { const T = window.BreathTest; T.S.screen = 'home'; T.S.voice = { st: 'listen', text: '' }; T.onVoice({ type: 'partial', text: x }); T.onVoice({ type: 'final', text: x, all: [x] }); }", want[0]); pg.wait_for_timeout(100)
+            if pg.evaluate('window.BreathTest.S.screen') != want[1]: fail(f'{tag} [{lang}] "{want[0]}" did not open {want[1]}')
+            pg.evaluate("window.BreathTest.S.voice = null; window.BreathTest.render()")
+    pg.evaluate("window.BreathTest.D.lang = 'en'; window.BreathTest.S.screen = 'home'; window.BreathTest.render()"); pg.click('[data-a=water-add]'); pg.click('[data-a=why][data-v=streak]'); check(pg, tag + ' number explained'); back()
+    pg.click('[data-a=mut-open]'); pg.click('[data-a=mut][data-v=earth]'); check(pg, tag + ' mutualism')
+    PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
 def fail(msg): PROBLEMS.append(msg)
 def png_size(b): return struct.unpack('>II', b[16:24]) if b[:8] == b'\x89PNG\r\n\x1a\n' else None
 
@@ -109,7 +139,11 @@ def share_flow(p, lang, age='25-34'):
     pg.click('[data-a=start][data-v=walk]'); pg.click('#tBtn'); pg.wait_for_timeout(12500); pg.click('#tFin'); pg.wait_for_timeout(2800)
     pg.evaluate("(r) => { const T = window.BreathTest; const a = T.D.acts[T.D.acts.length - 1]; a.pts = r; T.save(); }", ROUTE)   # a realistic 3 km route
     pts0 = pg.evaluate("window.BreathTest.D.points")
-    pg.click('[data-a=share-act]'); pg.wait_for_selector('#shImg'); pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000)
+    pg.click('[data-a=share-act]'); check(pg, tag + ' where to share')
+    km0 = pg.evaluate("window.BreathTest.D.acts.slice(-1)[0].km"); pg.click('[data-a=sa-cut]'); pg.evaluate("() => { const e = document.getElementById('saF1'); e.value = 50; e.dispatchEvent(new Event('input', { bubbles: true })); }")
+    km1 = pg.evaluate("window.BreathTest.S.virt.part.km"); check(pg, tag + ' a part')
+    if not 0.3 * km0 < km1 < 0.7 * km0: fail(f'{tag} half of the way should be about half the distance: {km1} of {km0}')
+    pg.click('[data-a=sa-cut]'); pg.click('[data-a=sa-pic]'); pg.wait_for_selector('#shImg'); pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000)
     check(pg, tag + ' sheet')
     if pg.locator('[data-a=sh-tpl][data-v=map]').get_attribute('disabled') is None: fail(f'{tag} map style must be off in the web demo / for under-18s')
     ready = lambda tpl: pg.wait_for_function("(t) => window.BreathTest.S.share.url && window.BreathTest.S.share.drawn === t", arg=tpl, timeout=15000)
@@ -150,7 +184,7 @@ def share_flow(p, lang, age='25-34'):
     pg.click('[data-a=me-back]')
     # an auto-detected activity (no route) can still be shared
     pg.evaluate("() => { const T = window.BreathTest; T.D.acts.push({ id: 'auto1', kind: 'walk', km: 1.6, secs: 1200, co2: 0.27, ts: Date.now() - 7200e3, auto: true, est: true, steps: 2100, pts: [] }); T.save(); }")
-    pg.click('[data-a=nav][data-v=home]'); pg.locator('[data-a=detail][data-v=auto1]').click(); pg.click('[data-a=detail-share]')
+    pg.click('[data-a=nav][data-v=home]'); pg.locator('[data-a=detail][data-v=auto1]').click(); pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-pic]')
     pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000); check(pg, tag + ' share without route')
     pg.keyboard.press('Escape')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
@@ -237,8 +271,8 @@ def cloud_flow(p, lang):
             body = [{'id': 'po1', 'author': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'group_id': None, 'kind': 'bike', 'km': 8.2, 'seconds': 1700, 'co2_kg': 1.39, 'estimated': False, 'commute': True,
                      'route': [[[45.06, 7.66], [45.065, 7.668], [45.07, 7.67]]], 'body': 'Two stops early', 'created_at': '2026-12-17T07:30:00Z', 'cheers': 2, 'cheered': False, 'comments': 0, 'mine': False, 'visibility': 'public', 'reshares': 0, 'can_reshare': True, 'can_react': True, 'photo': None, 'orig': None}] + state['posts']
         elif path.endswith('/rpc/post_new'): a = json.loads(body_in)['p']; state['posted'].append(a); body = 'po2'
-        elif path.endswith('/rpc/post_comments'): body = state['comments']
-        elif path.endswith('/rpc/comment_add'): state['comments'].append({'id': 'c1', 'author': 'me', 'name': 'Me', 'handle': 'me', 'body': json.loads(body_in)['body'], 'created_at': '2026-12-17T08:00:00Z', 'mine': True, 'can_delete': True}); body = 'c1'
+        elif path.endswith('/rpc/post_comments2'): body = state['comments']
+        elif path.endswith('/rpc/comment_new'): state['comments'].append({'id': 'c%d' % (len(state['comments']) + 1), 'likes': 0, 'liked': False, 'parent': json.loads(body_in).get('parent'), 'author': 'me', 'name': 'Me', 'handle': 'me', 'body': json.loads(body_in)['body'], 'created_at': '2026-12-17T08:00:00Z', 'mine': True, 'can_delete': True}); body = 'c1'
         elif path.endswith('/rpc/my_groups'): body = state['groups']
         elif path.endswith('/rpc/my_group_invites'): body = []
         elif path.endswith('/rpc/group_create'): state['groups'].append({'id': 'g1', 'name': json.loads(body_in)['name'], 'about': None, 'visibility': 'invite', 'role': 'owner', 'members': 1, 'last_message': None}); body = 'g1'
@@ -314,8 +348,10 @@ def cloud_flow(p, lang):
     if not any(c[1].endswith('/rpc/post_cheer') for c in calls): fail(f'{tag} cheering a post did not reach the server')
     pg.click('[data-a=post-open][data-v=po1]'); pg.wait_for_timeout(500); check(pg, tag + ' comments')
     pg.fill('#cmtIn', 'Bravo!'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
-    if not any(c[1].endswith('/rpc/comment_add') and 'Bravo' in (c[2] or '') for c in calls): fail(f'{tag} comment not sent')
-    pg.click('[data-a=post-close]')
+    if not any(c[1].endswith('/rpc/comment_new') and 'Bravo' in (c[2] or '') for c in calls): fail(f'{tag} comment not sent')
+    pg.click('[data-a=cmt-like]'); pg.click('[data-a=cmt-reply]'); pg.fill('#cmtIn', 'And again'); pg.click('[data-a=cmt-send]'); pg.wait_for_timeout(500); check(pg, tag + ' replies')
+    if state['comments'][-1].get('parent') != 'c1' or not any(c[1].endswith('/rpc/comment_like') for c in calls): fail(f'{tag} reply or comment like not sent')
+    pg.click('[data-a=post-close]'); pg.click('[data-a=post-likers][data-v=po1]'); pg.wait_for_timeout(300); check(pg, tag + ' likers'); pg.click('button[data-a=likers-x]')
     pg.click('[data-a=post-menu][data-v=po1]'); pg.click('[data-a=post-report][data-v=po1]'); check(pg, tag + ' report reasons'); pg.click('[data-a=rep-go][data-v=spam]'); pg.wait_for_timeout(300)
     if not any(c[1].endswith('/rpc/report_content') for c in calls): fail(f'{tag} report not sent')
     # --- pages: my own page, going public, a public post with a photo, reshare, follow, moderation
@@ -328,10 +364,10 @@ def cloud_flow(p, lang):
     pg.click('[data-a=me-sub][data-v=mod]'); pg.wait_for_timeout(400); check(pg, tag + ' moderation'); pg.click('[data-a=mod-ask][data-w=remove]'); check(pg, tag + ' moderation reason'); pg.click('[data-a=mod-yes]'); pg.wait_for_timeout(500)
     if not state['mod'] or state['mod'][0]['action'] != 'remove' or not state['mod'][0]['reason']: fail(f'{tag} moderation decision not sent: {state["mod"]}')
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pub1', kind: 'walk', km: 3, secs: 2400, co2: 0.5, ts: Date.now(), steps: 4000, pts: r }); T.S.meSub = null; T.S.posting = null; T.S.screen = 'home'; T.S.detail = 'pub1'; T.render(); }", ROUTE)
-    pg.click('[data-a=post-new][data-v=pub1]'); pg.wait_for_timeout(500); pg.fill('#postBody', 'Morning walk'); pg.click('[data-a=post-pick][data-v=public]'); pg.set_input_files('#onePic', PHOTO) if pg.evaluate("(document.querySelector('[data-a=post-photo]').click(), true)") else None
+    pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-post]'); pg.wait_for_timeout(500); pg.fill('#postBody', 'Morning walk'); pg.click('[data-a=post-pick][data-v=public]'); pg.set_input_files('#onePic', PHOTO) if pg.evaluate("(document.querySelector('[data-a=post-photo]').click(), true)") else None
     pg.wait_for_selector('[data-a=post-photo-x]', timeout=8000); check(pg, tag + ' new post'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(1500)
     last = state['posted'][-1] if state['posted'] else {}
-    if last.get('visibility') != 'public' or last.get('body') != 'Morning walk' or not str(last.get('photo')).endswith('.jpg') or not state['up'] or not last.get('route'): fail(f'{tag} public photo post wrong: {str(last)[:200]}')
+    if last.get('visibility') != 'public' or last.get('body') != 'Morning walk' or not str((last.get('photos') or [''])[0]).endswith('.jpg') or not state['up'] or not last.get('route'): fail(f'{tag} public photo post wrong: {str(last)[:200]}')
     pg.click('[data-a=post-re][data-v=po1]'); pg.wait_for_timeout(400); check(pg, tag + ' reshare'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(900)
     if state['posted'][-1].get('reshare_of') != 'po1': fail(f'{tag} reshare not sent')
     pg.evaluate("window.BreathTest.onLink('https://decelio.com/join.html?t=p&h=sara.r&l=en')"); pg.wait_for_timeout(1500)
@@ -340,6 +376,21 @@ def cloud_flow(p, lang):
     if state['follow'] is not True: fail(f'{tag} follow not sent')
     pg.evaluate("window.BreathTest.D.acts = window.BreathTest.D.acts.filter((a) => a.id !== 'pub1')"); state['posted'].clear()
     pg.click('[data-a=ppl-close]'); pg.wait_for_timeout(300)
+    # --- "+" : a week in one post, then only words
+    pg.evaluate("(r) => { const T = window.BreathTest; [1, 2, 3].forEach((i) => T.D.acts.push({ id: 'wk' + i, kind: i === 2 ? 'bike' : 'walk', km: 3, secs: 2400, co2: 0.5, ts: Date.now() - i * 864e5, steps: 4000, pts: r })); T.S.screen = 'together'; T.S.togTab = 'feed'; T.render(); }", ROUTE)
+    pg.click('[data-a=new-post] >> nth=0'); check(pg, tag + ' new post: what'); pg.click('[data-a=pk-range][data-v=week]'); pg.click('[data-a=pk-next] >> nth=0'); pg.wait_for_timeout(400); check(pg, tag + ' week post'); pg.click('[data-a=post-pick][data-v=friends]'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(900)
+    wk = state['posted'][-1] if state['posted'] else {}
+    if (wk.get('extra') or {}).get('n', 0) < 3 or not wk.get('route') or len(wk['route']) < 3: fail(f'{tag} the week was not posted as one sum with its routes: {str(wk)[:160]}')
+    pg.click('[data-a=new-post] >> nth=0'); pg.click('[data-a=pk-free]'); pg.fill('#postBody', 'Just words'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(900)
+    if state['posted'][-1].get('body') != 'Just words' or state['posted'][-1].get('kind'): fail(f'{tag} words-only post wrong')
+    pg.evaluate("window.BreathTest.D.acts = window.BreathTest.D.acts.filter((a) => !/^wk/.test(a.id))"); state['posted'].clear()
+    # --- the third photo becomes the main one: first in my gallery and on the server
+    pg.evaluate("(a) => { const T = window.BreathTest; T.D.photos = [a, a.replace(/.{8}$/, 'AAAA/9k='), a.replace(/.{8}$/, 'BBBB/9k=')]; T.D.gal = ['', '', '']; T.S.screen = 'me'; T.S.meSub = 'photos'; T.render(); }", AV)
+    third = pg.evaluate("window.BreathTest.D.photos[2]"); pg.click('[data-a=ph-main][data-v="2"]'); pg.wait_for_timeout(1500)
+    if pg.evaluate("window.BreathTest.D.photos[0]") != third: fail(f'{tag} the main photo is not first')
+    gp = [json.loads(c[2])['paths'] for c in calls if c[1].endswith('/rpc/page_photos_set')]
+    if not gp or len(gp[-1]) != 3: fail(f'{tag} the gallery was not sent: {gp}')
+    pg.evaluate("window.BreathTest.D.photos = []; window.BreathTest.D.gal = []; window.BreathTest.S.meSub = null; window.BreathTest.S.screen = 'together'; window.BreathTest.render()")
     # --- challenges: accept an invitation, see who's in, create a distance goal with a friend
     pg.click('[data-a=tog-tab][data-v=challenges]'); pg.wait_for_timeout(600); check(pg, tag + ' challenges')
     if 'Piazza Castello' not in pg.inner_text('body'): fail(f'{tag} challenge invitation not shown')
@@ -386,12 +437,12 @@ def cloud_flow(p, lang):
     # --- posting an activity sends only the privacy-trimmed route
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pa1', kind: 'walk', km: 3.1, secs: 2400, co2: .53, ts: Date.now() - 3600e3, steps: 4000, gain: 0, pts: r }); T.save(); T.S.detail = 'pa1'; T.render(true); }", ROUTE)
     # 1.0.17: send the activity as a card to a friend inside Breath
-    pg.click('[data-a=send-act][data-v=pa1]'); pg.wait_for_timeout(700); check(pg, tag + ' share sheet with card')
+    pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-send]'); pg.wait_for_timeout(700); check(pg, tag + ' share sheet with card')
     if pg.locator('.tg-card').count() < 1: fail(f'{tag} share sheet shows no card preview')
     n0 = len(state['dm']); pg.locator('[data-a=shr-send][data-k=dm]').first.click(); pg.wait_for_timeout(600)
     if len(state['dm']) <= n0 or '\u27e6breath:' not in state['dm'][-1]['body']: fail(f'{tag} activity card not sent to the friend')
     pg.click('button[data-a=shr-close]'); pg.wait_for_timeout(200)
-    pg.click('[data-a=post-new][data-v=pa1]'); pg.wait_for_timeout(300); check(pg, tag + ' post sheet'); pg.fill('#postBody', 'Walked to the next tram stop'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(800)
+    pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-post]'); pg.wait_for_timeout(300); check(pg, tag + ' post sheet'); pg.fill('#postBody', 'Walked to the next tram stop'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(800)
     if not state['posted']: fail(f'{tag} post not sent')
     else:
         P = state['posted'][-1]; first = P['route'][0][0] if P['route'] else None
@@ -432,8 +483,7 @@ def cloud_flow(p, lang):
     if 'sara.r' not in pg.inner_text('body'): fail(f'{tag} search result not shown')
     pg.click('[data-a=ppl-open][data-v=p-sara]'); check(pg, tag + ' person sheet'); pg.click('[data-a=ppl-req-guardme]'); pg.wait_for_timeout(500)
     if not any(x == {'to_user': 'p-sara', 'kind': 'guard_me'} for x in state['sent']): fail(f'{tag} "ask to be my Guardian" not sent: {state["sent"]}')
-    pg.click('[data-a=ppl-open][data-v=p-sara]'); pg.click('[data-a=ppl-req-friend]');
-    pg.wait_for_timeout(500)
+    pg.click('[data-a=ppl-req-friend]'); pg.wait_for_timeout(500); pg.click('[data-a=ppl-close]')
     if not any(x == {'to_user': 'p-sara', 'kind': 'friend'} for x in state['sent']): fail(f'{tag} friend request not sent')
     pg.click('[data-a=req-yes][data-v=r1]'); pg.wait_for_timeout(900)
     if state['answered'] != [{'id': 'r1', 'accept': True}]: fail(f'{tag} accepting the request failed: {state["answered"]}')
@@ -500,6 +550,11 @@ def cloud_flow(p, lang):
         pg.fill('#cvIn', 'Yes, 8:15 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
         if state['dm'][-1]['body'] != 'Yes, 8:15 is fine': fail(f'{tag} edit not saved')
         if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'edited') not in pg.inner_text('.tg-body'): fail(f'{tag} edited mark missing')
+    pg.click('#cvStk'); check(pg, tag + ' stickers'); pg.click('[data-a=cv-stk][data-v=bravo]'); pg.wait_for_timeout(600)
+    if state['dm'][-1].get('kind') != 'sticker' or state['dm'][-1]['body'] != 'bravo' or pg.locator('.stkb').count() < 1: fail(f'{tag} sticker not sent')
+    pg.locator('.tg-row .tg-b').first.dblclick(); pg.wait_for_timeout(400)
+    if not any(c[1].endswith('/rpc/msg_react') for c in calls): fail(f'{tag} double tap did not send a heart')
+    pg.click('[data-a=cv-att]'); check(pg, tag + ' attach'); pg.click('button[data-a=cv-att-x]')
     pg.fill('#cvIn', 'half-typed'); pg.evaluate('window.BreathTest.render(true)')
     if pg.input_value('#cvIn') != 'half-typed': fail(f'{tag} a background refresh wiped the text being typed')
     pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
@@ -595,9 +650,8 @@ def tree_check(p):
         pg.fill('#ttIn', T('tq_guardian')); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
         if len(pg.locator('.tt-msg.tree').last.inner_text()) < 40: fail(f'{tag} no built-in answer about Guardians')
         pg.fill('#ttIn', 'Who painted the Mona Lisa?'); pg.keyboard.press('Enter'); pg.wait_for_timeout(900)
-        if not asked or 'stats' not in asked[-1].get('ctx', {}): fail(f'{tag} free question did not go to the assistant function')
-        elif 'Alessandra' in json.dumps(asked[-1]): fail(f'{tag} the name was sent to the AI')
-        if T('ttOffline')[:20] not in pg.locator('.tt-msg.tree').last.inner_text(): fail(f'{tag} no friendly note when the AI is not switched on')
+        if asked: fail(f'{tag} the AI is switched off, yet a question left the phone')
+        if T('ttNoAnswer')[:20] not in pg.locator('.tt-msg.tree').last.inner_text(): fail(f'{tag} no friendly note when the AI is not switched on')
         pg.click('button[data-a=tt-close]')
         # first steps card on Home, and the guide marks one of them done
         if pg.locator('[data-a=st-hide]').count() != 1: fail(f'{tag} no "first steps" card for a new person')
@@ -668,7 +722,7 @@ def session_checks(p):
 
 with sync_playwright() as p:
     session_checks(p); old_server_check(p); inviter_check(p); tree_check(p); pull_check(p)
-    unit_checks(p)
+    unit_checks(p); back_checks(p)
     for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')
     for lang in ['en', 'fa', 'de']: guardians_flow(p, lang)

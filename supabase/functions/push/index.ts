@@ -23,7 +23,10 @@ const TEXTS: Record<string, Record<string, string>> = {
   "follow": "{name} follows your page",
   "reshare": "{name} reshared your post",
   "mod_removed": "Something you shared was removed. Tap to see why.",
-  "mod_done": "We looked at your report. Thank you."
+  "mod_done": "We looked at your report. Thank you.",
+  "nudge_water": "{name} reminds you: a glass of water? 💧",
+  "nudge_sit": "{name} says: stand up and stretch for a minute 🌿",
+  "comment_reply": "{name} replied to your comment"
  },
  "fa": {
   "friend": "{name} می‌خواهد دوستت باشد",
@@ -42,7 +45,10 @@ const TEXTS: Record<string, Record<string, string>> = {
   "follow": "{name} صفحه‌ات را دنبال کرد",
   "reshare": "{name} پستت را بازنشر کرد",
   "mod_removed": "چیزی که منتشر کرده بودی حذف شد. برای دیدن دلیل بزن.",
-  "mod_done": "گزارشت را بررسی کردیم. ممنون."
+  "mod_done": "گزارشت را بررسی کردیم. ممنون.",
+  "nudge_water": "{name} یادت انداخت: یک لیوان آب؟ 💧",
+  "nudge_sit": "{name} می‌گوید: یک دقیقه بلند شو و کش‌وقوس برو 🌿",
+  "comment_reply": "{name} به نظرت پاسخ داد"
  },
  "it": {
   "friend": "{name} vuole essere tuo amico",
@@ -61,7 +67,10 @@ const TEXTS: Record<string, Record<string, string>> = {
   "follow": "{name} segue la tua pagina",
   "reshare": "{name} ha ricondiviso il tuo post",
   "mod_removed": "Un tuo contenuto è stato rimosso. Tocca per sapere perché.",
-  "mod_done": "Abbiamo esaminato la tua segnalazione. Grazie."
+  "mod_done": "Abbiamo esaminato la tua segnalazione. Grazie.",
+  "nudge_water": "{name} ti ricorda: un bicchiere d’acqua? 💧",
+  "nudge_sit": "{name} dice: alzati e sgranchisciti un minuto 🌿",
+  "comment_reply": "{name} ha risposto al tuo commento"
  },
  "de": {
   "friend": "{name} möchte mit dir befreundet sein",
@@ -80,7 +89,10 @@ const TEXTS: Record<string, Record<string, string>> = {
   "follow": "{name} folgt deiner Seite",
   "reshare": "{name} hat deinen Beitrag weitergeteilt",
   "mod_removed": "Etwas von dir wurde entfernt. Tippe, um den Grund zu sehen.",
-  "mod_done": "Wir haben deine Meldung geprüft. Danke."
+  "mod_done": "Wir haben deine Meldung geprüft. Danke.",
+  "nudge_water": "{name} erinnert dich: ein Glas Wasser? 💧",
+  "nudge_sit": "{name} sagt: Steh auf und streck dich kurz 🌿",
+  "comment_reply": "{name} hat auf deinen Kommentar geantwortet"
  },
  "nl": {
   "friend": "{name} wil je vriend zijn",
@@ -99,7 +111,10 @@ const TEXTS: Record<string, Record<string, string>> = {
   "follow": "{name} volgt je pagina",
   "reshare": "{name} deelde je bericht opnieuw",
   "mod_removed": "Iets van je is verwijderd. Tik om te zien waarom.",
-  "mod_done": "We hebben je melding bekeken. Bedankt."
+  "mod_done": "We hebben je melding bekeken. Bedankt.",
+  "nudge_water": "{name} herinnert je eraan: een glas water? 💧",
+  "nudge_sit": "{name} zegt: sta even op en rek je uit 🌿",
+  "comment_reply": "{name} reageerde op je opmerking"
  }
 };
 

@@ -8,6 +8,9 @@ const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPers
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {   // Tabler Icons (MIT)
+  clip: '<path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5"/>',
+  poll: '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14"/><path d="M4 20h14"/>',
+  toend: '<path d="M7 7l5 5l5 -5"/><path d="M7 13l5 5l5 -5"/>',
   image: '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
   reply: '<path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/>',
   link: '<path d="M9 15l6 -6"/><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"/><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"/>',
@@ -25,7 +28,7 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg{background:#DDE9D2;color:#0F1A14;z-index:30;overflow:hidden}
 .tg-h{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);color:var(--ink);box-shadow:0 1px 0 var(--line);min-height:64px;flex:none}
 .tg-h .who{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;text-align:start;min-height:48px;padding:0}
-.tg-h .who b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-h .who small{color:var(--mut);font-size:13px}
+.tg-h .who b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-h .who small{color:var(--mut);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px;object-fit:cover}
 .tg-rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tg-rx button{border:0;border-radius:999px;padding:2px 10px;font-size:15px;background:rgba(0,0,0,.06);color:inherit;cursor:pointer;min-height:34px;min-width:44px}.tg-rx button.mine{background:rgba(52,168,83,.22);outline:1.5px solid #34A853}
 .tg-emo{display:flex;justify-content:space-around;padding:4px 0 8px;border-bottom:1px solid var(--line);margin-bottom:4px}.tg-emo button{font-size:24px;background:none;border:0;min-width:44px;min-height:44px;cursor:pointer;justify-content:center;padding:0}
@@ -81,6 +84,17 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg-list .bot{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14.5px}.tg-list .bot span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-list .un{min-width:24px;height:24px;border-radius:12px;background:#34A853;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 7px}
 .tg-fab{margin:8px 4px 4px;align-self:flex-end;width:58px;height:58px;border-radius:50%;border:0;background:#34A853;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
+.tg-row.pop .tg-b{animation:tgpop .22s ease-out}@keyframes tgpop{from{transform:scale(.6) translateY(24px);opacity:0}}
+.tg-b.beat{animation:tgbeat .35s ease-out}@keyframes tgbeat{40%{transform:scale(1.05)}}
+.tg-row:not(.first) .tg-b{border-radius:16px}
+.tg-row.bige .tg-b{background:none!important;box-shadow:none;font-size:46px;line-height:1.15;padding:0 4px}.tg-row.bige .tg-m,.stkb .tg-m{background:rgba(0,40,30,.4);color:#fff!important;border-radius:999px;padding:3px 8px}
+.tg-b.stkb{background:none!important;box-shadow:none;padding:0}.stk{display:inline-flex;flex-direction:column;align-items:center}.stk b{margin-top:-6px;background:#fff;color:#28603F;border-radius:999px;padding:3px 12px;font-size:14px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.stkg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tg-menu .stkg button{padding:8px 0;justify-content:center}.stkg .stk b{font-size:11.5px;padding:2px 8px;margin-top:-2px}
+.attg{display:flex;justify-content:space-around;padding:10px 0}.tg-menu .attg button{flex-direction:column;gap:8px;font-size:13px;padding:6px;flex:1;justify-content:flex-start;text-align:center}.attg span{width:56px;height:56px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center}
+.tg-bars{display:flex;align-items:center;gap:2px;height:26px;flex:1}.tg-bars i{width:3px;border-radius:2px;background:rgba(0,0,0,.24)}.tg-bars i.on{background:#34A853}[data-theme=dark] .tg-bars i{background:rgba(255,255,255,.3)}[data-theme=dark] .tg-bars i.on{background:#6FC27F}
+.tg-v .spd{width:44px;height:30px;min-height:30px;border-radius:999px;background:rgba(52,168,83,.16);color:#1E7E34;font-weight:800;font-size:13px}[data-theme=dark] .tg-v .spd{color:#9BE7C4}
+.tg-end{position:absolute;bottom:84px;inset-inline-end:14px;width:46px;height:46px;border-radius:50%;background:var(--card);color:var(--mut);box-shadow:0 2px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:3}.tg-end[hidden],#cvStk[hidden]{display:none}
+.poll{min-width:230px;display:flex;flex-direction:column;gap:4px;white-space:normal}.poll>b{font-size:16.5px}.poll small{opacity:.7}.poll button{display:flex;gap:10px;align-items:center;min-height:44px;text-align:start;width:100%}.poll .pn{width:40px;font-weight:800;font-size:13px;flex:none}.poll .pn i{display:block;width:20px;height:20px;border-radius:50%;border:2px solid #34A853}.poll u{display:block;height:5px;border-radius:3px;background:#34A853;margin-top:4px;transition:width .3s}.poll .me .grow>span{font-weight:800}
 [data-theme=dark] .tg{background:#0E1621;color:#E8EEF7}
 [data-theme=dark] .tg-body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.28'%3E%3Cpath d='M-5 120 C 30 95, 45 130, 80 100 S 120 70, 150 85' stroke-dasharray='2 9'/%3E%3Ccircle cx='96' cy='34' r='9'/%3E%3Ccircle cx='122' cy='34' r='9'/%3E%3Cpath d='M96 34l9-14h10l7 14M105 20l-3-5h-5M115 20l3-6h5'/%3E%3Cpath d='M28 30c0-8 6-13 13-13 0 8-6 13-13 13zm0 0 6-6'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.22'%3E%3Cellipse cx='30' cy='72' rx='4' ry='7' transform='rotate(-15 30 72)'/%3E%3Cellipse cx='42' cy='62' rx='4' ry='7' transform='rotate(-15 42 62)'/%3E%3Cellipse cx='66' cy='136' rx='4' ry='7' transform='rotate(-15 66 136)'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(160deg,#123A35,#0E2A2A);background-size:140px 140px,cover}
 [data-theme=dark] .tg-b{background:#182533;color:#E8EEF7}[data-theme=dark] .tg-row.me .tg-b{background:#2B5278}
@@ -149,15 +163,19 @@ window.Chat = (() => {
   }
   // shared Breath cards travel as ⟦breath:{json}⟧ inside a message (1.0.17)
   const CARD_RE = /\u27E6breath:(\{[^\u27E7]{1,600}\})\u27E7/;
-  const cardOf = (body) => { const m = CARD_RE.exec(body || ''); if (!m) return null; try { const c = JSON.parse(m[1]); return c && typeof c === 'object' && ['act', 'day', 'week', 'ch'].includes(c.t) ? c : null; } catch (e) { return null; } };
+  const cardOf = (body) => { const m = CARD_RE.exec(body || ''); if (!m) return null; try { const c = JSON.parse(m[1]); return c && typeof c === 'object' && ['act', 'day', 'week', 'ch', 'sum'].includes(c.t) ? c : null; } catch (e) { return null; } };
   const noCard = (body) => String(body || '').replace(CARD_RE, '').trim();
-  const preview = (kind, body) => kind === 'image' ? '📷 ' + (body || t('photo')) : kind === 'voice' ? '🎤 ' + t('voiceMsg') : (cardOf(body) ? '🌿 ' : '') + noCard(body);
+  // Sapling stickers: a mood of the app's own mascot and a short word (nothing is downloaded)
+  const STK = { hello: 'wave', bravo: 'cheer', go: 'walk', wow: 'wow', night: 'sleepy', calm: 'calm', thanks: 'happy', earth: 'cheer' };
+  const sticker = (k, z) => STK[k] ? `<span class="stk">${window.Nafi(STK[k], z || 132, { hello: 2, bravo: 5, go: 1, wow: 3, night: 2, calm: 4, thanks: 3, earth: 5 }[k])}<b>${t('stk_' + k)}</b></span>` : `<span>🌱</span>`;
+  const pollOf = (b) => { try { const j = JSON.parse(b); return j && typeof j.q === 'string' && Array.isArray(j.o) ? { q: j.q, o: j.o.slice(0, 8).map(String) } : null; } catch (e) { return null; } };
+  const preview = (kind, body) => kind === 'sticker' ? '🌱 ' + t('sticker') : kind === 'poll' ? '📊 ' + ((pollOf(body) || {}).q || t('poll')) : kind === 'image' ? '📷 ' + (body || t('photo')) : kind === 'voice' ? '🎤 ' + t('voiceMsg') : (cardOf(body) ? '🌿 ' : '') + noCard(body);
   function cardHtml(c) { const n = (v, d) => num(+v || 0, d), K = c.k && KINDS[c.k];
     const icon = c.t === 'ch' ? 'flag' : c.t === 'act' && K ? K.ic : 'leaf', bg = c.t === 'ch' ? 'linear-gradient(135deg,#F59E0B,#B45309)' : 'linear-gradient(135deg,#10B981,#047857)';
     const title = c.t === 'act' ? t(c.k) : c.t === 'day' ? new Date(+c.d || Date.now()).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'short' }) : c.t === 'week' ? t('cardWeekTitle') : esc(String(c.n || '').slice(0, 80));
     const rows = c.t === 'act' ? [[n(c.km, 1), t('km')], [n(Math.max(1, Math.round((+c.s || 0) / 60))), 'min'], [n(c.c, 2), 'kg CO₂']]
       : c.t === 'day' ? [[n(c.st), t('steps')], [n(c.km, 1), t('km')], [n(c.c, 2), 'kg CO₂']]
-      : c.t === 'week' ? [[n(c.km, 1), t('km')], [n(c.n), t('cardActs')], [n(c.c, 2), 'kg CO₂']] : [];
+      : c.t === 'week' || c.t === 'sum' ? [[n(c.km, 1), t('km')], [n(c.t === 'sum' ? c.m : c.n), t('cardActs')], [n(c.c, 2), 'kg CO₂']] : [];
     return `<span class="tg-card" ${c.t === 'ch' ? 'data-a="cv-card-ch" role="button" tabindex="0"' : ''}><span class="tg-card-h" style="background:${bg}">${ic(icon, 18)}<b dir="auto">${title}</b></span>
       ${rows.length ? `<span class="tg-card-r">${rows.map((r) => `<span><b>${r[0]}</b><small>${r[1]}</small></span>`).join('')}</span>` : `<span class="tg-card-r" style="padding:10px 12px">${esc(t('cardChOpen'))}</span>`}</span>`; }
   // web addresses in messages become tappable; Breath invite links (decelio.com/join…) open right here in the app
@@ -197,7 +215,7 @@ window.Chat = (() => {
     if ((c.rt = (c.rt || 0) + 1) % 4 === 0) loadReacts(c);
   }
   // reactions for the messages on screen (1.0.18)
-  async function loadReacts(c) { if (!c || !Array.isArray(c.msgs)) return; const ids = c.msgs.filter((m) => !m.pending).slice(-200).map((m) => m.id); if (!ids.length) return;
+  async function loadReacts(c) { if (!c || !Array.isArray(c.msgs)) return; loadPolls(c); const ids = c.msgs.filter((m) => !m.pending).slice(-200).map((m) => m.id); if (!ids.length) return;
     try { const r = await Cloud.reactionsOf(c.k === 'dm' ? 'dm' : 'g', ids); if (S.cv !== c) return; const map = {}; (r || []).forEach((x) => { (map[x.msg_id] = map[x.msg_id] || []).push(x); });
       if (JSON.stringify(map) !== JSON.stringify(c.reacts || {})) { c.reacts = map; render(true); } } catch (e) { /* older server: no reactions */ } }
   function jump(id) { const el = document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(id) + '"]'); if (!el) { toast(t('msgOld')); return; } stick = false;
@@ -315,14 +333,30 @@ window.Chat = (() => {
     if (audio) audio.pause();
     try {
       const url = urls.get(m.media) || await Cloud.mediaUrl(m.media); urls.set(m.media, url);   // local copies are in urls already
-      audio = new Audio(url); S.cvPlay = id;
-      audio.ontimeupdate = () => { const el = document.getElementById('pl-' + id); if (el && audio.duration && isFinite(audio.duration)) el.style.width = (audio.currentTime / audio.duration * 100) + '%'; const tt = document.getElementById('pt-' + id); if (tt) tt.textContent = fmtSecs(audio.currentTime); };
-      audio.onended = audio.onpause = () => { render(true); }; audio.onplay = () => render(true);
+      audio = new Audio(url); audio.playbackRate = S.cvRate || 1; S.cvPlay = id; wave(m);
+      audio.ontimeupdate = () => { const el = document.getElementById('pl-' + id); { const D2 = isFinite(audio.duration) && audio.duration ? audio.duration : +m.secs || 1; if (el) [...el.children].forEach((b, i, L) => b.classList.toggle('on', i / L.length < audio.currentTime / D2)); } const tt = document.getElementById('pt-' + id); if (tt) tt.textContent = fmtSecs(audio.currentTime); };
+      audio.onpause = () => { render(true); }; audio.onended = () => { render(true); const L = (S.cv && S.cv.msgs) || [], i = L.findIndex((x) => x.id === id), nx = L[i + 1]; if (nx && nx.kind === 'voice' && !nx.mine && !m.mine) play(nx.id); }; audio.onplay = () => render(true);
       await audio.play();
     } catch (e) { toast(t('mediaErr')); }
   }
 
   // ---------- view ----------
+  const EMOJI = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s*){1,3}$/u;
+  function pollHtml(m) { const P = pollOf(m.body), V = (S.polls || {})[m.id] || [], tot = V.reduce((a, x) => a + +x.n, 0), my = V.find((x) => x.mine); if (!P) return esc(m.body);
+    return `<div class="poll"><b dir="auto">${esc(P.q)}</b><small>${t('pollKind')}</small>${P.o.map((o, i) => { const n = +(V.find((x) => x.opt === i) || {}).n || 0, pc = tot ? Math.round(n / tot * 100) : 0, me = my && my.opt === i; return `<button data-a="cv-vote" data-v="${esc(m.id)}" data-o="${i}" aria-pressed="${!!me}" class="${me ? 'me' : ''}"><span class="pn">${my ? num(pc) + '%' : '<i></i>'}</span><span class="grow"><span dir="auto">${esc(o)}</span>${my ? `<u style="width:${Math.max(2, pc)}%"></u>` : ''}</span></button>`; }).join('')}<small>${tf('votesN', { n: num(tot) })}</small></div>`; }
+  async function loadPolls(c) { const ids = (Array.isArray(c.msgs) ? c.msgs : []).filter((m) => m.kind === 'poll' && !m.pending).slice(-40).map((m) => m.id); if (!ids.length || c.k !== 'g') return;
+    try { const r = await Cloud.pollsOf(ids), M = {}; (r || []).forEach((x) => { (M[x.msg_id] = M[x.msg_id] || []).push(x); }); if (JSON.stringify(M) !== JSON.stringify(S.polls || {})) { S.polls = M; if (S.cv === c) render(true); } } catch (e) { /* older server */ } }
+  function vAtt() { const c = S.cv, A2 = c.att; if (!A2) return '';
+    if (A2 === 'stk') return `<div class="tg-menu" data-a="cv-att-x"><div class="card" data-a="noop"><div class="stkg">${Object.keys(STK).map((k) => `<button data-a="cv-stk" data-v="${k}" aria-label="${t('stk_' + k)}">${sticker(k, 74)}</button>`).join('')}</div><button data-a="cv-att-x" style="justify-content:center">${t('close')}</button></div></div>`;
+    if (A2 === 'poll') { const P = c.poll2 || (c.poll2 = { q: '', o: ['', ''] }); return `<div class="tg-menu" data-a="noop"><div class="card c-green" style="gap:10px;padding:20px"><b style="font-size:17px">${t('pollNew')}</b><input id="pq" class="txt" maxlength="200" placeholder="${t('pollQ')}" aria-label="${t('pollQ')}" value="${esc(P.q)}">${P.o.map((o, i) => `<input class="txt po" maxlength="80" placeholder="${tf('pollO', { n: num(i + 1) })}" aria-label="${tf('pollO', { n: num(i + 1) })}" value="${esc(o)}">`).join('')}
+      ${P.o.length < 8 ? `<button data-a="cv-po-add">${ic('plus', 20)}${t('pollAdd')}</button>` : ''}<button class="btn" data-a="cv-po-send" style="justify-content:center;background:#34A853;color:#fff">${t('send')}</button><button data-a="cv-att-x" style="justify-content:center">${t('cancel')}</button></div></div>`; }
+    if (A2 === 'act') { const L = D.acts.slice().sort((x, y) => y.ts - x.ts).slice(0, 20); return `<div class="tg-menu" data-a="cv-att-x"><div class="card" data-a="noop" style="max-height:70%;overflow-y:auto"><b style="padding:8px 12px">${t('attAct')}</b>${L.length ? L.map((a) => `<button data-a="cv-act" data-v="${esc(a.id)}">${ic(KINDS[a.kind].ic, 22)}<span>${t(a.kind)} · ${num(a.km, 1)} ${t('km')}<br><small style="font-weight:500;color:var(--mut)">${new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'short' })}</small></span></button>`).join('') : `<div class="mut" style="padding:12px">${t('noActs')}</div>`}</div></div>`; }
+    return `<div class="tg-menu" data-a="cv-att-x"><div class="card" data-a="noop"><div class="attg">${[['cv-photo', 'image', 'photo', '#2F80ED'], ['cv-att-stk', 'sticker', 'sticker', '#E2873B'], ['cv-att-act', 'route', 'attAct', '#28603F']].concat(c.k === 'g' ? [['cv-att-poll', 'poll', 'poll', '#C96F4A']] : []).map(([a, i, l, b]) => `<button data-a="${a}"><span style="background:${b}">${ic(i, 26)}</span>${t(l)}</button>`).join('')}</div><button data-a="cv-att-x" style="justify-content:center">${t('close')}</button></div></div>`; }
+  // the shape of a voice note, read from the sound itself the first time it is played or shown
+  const waves = new Map();
+  async function wave(m) { if (waves.has(m.id) || !m.media) return; waves.set(m.id, null);
+    try { const u = urls.get(m.media) || await Cloud.mediaUrl(m.media); urls.set(m.media, u); const buf = await (await fetch(u)).arrayBuffer(), AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, d = (await new AC(1, 8000, 8000).decodeAudioData(buf)).getChannelData(0), N = 34, k = Math.floor(d.length / N), W = [];
+      for (let i = 0; i < N; i++) { let mx = 0; for (let j = 0; j < k; j += 7) mx = Math.max(mx, Math.abs(d[i * k + j])); W.push(mx); } const top = Math.max(0.02, ...W); waves.set(m.id, W.map((x) => Math.max(3, Math.round(x / top * 24)))); if (S.cv) render(true); } catch (e) { /* flat bars stay */ } }
   function bubble(m, prev) {
     const c = S.cv, g = c.k === 'g', first = !prev || prev.mine !== m.mine || (g && prev.author !== m.author) || dayKey(prev.created_at) !== dayKey(m.created_at);
     const name = g && !m.mine && first ? `<span class="tg-n" role="button" tabindex="0" data-a="cv-person" data-v="${esc(m.author)}" data-n="${esc(m.name)}" style="color:${colorOf(m.author)};cursor:pointer">${esc(m.name)}</span>` : '';
@@ -333,11 +367,14 @@ window.Chat = (() => {
     let content = '';
     if (m.kind === 'image') { const u = urls.get(m.media); content = `<img class="tg-img" data-media="${esc(m.media)}" data-a="cv-view" data-v="${esc(m.id)}" ${u ? `src="${u}"` : ''} alt="${t('photo')}">${m.body ? `<span dir="auto">${esc(m.body)}</span>` : ''}`; }
     else if (m.kind === 'voice') { const on = S.cvPlay === m.id && audio && !audio.paused;
-      content = `<span class="tg-v"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-wave"><i id="pl-${esc(m.id)}"></i></span><small id="pt-${esc(m.id)}">${fmtSecs(m.secs)}</small></span>`; }
+      content = `<span class="tg-v"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-bars" id="pl-${esc(m.id)}" aria-hidden="true">${(waves.get(m.id) || Array(34).fill(4)).map((h) => `<i style="height:${h}px"></i>`).join('')}</span><small id="pt-${esc(m.id)}">${fmtSecs(m.secs)}</small>${S.cvPlay === m.id ? `<button class="spd" data-a="cv-speed" aria-label="${t('voiceSpeed')}">${num(S.cvRate || 1, S.cvRate === 1.5 ? 1 : 0)}×</button>` : ''}</span>`; }
+    else if (m.kind === 'poll') content = pollHtml(m);
     else { const cd = cardOf(m.body), rest = cd ? noCard(m.body) : m.body;
       content = cd ? `${cardHtml(cd)}${rest && rest !== cardText(cd) ? `<span dir="auto">${linkify(rest)}</span>` : ''}` : `<span dir="auto">${linkify(m.body)}</span>`; }
     const R = (c.reacts || {})[m.id], rx = R && R.length ? `<span class="tg-rx">${R.map((x) => `<button data-a="cv-react" data-v="${esc(m.id)}" data-e="${esc(x.emoji)}" class="${x.mine ? 'mine' : ''}" aria-label="${esc(x.emoji)} ${num(+x.n)}">${esc(x.emoji)}${+x.n > 1 ? ' ' + num(+x.n) : ''}</button>`).join('')}</span>` : '';
-    return `<div class="tg-row ${m.mine ? 'me' : ''}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-mid="${esc(m.id)}" tabindex="0" aria-label="${t(m.mine ? 'msgTapInfo' : 'msgHoldHint')}">${name}${quote}${content}${rx}${meta}</div></div>`;
+    if (m.kind === 'sticker') return `<div class="tg-row ${m.mine ? 'me' : ''}${m.fresh ? ' pop' : ''}" data-mid="${esc(m.id)}" style="margin-top:6px"><div class="tg-b stkb" data-mid="${esc(m.id)}" tabindex="0" aria-label="${t('sticker')}: ${STK[m.body] ? t('stk_' + m.body) : ''}">${name}${quote}${sticker(m.body)}${rx}${meta}</div></div>`;
+    const big = m.kind === 'text' && !m.reply_to && EMOJI.test(m.body) ? ' bige' : '';
+    return `<div class="tg-row ${m.mine ? 'me' : ''}${m.pending ? ' pop' : ''}${first ? ' first' : ''}${big}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-mid="${esc(m.id)}" tabindex="0" aria-label="${t(m.mine ? 'msgTapInfo' : 'msgHoldHint')}">${name}${quote}${content}${rx}${meta}</div></div>`;
   }
   function vChat() {
     const c = S.cv, M = Array.isArray(c.msgs) ? c.msgs : [];
@@ -352,20 +389,19 @@ window.Chat = (() => {
      <div class="tg-h"><button class="tg-ic" data-a="cv-close" aria-label="${t('back')}">${ic('back', 22)}</button>
       <button class="who" data-a="cv-info">${c.k === 'g' ? avatar('', c.name, c.id) : avatar(c.avatar, c.name, c.id)}<span style="min-width:0"><b dir="auto">${esc(c.name || '…')}</b><small dir="auto" id="cvSub" style="${c.typing ? 'color:#34A853' : ''}">${esc(c.typing ? (c.k === 'g' ? tf('typingG', { n: c.typing }) : t('typing')) : (c.sub || (c.k === 'g' ? t('gInfoTap') : t('dmInfoTap'))))}</small></span></button>
       <button class="tg-ic" data-a="cv-search" aria-label="${t('searchChat')}">${ic('search', 22)}</button>
-      <button class="tg-ic" data-a="cv-mute" aria-label="${t(muted(c.k, c.id) ? 'unmute' : 'mute')}" aria-pressed="${muted(c.k, c.id)}">${ic(muted(c.k, c.id) ? 'bellOff' : 'bell', 22)}</button>
-      ${c.k === 'g' ? `<button class="tg-ic" data-a="cv-info" aria-label="${t('gInfo')}">${ic('info', 22)}</button>` : ''}</div>
+      <button class="tg-ic" data-a="cv-mute" aria-label="${t(muted(c.k, c.id) ? 'unmute' : 'mute')}" aria-pressed="${muted(c.k, c.id)}">${ic(muted(c.k, c.id) ? 'bellOff' : 'bell', 22)}</button></div>
      ${c.muteAsk ? `<div class="tg-menu" data-a="cv-mute-close" style="align-items:flex-start;padding-top:70px"><div class="card c-green" data-a="noop" style="border-radius:20px;margin:0 12px;width:auto;flex:1">${muted(c.k, c.id) ? `<button data-a="cv-mute-set" data-v="0">${ic('bell', 20)}${t('unmute')}</button>` : [[1, 'mute1h'], [8, 'mute8h'], [24, 'mute1d'], [-1, 'muteAlways']].map(([h, k]) => `<button data-a="cv-mute-set" data-v="${h}">${ic('bellOff', 20)}${t(k)}</button>`).join('')}<button data-a="cv-mute-close">${ic('x', 20)}${t('cancel')}</button></div></div>` : ''}
      ${c.search != null ? `<div class="tg-search"><input id="cvQ" type="search" value="${esc(c.search)}" placeholder="${t('searchChat')}" aria-label="${t('searchChat')}"><button class="tg-ic" data-a="cv-search-x" aria-label="${t('close')}">${ic('x', 20)}</button></div>
        ${c.search.trim().length > 1 ? `<div class="tg-found">${(() => { const q = c.search.trim().toLowerCase(), F = M.filter((m) => m.kind === 'text' && noCard(m.body).toLowerCase().includes(q)).slice(-30).reverse();
          return F.length ? F.map((m) => `<button data-a="cv-jump" data-v="${esc(m.id)}"><b>${esc(m.mine ? t('you') : (c.k === 'g' ? m.name : c.name))}</b><span dir="auto">${esc(noCard(m.body).slice(0, 90))}</span><small>${hhmm(m.created_at)}</small></button>`).join('') : `<div class="mut" style="padding:12px">${t('searchNone')}</div>`; })()}</div>` : ''}` : ''}
      ${c.pin ? `<button class="tg-pin" data-a="cv-jump" data-v="${esc(c.pin.id)}">${ic('tack', 18)}<span class="grow" style="min-width:0"><b>${t('pinnedMsg')}</b><span dir="auto">${esc(c.pin.body ? noCard(c.pin.body) : preview(c.pin.kind, ''))}</span></span></button>` : ''}
-     <div class="tg-body" id="cvBox">${body}</div>
+     <div class="tg-body" id="cvBox">${body}</div><button class="tg-end" id="cvEnd" data-a="cv-end" aria-label="${t('toEnd')}" hidden>${ic('toend', 22)}</button>
      ${c.edit ? `<div class="tg-reply">${ic('pencil', 20)}<div class="grow"><b style="color:#1E7E34">${t('editing')}</b><div>${esc(c.edit.body || '')}</div></div><button class="tg-ic" data-a="cv-unedit" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow"><b style="color:#1E7E34">${esc(R.mine ? t('you') : R.name || c.name)}</b><div>${esc(preview(R.kind, R.body))}</div></div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      <div class="tg-in">${c.rec
        ? `<button class="tg-ic" data-a="cv-rec-cancel" aria-label="${t('delete')}">${ic('trash', 22)}</button><div class="tg-rec"><span class="dot"></span><span id="recT">0:00</span><span class="mut" style="font-weight:600">${t('recording')}</span></div><button class="tg-ic go" data-a="cv-rec-send" aria-label="${t('send')}">${ic('send', 20)}</button>`
-       : `<button class="tg-ic" data-a="cv-photo" aria-label="${t('sendPhoto')}">${ic('image', 22)}</button><textarea id="cvIn" rows="1" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"></textarea>
-          <button class="tg-ic go" id="cvGo" data-a="cv-mic" aria-label="${t('recordVoice')}">${ic('mic', 20)}</button>`}</div>
+       : `<button class="tg-ic" data-a="cv-att" aria-label="${t('attach')}">${ic('clip', 23)}</button><textarea id="cvIn" rows="1" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"></textarea>
+          <button class="tg-ic" id="cvStk" data-a="cv-att-stk" aria-label="${t('sticker')}">${ic('sticker', 23)}</button><button class="tg-ic go" id="cvGo" data-a="cv-mic" aria-label="${t('recordVoice')}">${ic('mic', 20)}</button>`}</div>
      ${mm ? `<div class="tg-menu" data-a="cv-unmenu"><div class="card" data-a="noop">
         ${mm.pending ? '' : `<div class="tg-emo">${EMO.map((e) => `<button data-a="cv-react" data-v="${esc(mm.id)}" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div>`}
         <button data-a="cv-reply" data-v="${esc(mm.id)}">${ic('reply', 20)}${t('reply')}</button>
@@ -373,10 +409,11 @@ window.Chat = (() => {
         ${!mm.pending && (mm.kind === 'text' || mm.kind == null) ? `<button data-a="cv-fwd" data-v="${esc(mm.id)}">${ic('fwd', 20)}${t('forward')}</button>` : ''}
         ${c.k === 'g' && !mm.pending ? `<button data-a="cv-pin" data-v="${esc(mm.id)}">${ic('tack', 20)}${t(c.pin && c.pin.id === mm.id ? 'unpin' : 'pin')}</button>` : ''}
         ${canEdit(mm) ? `<button data-a="cv-edit" data-v="${esc(mm.id)}">${ic('pencil', 20)}${t('edit')}</button>` : ''}
-        ${mm.kind === 'text' ? `<button data-a="cv-copy" data-v="${esc(mm.id)}">${ic('copy', 20)}${t('copy')}</button>` : ''}
+        ${mm.kind === 'text' || mm.kind == null ? `<button data-a="cv-copy" data-v="${esc(mm.id)}">${ic('copy', 20)}${t('copy')}</button>` : ''}
         ${canDel ? `<button data-a="cv-del" data-v="${esc(mm.id)}" style="color:#D93025">${ic('trash', 20)}${t(mm.mine && c.k === 'dm' ? 'delForAll' : 'del1')}</button>` : ''}
         ${!mm.mine && !mm.pending ? `<button data-a="cv-report" data-v="${esc(mm.id)}">${ic('flag', 20)}${t('reportBtn')}</button>` : ''}
         <button data-a="cv-unmenu">${ic('x', 20)}${t('cancel')}</button></div></div>` : ''}
+     ${vAtt()}
      ${c.micAsk ? `<div class="tg-menu" data-a="cv-mic-close"><div class="card c-green" data-a="noop" style="padding:20px;gap:10px"><b style="font-size:17px">${ic('mic', 20)} ${t('micOffT')}</b><div class="mut">${t('micOffHint')}</div>
         <button class="btn" data-a="open-app-settings" style="justify-content:center;background:#34A853;color:#fff">${t('openSettings')}</button><button data-a="cv-mic-close" style="justify-content:center">${t('close')}</button></div></div>` : ''}
      ${c.info ? (() => { const im = M.find((x) => x.id === c.info.id), rows = c.info.rows, off = D.settings.readReceipts === false;
@@ -393,15 +430,17 @@ window.Chat = (() => {
   function after() {
     const b = document.getElementById('cvBox'); if (!b) return;
     if (stick) b.scrollTop = b.scrollHeight;
-    b.onscroll = () => { stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
+    const endB = () => { const e = document.getElementById('cvEnd'); if (e) e.hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 260; }; endB();
+    b.onscroll = () => { stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; endB(); };
     b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media; if (p.startsWith('local-')) return;
       Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; if (stick) b.scrollTop = b.scrollHeight; }).catch(() => { img.alt = t('mediaErr'); }); });
     toggleSend(); swipe(b);
   }
   function toggleSend() { const i = document.getElementById('cvIn'), g = document.getElementById('cvGo'); if (!i || !g) return;
-    const has = !!i.value.trim(); g.dataset.a = has ? 'cv-send' : 'cv-mic'; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', 20);
+    const has = !!i.value.trim(), sk = document.getElementById('cvStk'); if (sk) sk.hidden = has; g.dataset.a = has ? 'cv-send' : 'cv-mic'; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', 20);
     i.style.height = 'auto'; i.style.height = Math.min(120, i.scrollHeight) + 'px'; }
   // swipe a message sideways to reply (like Telegram)
+  let tapId = '', tapAt = 0, tapT = null;
   function swipe(box) {
     let x0 = null, y0 = 0, row = null, dx = 0;
     let hold = null;
@@ -410,7 +449,9 @@ window.Chat = (() => {
       if (!e.target.closest('[data-a]')) { clearTimeout(hold); hold = setTimeout(() => { hold = null; x0 = null; menuFor(row && row.dataset.mid); }, 450); } };
     box.onclick = (e) => { const q = e.target.closest('.tg-q[data-q]'); if (q) { jump(q.dataset.q); return; }
       if (e.target.closest('[data-a], a, img')) return; const b2 = e.target.closest('.tg-b'); if (!b2 || !S.cv) return; const m = (S.cv.msgs || []).find((x) => x.id === b2.dataset.mid);
-      if (m && m.mine && !m.pending) openInfo(m.id); };
+      if (!m || m.pending) return; const now = Date.now();
+      if (tapId === m.id && now - tapAt < 300) { clearTimeout(tapT); tapAt = 0; b2.classList.add('beat'); A['cv-react']({ dataset: { v: m.id, e: '❤️' } }); return; }
+      tapId = m.id; tapAt = now; clearTimeout(tapT); if (m.mine) tapT = setTimeout(() => { if (S.cv && !S.cv.menu) openInfo(m.id); }, 310); };
     box.oncontextmenu = (e) => { const r2 = e.target.closest('.tg-row'); if (r2) { e.preventDefault(); menuFor(r2.dataset.mid); } };   // mouse: right click; phones: long press
     box.onkeydown = (e) => { const b2 = e.target.closest && e.target.closest('.tg-b'); if (b2 && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu')) { e.preventDefault(); menuFor(b2.dataset.mid); } };
     box.ontouchmove = (e) => { if (x0 == null || !row) return; const mx = e.touches[0].clientX - x0, my = Math.abs(e.touches[0].clientY - y0); if (Math.abs(mx) > 8 || my > 8) { clearTimeout(hold); hold = null; } if (my > 30) { x0 = null; row.style.transform = ''; return; }
@@ -463,7 +504,21 @@ window.Chat = (() => {
   }
 
   // ---------- actions ----------
+  const keepPoll = () => { const P = S.cv && S.cv.poll2, q = document.getElementById('pq'); if (P && q) { P.q = q.value; P.o = [...document.querySelectorAll('.po')].map((x) => x.value); } return P; };
+  const att = (v) => { if (S.cv) { S.cv.att = v; render(true); } };
   Object.assign(A, {
+    'cv-att': () => att('menu'), 'cv-att-x': () => att(null),
+    'cv-att-stk': () => att('stk'),
+    'cv-att-poll': () => att('poll'),
+    'cv-att-act': () => att('act'),
+    'cv-stk': (el) => { S.cv.att = null; post('sticker', el.dataset.v); },
+    'cv-act': (el) => { const a = D.acts.find((x) => x.id === el.dataset.v); S.cv.att = null; if (!a) return; const c = { t: 'act', k: a.kind, km: +(+a.km).toFixed(2), s: Math.round(a.secs || 0), c: +(+(a.co2 || 0)).toFixed(2), d: a.ts }; post('text', cardText(c) + '\n' + window.BreathApp.cardTag(c)); },
+    'cv-po-add': () => { const P = keepPoll(); if (P && P.o.length < 8) P.o.push(''); render(true); },
+    'cv-po-send': () => { const P = keepPoll(), o = P.o.map((x) => x.trim()).filter(Boolean); if (!P.q.trim() || o.length < 2) { toast(t('pollNeed')); return; } S.cv.att = null; S.cv.poll2 = null; post('poll', JSON.stringify({ q: P.q.trim(), o })); },
+    'cv-vote': async (el) => { const id = el.dataset.v, o = +el.dataset.o, V = ((S.polls || {})[id] || []).map((x) => Object.assign({}, x)), my = V.find((x) => x.mine), off = my && my.opt === o; if (my) { my.n = +my.n - 1; my.mine = false; } if (!off) { const h = V.find((x) => x.opt === o); if (h) { h.n = +h.n + 1; h.mine = true; } else V.push({ msg_id: id, opt: o, n: 1, mine: true }); }
+      S.polls = Object.assign({}, S.polls, { [id]: V.filter((x) => +x.n > 0) }); haptic('light'); render(true); try { await Cloud.pollVote(id, off ? null : o); } catch (e) { toast(t('cloudErr')); loadPolls(S.cv || {}); } },
+    'cv-speed': () => { const r = S.cvRate || 1; S.cvRate = r === 1 ? 1.5 : r === 1.5 ? 2 : 1; if (audio) audio.playbackRate = S.cvRate; render(true); },
+    'cv-end': () => { const b = document.getElementById('cvBox'); if (b) b.scrollTo({ top: b.scrollHeight, behavior: 'smooth' }); },
     'cv-open': (el) => { S.cvNew = false; const k = el.dataset.k === 'g' ? 'g' : 'dm', x = k === 'dm' ? (Array.isArray(S.dmchats) ? S.dmchats : []).find((d) => d.other === el.dataset.v) || (Array.isArray(S.friends) ? S.friends : []).find((f) => f.user_id === el.dataset.v) : null;
       open(k, el.dataset.v, el.dataset.n, { sub: el.dataset.s || '', avatar: x && x.avatar }); },
     'cv-close': () => close(),
@@ -483,7 +538,7 @@ window.Chat = (() => {
     'cv-mic-close': () => { if (S.cv) { S.cv.micAsk = false; render(true); } },
     'cv-info': () => { const c = S.cv; if (!c) return; if (c.k === 'dm') { close(); openPerson(c.id, c.name); } else { close(); S.group = c.id; S.gTab = 'members'; S.gMembers = null; render(true); loadGroupTab(); } },
     'cv-send': () => sendText(),
-    'cv-photo': () => pickImage(),
+    'cv-photo': () => { if (S.cv) S.cv.att = null; render(true); pickImage(); },
     'cv-mic': () => startRec(),
     'cv-rec-send': () => stopRec(true),
     'cv-rec-cancel': () => stopRec(false),

@@ -118,6 +118,15 @@ public class SystemPlugin extends Plugin {
         } catch (Exception e) { if (item != null) cr.delete(item, null, null); call.reject("save_failed"); }
     }
 
+    /** Breath's and Decelio's own website, shown inside the app. */
+    @PluginMethod
+    public void openWeb(PluginCall call) {
+        Uri u = Uri.parse(call.getString("url", ""));
+        if (!WebActivity.own(u)) { call.reject("other_site"); return; }
+        getActivity().startActivity(new Intent(getContext(), WebActivity.class).setData(u));
+        call.resolve();
+    }
+
     @PluginMethod
     public void openSettings(PluginCall call) {
         String what = call.getString("what", "app");

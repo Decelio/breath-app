@@ -2159,7 +2159,7 @@ create index if not exists posts_reshare on public.posts(reshare_of);
 alter table public.content_reports add column if not exists resolved_at timestamptz;
 alter table public.notifications drop constraint if exists notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
-  'follow', 'reshare', 'mod_removed', 'mod_done'));
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit'));
 
 create or replace function public.is_adult(u uuid) returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select age_band in ('18-24', '25-34', '35-49', '50+') from profiles where id = u), false);
@@ -2669,13 +2669,12 @@ begin
 end $$;
 
 -- ---------- chats: stickers and polls ----------
-do $$ declare r record; begin   -- the old rule on "kind" only knew text, image and voice
-  for r in select conname, conrelid::regclass as tab from pg_constraint where contype = 'c' and conrelid in ('public.dm_messages'::regclass, 'public.group_messages'::regclass) and pg_get_constraintdef(oid) like '%voice%' loop
-    execute format('alter table %s drop constraint %I', r.tab, r.conname);
-  end loop;
-end $$;
-alter table public.dm_messages add constraint dm_messages_kind_check check (kind in ('text', 'image', 'voice', 'sticker') and (kind <> 'sticker' or body ~ '^[a-z_]{2,20}$'));
-alter table public.group_messages add constraint group_messages_kind_check check (kind in ('text', 'image', 'voice', 'sticker', 'poll') and (kind <> 'sticker' or body ~ '^[a-z_]{2,20}$'));
+alter table public.dm_messages drop constraint if exists dm_messages_content;      -- the old rule only knew text, image and voice
+alter table public.group_messages drop constraint if exists group_messages_content;
+alter table public.dm_messages add constraint dm_messages_content check (char_length(body) <= 1000 and (kind in ('image', 'voice') or char_length(body) >= 1)
+  and kind in ('text', 'image', 'voice', 'sticker') and (kind in ('image', 'voice')) = (media is not null) and (kind <> 'sticker' or body ~ '^[a-z_]{2,20}$') and (secs is null or secs between 0 and 300));
+alter table public.group_messages add constraint group_messages_content check (char_length(body) <= 1000 and (kind in ('image', 'voice') or char_length(body) >= 1)
+  and kind in ('text', 'image', 'voice', 'sticker', 'poll') and (kind in ('image', 'voice')) = (media is not null) and (kind <> 'sticker' or body ~ '^[a-z_]{2,20}$') and (secs is null or secs between 0 and 300));
 create or replace function public.media_ok(path text, k text) returns boolean language sql immutable as $$
   select case when k in ('text', 'sticker', 'poll') then path is null
     else path ~ ('^[0-9a-f-]{36}/[0-9a-f-]{36}\.' || case k when 'image' then 'jpg' else '(webm|ogg|m4a)' end || '$') end;

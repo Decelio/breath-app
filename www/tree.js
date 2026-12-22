@@ -72,11 +72,13 @@ window.Tree = (() => {
      <button class="mut" data-a="tt-hide" style="background:none;border:0;font-size:12.5px;text-decoration:underline;min-height:44px">${t('ttHide')}</button></div></div>`;
   }
   function open() { S.tt = { screen: S.screen, msgs: [{ text: t('tt_open_' + (MAIN.includes(S.screen) ? S.screen : 'home')) }], busy: false }; S.ttSay = ''; render(true); }
-  async function ask(q) {
+  const AI = !!(window.BREATH_CONFIG || {}).assistant;   // the paid AI answers are off until the owner turns them on in config.js
+  async function ask(q, key) {
     const T = S.tt; if (!T || !q.trim() || T.busy) return;
     T.msgs.push({ me: true, text: q.trim() }); T.busy = true; render(true); bottom();
-    const local = answerLocal(q);
+    const local = (key && answerKey(key)) || answerLocal(q);
     if (local) { await new Promise((r) => setTimeout(r, 350)); T.msgs.push({ text: local }); }
+    else if (!AI) { await new Promise((r) => setTimeout(r, 350)); T.msgs.push({ text: t('ttNoAnswer') }); }
     else {
       try { const a = await Cloud.askTree(q.trim(), { screen: T.screen, lang: D.lang, stats: stats() }); T.msgs.push({ text: a || t('ttNoAnswer'), ai: !!a }); }
       catch (e) { const m = String(e.message); T.msgs.push({ text: t(m.includes('quota') ? 'ttQuota' : e.status === 404 || m.includes('not_set') ? 'ttOffline' : e.network ? 'netErr' : 'ttNoAnswer') }); }
@@ -95,14 +97,33 @@ window.Tree = (() => {
   }
   const norm = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/[ي]/g, 'ی').replace(/[ك]/g, 'ک').replace(/[^\p{L}\p{N}\s]/gu, ' ');
   const has = (q, key) => t(key).split('|').some((w) => w && q.includes(norm(w).trim()));
+  // every suggested question, and many typed ones, have a sure answer on the phone (no internet needed)
+  function answerKey(k) { const s = stats();
+    if (k === 'steps') return tf('ta_steps', { n: num(stepsToday()), goal: num(s.goal), left: num(Math.max(0, s.goal - stepsToday())) });
+    if (k === 'week') return tf('ta_week', { km: num(s.weekKm, 1), co2: num(s.weekCo2, 2) });
+    if (k === 'streak') return tf('ta_streak', { n: num(s.streak) });
+    if (k === 'points') return tf('ta_points', { n: num(s.points), lv: num(s.level) });
+    if (k === 'co2') return tf('ta_co2', { co2: num(s.totalCo2, 1) });
+    if (k === 'who') return tf('ta_who', { l: t('lv' + s.level) });
+    const I = { earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges' }[k];
+    if (I) return t('info_' + I);
+    return ['tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'free', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
+  // words that point to one answer, in all five languages (checked in this order)
+  const KNOW = [
+    ['notif', ['notif', 'اعلان', 'نوتیف', 'benachricht', 'melding']], ['privacy', ['who can see', 'privacy', 'private', 'حریم', 'چه کسی', 'کی میبین', 'کی می بین', 'chi vede', 'wer sieht', 'privat', 'wie ziet', 'zichtbaar']],
+    ['data', ['delete', 'my data', 'حذف', 'پاک کن', 'داده', 'cancell', 'miei dati', 'lösch', 'daten', 'verwijder', 'gegevens']], ['safety', ['safe', 'kids', 'child', 'امن', 'کودک', 'بچه', 'sicur', 'bambin', 'sicher', 'kinder', 'veilig', 'kinderen']],
+    ['guardian', ['guardian', 'نگهبان', 'guardian', 'bewaker', 'begleiter']], ['invite', ['invite', 'دعوت', 'invit', 'einlad', 'uitnodig']], ['groups', ['group', 'گروه', 'grupp', 'groep']], ['challenge', ['challenge', 'چالش', 'sfid', 'herausforder', 'uitdaging']],
+    ['page', ['my page', 'public page', 'follow', 'صفحه', 'دنبال', 'pagina', 'seite', 'folg', 'volg']], ['share', ['share', 'instagram', 'story', 'اشتراک', 'استوری', 'اینستا', 'condivid', 'storia', 'teilen', 'delen']],
+    ['mutual', ['mutual', 'همیاری', 'mutualis', 'gegenseit', 'wederker']], ['rewards', ['reward', 'coffee', 'discount', 'پاداش', 'جایزه', 'قهوه', 'تخفیف', 'premi', 'scont', 'belohn', 'rabatt', 'beloning', 'korting']], ['ranks', ['rank', 'رتبه', 'classific', 'rangliste', 'ranglijst']],
+    ['earth', ['earth score', 'امتیاز زمین', 'earth', 'punteggio terra', 'erd', 'aarde']], ['voice', ['voice', 'صوتی', 'صدا', 'vocal', 'sprach', 'spraak']], ['water', ['water', 'drink', 'آب', 'acqua', 'wasser', 'trink']], ['battery', ['battery', 'باتری', 'batteri', 'akku', 'batterij']],
+    ['auto', ['automatic', 'by itself', 'خودکار', 'خودش', 'automatic', 'automatisch', 'da solo', 'vanzelf']], ['free', ['free', 'cost', 'pay', 'رایگان', 'پول', 'هزینه', 'gratis', 'cost', 'kosten', 'kostenlos']],
+    ['who', ['who are you', 'your name', 'تو کی', 'کی هستی', 'اسمت', 'chi sei', 'wer bist', 'wie ben']], ['thanks', ['thank', 'ممنون', 'مرسی', 'تشکر', 'grazie', 'danke', 'dank', 'bedankt']], ['hi', ['hello', 'hi ', 'hey', 'سلام', 'درود', 'ciao', 'hallo', 'hoi']]
+  ];
   function answerLocal(raw) {
     const q = ' ' + norm(raw) + ' ', s = stats();
-    if (has(q, 'tk_steps')) return tf('ta_steps', { n: num(stepsToday()), goal: num(s.goal), left: num(Math.max(0, s.goal - stepsToday())) });
-    if (has(q, 'tk_week')) return tf('ta_week', { km: num(s.weekKm, 1), co2: num(s.weekCo2, 2) });
-    if (has(q, 'tk_streak')) return tf('ta_streak', { n: num(s.streak) });
-    if (has(q, 'tk_points')) return tf('ta_points', { n: num(s.points), lv: num(s.level) });
-    if (has(q, 'tk_co2')) return tf('ta_co2', { co2: num(s.totalCo2, 1) });
-    if (has(q, 'tk_tips')) return t('ta_tips');
+    for (const [k, w] of KNOW) if (w.some((x) => q.includes(' ' + x) || (/[^\x00-\x7f]/.test(x) && q.includes(x)))) return answerKey(k);
+    if (has(q, 'tk_tips')) return answerKey('tips'); if (has(q, 'tk_streak')) return answerKey('streak'); if (has(q, 'tk_co2')) return answerKey('co2'); if (has(q, 'tk_points')) return answerKey('points');
+    if (has(q, 'tk_week')) return answerKey('week'); if (has(q, 'tk_steps')) return answerKey('steps');
     // ---------- brain 2: the app's own explanations, by word overlap with the question ----------
     // meaningful words only (short Latin words like "the", "who" match everything); a word in a title counts triple
     const words = [...new Set(q.split(/\s+/).filter((w) => w.length >= (/^[a-z0-9]+$/.test(w) ? 4 : 3)))];
@@ -118,7 +139,7 @@ window.Tree = (() => {
   Object.assign(A, {
     'tt-open': () => open(),
     'tt-close': () => { S.tt = null; render(true); },
-    'tt-q': (el) => ask(t(el.dataset.v)),
+    'tt-q': (el) => ask(t(el.dataset.v), el.dataset.v.slice(3)),
     'tt-send': () => { const i = document.getElementById('ttIn'); const v = i ? i.value : ''; if (i) i.value = ''; ask(v); },
     'tt-hide': () => { D.settings.ttOff = true; save(); S.tt = null; render(true); },
     'tt-show': () => { D.settings.ttOff = false; save(); render(true); }

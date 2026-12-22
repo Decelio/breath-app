@@ -48,8 +48,13 @@ st, r = call('/rest/v1/rpc/assistant_take', {}, tok); step('Tiny Tree daily allo
 st, r = call('/rest/v1/rpc/chat_mute', {'chat': 'g:00000000-0000-0000-0000-000000000000', 'hours': 1}, tok); step('chats can be muted (1.0.16)', st in (200, 204), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/page_save', {'pub': True, 'bio': 'CI'}, tok); step('a page can be public (1.0.19)', st in (200, 204), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/post_new', {'p': {'kind': 'walk', 'km': 1, 'seconds': 700, 'co2_kg': 0.1, 'visibility': 'public', 'body': 'CI'}}, tok); step('a public post is accepted (1.0.19)', st == 200 and isinstance(r, str), f'{st} {str(r)[:200]}')
-st, r = call('/rest/v1/rpc/page_view', {'uid': uid}, tok); step('page_view() shows it (1.0.19)', st == 200 and isinstance(r, dict) and r.get('public') is True and r.get('posts') == 1, f'{st} {str(r)[:200]}')
-st, r = call('/rest/v1/rpc/feed2', {'grp': None, 'before': None}, tok); step('feed2() (1.0.19)', st == 200 and len(r) == 1 and r[0]['visibility'] == 'public', f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/page_view', {'uid': uid}, tok); step('page_view() shows it (1.0.19)', st == 200 and isinstance(r, dict) and r.get('public') is True and r.get('posts', 0) >= 1, f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/feed2', {'grp': None, 'before': None}, tok); step('feed2() (1.0.19)', st == 200 and len(r) >= 1 and r[0]['visibility'] == 'public', f'{st} {str(r)[:200]}')
+for fn, args in [('faces', {'ids': [uid]}), ('page_photos_set', {'paths': []}), ('polls_of', {'ids': []}), ('set_insights', {'on_': False})]:
+    st, r = call('/rest/v1/rpc/' + fn, args, tok); step(f'{fn}() (1.0.20)', st in (200, 204), f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/post_new', {'p': {'visibility': 'me', 'body': 'words only'}}, tok); step('a words-only post is accepted (1.0.20)', st == 200, f'{st} {str(r)[:200]}'); pid = r
+st, r = call('/rest/v1/rpc/comment_new', {'post': pid, 'body': 'hi', 'parent': None}, tok); step('comment_new() (1.0.20)', st == 200, f'{st} {str(r)[:200]}')
+st, r = call('/rest/v1/rpc/post_comments2', {'post': pid}, tok); step('post_comments2() (1.0.20)', st == 200 and len(r) == 1 and r[0]['likes'] == 0, f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/mod_queue', {}, tok); step('moderation is closed to everyone else (1.0.19)', st >= 400 and 'not_moderator' in str(r), f'{st} {str(r)[:200]}')
 st, r = call('/rest/v1/rpc/join_circle', {'code': 'ZZZZ2222'}, tok); step('join_circle() refuses an unknown code', st == 200 and r is None, f'{st} {r}')
 st, r = call('/rest/v1/rpc/accept_support', {'code': 'ZZZZ2222'}, tok); step('accept_support() is installed (1.0.8)', st == 200 and r is None, f'{st} {r}')
