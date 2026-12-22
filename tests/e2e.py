@@ -15,7 +15,7 @@ CHECK_JS = r"""
     const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(' ').trim();
     if (own) {
       if (/\bundefined\b|\bNaN\b|\[object Object\]/.test(own)) out.push('bad value: "' + own.slice(0, 60) + '"');
-      if (keys.has(own) && !/^[A-Z]/.test(own) && own.length > 3) out.push('untranslated key shown: ' + own);
+      if (keys.has(own) && !/^[A-Z]/.test(own) && own.length > 3 && window.I18N[document.documentElement.lang || 'en'][own] !== own) out.push('untranslated key shown: ' + own);
       if (/\{\w+\}/.test(own)) out.push('unfilled placeholder: "' + own.slice(0, 60) + '"');
       const s = getComputedStyle(el);
       if (s.overflow === 'visible' && s.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0) out.push('text cut: "' + own.slice(0, 40) + '"');
