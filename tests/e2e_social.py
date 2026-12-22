@@ -18,7 +18,7 @@ def back_checks(p):
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.day') or pg.evaluate('window.BreathTest.S.screen') != 'insights': fail(f'{tag} back from a day in History must stay in History')
     pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
     if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'out']: fail(f'{tag} back does not walk through the visited pages')
-    ov = {'day': "S.day = new Date().toISOString().slice(0, 10)", 'detail': "S.detail = 'b1'", 'sa': "S.sa = { id: 'b1', base: 'b1', f0: 0, f1: 1 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
+    ov = {'day': "S.day = new Date().toISOString().slice(0, 10)", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
     for k, js in ov.items():
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
@@ -139,33 +139,39 @@ def share_flow(p, lang, age='25-34'):
     pg.click('[data-a=start][data-v=walk]'); pg.click('#tBtn'); pg.wait_for_timeout(12500); pg.click('#tFin'); pg.wait_for_timeout(2800)
     pg.evaluate("(r) => { const T = window.BreathTest; const a = T.D.acts[T.D.acts.length - 1]; a.pts = r; T.save(); }", ROUTE)   # a realistic 3 km route
     pts0 = pg.evaluate("window.BreathTest.D.points")
-    pg.click('[data-a=share-act]'); check(pg, tag + ' where to share')
-    km0 = pg.evaluate("window.BreathTest.D.acts.slice(-1)[0].km"); pg.click('[data-a=sa-cut]'); pg.evaluate("() => { const e = document.getElementById('saF1'); e.value = 50; e.dispatchEvent(new Event('input', { bubbles: true })); }")
-    km1 = pg.evaluate("window.BreathTest.S.virt.part.km"); check(pg, tag + ' a part')
+    ready = lambda tpl: pg.wait_for_function("(t) => { const s = window.BreathTest.S.share; return s && s.img[t]; }", arg=tpl, timeout=20000)
+    pg.click('[data-a=share-act]'); young = age in ('u13', '13-17'); pg.wait_for_function("() => { const s = window.BreathTest.S.share; return s && s.img[s.tpl]; }", timeout=20000); check(pg, tag + ' studio')
+    L = pg.evaluate("[...document.querySelectorAll('#shCar [data-k]')].map((x) => x.dataset.k)")
+    if any(k in L for k in ('map', 'map3', 'night')): fail(f'{tag} map pictures must be off in the web demo / for under-18s: {L}')
+    if not all(k in L for k in ('poster', 'photo', 'meadow', 'sticker', 'route')): fail(f'{tag} a picture style is missing: {L}')
+    km0 = pg.evaluate("window.BreathTest.D.acts.slice(-1)[0].km"); pg.click('[data-a=sh-tool][data-v=part]'); check(pg, tag + ' a part')
+    pg.evaluate("() => { const e = document.getElementById('shF1'); e.value = 50; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    km1 = pg.evaluate("window.BreathTest.S.virt.part.km")
     if not 0.3 * km0 < km1 < 0.7 * km0: fail(f'{tag} half of the way should be about half the distance: {km1} of {km0}')
-    pg.click('[data-a=sa-cut]'); pg.click('[data-a=sa-pic]'); pg.wait_for_selector('#shImg'); pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000)
-    check(pg, tag + ' sheet')
-    if pg.locator('[data-a=sh-tpl][data-v=map]').get_attribute('disabled') is None: fail(f'{tag} map style must be off in the web demo / for under-18s')
-    ready = lambda tpl: pg.wait_for_function("(t) => window.BreathTest.S.share.url && window.BreathTest.S.share.drawn === t", arg=tpl, timeout=15000)
-    def saved(size, what):
+    pg.evaluate("() => { const e = document.getElementById('shF1'); e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    if pg.evaluate("window.BreathTest.S.share.id !== window.BreathTest.S.share.base"): fail(f'{tag} the whole way is not back')
+    def show(tpl): pg.evaluate("(k) => document.querySelector(`#shCar [data-k=${k}]`).click()", tpl); pg.wait_for_function("(k) => window.BreathTest.S.share.tpl === k", arg=tpl); ready(tpl); pg.wait_for_timeout(250)
+    def saved(size, what, png=False):
         with pg.expect_download(timeout=15000) as dl: pg.click('[data-a=sh-to][data-v=save]')
         data = open(dl.value.path(), 'rb').read()
-        if png_size(data) != size: fail(f'{tag} {what}: image size {png_size(data)} instead of {size}')
-        return data
-    pg.click('[data-a=sh-tpl][data-v=color]'); ready('color'); check(pg, tag + ' colour'); pg.click('[data-a=sh-fmt][data-v=post]'); ready('color'); saved((1080, 1350), 'post')
-    pg.click('[data-a=sh-fmt][data-v=story]'); ready('color'); pg.click('[data-a=sh-commute]'); pg.click('[data-a=sh-st][data-v=pts]'); ready('color'); check(pg, tag + ' story'); saved((1080, 1920), 'story')
-    pg.set_input_files('#onePic', PHOTO) if pg.evaluate("(document.querySelector('[data-a=sh-tpl][data-v=photo]').click(), true)") else None
-    ready('photo'); check(pg, tag + ' photo'); saved((1080, 1920), 'photo')
+        if png and png_size(data) != size: fail(f'{tag} {what}: image size {png_size(data)} instead of {size}')
+        if not png:
+            got = tuple(pg.evaluate("async (k) => { const im = new Image(); im.src = window.BreathTest.S.share.img[k]; await im.decode(); return [im.width, im.height]; }", what))
+            if data[:2] != b'\xff\xd8' or got != size: fail(f'{tag} {what}: image {got} instead of {size}')
+    show('poster'); saved((1080, 1350), 'poster'); pg.click('[data-a=sh-fmt]'); show('meadow'); check(pg, tag + ' story'); saved((1080, 1920), 'meadow')
+    pg.click('[data-a=sh-tool][data-v=nums]'); check(pg, tag + ' numbers'); pg.click('[data-a=sh-st][data-v=pts]'); ready('meadow')
+    pg.click('[data-a=sh-tool][data-v=text]'); pg.fill('#shTitle', 'Po <b>river</b>'); pg.click('[data-a=sh-title]'); ready('meadow')
+    if pg.evaluate("window.BreathTest.D.acts.slice(-1)[0].title") != 'Po <b>river</b>': fail(f'{tag} the title is not kept')
+    if not young:
+        pg.evaluate("document.querySelector('#shCar [data-k=photo]').click()"); pg.set_input_files('#onePic', PHOTO); ready('photo'); check(pg, tag + ' photo'); show('photo'); saved((1080, 1920), 'photo')
     for tpl in ('sticker', 'route'):
-        pg.click(f'[data-a=sh-tpl][data-v={tpl}]'); ready(tpl); check(pg, f'{tag} {tpl}'); saved((1080, 1350), tpl)
-        if pg.evaluate("""async () => { const im = new Image(); im.src = window.BreathTest.S.share.url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4); return x.getImageData(0, 0, 1, 1).data[3]; }""") != 0: fail(f'{tag} {tpl}: the background is not transparent')
-    pg.click('[data-a=sh-col][data-v=speed]'); ready('route')
+        show(tpl); check(pg, f'{tag} {tpl}'); saved((1080, 1350), tpl, True)
+        if pg.evaluate("""async (k) => { const im = new Image(); im.src = window.BreathTest.S.share.img[k]; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4); return x.getImageData(0, 0, 1, 1).data[3]; }""", tpl) != 0: fail(f'{tag} {tpl}: the background is not transparent')
+    pg.click('[data-a=sh-tool][data-v=color]'); pg.click('[data-a=sh-col][data-v=speed]'); ready('route')
     if pg.evaluate("window.BreathTest.D.points") - pts0 != 3: fail(f'{tag} sharing should give +3 points once a day (got {pg.evaluate("window.BreathTest.D.points") - pts0})')
-    if not pg.evaluate("window.BreathTest.D.acts.slice(-1)[0].commute"): fail(f'{tag} commute choice not saved on the activity')
     zones0 = pg.evaluate("window.BreathTest.D.settings.zones.length")
-    if pg.locator('[data-a=sh-zone]').count(): pg.click('[data-a=sh-zone]'); pg.wait_for_timeout(600)
+    pg.click('[data-a=sh-tool][data-v=priv]'); check(pg, tag + ' privacy'); pg.click('[data-a=sh-zone]'); pg.wait_for_timeout(600)
     if pg.evaluate("window.BreathTest.D.settings.zones.length") != zones0 + 1: fail(f'{tag} "hide this start area" did not add a private zone')
-    if pg.locator('[data-a=sh-zone]').count(): fail(f'{tag} zone button should disappear once the start is private')
     pg.click('[data-a=sh-close]'); pg.click('[data-a=nav][data-v=home]')
     # settings: zones list and young rules
     pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]'); pg.mouse.wheel(0, 4000); check(pg, tag + ' privacy settings')
@@ -184,8 +190,8 @@ def share_flow(p, lang, age='25-34'):
     pg.click('[data-a=me-back]')
     # an auto-detected activity (no route) can still be shared
     pg.evaluate("() => { const T = window.BreathTest; T.D.acts.push({ id: 'auto1', kind: 'walk', km: 1.6, secs: 1200, co2: 0.27, ts: Date.now() - 7200e3, auto: true, est: true, steps: 2100, pts: [] }); T.save(); }")
-    pg.click('[data-a=nav][data-v=home]'); pg.locator('[data-a=detail][data-v=auto1]').click(); pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-pic]')
-    pg.wait_for_function("() => window.BreathTest.S.share && window.BreathTest.S.share.url", timeout=15000); check(pg, tag + ' share without route')
+    pg.click('[data-a=nav][data-v=home]'); pg.locator('[data-a=detail][data-v=auto1]').click(); check(pg, tag + ' no map card'); pg.locator('[data-a=detail-share]').first.click()
+    pg.wait_for_function("() => { const s = window.BreathTest.S.share; return s && s.img.meadow; }", timeout=20000); check(pg, tag + ' share without route')
     pg.keyboard.press('Escape')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
 
@@ -364,7 +370,7 @@ def cloud_flow(p, lang):
     pg.click('[data-a=me-sub][data-v=mod]'); pg.wait_for_timeout(400); check(pg, tag + ' moderation'); pg.click('[data-a=mod-ask][data-w=remove]'); check(pg, tag + ' moderation reason'); pg.click('[data-a=mod-yes]'); pg.wait_for_timeout(500)
     if not state['mod'] or state['mod'][0]['action'] != 'remove' or not state['mod'][0]['reason']: fail(f'{tag} moderation decision not sent: {state["mod"]}')
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pub1', kind: 'walk', km: 3, secs: 2400, co2: 0.5, ts: Date.now(), steps: 4000, pts: r }); T.S.meSub = null; T.S.posting = null; T.S.screen = 'home'; T.S.detail = 'pub1'; T.render(); }", ROUTE)
-    pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-post]'); pg.wait_for_timeout(500); pg.fill('#postBody', 'Morning walk'); pg.click('[data-a=post-pick][data-v=public]'); pg.set_input_files('#onePic', PHOTO) if pg.evaluate("(document.querySelector('[data-a=post-photo]').click(), true)") else None
+    pg.locator('[data-a=detail-share]').first.click(); pg.click('[data-a=sh-to][data-v=page]'); pg.wait_for_timeout(500); pg.fill('#postBody', 'Morning walk'); pg.click('[data-a=post-pick][data-v=public]'); pg.set_input_files('#onePic', PHOTO) if pg.evaluate("(document.querySelector('[data-a=post-photo]').click(), true)") else None
     pg.wait_for_selector('[data-a=post-photo-x]', timeout=8000); check(pg, tag + ' new post'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(1500)
     last = state['posted'][-1] if state['posted'] else {}
     if last.get('visibility') != 'public' or last.get('body') != 'Morning walk' or not str((last.get('photos') or [''])[0]).endswith('.jpg') or not state['up'] or not last.get('route'): fail(f'{tag} public photo post wrong: {str(last)[:200]}')
@@ -437,12 +443,12 @@ def cloud_flow(p, lang):
     # --- posting an activity sends only the privacy-trimmed route
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pa1', kind: 'walk', km: 3.1, secs: 2400, co2: .53, ts: Date.now() - 3600e3, steps: 4000, gain: 0, pts: r }); T.save(); T.S.detail = 'pa1'; T.render(true); }", ROUTE)
     # 1.0.17: send the activity as a card to a friend inside Breath
-    pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-send]'); pg.wait_for_timeout(700); check(pg, tag + ' share sheet with card')
+    pg.locator('[data-a=detail-share]').first.click(); pg.click('[data-a=sh-to][data-v=chat]'); pg.wait_for_timeout(700); check(pg, tag + ' share sheet with card')
     if pg.locator('.tg-card').count() < 1: fail(f'{tag} share sheet shows no card preview')
     n0 = len(state['dm']); pg.locator('[data-a=shr-send][data-k=dm]').first.click(); pg.wait_for_timeout(600)
     if len(state['dm']) <= n0 or '\u27e6breath:' not in state['dm'][-1]['body']: fail(f'{tag} activity card not sent to the friend')
     pg.click('button[data-a=shr-close]'); pg.wait_for_timeout(200)
-    pg.click('[data-a=detail-share]'); pg.click('[data-a=sa-post]'); pg.wait_for_timeout(300); check(pg, tag + ' post sheet'); pg.fill('#postBody', 'Walked to the next tram stop'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(800)
+    pg.locator('[data-a=detail-share]').first.click(); pg.click('[data-a=sh-to][data-v=page]'); pg.wait_for_timeout(300); check(pg, tag + ' post sheet'); pg.fill('#postBody', 'Walked to the next tram stop'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(800)
     if not state['posted']: fail(f'{tag} post not sent')
     else:
         P = state['posted'][-1]; first = P['route'][0][0] if P['route'] else None

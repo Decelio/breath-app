@@ -500,7 +500,7 @@ function feed(f) {   // one position: { la, lo, acc, t, alt }
   if (!T.kf) T.kf = new Kalman(Q[T.kind] || 3);
   // Sensor fusion: when the accelerometer says the phone is still, trust the old position and
   // ignore GPS wander; when it says we are moving or turning, let the filter follow more freely.
-  const mo = catching || Date.now() - t0 > 6000 ? null : S.motion;             // the sensor speaks about now, not about lines written while the app slept
+  const mo = catching || Date.now() - t0 > 6000 || (S.motion && S.motion.still && f.v > 0.7) ? null : S.motion;   // GPS itself measures speed: that beats a phone lying still on handlebars             // the sensor speaks about now, not about lines written while the app slept
   T.kf.q = Q[T.kind] || 3;
   if (mo) { const base = Q[T.kind] || 3; T.kf.q = mo.still ? base * 0.15 : base * (0.55 + 0.9 * (mo.motion || 0) + Math.min(1.2, (mo.turning || 0) * 0.8)); }
   T.kf.step(f.la, f.lo, f.acc, t0);
