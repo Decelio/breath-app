@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.20 (2026-12-22)
+Fixed
+- Back: closes one thing at a time and returns to the page you came from. A day opened in History no longer sends you out of the app. A test opens every sheet and presses back.
+- Voice commands: new listener (VoicePlugin) that tries Google's speech services before the phone's default, shows words as you speak, stops by itself, answers in the same sheet and asks again when it did not understand. Works with Sapling's knowledge too.
+- Sapling answers every suggested question (and many typed ones) on the phone. It no longer calls the AI function, which is not deployed.
+- Main photo: always first, sent at once. Friends (or everyone on a public page) can swipe through all photos in good quality.
+- "Last 14 days" on a friend's profile; pale activity icons; totals that showed 0 because detected walks were left out (now marked with ≈; points and rankings still use measured trips only).
+- The same friend or Guardian request cannot be sent twice; a waiting one is shown with Cancel.
+- decelio.com opens inside Breath instead of Chrome.
+- schema.sql can be run again on a server that already has the newer notification types.
+New
+- "+" in the feed and on My page: one activity, several, today / 7 days / this month as one post with all routes, or only photos (up to 6) or words. Edit a post. Older posts load.
+- One Share sheet everywhere (after a walk, a day, a week, several chosen in History, or only a part of a route): my page, a chat, or a picture / sticker.
+- Likes and comments: double tap with a heart, who liked, comment likes, replies, quick emoji, faces, last comment under the post.
+- Chat: Sapling stickers, polls in groups, sending an activity, voice speed and real sound waves, next voice note plays by itself, double tap for a heart, large emoji, "newest messages" button.
+- Care card on Home: water counter and the two reminders (water, sitting). Guardians can nudge for water or standing up.
+- Mutualism page; everyone looks after a sapling (texts, guide, website); a quieter, more poetic voice; tap a number to see what it means.
+- Opt-in for anonymous totals: off by default, stores the choice only.
+- Android 16 (API 36).
+Owner: run schema.sql of this release, redeploy the push function (3 new texts).
+
 ## 1.0.19 (2026-12-22)
 - Share studio: map, own photo, colour, see-through sticker, route line; post or story shape; map looks (standard, light, dark, nature); route colour; choose the numbers (now with elevation); "gift to Mother Earth" line; straight to Instagram or WhatsApp, save to the gallery, copy, or more. The map-look button is also on the maps in the app.
 - My page: photo, words about you, counters and a three-column grid. Every post: only me, friends or public. Public pages are opt-in, for adults, found by Breath ID or a page link; follow is separate from friends. Reshare, photos in posts (re-encoded, no camera details), page links (join.html?t=p&h=ID).
