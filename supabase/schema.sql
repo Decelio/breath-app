@@ -2455,10 +2455,290 @@ do $$ declare f text; begin
 end $$;
 
 -- =====================================================================
+-- 1.0.20: profile photo gallery, posts of several activities or photos, edit a post, likes and replies on comments,
+--   who liked, polls (groups) and stickers in chats, water / sitting nudges, no repeated requests, opt-in for anonymous totals
+-- =====================================================================
+alter table public.profiles add column if not exists insights boolean not null default false;   -- opt-in; nothing is computed from it yet
+alter table public.pages add column if not exists photos text[] not null default '{}';
+alter table public.posts add column if not exists photos text[];
+alter table public.posts add column if not exists extra jsonb;       -- several activities in one post: {n, from, to, title, items: [{kind, km}], gain, steps}
+alter table public.posts add column if not exists edited_at timestamptz;
+alter table public.comments add column if not exists parent uuid references public.comments(id) on delete cascade;
+create table if not exists public.comment_likes (
+  comment_id uuid not null references public.comments(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(), primary key (comment_id, user_id)
+);
+create table if not exists public.poll_votes (
+  msg_id uuid not null references public.group_messages(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  opt int not null check (opt between 0 and 7), created_at timestamptz not null default now(), primary key (msg_id, user_id)
+);
+do $$ declare t text; begin
+  foreach t in array array['comment_likes', 'poll_votes'] loop
+    execute 'alter table public.' || t || ' enable row level security'; execute 'revoke all on public.' || t || ' from anon, authenticated';
+  end loop;
+end $$;
+alter table public.notifications drop constraint if exists notifications_type_check;
+alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit'));
+
+-- totals on a profile now include walks Breath detected by itself (the app marks them with "about"); points and rankings still don't
+create or replace function public.profile_view(uid uuid)
+returns table(user_id uuid, name text, handle text, avatar text, phone text, friend boolean, guards_me boolean, i_guard boolean, linked boolean,
+              week_km numeric, total_km numeric, total_pts numeric, total_co2 numeric, activities bigint, active_days_30 bigint, since timestamptz)
+language sql security definer set search_path = public stable as $$
+  with p as (select * from profiles where id = profile_view.uid),
+       l as (select (select linked(auth.uid(), profile_view.uid)) as ok, are_friends(auth.uid(), profile_view.uid) as fr, not blocked_between(auth.uid(), profile_view.uid) as nb)
+  select p.id, coalesce(p.display_name, 'Friend'), p.handle,
+    case when l.ok and p.avatar_vis = 'friends' then p.avatar end,
+    case when l.fr and p.phone_vis = 'friends' then p.phone end,
+    l.fr,
+    exists (select 1 from circle_links c where c.supporter = profile_view.uid and c.member = auth.uid()),
+    exists (select 1 from circle_links c where c.supporter = auth.uid() and c.member = profile_view.uid),
+    l.ok,
+    case when l.ok and p.stats_vis = 'friends' and coalesce(p.share_km, true) then (select coalesce(round(sum(km), 1), 0) from activities a where a.user_id = p.id and a.started_at > now() - interval '7 days') end,
+    case when l.ok and p.stats_vis = 'friends' and coalesce(p.share_km, true) then (select coalesce(round(sum(km), 1), 0) from activities a where a.user_id = p.id) end,
+    case when l.ok and p.stats_vis = 'friends' then (select coalesce(round(sum(km * kind_points(kind))), 0) from activities a where a.user_id = p.id and not a.estimated) end,
+    case when l.ok and p.stats_vis = 'friends' then (select coalesce(round(sum(co2_kg), 1), 0) from activities a where a.user_id = p.id) end,
+    case when l.ok and p.stats_vis = 'friends' then (select count(*) from activities a where a.user_id = p.id) end,
+    case when l.ok and p.stats_vis = 'friends' then (select count(distinct a.started_at::date) from activities a where a.user_id = p.id and a.started_at > now() - interval '30 days') end,
+    case when l.ok and p.stats_vis = 'friends' then (select min(a.started_at) from activities a where a.user_id = p.id) end
+  from p, l where l.nb;
+$$;
+create or replace function public.send_request(to_user uuid, kind text) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if to_user = auth.uid() then raise exception 'own_code'; end if;
+  if kind not in ('friend', 'guard_you', 'guard_me') then raise exception 'bad_kind'; end if;
+  if not exists (select 1 from profiles where id = to_user) or blocked_between(auth.uid(), to_user) then raise exception 'not_found'; end if;
+  select count(*) into n from circle_requests where from_user = auth.uid() and created_at > now() - interval '1 day';
+  if n >= 30 then raise exception 'too_many_tries'; end if;
+  if kind = 'friend' and are_friends(auth.uid(), to_user) then return 'already'; end if;
+  if kind = 'guard_you' and exists (select 1 from circle_links c where c.supporter = auth.uid() and c.member = to_user) then return 'already'; end if;
+  if kind = 'guard_me' and exists (select 1 from circle_links c where c.supporter = to_user and c.member = auth.uid()) then return 'already'; end if;
+  if exists (select 1 from circle_requests r where r.status = 'pending' and r.from_user = auth.uid() and r.to_user = send_request.to_user and r.kind = send_request.kind) then return 'waiting'; end if;
+  -- they already asked me the same thing: accept it straight away
+  if exists (select 1 from circle_requests r where r.status = 'pending' and r.from_user = send_request.to_user and r.to_user = auth.uid()
+             and r.kind = case send_request.kind when 'guard_you' then 'guard_me' when 'guard_me' then 'guard_you' else 'friend' end) then
+    perform answer_request((select r.id from circle_requests r where r.status = 'pending' and r.from_user = send_request.to_user and r.to_user = auth.uid()
+             and r.kind = case send_request.kind when 'guard_you' then 'guard_me' when 'guard_me' then 'guard_you' else 'friend' end limit 1), true);
+    return 'accepted';
+  end if;
+  insert into circle_requests(from_user, to_user, kind) values (auth.uid(), send_request.to_user, send_request.kind) on conflict do nothing;
+  return 'sent';
+end $$;
+create or replace function public.page_view(uid uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); pr profiles; pg pages; pub boolean; ok boolean;
+begin
+  select * into pr from profiles where id = page_view.uid;
+  if pr.id is null or blocked_between(me, pr.id) then return null; end if;
+  select * into pg from pages where user_id = pr.id;
+  pub := page_public(pr.id); ok := pr.id = me or pub or linked(me, pr.id);
+  return jsonb_build_object('user_id', pr.id, 'name', coalesce(pr.display_name, 'Friend'), 'handle', pr.handle, 'public', pub, 'mine', pr.id = me,
+    'bio', case when ok then pg.bio end,
+    'avatar', case when pr.id = me or pub or (ok and pr.avatar_vis = 'friends') then pr.avatar end,
+    'photos', case when pr.id = me or pub or (ok and pr.avatar_vis = 'friends') then to_jsonb(coalesce(pg.photos, '{}')) else '[]'::jsonb end,
+    'followers', case when ok then (select count(*) from follows where followed = pr.id) end, 'following', case when ok then (select count(*) from follows where follower = pr.id) end,
+    'i_follow', exists (select 1 from follows where follower = me and followed = pr.id), 'can_follow', pub and pr.id <> me and is_adult(me),
+    'posts', (select count(*) from posts p where p.author = pr.id and can_see_post(p, me)),
+    'km', (select coalesce(round(sum(p.km), 1), 0) from posts p where p.author = pr.id and can_see_post(p, me)),
+    'co2', (select coalesce(round(sum(p.co2_kg), 1), 0) from posts p where p.author = pr.id and can_see_post(p, me)),
+    'adult', case when pr.id = me then is_adult(me) end, 'moderator', case when pr.id = me then is_moderator(me) end,
+    'suspended_until', case when pr.id = me then (select until from suspensions where user_id = me and until > now()) end);
+end $$;
+create or replace function public.post_json(p posts, u uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare o posts; oj jsonb;
+begin
+  if p.reshare_of is not null then
+    select * into o from posts where id = p.reshare_of;
+    oj := case when o.id is not null and can_see_post(o, u) then (select jsonb_build_object('id', o.id, 'author', o.author, 'name', coalesce(display_name, 'Friend'), 'handle', handle, 'kind', o.kind, 'km', o.km, 'seconds', o.seconds,
+      'co2_kg', o.co2_kg, 'estimated', o.estimated, 'route', o.route, 'photo', o.photo, 'photos', to_jsonb(o.photos), 'extra', o.extra, 'body', o.body, 'created_at', o.created_at) from profiles where id = o.author) else jsonb_build_object('gone', true) end;
+  end if;
+  return (select jsonb_build_object('id', p.id, 'author', p.author, 'name', coalesce(pr.display_name, 'Friend'), 'handle', pr.handle, 'group_id', p.group_id, 'visibility', p.visibility, 'kind', p.kind, 'km', p.km, 'seconds', p.seconds,
+    'co2_kg', p.co2_kg, 'estimated', p.estimated, 'commute', p.commute, 'route', p.route, 'photo', p.photo, 'photos', to_jsonb(p.photos), 'extra', p.extra, 'edited_at', p.edited_at, 'body', p.body, 'created_at', p.created_at, 'orig', oj,
+    'cheers', (select count(*) from post_cheers c where c.post_id = p.id), 'cheered', exists (select 1 from post_cheers c where c.post_id = p.id and c.user_id = u),
+    'comments', (select count(*) from comments c where c.post_id = p.id and not c.hidden), 'reshares', (select count(*) from posts x where x.reshare_of = p.id and not x.hidden),
+    'can_reshare', p.group_id is null and p.reshare_of is null and p.visibility = 'public' and page_public(p.author) and can_react(p, u),
+    'can_react', can_react(p, u), 'mine', p.author = u,
+    'liker', (select coalesce(l.display_name, 'Friend') from post_cheers c join profiles l on l.id = c.user_id where c.post_id = p.id and c.user_id <> u and are_friends(c.user_id, u) order by c.created_at desc limit 1),
+    'last_comment', (select jsonb_build_object('name', coalesce(l.display_name, 'Friend'), 'body', left(c.body, 120)) from comments c left join profiles l on l.id = c.author where c.post_id = p.id and not c.hidden and not blocked_between(c.author, u) order by c.created_at desc limit 1))
+    from (select 1) one left join profiles pr on pr.id = p.author);
+end $$;
+create or replace function public.post_new(p jsonb) returns uuid language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); g uuid := nullif(p->>'group_id', '')::uuid; v text := coalesce(p->>'visibility', 'friends'); ph text := nullif(p->>'photo', '');
+  phs text[]; ex jsonb := nullif(p->'extra', 'null'::jsonb);
+  o posts; ro uuid := nullif(p->>'reshare_of', '')::uuid; r jsonb := nullif(p->'route', 'null'::jsonb); nid uuid;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  if g is not null and not in_group(g, me) then raise exception 'not_member'; end if;
+  if v not in ('me', 'friends', 'public') then raise exception 'bad_visibility'; end if;
+  if v = 'public' and g is null and not page_public(me) then raise exception 'page_not_public'; end if;
+  if daily_count('posts', 'author', me) >= 20 then raise exception 'too_many_tries'; end if;
+  if r is not null and (jsonb_typeof(r) <> 'array' or pg_column_size(r) > 60000) then raise exception 'bad_route'; end if;
+  select array_agg(x) into phs from (select x from jsonb_array_elements_text(case when jsonb_typeof(p->'photos') = 'array' then p->'photos' else '[]'::jsonb end) x limit 6) q;
+  if ph is null then ph := phs[1]; end if;
+  if exists (select 1 from unnest(phs) x where x !~ ('^' || me::text || '/[0-9a-f-]{36}\.jpg$')) then raise exception 'bad_photo'; end if;
+  if ex is not null and (jsonb_typeof(ex) <> 'object' or pg_column_size(ex) > 6000) then raise exception 'bad_extra'; end if;
+  if ph is not null and ph !~ ('^' || me::text || '/[0-9a-f-]{36}\.jpg$') then raise exception 'bad_photo'; end if;
+  if ph is not null and is_minor(me) then raise exception 'adults_only'; end if;
+  if ro is not null then
+    select * into o from posts where id = ro;
+    if o.reshare_of is not null then select * into o from posts where id = o.reshare_of; end if;   -- always point at the original
+    if o.id is null or o.group_id is not null or o.visibility <> 'public' or not page_public(o.author) then raise exception 'not_public'; end if;
+    if not can_react(o, me) then raise exception 'adults_only'; end if;
+    insert into posts(author, group_id, visibility, body, reshare_of) values (me, g, v, nullif(trim(p->>'body'), ''), o.id) returning id into nid;
+    perform notify(o.author, 'reshare', me, o.id);
+    return nid;
+  end if;
+  if p->>'kind' is null and ph is null and nullif(trim(p->>'body'), '') is null then raise exception 'empty_post'; end if;
+  insert into posts(author, group_id, visibility, trimmed, photo, photos, extra, kind, km, seconds, co2_kg, estimated, commute, route, body)
+  values (me, g, v, true, ph, phs, ex, p->>'kind', (p->>'km')::numeric, (p->>'seconds')::int, (p->>'co2_kg')::numeric, coalesce((p->>'estimated')::boolean, false), coalesce((p->>'commute')::boolean, false), r, nullif(trim(p->>'body'), ''))
+  returning id into nid;
+  return nid;
+end $$;
+create or replace function public.can_read_post_media(path text) returns boolean language sql stable security definer set search_path = public as $$
+  select split_part(path, '/', 1) = auth.uid()::text
+    or exists (select 1 from posts p where (p.photo = path or path = any (p.photos)) and (can_see_post(p, auth.uid())
+      or (is_moderator(auth.uid()) and exists (select 1 from content_reports r where r.target = 'post' and r.target_id = p.id))))
+    or exists (select 1 from pages g join profiles pr on pr.id = g.user_id where path = any (g.photos) and not blocked_between(g.user_id, auth.uid())
+      and (page_public(g.user_id) or (linked(auth.uid(), g.user_id) and pr.avatar_vis = 'friends')));
+$$;
+create or replace function public.my_media() returns setof text language sql stable security definer set search_path = public as $$
+  select photo from posts where author = auth.uid() and photo is not null
+  union select unnest(photos) from posts where author = auth.uid() union select unnest(photos) from pages where user_id = auth.uid();
+$$;
+create or replace function public.page_photos_set(paths text[]) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if is_minor(auth.uid()) and coalesce(array_length(paths, 1), 0) > 0 then raise exception 'adults_only'; end if;
+  if coalesce(array_length(paths, 1), 0) > 9 or exists (select 1 from unnest(paths) x where x !~ ('^' || auth.uid()::text || '/[0-9a-f-]{36}\.jpg$')) then raise exception 'bad_photo'; end if;
+  insert into pages as g (user_id, photos) values (auth.uid(), coalesce(paths, '{}')) on conflict (user_id) do update set photos = excluded.photos, updated_at = now();
+end $$;
+-- small round photos for feeds and comments, only where that person shows theirs to me
+create or replace function public.faces(ids uuid[]) returns table(user_id uuid, avatar text) language sql stable security definer set search_path = public as $$
+  select p.id, p.avatar from profiles p where p.id = any (ids[1:60]) and p.avatar is not null and not blocked_between(p.id, auth.uid())
+    and (p.id = auth.uid() or page_public(p.id) or (p.avatar_vis = 'friends' and linked(auth.uid(), p.id)));
+$$;
+create or replace function public.post_edit(id uuid, body text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  update posts p set body = nullif(trim(post_edit.body), ''), edited_at = now() where p.id = post_edit.id and p.author = auth.uid()
+    and (p.kind is not null or p.photo is not null or p.reshare_of is not null or nullif(trim(post_edit.body), '') is not null);
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+create or replace function public.post_likers(id uuid) returns table(user_id uuid, name text, handle text) language sql stable security definer set search_path = public as $$
+  select l.id, coalesce(l.display_name, 'Friend'), l.handle from post_cheers c join posts p on p.id = c.post_id join profiles l on l.id = c.user_id
+  where p.id = post_likers.id and can_see_post(p, auth.uid()) and not blocked_between(l.id, auth.uid()) order by c.created_at desc limit 200;
+$$;
+create or replace function public.comment_new(post uuid, body text, parent uuid default null) returns uuid language plpgsql security definer set search_path = public as $$
+declare p posts; c comments; nid uuid;
+begin
+  select * into p from posts where posts.id = comment_new.post;
+  if p.id is null or not can_see_post(p, auth.uid()) then raise exception 'not_found'; end if;
+  if daily_count('comments', 'author', auth.uid()) >= 100 then raise exception 'too_many_tries'; end if;
+  if comment_new.parent is not null then
+    select * into c from comments where comments.id = comment_new.parent and comments.post_id = p.id and not comments.hidden;
+    if c.id is null then raise exception 'not_found'; end if;
+  end if;
+  insert into comments(post_id, author, body, parent) values (p.id, auth.uid(), trim(comment_new.body), coalesce(c.parent, c.id)) returning comments.id into nid;   -- one level of replies
+  if c.id is not null and c.author <> auth.uid() and c.author <> p.author then perform notify(c.author, 'comment_reply', auth.uid(), p.id); end if;
+  return nid;
+end $$;
+create or replace function public.post_comments2(post uuid) returns setof jsonb language plpgsql stable security definer set search_path = public as $$
+declare p posts;
+begin
+  select * into p from posts where posts.id = post_comments2.post;
+  if p.id is null or not can_see_post(p, auth.uid()) then raise exception 'not_found'; end if;
+  return query select jsonb_build_object('id', c.id, 'author', c.author, 'name', coalesce(pr.display_name, 'Friend'), 'handle', pr.handle, 'body', c.body, 'created_at', c.created_at, 'parent', c.parent, 'mine', c.author = auth.uid(),
+    'can_delete', c.author = auth.uid() or p.author = auth.uid() or (p.group_id is not null and group_role(p.group_id, auth.uid()) in ('owner', 'admin')),
+    'likes', (select count(*) from comment_likes l where l.comment_id = c.id), 'liked', exists (select 1 from comment_likes l where l.comment_id = c.id and l.user_id = auth.uid()))
+  from comments c left join profiles pr on pr.id = c.author
+  where c.post_id = p.id and not c.hidden and not blocked_between(c.author, auth.uid()) order by c.created_at limit 300;
+end $$;
+create or replace function public.comment_like(id uuid) returns boolean language plpgsql security definer set search_path = public as $$
+declare p posts; cid uuid;
+begin
+  select c.id into cid from comments c where c.id = comment_like.id and not c.hidden;
+  select x.* into p from posts x join comments c on c.post_id = x.id where c.id = cid;
+  if cid is null or not can_see_post(p, auth.uid()) then raise exception 'not_found'; end if;
+  if not can_react(p, auth.uid()) then raise exception 'adults_only'; end if;
+  delete from comment_likes l where l.comment_id = cid and l.user_id = auth.uid(); if found then return false; end if;
+  insert into comment_likes(comment_id, user_id) values (cid, auth.uid()); return true;
+end $$;
+
+-- ---------- chats: stickers and polls ----------
+do $$ declare r record; begin   -- the old rule on "kind" only knew text, image and voice
+  for r in select conname, conrelid::regclass as tab from pg_constraint where contype = 'c' and conrelid in ('public.dm_messages'::regclass, 'public.group_messages'::regclass) and pg_get_constraintdef(oid) like '%voice%' loop
+    execute format('alter table %s drop constraint %I', r.tab, r.conname);
+  end loop;
+end $$;
+alter table public.dm_messages add constraint dm_messages_kind_check check (kind in ('text', 'image', 'voice', 'sticker') and (kind <> 'sticker' or body ~ '^[a-z_]{2,20}$'));
+alter table public.group_messages add constraint group_messages_kind_check check (kind in ('text', 'image', 'voice', 'sticker', 'poll') and (kind <> 'sticker' or body ~ '^[a-z_]{2,20}$'));
+create or replace function public.media_ok(path text, k text) returns boolean language sql immutable as $$
+  select case when k in ('text', 'sticker', 'poll') then path is null
+    else path ~ ('^[0-9a-f-]{36}/[0-9a-f-]{36}\.' || case k when 'image' then 'jpg' else '(webm|ogg|m4a)' end || '$') end;
+$$;
+create or replace function public.preview_of(k text, body text) returns text language plpgsql immutable as $$
+begin
+  return case k when 'image' then '📷 ' || coalesce(nullif(body, ''), 'Photo') when 'voice' then '🎤 Voice message' when 'sticker' then '🌱 Sticker' when 'poll' then '📊 ' || coalesce(body::jsonb->>'q', '') else body end;
+exception when others then return body; end $$;
+create or replace function public.poll_guard() returns trigger language plpgsql as $$
+declare j jsonb;
+begin
+  if new.kind <> 'poll' then return new; end if;
+  begin j := new.body::jsonb; exception when others then raise exception 'bad_poll'; end;
+  if coalesce(char_length(j->>'q'), 0) not between 1 and 200 or jsonb_typeof(j->'o') is distinct from 'array' or jsonb_array_length(j->'o') not between 2 and 8 then raise exception 'bad_poll'; end if;
+  return new;
+end $$;
+drop trigger if exists poll_guard on public.group_messages;
+create trigger poll_guard before insert or update of body on public.group_messages for each row execute function public.poll_guard();
+create or replace function public.poll_vote(msg uuid, opt int) returns void language plpgsql security definer set search_path = public as $$
+declare m group_messages;
+begin
+  select * into m from group_messages g where g.id = poll_vote.msg and g.kind = 'poll' and not g.hidden;
+  if m.id is null or not in_group(m.group_id, auth.uid()) then raise exception 'not_found'; end if;
+  if poll_vote.opt is null then delete from poll_votes v where v.msg_id = m.id and v.user_id = auth.uid(); return; end if;
+  if poll_vote.opt < 0 or poll_vote.opt >= jsonb_array_length(m.body::jsonb->'o') then raise exception 'bad_poll'; end if;
+  insert into poll_votes(msg_id, user_id, opt) values (m.id, auth.uid(), poll_vote.opt) on conflict (msg_id, user_id) do update set opt = excluded.opt;
+end $$;
+create or replace function public.polls_of(ids uuid[]) returns table(msg_id uuid, opt int, n bigint, mine boolean) language sql stable security definer set search_path = public as $$
+  select v.msg_id, v.opt, count(*), bool_or(v.user_id = auth.uid()) from poll_votes v join group_messages g on g.id = v.msg_id
+  where v.msg_id = any (ids[1:100]) and in_group(g.group_id, auth.uid()) group by 1, 2;
+$$;
+
+-- ---------- Guardians: a gentle reminder to drink water or to stand up ----------
+create or replace function public.nudge_care(who uuid, what text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if what not in ('water', 'sit') then raise exception 'bad_kind'; end if;
+  if not exists (select 1 from circle_links where supporter = auth.uid() and member = nudge_care.who) then raise exception 'not_guardian'; end if;
+  if exists (select 1 from notifications where user_id = nudge_care.who and actor = auth.uid() and type = 'nudge_' || what and created_at > now() - interval '2 hours') then raise exception 'too_many_tries'; end if;
+  insert into notifications(user_id, type, actor) values (nudge_care.who, 'nudge_' || what, auth.uid());
+end $$;
+create or replace function public.set_insights(on_ boolean) returns void language sql security definer set search_path = public as $$
+  update profiles set insights = coalesce(on_, false) and is_adult(id) where id = auth.uid();
+$$;
+create or replace function public.profile_gone() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from follows where follower = old.id or followed = old.id; delete from pages where user_id = old.id;
+  delete from msg_reactions where user_id = old.id; delete from chat_mutes where user_id = old.id;
+  delete from comment_likes where user_id = old.id; delete from poll_votes where user_id = old.id;
+  delete from mod_log where author = old.id;
+  return old;
+end $$;
+do $$ declare f text; begin
+  foreach f in array array['page_photos_set(text[])', 'faces(uuid[])', 'post_edit(uuid, text)', 'post_likers(uuid)', 'comment_new(uuid, text, uuid)', 'post_comments2(uuid)', 'comment_like(uuid)', 'poll_vote(uuid, int)', 'polls_of(uuid[])',
+    'nudge_care(uuid, text)', 'set_insights(boolean)', 'can_read_post_media(text)', 'my_media()'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon'; execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+end $$;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.19' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.20' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';
