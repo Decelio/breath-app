@@ -74,7 +74,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - uses: android-actions/setup-android@v3
         with: { packages: platform-tools }
       - run: npm ci || npm install
@@ -83,7 +83,8 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+          # Maven sometimes answers "too many requests": wait and try again
+          for i in 1 2 3 4; do ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon && exit 0; echo "try $i failed"; sleep $((i * 60)); done; exit 1
       - name: Signed release bundle (only when the signing secrets are set)
         if: ${{ env.KS != '' }}
         working-directory: android
