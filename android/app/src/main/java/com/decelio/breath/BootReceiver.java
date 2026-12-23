@@ -19,6 +19,7 @@ public class BootReceiver extends BroadcastReceiver {
         boolean boot = Intent.ACTION_BOOT_COMPLETED.equals(a), updated = Intent.ACTION_MY_PACKAGE_REPLACED.equals(a);
         if (!boot && !updated) return;
         try { StepWorker.schedule(ctx); } catch (Exception ignored) { }
+        try { HealthAlarm.planAll(ctx); } catch (Exception ignored) { }
         if (!AutoDetectPlugin.prefs(ctx).getBoolean("enabled", false)) return;
         if (Build.VERSION.SDK_INT >= 29 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return;
         try { AutoDetectPlugin.requestUpdates(ctx); } catch (Exception ignored) { }

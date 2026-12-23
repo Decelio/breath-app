@@ -68,6 +68,13 @@ public class SystemPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Water and daily walk reminders: a list of daily times, and the words on the snooze buttons. */
+    @PluginMethod
+    public void setHealthAlarms(PluginCall call) {
+        org.json.JSONArray l = call.getArray("items"); HealthAlarm.set(getContext(), l == null ? new org.json.JSONArray() : l, call.getString("m15", "In 15 min"), call.getString("h1", "In 1 hour"), call.getString("no", "Dismiss"));
+        call.resolve();
+    }
+
     @PluginMethod
     public void clearChat(PluginCall call) { ChatNotifier.clear(getContext(), call.getString("chat")); call.resolve(); }
 

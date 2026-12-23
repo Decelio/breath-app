@@ -1,11 +1,7 @@
 package com.decelio.breath;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.app.PendingIntent;
-import androidx.core.app.NotificationCompat;
-import androidx.core.app.NotificationManagerCompat;
 import java.util.Calendar;
 
 /**
@@ -20,7 +16,7 @@ public final class MoveReminder {
     static void configure(Context c, boolean on, int minutes, int fromHour, int toHour, String title, String body) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).putInt("mins", Math.max(30, minutes))
             .putInt("from", fromHour).putInt("to", toHour).putString("title", title).putString("body", body)
-            .putLong("activeAt", System.currentTimeMillis()).apply();
+            .putLong("activeAt", c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false) ? c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("activeAt", System.currentTimeMillis()) : System.currentTimeMillis()).apply();
     }
 
     static void check(Context c, float counter, long now) {
@@ -34,16 +30,15 @@ public final class MoveReminder {
         Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(now);
         int h = cal.get(Calendar.HOUR_OF_DAY), from = sp.getInt("from", 9), to = sp.getInt("to", 20);
         if (h < from || h >= to) return;
+        if (now < sp.getLong("quietUntil", 0)) return;
         long quiet = now - sp.getLong("activeAt", now), mins = sp.getInt("mins", 60) * 60000L;
         if (quiet < mins || now - sp.getLong("notified", 0) < mins) return;
         sp.edit().putLong("notified", now).apply();
-        Intent i = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-        PendingIntent pi = i == null ? null : PendingIntent.getActivity(c, NOTIF_ID, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, "breath_health").setSmallIcon(R.drawable.ic_stat_breath).setColor(0xFF10B981)
-            .setContentTitle(sp.getString("title", "Time to move")).setContentText(sp.getString("body", "Stand up and walk a little."))
-            .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_DEFAULT);
-        if (pi != null) b.setContentIntent(pi);
-        HealthChannel.ensure(c);
-        try { if (NotificationManagerCompat.from(c).areNotificationsEnabled()) NotificationManagerCompat.from(c).notify(NOTIF_ID, b.build()); } catch (SecurityException ignored) { }
+        HealthAlarm.show(c, NOTIF_ID, sp.getString("title", "Time to move"), sp.getString("body", "Stand up and walk a little."));
     }
+
+    /** Snoozed: the background check stays quiet until then (the alarm itself comes back at that time). */
+    static void snoozed(Context c, long until) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("quietUntil", until + 60000L).putLong("notified", until).apply(); }
+
+    static boolean movedSince(Context c, long t) { SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); return !sp.getBoolean("on", false) || sp.getLong("activeAt", 0) > t; }
 }

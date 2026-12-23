@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.25 (2026-12-23)
+No server work: this version runs on schema 1.0.22.
+New
+- Snooze on every water, daily walk and "time to move" reminder: "In 15 min", "In 1 hour" or "Dismiss", without opening the app. A snoozed "time to move" stays quiet if you walked in the meantime. (HealthAlarm.java; tests/phone/remind.mjs)
+- Website: people moving and planting instead of empty nature (Unsplash).
+
 ## 1.0.24 (2026-12-23)
 No server work: this version runs on schema 1.0.22.
 Changed

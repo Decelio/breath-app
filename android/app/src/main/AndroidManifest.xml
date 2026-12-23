@@ -62,6 +62,7 @@
         </receiver>
         <activity android:name=".WebActivity" android:exported="false" android:theme="@style/AppTheme.NoActionBar" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode" />
         <receiver android:name=".AutoDetectReceiver" android:exported="false" />
+        <receiver android:name=".HealthAlarm" android:exported="false" />
         <service android:name=".RouteService" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".AutoTrackService" android:exported="false" android:foregroundServiceType="location" />
         <receiver android:name=".BootReceiver" android:exported="true">
