@@ -153,7 +153,7 @@ const hash = (s) => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++
 async function card(route, o, draw) {
   const k = hash(JSON.stringify(route) + o.w + 'x' + o.h + o.look + (o.color || '')) + 'b'; if (mem.has(k)) return mem.get(k);
   const old = await get(k); if (old) { const u = URL.createObjectURL(old); mem.set(k, u); return u; }
-  const s = await snap({ w: o.w, h: o.h, look: o.look, pts: route.flat(), segs: route, pad: o.pad || 90, ms: 9000 }); if (!s) return null;
+  const s = await snap({ w: o.w, h: o.h, look: o.look, pts: route.flat(), segs: o.segs || route, pad: o.pad || 90, ms: 9000 }); if (!s) return null;
   const x = s.canvas.getContext('2d'); draw(x, s.segs, o.w, o.h);
   const b = await new Promise((ok) => s.canvas.toBlob(ok, 'image/jpeg', 0.86)); if (!b) return null; put(k, b); const u = URL.createObjectURL(b); mem.set(k, u); return u;
 }
