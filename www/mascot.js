@@ -2,10 +2,10 @@
 // mood: happy | cheer | wave | walk | wow | sleepy | calm (faces are drawn on the empty face) ; level 0..5: it grows, then a sprout, flowers
 // on the ground, blossoms, fruit, and at the top level a ladybug and a blue butterfly come to visit.
 // (The function keeps its old name, Nafi, so the rest of the app doesn't change.)
-window.Nafi = function (mood, size, level) {
+window.Nafi = function (mood, size, level, _pack, bare) {   // bare: without the picture itself (Nafi.canvas draws it underneath)
   mood = mood || 'happy'; size = size || 96; level = Math.max(0, Math.min(5, level || 0));
   const A = window.SAPLING, [fx, fy, fw, fh] = A.face, K = 0.1565, big = size >= 90;
-  const pic = (src, x, y, w, h) => `<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" decoding="sync"/>`;
+  const pic = (src, x, y, w, h) => bare ? '' : `<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" decoding="sync"/>`;
   const ink = (d, w) => `<path d="${d}" stroke="#E9C48A" stroke-width="${w + 4}" stroke-linecap="round" fill="none" opacity=".55" transform="translate(0 2)"/><path d="${d}" stroke="#2A1608" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
   const smileEyes = ink('M418 297C424 262 462 256 475 287', 9) + ink('M538 288C545 264 559 272 562 302', 7.5);
   const shut = ink('M417 278C427 300 463 301 476 279', 8) + ink('M536 280C543 298 556 298 562 284', 7);
@@ -29,4 +29,12 @@ window.Nafi = function (mood, size, level) {
   if (mood === 'sleepy') s += '<g font-weight="800" fill="#7C6AD8" font-family="Nunito,sans-serif"><text x="98" y="34" font-size="13">z</text><text x="107" y="23" font-size="9" opacity=".75">z</text></g>';
   if (mood === 'cheer') s += '<g fill="#FFC93C"><path d="M14 34l1.600 3.600 3.600 1.600-3.600 1.600L14 44.400l-1.600-3.600L8.800 39.200l3.600-1.600Z"/><path d="M106 54l1.300 2.900 2.900 1.300-2.900 1.300-1.300 2.900-1.300-2.900-2.900-1.300 2.900-1.300Z"/></g>';
   return s + '</svg>';
+};
+// The same character as a canvas, for share pictures. Older WebViews cut a picture that sits inside an SVG image, so it is drawn directly.
+window.Nafi.canvas = async function (mood, z, level, load) {
+  const A = window.SAPLING, lv = Math.max(0, Math.min(5, level || 0)), c = document.createElement('canvas'), n = Math.round(z), x = c.getContext('2d'); c.width = c.height = n;
+  const v = window.Nafi(mood, n, lv, 0, true), im = await load(A.img), bl = await load(A.blank), sv = (await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v))) || (await load(URL.createObjectURL(new Blob([v], { type: 'image/svg+xml' }))));
+  if (!im || !sv) return null;
+  const s = 0.88 + lv * 0.024; x.save(); x.scale(n / 120, n / 120); x.translate(60, 109); x.scale(s, s); x.translate(-60 + 9.1, -109 + 0.6); x.scale(0.1565, 0.1565); x.drawImage(im, 0, 0, A.w, A.h);
+  if (bl && ['cheer', 'wow', 'sleepy', 'calm'].includes(mood)) x.drawImage(bl, ...A.face); x.restore(); x.drawImage(sv, 0, 0, n, n); return c;
 };
