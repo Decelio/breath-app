@@ -30,8 +30,9 @@ window.Nafi = function (mood, size, level, _pack, bare) {   // bare: without the
   if (mood === 'cheer') s += '<g fill="#FFC93C"><path d="M14 34l1.600 3.600 3.600 1.600-3.600 1.600L14 44.400l-1.600-3.600L8.800 39.200l3.600-1.600Z"/><path d="M106 54l1.300 2.900 2.900 1.300-2.900 1.300-1.300 2.900-1.300-2.900-2.900-1.300 2.900-1.300Z"/></g>';
   return s + '</svg>';
 };
-// The same character as a canvas, for share pictures. Older WebViews cut a picture that sits inside an SVG image, so it is drawn directly.
-window.Nafi.canvas = async function (mood, z, level, load) {
+// The same character as a canvas, for share pictures. Drawn directly and only when fully decoded: Android WebViews showed the picture with its top missing.
+window.Nafi.canvas = async function (mood, z, level) {
+  const load = async (u) => { const i = new Image(); i.src = u; try { await i.decode(); } catch (e) { if (!i.width) return null; } return i; };
   const A = window.SAPLING, lv = Math.max(0, Math.min(5, level || 0)), c = document.createElement('canvas'), n = Math.round(z), x = c.getContext('2d'); c.width = c.height = n;
   const v = window.Nafi(mood, n, lv, 0, true), im = await load(A.img), bl = await load(A.blank), sv = (await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v))) || (await load(URL.createObjectURL(new Blob([v], { type: 'image/svg+xml' }))));
   if (!im || !sv) return null;

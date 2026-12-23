@@ -807,7 +807,7 @@ async function brandBar(x, y, W, dark) {
   cText(x, 'Breath', logo ? 170 : 100, y + 66, 900, 44, dark ? '#fff' : '#15803D', 'start');
   cText(x, 'decelio.com', W - 90, y + 64, 700, 30, dark ? 'rgba(255,255,255,.8)' : '#4B5563', 'end');
 }
-const treeImg = (mood, z) => Nafi.canvas(mood, z, level(), (u) => loadImg(u, 9000, true));
+const treeImg = (mood, z) => Nafi.canvas(mood, z, level());
 let logoIm = null;
 const sharePal = { deep: '#12382A', paper: '#F4EFE0', ink: '#1C3A2B', leaf: '#CFE8C4' };
 async function drawShare(a, o) {
