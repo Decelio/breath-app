@@ -13,8 +13,8 @@ with sync_playwright() as p:
         pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'',supabaseAnonKey:''}),writable:true})},get(){return undefined}});")
         pg.goto((ROOT / 'www' / 'index.html').as_uri()); pg.wait_for_timeout(400)
         go(pg, '[data-a=ob-next]'); go(pg, f'[data-a=lang][data-v={lang}]'); go(pg, '[data-a=ob-next]'); pg.fill('#obName', {'fa': 'سارا', 'it': 'Giulia', 'de': 'Lena', 'nl': 'Sanne'}.get(lang, 'Emma'))
-        for s in range(8):
-            if s == 2: go(pg, '[data-a=ob-set][data-v="25-34"]', 80)
+        for s in range(5):
+            if s == 0: go(pg, '[data-a=ob-set][data-v="25-34"]', 80)
             go(pg, '[data-a=ob-next]', 80)
         for i in range(4): go(pg, '[data-a=impact-next]', 80)
         pg.wait_for_timeout(2800)

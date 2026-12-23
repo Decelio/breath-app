@@ -4,8 +4,10 @@ const W = path.join(__dirname, '..', 'www');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
 global.window = {}; global.navigator = { language: 'en' };
 for (const f of ['i18n.js', 'i18n-it.js', 'i18n-de.js', 'i18n-nl.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
-const I = window.I18N, app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
-for (const f of ['app.js', 'cloud.js', 'sapling.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'scene.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
+const PARTS = fs.readdirSync(path.join(W, 'app')).filter((f) => f.endsWith('.js')).sort(), app = PARTS.map((f) => fs.readFileSync(path.join(W, 'app', f), 'utf8')).join('\n');   // www/app/01-… in the order of index.html
+const I = window.I18N;
+{ const ix = fs.readFileSync(path.join(W, 'index.html'), 'utf8'), L = [...ix.matchAll(/<script src="app\/([^"]+)"/g)].map((m) => m[1]); ok(L.join() === PARTS.join(), 'index.html must load every file of www/app in order'); }
+for (const f of [...PARTS.map((x) => 'app/' + x), 'cloud.js', 'sapling.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'scene.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
 // 1. every language has every key, with the same {placeholders}
 const ph = (v) => (String(v).match(/\{\w+\}/g) || []).sort().join();
 for (const L of ['fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en)) {
@@ -17,7 +19,7 @@ for (const m of app.matchAll(/\bt[f]?\('([A-Za-z0-9_\-]+)'[,)]/g)) ok(m[1] in I.
 // 3. every literal data-a has a handler
 const handlers = new Set([...app.slice(app.indexOf('const A = {')).matchAll(/(?:^|[,{])\s*'?([a-z][\w-]*)'?\s*:\s*(?:async\s*)?\(/gm)].map((m) => m[1]));
 const dynamic = /^(sees-|lang$)/;
-for (const m of app.matchAll(/data-a="([a-z][\w-]*)"/g)) ok(handlers.has(m[1]) || new RegExp("'" + m[1] + "': ").test(fs.readFileSync(path.join(W, 'tree.js'), 'utf8')) || dynamic.test(m[1]) || ['lang-sel', 'remind-at', 'ck-day', 'ck-time', 'quiet', 'hide-m', 'hl-wake', 'hl-sleep', 'hl-move', 'hl-water'].includes(m[1]), 'no handler for data-a=' + m[1]);
+for (const m of app.matchAll(/data-a="([a-z][\w-]*)"/g)) ok(handlers.has(m[1]) || new RegExp("'" + m[1] + "': ").test(fs.readFileSync(path.join(W, 'tree.js'), 'utf8')) || dynamic.test(m[1]) || ['lang-sel', 'remind-at', 'ck-day', 'ck-time', 'quiet', 'hide-m', 'hl-wake', 'hl-sleep', 'hl-move', 'hl-water', 'rest-set'].includes(m[1]), 'no handler for data-a=' + m[1]);
 // 4. GPS filter accuracy on simulated noisy tracks (must stay within 5%)
 function hav(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.la - a.la) * r, dLo = (b.lo - a.lo) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
 const kfSrc = app.slice(app.indexOf('function Kalman(q)'), app.indexOf('function stride()')); const Kalman = new Function(kfSrc + '; return Kalman;')();
@@ -39,10 +41,10 @@ for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['r
 // the Cloudflare worker must carry the current join page and App Links file
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8'), w = R('website/cloudflare-worker.js');
   ok(w.includes(JSON.stringify(R('website/join.html'))) && w.includes(JSON.stringify(R('website/.well-known/assetlinks.json'))), 'website/cloudflare-worker.js is out of date: run node website/make-worker.js'); }
-// chat.js and tree.js add actions to app.js's table: a name used twice would silently replace the other
+// chat.js and tree.js add actions to the table in www/app/15-actions.js: a name used twice would silently replace the other
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', 'www', f), 'utf8');
-  const keys = (s) => new Set([...s.matchAll(/^\s+'([a-z0-9-]+)':\s*(async\s*)?\(/gm)].map((m) => m[1])), A = keys(R('app.js'));
-  for (const f of ['chat.js', 'tree.js', 'mention.js']) for (const k of keys(R(f))) ok(!A.has(k), `action "${k}" in ${f} replaces the one in app.js`); }
+  const keys = (s) => new Set([...s.matchAll(/^\s+'([a-z0-9-]+)':\s*(async\s*)?\(/gm)].map((m) => m[1])), A = keys(app);
+  for (const f of ['chat.js', 'tree.js', 'mention.js']) for (const k of keys(R(f))) ok(!A.has(k), `action "${k}" in ${f} replaces the one in www/app`); }
 // one version everywhere: the release tag comes from package.json, the phone shows config.js, Android uses build.gradle, the server reports schema.sql
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8');
   const v = JSON.parse(R('package.json')).version, cv = R('www/config.js').match(/version:\s*'([^']+)'/)[1], cs = R('www/config.js').match(/schema:\s*'([^']+)'/)[1],

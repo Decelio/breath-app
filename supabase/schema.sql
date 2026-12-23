@@ -2819,11 +2819,130 @@ do $$ declare f text; begin
     execute 'revoke execute on function public.' || f || ' from public, anon'; execute 'grant execute on function public.' || f || ' to authenticated'; end loop;
 end $$;
 
+-- ============================================================ 1.0.29: speed for many people, and a tighter lock
+-- Measured with 5,000 people, 400,000 messages and 100,000 posts: feed 964 -> a few ms, one chat 141 -> 1 ms.
+create index if not exists comments_post on public.comments(post_id, created_at);
+create index if not exists comments_author on public.comments(author);
+create index if not exists comments_parent on public.comments(parent) where parent is not null;
+create index if not exists posts_group_time on public.posts(group_id, created_at desc) where group_id is not null;
+create index if not exists dm_sender on public.dm_messages(sender, created_at desc);
+create index if not exists dm_recipient on public.dm_messages(recipient, created_at desc);
+create index if not exists dm_unread on public.dm_messages(recipient, sender) where not read;
+create index if not exists dm_pair2 on public.dm_messages(sender, recipient, created_at desc);
+create index if not exists cheers_to on public.cheers(to_user, created_at desc);
+create index if not exists cheers_from on public.cheers(from_user, created_at desc);
+create index if not exists friendships_b on public.friendships(user_b);
+create index if not exists circle_links_member on public.circle_links(member);
+create index if not exists blocks_blocked on public.blocks(blocked);
+create index if not exists requests_to on public.circle_requests(to_user) where status = 'pending';
+create index if not exists requests_from on public.circle_requests(from_user, created_at desc);
+create index if not exists group_members_user on public.group_members(user_id);
+create index if not exists challenge_members_user on public.challenge_members(user_id);
+create index if not exists notifications_actor on public.notifications(actor, created_at desc);
+create index if not exists activities_time on public.activities(started_at);
+create index if not exists comment_likes_user on public.comment_likes(user_id);
+create index if not exists post_cheers_user on public.post_cheers(user_id);
+-- Home feed: first the few people I follow or know, then only their posts (it used to test every post of everyone).
+create or replace function public.feed2(grp uuid default null, before timestamptz default null) returns setof jsonb language sql stable security definer set search_path = public as $$
+  with ppl as (select auth.uid() as id union select user_b from friendships where user_a = auth.uid() union select user_a from friendships where user_b = auth.uid() union select followed from follows where follower = auth.uid()),
+  pick as (
+    select p.id from ppl cross join lateral (select x.id, x.created_at from posts x where x.author = ppl.id and x.group_id is null and (feed2.before is null or x.created_at < feed2.before) and can_see_post(x, auth.uid()) order by x.created_at desc limit 30) p
+    where feed2.grp is null
+    union all
+    (select x.id from posts x where feed2.grp is not null and x.group_id = feed2.grp and in_group(feed2.grp, auth.uid()) and (feed2.before is null or x.created_at < feed2.before) and can_see_post(x, auth.uid()) order by x.created_at desc limit 30))
+  select post_json(p, auth.uid()) from posts p where p.id in (select id from pick) order by p.created_at desc limit 30;
+$$;
+
+-- @ list: look only among people who can appear at all (friends, circle, the group, public pages, or the exact ID), same rules as before.
+create or replace function public.mention_suggest(q text default '', grp uuid default null, post uuid default null, dm uuid default null)
+returns table(user_id uuid, name text, handle text, relation text, sees boolean) language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); v text := lower(trim(both '@ ' from coalesce(mention_suggest.q, ''))); k text; mine boolean := is_minor(auth.uid()); p posts; g uuid;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  v := left(v, 24); k := replace(replace(replace(v, '\', '\\'), '%', '\%'), '_', '\_');
+  if mention_suggest.post is not null then select * into p from posts where posts.id = mention_suggest.post; if p.id is null or not can_see_post(p, me) then p := null; end if; end if;
+  g := coalesce(mention_suggest.grp, p.group_id); if g is not null and not in_group(g, me) then g := null; end if;
+  return query
+  with near as (
+    select f.user_b as id from friendships f where f.user_a = me union select f.user_a from friendships f where f.user_b = me
+    union select c.member from circle_links c where c.supporter = me union select c.supporter from circle_links c where c.member = me),
+  cand as (
+    select n.id, 'friend'::text as rel from near n
+    union all select m.user_id, 'member' from group_members m where g is not null and m.group_id = g and m.user_id not in (select n.id from near n)
+    union all select pg.user_id, 'public' from pages pg where pg.is_public and not mine and length(v) >= 2 and page_public(pg.user_id)
+      and pg.user_id not in (select n.id from near n) and (g is null or not in_group(g, pg.user_id))
+    union all select r.id, 'id' from profiles r where r.handle = v and v <> '' and (r.searchable or page_public(r.id))),
+  x as (
+    select distinct on (r.id) r.id, coalesce(r.display_name, 'Friend') as n, r.handle as h, c.rel from cand c join profiles r on r.id = c.id
+    where r.id <> me and r.handle is not null and (v = '' or r.handle like k || '%' or lower(r.display_name) like k || '%' or lower(r.display_name) like '% ' || k || '%') and not blocked_between(me, r.id)
+    order by r.id, array_position(array['friend', 'member', 'public', 'id'], c.rel))
+  select x.id, x.n, x.h, x.rel, case when p.id is not null then can_see_post(p, x.id) when mention_suggest.grp is not null then in_group(mention_suggest.grp, x.id) when mention_suggest.dm is not null then x.id = mention_suggest.dm else true end
+  from x order by array_position(array['friend', 'member', 'public', 'id'], x.rel), (x.h = v) desc, x.n limit 8;
+end $$;
+
+-- deleting my data also clears the push log, and a group I made goes on to its next admin
+create or replace function public.delete_my_data() returns void
+language sql security definer set search_path = public as $$
+  delete from push_tokens where user_id = auth.uid();
+  delete from notifications where user_id = auth.uid() or actor = auth.uid();
+  delete from dm_messages where sender = auth.uid() or recipient = auth.uid();
+  delete from challenge_members where user_id = auth.uid();
+  delete from challenges where creator = auth.uid();
+  delete from content_reports where reporter = auth.uid();
+  delete from group_messages where author = auth.uid();
+  delete from comments where author = auth.uid();
+  delete from post_cheers where user_id = auth.uid();
+  delete from posts where author = auth.uid();
+  delete from group_invites where user_id = auth.uid() or invited_by = auth.uid();
+  select public.group_leave(group_id) from group_members where user_id = auth.uid();
+  update groups g set owner = (select m.user_id from group_members m where m.group_id = g.id order by (m.role = 'admin') desc, m.joined_at limit 1)
+    where g.owner = auth.uid() and exists (select 1 from group_members m where m.group_id = g.id);
+  delete from push_log where user_id = auth.uid();
+  delete from join_attempts where user_id = auth.uid();
+  delete from circle_requests where from_user = auth.uid() or to_user = auth.uid();
+  delete from friendships where auth.uid() in (user_a, user_b);
+  delete from blocks where blocker = auth.uid() or blocked = auth.uid();
+  delete from redemptions where user_id = auth.uid();
+  delete from daily_steps where user_id = auth.uid();
+  delete from cheers where from_user = auth.uid() or to_user = auth.uid();
+  delete from circle_links where supporter = auth.uid() or member = auth.uid();
+  delete from activities where user_id = auth.uid();
+  delete from reports where user_id = auth.uid();
+  delete from profiles where id = auth.uid();
+$$;
+
+-- cheering: the same rule as before, asked only about myself
+create or replace function public.may_cheer(other uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and not blocked_between(auth.uid(), other) and linked(auth.uid(), other);
+$$;
+grant execute on function public.may_cheer(uuid) to authenticated;
+alter policy "cheers: send to circle" on public.cheers with check (from_user = auth.uid() and may_cheer(to_user));
+
+-- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
+    execute 'revoke execute on function ' || f.sig || ' from public, anon';
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+  end loop;
+  execute 'revoke all on all tables in schema public from anon';
+end $$;
+-- kept for people with an account: used by the rules of tables and of the photo storage
+grant execute on function public.can_read_media(text), public.can_read_post_media(text), public.kind_points(text), public.new_invite_code(), public.dm_read_at() to authenticated;
+-- "who is asking" is worked out once per question instead of once per row
+do $$ declare r record; q text; w text; begin
+  for r in select * from pg_policies where schemaname = 'public' loop
+    q := replace(replace(r.qual, '( SELECT auth.uid() AS uid)', 'auth.uid()'), 'auth.uid()', '(select auth.uid())');
+    w := replace(replace(r.with_check, '( SELECT auth.uid() AS uid)', 'auth.uid()'), 'auth.uid()', '(select auth.uid())');
+    execute format('alter policy %I on public.%I', r.policyname, r.tablename) || coalesce(' using (' || q || ')', '') || coalesce(' with check (' || w || ')', '');
+  end loop;
+end $$;
+
 -- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.22' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.29' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

@@ -1,0 +1,150 @@
+// settings and everything under it
+function vMe() {
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools })[sub]()}</div>`;
+  const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
+  const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
+  return `<div class="scr c-sky">
+  <div class="band b-blue"><div class="row">${playful() && !D.photos.length ? Nafi(lv >= 3 ? 'cheer' : 'happy', 84, lv, true) : `<button data-a="${Cloud.enabled ? 'my-page' : 'me-sub'}" data-v="photos" aria-label="${t(Cloud.enabled ? 'myPage' : 'profilePhotos')}">${myAvatar()}</button>`}
+   <div class="grow col" style="gap:6px"><h2 style="font-size:24px">${P.name ? esc(P.name) : t('friendCap')}</h2><span class="wpill" style="align-self:flex-start">${ic('sparkle', 14)}${t('lv' + lv)}</span>
+   <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${prog * 100}%;background:#fff"></i></div><div class="mut" style="font-size:13px">${next ? tf('toNext', { n: num(next - D.points) }) : t('maxLevel')}</div></div></div>
+   <div class="g3" style="margin-top:14px;gap:8px">${[[num(sum(D.acts, (a) => a.km), 1), t('totalKm')], [num(sum(D.acts, (a) => a.co2), 1), t('kgCo2')], [num(D.points), t('greenPoints')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:20px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
+  <div class="card" style="padding:4px 18px">
+   ${Cloud.enabled ? `<button class="lrow" data-a="my-page"><i class="dot" style="background:var(--green-d)"></i>${t('myPage')}<span class="chev">${S.myPage ? t(S.myPage.public ? 'pageIsPub' : 'pageIsPriv') : ''}${ic('chev', 18)}</span></button>` : ''}
+   ${row('photos', 'var(--green)', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
+   ${row('badges', 'var(--purple)', t('badges'), num(nb) + '/' + num(BADGES.length))}
+   <button class="lrow" data-a="impact"><i class="dot" style="background:var(--pink)"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
+   ${row('reports', 'var(--sun)', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
+  </div>
+  <div class="card" style="padding:4px 18px">
+   ${row('settings', 'var(--sky)', t('settings'))}
+   ${row('tools', 'var(--teal)', t('toolsT'))}
+   ${row('data', 'var(--mut)', t('yourData'))}
+  </div>
+  ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}</div>` : ''}
+  <div class="card" style="padding:4px 18px">
+   ${row('support', 'var(--pink)', t('support'))}
+   ${row('mutual', 'var(--green-d)', t('mutT'))}
+   ${row('guide', 'var(--green)', t('guide'))}
+   ${row('about', 'var(--purple)', t('about'))}
+  </div>
+  <p class="mut" style="text-align:center;margin:0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
+}
+function vMePhotos() { const L = D.photos;
+  return `${subHead(t('profilePhotos'))}
+  ${L.length ? `<button class="phero" data-a="view" data-g="mine" data-i="0" aria-label="${t('photo')}"><img src="${L[0]}" alt="" data-hero="1"><span class="pill">${ic('check', 14)}${t('main')}</span></button>` : `<div class="card row">${Nafi('wave', 72, level())}<div class="grow mut">${t('photoHint')}</div></div>`}
+  ${L.length > 1 ? `<div class="mut">${t('phOrder')}</div>` : ''}
+  <div class="pgrid2">${L.map((ph, i) => i === 0 ? '' : `<div class="ph2"><button data-a="view" data-g="mine" data-i="${i}" aria-label="${t('photo')} ${num(i + 1)}"><img src="${ph}" alt=""></button><div class="row"><button class="btn sm soft grow" data-a="ph-main" data-v="${i}">${ic('star', 15)}${t('main')}</button><button class="icon" data-a="ph-del" data-v="${i}" aria-label="${t('remove')}">${ic('trash', 17)}</button></div></div>`).join('')}</div>
+  <div class="row">${L.length < 9 ? `<button class="btn grow" data-a="ph-add">${ic('camera', 18)}${t('addPhotos')}</button>` : ''}${L.length ? `<button class="btn line c-pink" data-a="ph-del" data-v="0" aria-label="${t('remove')}">${ic('trash', 18)}</button>` : ''}</div>
+  <p class="mut" style="margin:0">${t('photoPrivacy')}</p><button class="btn soft" data-a="edit-ob">${t('editAnswers')}</button>`; }
+function vMeBadges() {
+  return `${subHead(t('badges'), 'badges')}<div class="card"><div class="g3">${BADGES.map(([id, c]) => { const on = !!D.badges[id]; return `<div class="col c-${c}" style="align-items:center;gap:6px;text-align:center;padding:6px 0"><div class="icon" style="width:58px;height:58px;${on ? `background:var(--cd);color:#fff` : 'background:var(--line);color:var(--mut)'}">${ic(on ? 'star' : 'lock', 24)}</div><b style="font-size:13px;${on ? '' : 'color:var(--mut)'}">${t('b_' + id)}</b></div>`; }).join('')}</div></div>`; }
+function vMeReports() { const st = { received: 0, forwarded: 1, progress: 2, solved: 3 };
+  return `${subHead(t('myReports'), 'report')}${D.reports.length ? `<div class="card col c-sun">${D.reports.slice().reverse().map((r) => `<div class="row">${r.thumb ? `<img src="${r.thumb}" alt="" style="width:60px;height:60px;border-radius:16px;object-fit:cover">` : `<div class="icon">${ic('wrench')}</div>`}<div class="grow col" style="gap:6px"><b>${t('cat_' + r.cat)}</b><div class="steps">${[0, 1, 2, 3].map((i) => `<i class="${i <= st[r.status || 'received'] ? 'on' : ''}"></i>`).join('')}</div><div class="mut">${t('rs_' + (r.status || 'received'))}</div></div></div>`).join('')}${!Cloud.enabled ? `<p class="mut" style="margin:0">${t('reportsLocal')}</p>` : ''}</div>` : `<div class="card mut">${t('noReports')}</div>`}
+  <button class="btn" data-a="report">${ic('camera', 18)}${t('reportTitle')}</button>`; }
+function vMeData() { return `${subHead(t('yourData'))}<div class="card col"><p style="margin:0">${t('dataHint')}</p><b>${t('bkT')}</b><div class="mut">${t('bkH')}</div><button class="btn soft" data-a="export">${ic('share', 18)}${t('bkSave')}</button><button class="btn soft" data-a="restore">${ic('inbox', 18)}${t('bkOpen')}</button>
+  ${S.confirmDel ? `<button class="btn c-pink" data-a="delete-yes"${S.deleting ? ' disabled' : ''}>${t('deleteSure')}</button>` : `<button class="btn line c-pink" data-a="delete">${t('delete')}</button>`}</div>
+  <div class="card col"><b>${t('cloud')}</b><div class="mut">${Cloud.enabled ? t('cloudOn') : t('cloudOff')}</div></div>`; }
+function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col"><p style="margin:0">${t('voiceIntro')}</p>
+  ${['vEx1', 'vEx5', 'voiceEx1', 'vEx3', 'vEx4', 'vEx6', 'vEx7', 'vExR1'].map((k) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('mic', 16)}</span><b>“${t(k)}”</b></div>`).join('')}
+  <button class="btn" data-a="voice">${ic('mic', 18)}${t('voiceTry')}</button></div>
+  <div class="card col"><b>${t('vcCheck')}</b><div class="mut">${t('vcCheckH')}</div><button class="btn soft" data-a="vf-check">${ic('copy', 18)}${t('pd_copy')}</button></div>`; }
+function deviceInfo() {
+  const ua = navigator.userAgent || '', and = (ua.match(/Android\s+([\d.]+)/) || [])[1] || '?', mdl = (ua.match(/;\s*([^;)]+)\s+Build\//) || [])[1] || '?';
+  return `Breath ${VERSION} · ${native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
+}
+function vSupport() {
+  return `${subHead(t('support'))}
+  <div class="card col c-pink"><div class="row"><div class="icon" style="background:var(--b3);color:#fff">${ic('mail')}</div><div class="grow"><h3>${t('sayOpinion')}</h3><div class="mut">${t('sayOpinionHint')}</div></div></div>
+   <label for="spMsg"><b>${t('yourMessage')}</b></label><textarea id="spMsg" class="txt" rows="5" maxlength="1500" placeholder="${t('msgPh')}">${esc(S.spMsg || '')}</textarea>
+   <b>${t('aboutWhat')}</b><div class="row wrap" style="gap:8px">${['idea', 'bug', 'thanks', 'other'].map((k) => `<button class="chip${(S.spKind || 'idea') === k ? ' on' : ''}" data-a="sp-kind" data-v="${k}">${t('sp_' + k)}</button>`).join('')}</div>
+   <div class="set"><div class="grow"><b>${t('attachInfo')}</b><div class="mut">${esc(deviceInfo())}</div></div><button class="sw${S.spInfo !== false ? ' on' : ''}" role="switch" aria-checked="${S.spInfo !== false}" aria-label="${t('attachInfo')}" data-a="sp-info"><i></i></button></div>
+   <button class="btn" data-a="sp-send">${ic('send', 18)}${t('sendToTeam')}</button>
+   <p class="mut" style="margin:0">${t('supportPrivacy')}</p></div>
+  <div class="card col c-sun"><div class="row"><div class="icon">${ic('bug')}</div><div class="grow"><b>${t('foundBug')}</b><div class="mut">${t('foundBugHint')}</div></div></div>
+   <button class="btn soft" data-a="sp-logs">${t('copyDiag')}</button></div>
+  <div class="card col"><b>${t('contactUs')}</b><a class="btn soft" href="mailto:contact@decelio.com">contact@decelio.com</a></div>`;
+}
+// "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
+function vGuide() { D.guideSeen = true; save();
+  const moods = ['calm', 'wave', 'walk', 'happy', 'cheer', 'wow', 'calm', 'cheer'];
+  return `${subHead(t('guide'))}
+  <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 120, level(), true)}<h2 style="font-size:24px">${t('imp2T')}</h2><p style="margin:0">${t('g_intro')}</p></div>
+  ${[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<div class="card col ${['c-green', 'c-teal', 'c-sky', 'c-purple', 'c-pink', 'c-sun', 'c-green', 'c-pink'][i - 1]}" style="gap:8px">
+    <div class="row" style="gap:12px;align-items:center">${Nafi(moods[i - 1], 56, level())}<h3 class="grow">${t('g' + i + 'T')}</h3></div><p style="margin:0;line-height:1.55">${t('g' + i + 'P')}</p>
+    ${i === 8 ? `<button class="btn" data-a="invite">${ic('share', 18)}${t('inviteTitle')}</button>` : ''}</div>`).join('')}
+  <a class="btn soft" href="${WEB()}">🌿 ${t('moreOnWeb')}</a>`;
+}
+function vAbout() {
+  const yr = new Date().getFullYear();
+  return `${subHead(t('about'))}
+  <div class="card col" style="align-items:center;text-align:center"><img src="breath-logo.webp" alt="Breath" width="170" height="170" style="border-radius:24px">
+   <h2 style="font-size:26px">${t('appName')}</h2><div class="mut">${t('tagShort')}</div><span class="pill c-green">${t('version')} ${VERSION}</span></div>
+  <div class="card col"><b>${t('madeBy')}</b><p class="mut" style="margin:0">${t('aboutText')}</p>
+   <a class="btn" href="${WEB()}">🌿 ${t('moreOnWeb')}</a><a class="btn soft" href="https://decelio.com/?lang=${D.lang || 'en'}">decelio.com</a></div>
+  <div class="card col"><b>${t('copyright')}</b><p class="mut" style="margin:0">© ${yr} Decelio. ${t('rightsReserved')}</p>
+   <p class="mut" style="margin:0">${t('trademarkNote')}</p></div>
+  <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
+   <div class="mut">• MapLibre GL JS (BSD-3-Clause)<br>• OpenFreeMap, © OpenMapTiles<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
+  <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
+   <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
+}
+function vSettings() {
+  const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
+  return `${subHead(t('settings'))}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
+  <h3>${t('setGeneral')}</h3><div class="card" style="padding:4px 18px">
+   <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
+   <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>
+  <div class="row" style="gap:6px"><h3>${t('setTracking')}</h3>${ib('tracking')}</div><div class="card" style="padding:4px 18px">
+   ${sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}
+   ${SE.auto ? sw('autosave', SE.autoSave, t('autoSave'), t('autoSaveHint')) : ''}
+   ${SE.auto && native ? sw('autogps', !!SE.autoGps, t('autoGps'), SE.autoGps && S.gpsOk === false ? t('autoGpsNeed') : t('autoGpsHint')) : ''}
+   ${sw('autopause', SE.autopause, t('autopause'), t('autopauseHint'))}
+   ${sw('voiceupd', SE.voiceUpdates, t('voiceUpdates'), t('voiceUpdatesHint'))}
+   ${sw('fusion', SE.fusion, t('fusion'), t('fusionHint'))}
+   ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
+   ${native ? `<button class="btn soft" data-a="gps-page" style="width:100%;margin:10px 0">${ic('aim', 18)}${t('gpsPage')}</button>` : ''}
+   ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}
+   <div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div></div>
+  <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
+   ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
+   <div class="set"><div class="grow"><b>${t('restT')}</b><div class="mut">${resting() ? tf('restUntil', { d: new Date(resting()[1] + 'T12:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) }) : t('restH')}</div></div><select class="txt" data-a="rest-set" style="width:auto;min-height:44px" aria-label="${t('restT')}"><option value="0">${t('restNo')}</option>${resting() ? `<option value="" selected>${t('restOn')}</option>` : ''}${[1, 3, 7, 14].map((n) => `<option value="${n}">${tf('restDays', { n: num(n) })}</option>`).join('')}</select></div>
+   ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
+   ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) + sw('mall', SE.mentionAll !== false && !isYoung(), t('atAll'), t(isYoung() ? 'atAllYoung' : 'atAllH')) : ''}
+   ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
+   ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
+   ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
+   ${SE.notif ? `<div class="tint col" id="hlCard" style="gap:6px;margin:8px 0"><b>${ic('heart', 18)} ${t('hlTitle')}</b><div class="mut" style="font-size:13px">${t('hlHint')}</div>
+     <div class="set"><b class="grow">${t('hlAwake')}</b><select class="txt" data-a="hl-wake" aria-label="${t('hlWake')}" style="width:auto;min-height:44px">${[6, 7, 8, 9, 10].map((h) => `<option value="${h}" ${SE.wakeH === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select>–<select class="txt" data-a="hl-sleep" aria-label="${t('hlSleep')}" style="width:auto;min-height:44px">${[20, 21, 22, 23].map((h) => `<option value="${h}" ${SE.sleepH === h ? 'selected' : ''}>${h}:00</option>`).join('')}</select></div>
+     ${sw('move-on', SE.moveOn, t('hlMove'), t('hlMoveHint'))}
+     ${SE.moveOn ? `<div class="set"><b class="grow">${t('hlMoveAfter')}</b><select class="txt" data-a="hl-move" style="width:auto;min-height:44px">${[45, 60, 90, 120].map((m) => `<option value="${m}" ${SE.moveMins === m ? 'selected' : ''}>${tf('hlMin', { n: num(m) })}</option>`).join('')}</select></div>` : ''}
+     ${sw('water', SE.water, t('water'), t('hlWaterHint'))}
+     ${SE.water ? `<div class="set"><b class="grow">${t('hlWaterEvery')}</b><select class="txt" data-a="hl-water" style="width:auto;min-height:44px">${[2, 3, 4].map((h) => `<option value="${h}" ${SE.waterEvery === h ? 'selected' : ''}>${tf('hlHours', { n: num(h) })}</option>`).join('')}</select></div>` : ''}${native && (SE.moveOn || SE.water) ? `<p class="mut" style="margin:0;padding:10px 0">${t('snzHint')}</p>` : ''}</div>` : ''}
+   <p class="mut" style="padding:8px 0">${t('notifNote')}</p>${notifOffCard()}${Cloud.enabled ? `<button class="btn soft" data-a="push-check" ${S.pushDiag === 'busy' ? 'disabled' : ''}>${ic('bell', 18)}${t('pushCheck')}</button>${vPushDiag()}` : ''}</div>
+  <div class="row" style="gap:6px"><h3>${t('setPrivacy')}</h3>${ib('privacy')}</div><div class="card" style="padding:4px 18px">
+   ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
+   ${Cloud.enabled ? sw('searchable', SE.searchable !== false, t('searchable'), t('searchableHint')) : ''}
+   ${Cloud.enabled ? sw('vis-photo', profVis().photo === 'friends', t('visPhoto'), t('visPhotoHint')) + sw('vis-stats', profVis().stats === 'friends', t('visStats'), t('visStatsHint')) : ''}
+   ${Cloud.enabled && !isYoung() ? `<div class="set" style="flex-direction:column;align-items:stretch;gap:6px"><div><b>${t('phoneT')}</b><div class="mut">${t('phoneHint')}</div></div>
+     <div class="row"><input id="phoneIn" class="txt grow" type="tel" dir="ltr" maxlength="24" value="${esc(D.profile.phone || '')}" placeholder="+39 333 123 4567" aria-label="${t('phoneT')}"><button class="btn sm" data-a="phone-save">${t('save')}</button></div></div>
+     ${D.profile.phone ? sw('vis-phone', (SE.vis || {}).phone === 'friends', t('visPhone'), '') : ''}` : ''}
+   ${sw('ghost', SE.ghost || isYoung(), t('ghost'), isYoung() ? t('ghostYoung') : t('ghostHint'))}
+   ${SE.ghost || isYoung() ? `<div class="set"><b class="grow">${t('hideDist')}</b><select class="txt" data-a="hide-m" style="width:auto;min-height:44px" aria-label="${t('hideDist')}">${[200, 400, 800].filter((m) => !isYoung() || m >= 400).map((m) => `<option value="${m}" ${hideM() === m ? 'selected' : ''}>${num(m)} ${t('uM')}</option>`).join('')}</select></div>` : ''}
+   <div class="col" style="padding:12px 0;gap:8px"><b>${t('zonesTitle')}</b><div class="mut">${t('zonesHint')}</div>
+    ${zones().map((z, i) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('pin', 16)}</span><b class="grow">${tf('zoneN', { n: num(i + 1) })} · ${num(z.r || ZONE_R)} ${t('uM')}</b><button class="icon" data-a="zone-rm" data-v="${i}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button></div>`).join('')}
+    ${native ? `<button class="btn sm soft" data-a="zone-here">${ic('pin', 16)}${t('zoneHere')}</button>` : ''}</div></div>`;
+}
+function vImpact() {
+  const E = earth(), co2 = sum(D.acts, (a) => a.co2), treeDays = co2 / (21 / 365), km = sum(D.acts, (a) => a.km), i = S.slide || 0, last = 3;
+  const tierRow = ([id, v]) => `<div class="tier"><div class="icon" style="background:rgba(255,255,255,.22);color:#fff">${ic(D.points >= v ? 'check' : 'trophy', 20)}</div><div class="grow col" style="gap:6px"><div class="row between"><b>${t('tier_' + id)}</b><span style="font-weight:800">${num(Math.min(D.points, v))}/${num(v)}</span></div><div class="bar"><i style="width:${Math.min(100, D.points / v * 100)}%"></i></div></div></div>`;
+  const slides = [
+    ['var(--b1)', `<div style="align-self:center" class="glass"><img src="logo.png" alt="" width="110" height="110" style="border-radius:28px;display:block"></div><h1>${t('imp1T')}</h1>${co2 > 0 ? `<div class="bignum">${num(co2, 1)} <span style="font-size:24px">kg CO₂</span></div>` : ''}<p>${co2 > 0 ? tf('imp1Trees', { n: num(Math.max(1, Math.round(treeDays))) }) : t('imp1Start')}</p>`],
+    ['var(--b4)', `<div style="align-self:center">${Nafi('calm', 150, level(), true)}</div><h1>${t('imp2T')}</h1><p>${t('imp2P')}</p>${km > 0 ? `<div class="g2"><div class="glass"><div class="bignum" style="font-size:40px">${num(km, 1)}</div><div>${t('km')}</div></div><div class="glass"><div class="bignum" style="font-size:40px">${num(E.days)}</div><div>${t('activeDaysWeek')}</div></div></div>` : ''}`],
+    ['var(--b3)', `<div style="align-self:center">${Nafi('cheer', 150, level(), true)}</div><h1>${t('imp3T')}</h1><p>${t('imp3P')}</p><button class="btn" data-a="invite" style="background:var(--card);color:var(--pink-d)">${ic('share', 18)}${t('inviteTitle')}</button>`],
+    ['var(--b2)', `<h1>${t('imp4T')}</h1><p>${t('imp4P')}</p>${TIERS.map(tierRow).join('')}<p style="font-size:13px;opacity:.85">${t('imp4Note')}</p>`]
+  ];
+  return `<div class="scr" style="padding:0;gap:0;background:${slides[i][0]};transition:background .4s">
+   <div class="row between" style="padding:16px 18px 0;color:#fff"><div class="dots">${slides.map((_, j) => `<i class="${j === i ? 'on' : ''}" style="${j === i ? 'background:#fff' : 'background:rgba(255,255,255,.4)'}"></i>`).join('')}</div><button class="wpill" data-a="impact-close" style="border:0">${t(S.impactFirst ? 'skip' : 'close')}</button></div>
+   <div class="slides" id="slides"><section class="slide" aria-live="polite">${slides[i][1]}</section></div>
+   <div style="padding:12px 22px 22px"><button class="btn" data-a="impact-next" style="width:100%;background:#fff;color:#111827">${i < last ? t('next') : S.impactFirst ? t('go') : t('done')}</button></div></div>`;
+}

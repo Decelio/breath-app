@@ -8,12 +8,12 @@ Owner: Hadi (Decelio, decelio.com, Turin). Answers in Persian or English, wants 
 Social: free comments with report/block; strong safety (privacy zones, hide start/end, no exact live location to strangers, minors protected).
 
 ## Stack
-Capacitor 7 web app in `www/` (app.js, cloud.js, i18n*.js — en, fa, it, de, nl) + Android shell `android/` (package com.decelio.breath, minSdk 26).
+Capacitor 7 web app in `www/` (`app/01-core.js` … `17-start.js` = the former app.js, plain scripts sharing one scope, loaded in the order of index.html; first line of each file says what it holds; cloud.js, i18n*.js — en, fa, it, de, nl) + Android shell `android/` (package com.decelio.breath, minSdk 26).
 Native Java: StepLog/StepStore/StepWorker/BootReceiver (background steps), StepsWidget, AutoDetect, Motion, Health Connect via @capgo/capacitor-health.
 Server: Supabase (`supabase/schema.sql`, RLS tests in `supabase/test/`). Credentials in `www/config.js` (URL + publishable/anon key; never the secret key). Download link and join page URL are also there.
 
 ## Checks (run all before delivering)
-node tests/static.test.js · node tests/voice.test.js · node tests/routes.test.js · node tests/coach.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · python3 tests/e2e_social.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
+node tests/static.test.js · node tests/voice.test.js · node tests/routes.test.js · node tests/coach.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · python3 tests/e2e_social.py · python3 tests/e2e_store.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
 Store assets: `python3 tests/store_shots.py`, texts in `store/listing.md`.
 Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
 
@@ -33,6 +33,7 @@ decelio.com/app/index.html = www/ + config.webApp, built by `node website/make-a
 - A new name, a moved or a removed feature = say it in the outline and wait for his yes.
 
 ## Status
+**1.0.29 (2026-12-23): app.js split into www/app/*.js. 02-store.js = Pics (IndexedDB), routes (a.rt = stored, a.pts is NOT enumerable: Object.assign/JSON lose it, pass pts by hand), backup/restore, GPX. D.rests + restDay()/resting()/setRest() (03-numbers). StillGuard.java slows GPS when still. Onboarding OB = hello, lang, you, goal, people, perms, done. schema 1.0.29: indexes, feed2 and mention_suggest rewritten, locks at the end of the file (every new function: anon is revoked by the loop; keep new SQL ABOVE that block). Site: "Our mission" + "What you will not find in Breath"; no long dashes in texts. Owner to do: install + schema 1.0.29. PROPOSED, waiting: sign-in with e-mail so friends survive a new phone; "would you have driven?" per activity; Persian calendar in History; route planner.**
 **1.0.28 (2026-12-23): coach.js (Coach.plan(days)) + upPlan/upTitle/upWay/vUp/checkUp in app.js, S.up sheet, #tUp in the tracker, D.upDay; reminder 101 takes its text from it. Routes mode 'kind' (Routes.kindOf/kindColors), kindPills/kindRow; posts carry extra.sk = [[type, activity number], ...] per route piece (postSk/postLines). Planner with real alternative routes (OpenStreetMap) still only proposed. Owner to do: only install.**
 **1.0.27 (2026-12-23): www/routes.js (Routes.passes(list, 'act'|'heat') = lines with colour + width by number of passes, 28 m cells; Routes.bins) tested by tests/routes.test.js; vMapTab/multiActs/multiData/vRangeBars, S.mr = {r, mode, met, ids, from, to, bar}; share colour 'multi', paintLine o.meta. Owner to do: only install. PROPOSED, waiting for his yes: route planner (longer/new ways on foot or by bike) on OpenStreetMap data with "open in Google Maps" (Maps URLs); not Google's Routes API on our map (terms forbid a non-Google map).**
 **1.0.26 (2026-12-23): Nafi.ready() puts the picture into the page once, all mascots use <use href="#nf-img">; Nafi.day(v) = week garden. Owner to do: only install.**

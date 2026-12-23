@@ -25,7 +25,7 @@ import java.io.File;
  */
 public class RouteService extends Service {
     static final String PREFS = "breath_route", CHANNEL = "breath_route";
-    static final int NOTIF_ID = 4720;
+    static final int NOTIF_ID = 4720, STILL_ID = 4721;
     interface Live { void fix(Location l, String source, int line); }
     static volatile Live live;                 // the open app, if there is one
     static volatile boolean running;
@@ -33,15 +33,16 @@ public class RouteService extends Service {
     private static int lines;
 
     private RouteEngine engine;
+    private final StillGuard still = new StillGuard();
     private PowerManager.WakeLock wake;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     static File file(Context c) { return new File(c.getFilesDir(), "route_live.csv"); }
 
-    static void begin(Context c, String kind, long start, String title, String text, long every) {
+    static void begin(Context c, String kind, long start, String title, String text, long every, String stillTitle, String stillText) {
         file(c).delete(); lines = 0;
         prefs(c).edit().putBoolean("active", true).putString("kind", kind).putLong("start", start).putBoolean("paused", false).putLong("base", start)
-            .putLong("every", every).putString("title", title).putString("text", text).apply();
+            .putLong("every", every).putString("title", title).putString("text", text).putString("stillT", stillTitle).putString("stillB", stillText).apply();
         RouteLog.append(file(c), "R," + start); lines = 1;
         c.startForegroundService(new Intent(c, RouteService.class).setAction("go"));
     }
@@ -74,14 +75,30 @@ public class RouteService extends Service {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null) { wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "breath:route"); wake.acquire(); }
             running = true; lastError = "";
-        }
+        } else { still.moved(0); engine.pace(normal()); }   // paused or resumed by hand: listen closely again
         return START_STICKY;
     }
 
     private void write(Location l, String source) {
         String s = RouteLog.fix(l.getTime(), l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 99f, l.hasSpeed() ? l.getSpeed() : -1f, l.hasAltitude() ? l.getAltitude() : -9999);
         if (RouteLog.append(file(this), s)) lines++;
+        int st = still.feed(android.os.SystemClock.elapsedRealtime(), l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 99f);
+        if (engine != null) engine.pace(st == StillGuard.NORMAL ? normal() : Math.max(30000, normal()));
+        if (st == StillGuard.REMIND) remind();
         Live v = live; if (v != null) v.fix(l, source, lines);
+    }
+
+    private long normal() { return Math.max(1000, prefs(this).getLong("every", 1000)); }
+
+    /** "Still walking?": an hour at one place usually means that Finish was forgotten. */
+    private void remind() {
+        String t = prefs(this).getString("stillT", ""), b = prefs(this).getString("stillB", "");
+        if (t == null || t.isEmpty()) return;
+        try {
+            PendingIntent pi = PendingIntent.getActivity(this, 10, getPackageManager().getLaunchIntentForPackage(getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(STILL_ID, new NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_tracking)
+                .setContentTitle(t).setContentText(b).setStyle(new NotificationCompat.BigTextStyle().bigText(b)).setAutoCancel(true).setContentIntent(pi).build());
+        } catch (Exception ignored) { }
     }
 
     private Notification note() {
@@ -98,6 +115,7 @@ public class RouteService extends Service {
 
     @Override public void onDestroy() {
         running = false; if (engine != null) engine.stop(); engine = null;
+        try { ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).cancel(STILL_ID); } catch (Exception ignored) { }
         if (wake != null && wake.isHeld()) wake.release();
         super.onDestroy();
     }

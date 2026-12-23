@@ -38,7 +38,7 @@ class RouteEngine {
     private FusedLocationProviderClient fused;
     private LocationManager lm;
     private boolean raw, on;
-    private long lastFused, startedAt;
+    private long lastFused, startedAt, every;
 
     RouteEngine(Context ctx, Out out) { this.ctx = ctx.getApplicationContext(); this.out = out; }
 
@@ -64,7 +64,7 @@ class RouteEngine {
     private final Runnable watch = new Runnable() {
         @Override public void run() {
             if (!on) return;
-            if (!raw && SystemClock.elapsedRealtime() - Math.max(lastFused, startedAt) > SILENT_MS) askChip();
+            if (!raw && SystemClock.elapsedRealtime() - Math.max(lastFused, startedAt) > SILENT_MS + every) askChip();
             h.postDelayed(this, 3000);
         }
     };
@@ -73,7 +73,7 @@ class RouteEngine {
     boolean start(long everyMs) {
         if (on) return true;
         if (!coarse(ctx)) return false;
-        on = true; startedAt = SystemClock.elapsedRealtime(); lastFused = 0; raw = false;
+        on = true; every = everyMs; startedAt = SystemClock.elapsedRealtime(); lastFused = 0; raw = false;
         boolean ok = false;
         if (play(ctx)) {
             try {
@@ -88,12 +88,24 @@ class RouteEngine {
         return true;
     }
 
+    /** Ask less or more often without a gap: Google's service replaces the old request of the same callback. */
+    @SuppressLint("MissingPermission")
+    void pace(long everyMs) {
+        if (!on || everyMs == every) return;
+        every = everyMs;
+        try {
+            if (fused != null) fused.requestLocationUpdates(new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, everyMs).setMinUpdateIntervalMillis(everyMs / 2)
+                .setMaxUpdateDelayMillis(0).setWaitForAccurateLocation(false).build(), cb, Looper.getMainLooper());
+            if (raw && lm != null) { if (fused != null && SystemClock.elapsedRealtime() - lastFused < SILENT_MS + everyMs) { lm.removeUpdates(chip); raw = false; } else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, everyMs, 0, chip, Looper.getMainLooper()); }
+        } catch (Exception ignored) { }
+    }
+
     @SuppressLint("MissingPermission")
     private void askChip() {
         if (raw || !fine(ctx)) return;
         try {
             lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
-            if (lm != null && lm.getAllProviders().contains(LocationManager.GPS_PROVIDER)) { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, chip, Looper.getMainLooper()); raw = true; }
+            if (lm != null && lm.getAllProviders().contains(LocationManager.GPS_PROVIDER)) { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, Math.max(1000, every), 0, chip, Looper.getMainLooper()); raw = true; }
         } catch (Exception ignored) { }
     }
 

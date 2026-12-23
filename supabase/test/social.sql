@@ -653,3 +653,12 @@ select t.fails($$select * from push_log$$, 'permission denied');
 select t.fails($$select push_send(auth.uid(), 'test', null, null)$$, 'permission denied');
 reset role;
 select 'SOCIAL_RULES_OK' as result;
+-- 1.0.29: without an account only the version number may be asked, and nobody can ask who is friends with whom or who blocked whom
+reset role;
+do $$ declare bad text; begin
+  select string_agg(p.oid::regprocedure::text, ', ') into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname <> 'breath_schema' and has_function_privilege('anon', p.oid, 'execute') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+  if bad is not null then raise exception 'anon can call: %', bad; end if;
+  if has_function_privilege('authenticated', 'public.are_friends(uuid, uuid)', 'execute') or has_function_privilege('authenticated', 'public.blocked_between(uuid, uuid)', 'execute') then raise exception 'friend graph is open'; end if;
+end $$;
+select 'LOCKS_OK';

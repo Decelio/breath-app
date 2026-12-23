@@ -47,9 +47,9 @@ def run(lang, theme, full):
         check('welcome')
         click('[data-a=ob-next]'); click(f'[data-a=lang][data-v={lang}]'); check('language step'); click('[data-a=ob-next]')
         pg.fill('#obName', 'Alessandra-Maria')  # long name on purpose
-        for step in range(8):
+        for step in range(5):
             check(f'onboarding {step + 3}')
-            if step == 2: click('[data-a=ob-set][data-v=u13]') if full and lang == 'fa' else click('[data-a=ob-set][data-v="25-34"]')
+            if step == 0: click('[data-a=ob-set][data-v=u13]') if full and lang == 'fa' else click('[data-a=ob-set][data-v="25-34"]')
             yes = pg.locator('[data-a=ob-set][data-v=true]')
             if yes.count():
                 yes.first.click(); pg.wait_for_timeout(150)

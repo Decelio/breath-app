@@ -30,8 +30,8 @@ for lang in ['en', 'fa', 'it', 'de', 'nl']:
         pg.add_init_script("window.__cfg=1; Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'https://mock.test',supabaseAnonKey:'k'}),writable:true})},get(){return undefined}});")
         pg.goto(ROOT.as_uri()); pg.wait_for_timeout(400)
         pg.click('[data-a=ob-next]'); pg.click(f'[data-a=lang][data-v={lang}]'); pg.click('[data-a=ob-next]'); pg.fill('#obName', 'Alessandra')
-        for s in range(8):
-            if s == 2: pg.click('[data-a=ob-set][data-v="25-34"]')
+        for s in range(5):
+            if s == 0: pg.click('[data-a=ob-set][data-v="25-34"]')
             pg.click('[data-a=ob-next]'); pg.wait_for_timeout(80)
         for i in range(4): pg.click('[data-a=impact-next]'); pg.wait_for_timeout(80)
         pg.wait_for_timeout(2600)

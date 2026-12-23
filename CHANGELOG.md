@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.29 (2026-12-23)
+Server: run supabase/schema.sql once (1.0.29). The app also works before that.
+Fixed
+- Routes could disappear: everything lived in 5 MB of page storage, and when that was full all routes but the last 20 were thrown away without a word. Routes now live in the phone's database (IndexedDB); old ones are moved at the first start.
+- "Delete everything" without internet deleted only the phone, not the server. It now deletes nothing until the server has answered, and says so.
+- A forgotten recording kept the GPS at full power. After 10 minutes at one place it asks every 30 seconds, after an hour it reminds you once; the first real move brings it back.
+- The app asked Google's font server at every start (slow or blocked in some countries, and Google saw it). All fonts come from the phone.
+New (second layer)
+- Rest days (Settings > Reminders): the run of days waits, reminders are silent.
+- Backup file and opening it on another phone (Settings > Your data); a route as GPX (activity page).
+Changed
+- First start: 7 steps instead of 10 (name, gender and age together; inviter and Guardian together); no zeros on the first pages.
+- CO2 texts say plainly that it is what a car would have emitted, and that nothing is saved when you would not have driven. Units in Persian are Persian.
+Server
+- Indexes and a new home feed: with 5,000 people, 400,000 messages and 100,000 posts the feed takes 36 ms instead of 964, one chat 0.4 instead of 141, the @ list 0.7 instead of 288.
+- Without an account only the version can be asked. "Are these two friends" and "has one blocked the other" can no longer be called from outside.
+- delete_my_data also clears the push log and hands a group on to its next admin.
+Code
+- www/app.js is now 17 files in www/app/, in the order of index.html. 95 unused texts and dead functions removed. New tests: tests/e2e_store.py, StillGuardTest.
+
 ## 1.0.28 (2026-12-23)
 No server work: this version runs on schema 1.0.22.
 New
