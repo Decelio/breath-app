@@ -1,5 +1,5 @@
 // The drawn landscape behind the home screen (1.0.23): Turin-like city, Alps, tram, river, in daylight or evening colours. No image files, works offline.
-// Also the week garden (every day is a tree) and the small pictures of today's idea.
+// Also the small pictures of today's idea.
 (() => {
   const P = {
     day: { sky: ['#8FD3EE', '#CFEDE6', '#F8F2D0'], sun: ['#FFE28A', 66, 158], far: '#A9CFC4', city: '#8DBDB5', win: '#E9FBF4', h1: '#8CCB8B', h2: '#5FB06F', h3: '#3E9459', h4: '#2C7748', path: '#F3E2B6', river: '#7CC8DE', t1: '#3FA565', t2: '#2F8A52' },
@@ -28,12 +28,6 @@
     for (const [fx, fy, col] of [[28, 496, '#FFC7DA'], [52, 516, '#FFE27A'], [76, 494, '#fff'], [338, 506, '#FFC7DA'], [360, 488, '#FFE27A'], [306, 522, '#fff']]) s += `<path d="M${fx} ${fy}v11" stroke="#BFE6B0" stroke-width="2"/>${[0, 1, 2, 3, 4].map((i) => `<circle cx="${(fx + 3.6 * Math.cos(i * 1.257)).toFixed(1)}" cy="${(fy + 3.6 * Math.sin(i * 1.257)).toFixed(1)}" r="2.7" fill="${col}"/>`).join('')}<circle cx="${fx}" cy="${fy}" r="2" fill="#F2A33A"/>`;
     return (memo[k] = s + '</svg>');
   }
-  // v: 0..1 of the day's goal, null = still to come (a seed)
-  function dayTree(v, on) {
-    if (v == null) return '<svg viewBox="0 0 40 86" aria-hidden="true"><ellipse cx="20" cy="79" rx="9" ry="4" fill="#C9A878"/><circle cx="20" cy="76" r="3.5" fill="#A8703C"/></svg>';
-    const y = 78 - (20 + v * 46), k = 0.35 + v * 0.65, w = v < 0.03, col = w ? '#B9C6A5' : on ? '#2F9A5A' : '#74BE86';
-    return `<svg viewBox="0 0 40 86" aria-hidden="true"><ellipse cx="20" cy="80" rx="12" ry="4" fill="#C9A878"/><path d="M20 80V${(y + 8).toFixed(1)}" stroke="#7A5230" stroke-width="${(2 + v * 2).toFixed(1)}" stroke-linecap="round"/><g fill="${col}"><circle cx="20" cy="${(y + 8).toFixed(1)}" r="${(w ? 6 : 7 + 9 * k).toFixed(1)}"/>${w ? '' : `<circle cx="${(20 - 8 * k).toFixed(1)}" cy="${(y + 15).toFixed(1)}" r="${(5 + 5 * k).toFixed(1)}"/><circle cx="${(20 + 8 * k).toFixed(1)}" cy="${(y + 15).toFixed(1)}" r="${(5 + 5 * k).toFixed(1)}"/>`}</g>${v >= 1 ? [[-6, -3], [6, 2], [1, 8]].map(([a, b]) => `<circle cx="${20 + a}" cy="${(y + 8 + b).toFixed(1)}" r="2.6" fill="#FFB7CF"/>`).join('') : ''}</svg>`;
-  }
   const ground = '<rect width="120" height="92" fill="#D7EFD9"/><circle cx="92" cy="20" r="11" fill="#FFDB7D"/><path d="M0 66Q40 48 120 62V92H0Z" fill="#7CC289"/><path d="M0 78Q60 68 120 76V92H0Z" fill="#F3E2B6"/>';
   const ART = {
     stop: '<rect x="16" y="26" width="46" height="5" rx="2.5" fill="#1F5C40"/><path d="M20 30V72M58 30V72" stroke="#1F5C40" stroke-width="3.5"/><rect x="24" y="34" width="30" height="24" rx="2" fill="#fff" opacity=".6"/><rect x="24" y="60" width="30" height="4" rx="2" fill="#A8703C"/><path d="M76 72V34" stroke="#51635A" stroke-width="3"/><circle cx="76" cy="30" r="8" fill="#E8613C"/><path d="M73 33v-5a3 3 0 0 1 6 0v5M73 30h6" stroke="#fff" stroke-width="1.6" fill="none"/>',
@@ -43,5 +37,5 @@
     fix: '<path d="M30 78L58 30L86 78Z" fill="#F2A33A"/><path d="M58 46V60" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="58" cy="69" r="3" fill="#fff"/>',
     done: '<path d="M58 78V50" stroke="#7A5230" stroke-width="5" stroke-linecap="round"/><g fill="#2F9A5A"><circle cx="58" cy="36" r="19"/><circle cx="44" cy="46" r="12"/><circle cx="72" cy="46" r="12"/></g><g fill="#FFB7CF"><circle cx="52" cy="32" r="3.5"/><circle cx="66" cy="38" r="3.5"/><circle cx="56" cy="46" r="3.5"/></g>'
   };
-  window.Scene = { when, scene, dayTree, art: (k) => `<svg viewBox="0 0 120 92" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ground}${ART[k] || ART.stop}</svg>` };
+  window.Scene = { when, scene, art: (k) => `<svg viewBox="0 0 120 92" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ground}${ART[k] || ART.stop}</svg>` };
 })();

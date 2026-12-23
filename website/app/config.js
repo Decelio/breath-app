@@ -4,7 +4,7 @@
 // values from Project Settings -> API below. Leave them empty to stay offline.
 window.BREATH_CONFIG = {
   webApp: true,
-  version: '1.0.25',
+  version: '1.0.26',
   schema: '1.0.22',   // the server version this app needs (supabase/schema.sql); unchanged when an app update needs nothing new on the server
   supabaseUrl: 'https://kcvobqnjzsuxlgthzsxq.supabase.co',
   supabaseAnonKey: 'sb_publishable_US9aXEF4Lyx5RhIhZAzfMw_Ul-ZhIDC',  // the publishable ("anon public") key (safe to ship: data is protected by row-level security)

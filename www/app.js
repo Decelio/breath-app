@@ -253,7 +253,7 @@ const MISSIONS = {
   report: () => D.reports.some((r) => dk(r.ts) === today())
 };
 function missionsToday() {
-  const pool = ['walk1', 'breathe', 'half', 'goal', 'bike', 'report'].concat(Cloud.enabled ? ['cheer'] : []);
+  const pool = ['walk1', 'breathe', 'half', 'goal', 'bike'].concat(Cloud.enabled ? ['cheer'] : []);
   let h = 0; for (const c of today()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const pick = []; while (pick.length < 3) { const m = pool[h % pool.length]; if (!pick.includes(m)) pick.push(m); h = (h * 1103515245 + 12345) >>> 0; }
   return pick.map((id) => ({ id, done: MISSIONS[id]() }));
@@ -1558,9 +1558,9 @@ function vGarden() {
   const now = new Date(), wd = (now.getDay() + 6) % 7, goal = D.profile.goalSteps || 6000;
   return `<div class="col" style="gap:4px"><div class="row between"><h3>${t('gardenT')}</h3><button class="icon" data-a="share-week" aria-label="${t('shareWeek')}" style="width:44px;height:44px;background:none;color:var(--green-d)">${ic('share', 19)}</button></div><div class="garden">${[...Array(7)].map((_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i - wd, 12), k = dk(d.getTime()), nm = d.toLocaleDateString(LOC(), { weekday: 'narrow' });
-    if (i > wd) return `<div>${Scene.dayTree(null)}<span>${nm}</span></div>`;
+    if (i > wd) return `<div>${Nafi.day(null)}<span>${nm}</span></div>`;
     const st = i === wd ? stepsToday() : D.stepHist[k] || 0;
-    return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Scene.dayTree(Math.min(1, Math.max(st / goal, dayKm(k) * 1300 / goal)), i === wd)}<span>${nm}</span></button>`; }).join('')}</div></div>`;
+    return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Nafi.day(Math.min(1, Math.max(st / goal, dayKm(k) * 1300 / goal)))}<span>${nm}</span></button>`; }).join('')}</div></div>`;
 }
 function vHome() {
   const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), k = Scene.when(h, D.settings.theme === 'dark');

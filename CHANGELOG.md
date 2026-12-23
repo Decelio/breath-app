@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.26 (2026-12-23)
+No server work: this version runs on schema 1.0.22.
+Changed
+- Week garden: the character of the logo stands on its green hill, bigger with more steps and in blossom at the goal; a day without steps is a sprout, a day to come an empty pale hill (the brown seeds looked wrong).
+- Reporting damage in the city is no longer one of the day's ideas on Home; it stays under Settings > Tools.
+
 ## 1.0.25 (2026-12-23)
 No server work: this version runs on schema 1.0.22.
 New
