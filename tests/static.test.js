@@ -5,7 +5,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
 global.window = {}; global.navigator = { language: 'en' };
 for (const f of ['i18n.js', 'i18n-it.js', 'i18n-de.js', 'i18n-nl.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
 const I = window.I18N, app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
-for (const f of ['app.js', 'cloud.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
+for (const f of ['app.js', 'cloud.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'scene.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
 // 1. every language has every key, with the same {placeholders}
 const ph = (v) => (String(v).match(/\{\w+\}/g) || []).sort().join();
 for (const L of ['fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en)) {
@@ -17,7 +17,7 @@ for (const m of app.matchAll(/\bt[f]?\('([A-Za-z0-9_\-]+)'[,)]/g)) ok(m[1] in I.
 // 3. every literal data-a has a handler
 const handlers = new Set([...app.slice(app.indexOf('const A = {')).matchAll(/(?:^|[,{])\s*'?([a-z][\w-]*)'?\s*:\s*(?:async\s*)?\(/gm)].map((m) => m[1]));
 const dynamic = /^(sees-|lang$)/;
-for (const m of app.matchAll(/data-a="([a-z][\w-]*)"/g)) ok(handlers.has(m[1]) || dynamic.test(m[1]) || ['lang-sel', 'remind-at', 'ck-day', 'ck-time', 'quiet', 'hide-m', 'hl-wake', 'hl-sleep', 'hl-move', 'hl-water'].includes(m[1]), 'no handler for data-a=' + m[1]);
+for (const m of app.matchAll(/data-a="([a-z][\w-]*)"/g)) ok(handlers.has(m[1]) || new RegExp("'" + m[1] + "': ").test(fs.readFileSync(path.join(W, 'tree.js'), 'utf8')) || dynamic.test(m[1]) || ['lang-sel', 'remind-at', 'ck-day', 'ck-time', 'quiet', 'hide-m', 'hl-wake', 'hl-sleep', 'hl-move', 'hl-water'].includes(m[1]), 'no handler for data-a=' + m[1]);
 // 4. GPS filter accuracy on simulated noisy tracks (must stay within 5%)
 function hav(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.la - a.la) * r, dLo = (b.lo - a.lo) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
 const kfSrc = app.slice(app.indexOf('function Kalman(q)'), app.indexOf('function stride()')); const Kalman = new Function(kfSrc + '; return Kalman;')();

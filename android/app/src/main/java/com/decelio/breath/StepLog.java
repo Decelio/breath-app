@@ -8,7 +8,7 @@ import java.util.TimeZone;
 /**
  * Pure bookkeeping for Android's step counter (steps since the phone last rebooted).
  * Every reading adds (value - lastValue) to the day(s) between the two readings, so steps taken
- * while Breath is closed are still counted. A drop in the value means the phone rebooted.
+ * while Breath is closed are still counted.
  * Kept free of Android classes so it can be unit-tested on the build machine.
  */
 public class StepLog {
@@ -31,14 +31,62 @@ public class StepLog {
         return c.getTimeInMillis();
     }
 
-    /** Record a counter reading taken at time t. */
-    public void record(float value, long t) {
-        if (value < 0) return;
-        if (lastValue < 0) { lastValue = value; lastTime = t; return; }    // first reading ever: start from here
+    // ---- 1.0.23: every reading is checked before it counts ----
+    // The counter only goes back to 0 when the phone really restarts. Before, ANY lower value was taken for a restart and the
+    // whole counter (all steps since the phone was switched on) was added to today: an older reading arriving late, or a second
+    // user / Dual app profile starting (Android sends BOOT_COMPLETED for it too), was enough for 170,000 steps.
+    public int boot = -1;                  // the phone's own restart number (Settings.Global.BOOT_COUNT)
+    public int version = 1, rejected = 0;
+    private float lowValue = -1f; private long lowTime = 0L;
+    static final double DAY_MAX = 100000;   // more than a day of non-stop walking
+    static final double SUSPECT = 40000;    // old logs only: such a day was made by the fault above
+    private static final long HOLD = 2 * 3600000L;
+
+    /** The most steps a person can take in this time: fast running for three hours, then a brisk walk without a break. */
+    static double most(long ms) { double s = Math.max(0, ms) / 1000d; return 60 + (s <= 10800 ? s * 3.3 : 10800 * 3.3 + (s - 10800) * 1.8); }
+
+    /** Same phone session (used by tests). */
+    public void record(float value, long t) { record(value, t, boot, Long.MAX_VALUE / 4); }
+
+    /** Record a counter reading taken at time t; bootNo = restart number, upMs = time since the restart. */
+    public void record(float value, long t, int bootNo, long upMs) {
+        if (value < 0 || Float.isNaN(value)) return;
+        if (version < 2) { repair(value, t, upMs); version = 2; }
+        if (lastValue < 0) { base(value, t, bootNo); return; }             // first reading ever: start from here
         if (t < lastTime) t = lastTime;
-        float delta = value >= lastValue ? value - lastValue : value;      // counter went down = reboot
+        boolean restarted = boot >= 0 && bootNo >= 0 ? bootNo != boot : value < lastValue && upMs < t - lastTime;
+        if (restarted) {
+            long from = Math.max(lastTime, t - upMs);
+            if (value <= most(t - from)) spread(value, from, t); else rejected++;
+            base(value, t, bootNo); return;
+        }
+        if (boot < 0) boot = bootNo;
+        if (value < lastValue) {                                           // an older reading that arrived late: nothing new
+            if (value < lastValue / 2 && lowValue >= 0 && value > lowValue && t - lowTime > 60000L) {   // no: the sensor itself started over and now counts up
+                float d = value - lowValue; if (d <= most(t - lowTime)) spread(d, lowTime, t); base(value, t, bootNo); return;
+            }
+            if (lowValue < 0 || value < lowValue) { lowValue = value; lowTime = t; }
+            return;
+        }
+        float delta = value - lastValue;
+        if (delta > most(t - lastTime)) {                                  // impossible: wait for a second reading instead of believing it
+            rejected++; if (t - lastTime > HOLD) base(value, t, bootNo); return;
+        }
         if (delta > 0) spread(delta, lastTime, t);
-        lastValue = value; lastTime = t;
+        base(value, t, bootNo);
+    }
+
+    private void base(float value, long t, int bootNo) { lastValue = value; lastTime = t; if (bootNo >= 0) boot = bootNo; lowValue = -1f; }
+
+    /** Once, for logs written before 1.0.23: days that cannot be true are cleared, and the days since the restart may not exceed the counter. */
+    void repair(float value, long t, long upMs) {
+        try {
+            java.util.List<String> all = new java.util.ArrayList<>(); java.util.Iterator<String> it = days.keys(); while (it.hasNext()) all.add(it.next());
+            for (String k : all) if (days.optDouble(k, 0) > SUSPECT) { days.put(k, 0d); rejected++; }
+            String bootDay = dayKey(Math.max(0, t - upMs), tz), big = null; double sum = 0;
+            for (String k : all) if (k.compareTo(bootDay) > 0) { double v = days.optDouble(k, 0); sum += v; if (big == null || v > days.optDouble(big, 0)) big = k; }
+            if (big != null && sum > value) { days.put(big, Math.max(0d, days.optDouble(big, 0) - (sum - value))); rejected++; }
+        } catch (Exception ignored) { }
     }
 
     /** Add steps evenly over [from, to], splitting at midnights. */
@@ -57,7 +105,7 @@ public class StepLog {
     }
 
     private void add(String k, double n) throws org.json.JSONException {
-        days.put(k, days.optDouble(k, 0d) + n);
+        days.put(k, Math.min(DAY_MAX, days.optDouble(k, 0d) + n));
     }
 
     public int today(long now) { return (int) Math.round(days.optDouble(dayKey(now, tz), 0d)); }
@@ -73,13 +121,13 @@ public class StepLog {
     }
 
     public String toJson() {
-        try { JSONObject o = new JSONObject(); o.put("lv", lastValue); o.put("lt", lastTime); o.put("d", days); return o.toString(); }
+        try { JSONObject o = new JSONObject(); o.put("lv", lastValue); o.put("lt", lastTime); o.put("d", days); o.put("b", boot); o.put("ver", version); o.put("rej", rejected); return o.toString(); }
         catch (Exception e) { return "{}"; }
     }
 
     public static StepLog fromJson(String s, TimeZone tz) {
         StepLog l = new StepLog(tz);
-        try { JSONObject o = new JSONObject(s); l.lastValue = (float) o.optDouble("lv", -1); l.lastTime = o.optLong("lt", 0); JSONObject d = o.optJSONObject("d"); if (d != null) l.days = d; }
+        try { JSONObject o = new JSONObject(s); l.lastValue = (float) o.optDouble("lv", -1); l.lastTime = o.optLong("lt", 0); JSONObject d = o.optJSONObject("d"); if (d != null) l.days = d; l.boot = o.optInt("b", -1); l.version = o.optInt("ver", d == null ? 2 : 1); l.rejected = o.optInt("rej", 0); }
         catch (Exception ignored) { }
         return l;
     }

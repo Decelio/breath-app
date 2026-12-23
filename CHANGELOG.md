@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.23 (2026-12-23)
+No server work: this version runs on schema 1.0.22.
+Fixed
+- Step counts that could not be true (170,681 on one day in a "Dual app" copy). Any lower counter value, and the start of a second phone profile, was taken for a phone restart, and all steps since the phone was switched on were added to today. A restart is now recognised by the phone's own restart number, every jump is compared with the time that passed, and an impossible one is not counted. Wrong days already saved are cleared at the first start. (StepLog.java, 6 new tests)
+New
+- Logo: the walking sapling from the owner's picture, everywhere (docs/make-logo.py makes all sizes).
+- Home: a drawn landscape by day, evening and night, the sapling in its ring, one idea for today, the week as a garden, at most one notice (www/scene.js, vHome).
+Changed
+- Simpler first layer, nothing removed: Friends = News and Chats, the rest behind +; History = calendar and list, the rest behind More; water, breathing, reports, voice and mutualism under Me > Tools; Earth Score under History > More > Patterns.
+
 ## 1.0.22 (2026-12-23)
 Owner: run supabase/schema.sql (1.0.22) and redeploy the push function (texts for mentions).
 New

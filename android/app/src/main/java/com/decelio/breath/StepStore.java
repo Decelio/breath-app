@@ -17,16 +17,12 @@ public final class StepStore {
 
     public static synchronized StepLog record(Context ctx, float value, long t) {
         StepLog l = load(ctx);
-        l.record(value, t);
+        l.record(value, t, bootNo(ctx), android.os.SystemClock.elapsedRealtime());
         l.prune(t);
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, l.toJson()).apply();
         return l;
     }
 
-    /** After a reboot the counter restarts at 0: remember that so the next reading is not lost. */
-    public static synchronized void markReboot(Context ctx) {
-        StepLog l = load(ctx);
-        if (l.lastValue >= 0) { l.lastValue = 0f; }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, l.toJson()).apply();
-    }
+    /** How many times this phone was restarted: the only safe sign that the counter began again at 0. */
+    static int bootNo(Context ctx) { return android.provider.Settings.Global.getInt(ctx.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, -1); }
 }

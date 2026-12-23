@@ -7,6 +7,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
 CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read().split('CHECK_JS = r"""')[1].split('"""')[0]
 PROBLEMS, CALLS = [], []
 UID = '00000000-0000-0000-0000-00000000000a'
+def tog(pg, tab):   # 1.0.23: friends, groups and challenges are behind "+"
+    back = pg.locator('.scr [data-a=tog-tab][data-v=feed]')
+    if not pg.locator('[data-a=more][data-v=tog]').count() and back.count(): back.first.click(); pg.wait_for_timeout(120)
+    pg.click('[data-a=more][data-v=tog]'); pg.wait_for_timeout(80); pg.click(f'.ov [data-a=tog-tab][data-v={tab}]')
+
 def handler(route):
     u, m = route.request.url, route.request.method; CALLS.append(m + ' ' + u.split('.test')[1].split('?')[0])
     body = None
@@ -32,7 +37,7 @@ for lang in ['en', 'fa', 'it', 'de', 'nl']:
         pg.wait_for_timeout(2600)
         pg.evaluate("(() => { const d = JSON.parse(localStorage.getItem('breath.v1')); const y = new Date(Date.now() - 864e5); d.stepHist[y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0')] = 7400; localStorage.setItem('breath.v1', JSON.stringify(d)); })()"); pg.reload(); pg.wait_for_timeout(2500)
         pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(1200)
-        pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)   # 1.0.9: Together opens on the feed
+        tog(pg, 'people'); pg.wait_for_timeout(300)   # 1.0.9: Together opens on the feed
         txt = pg.inner_text('body')
         for want in ['Sara', 'Marco', 'Caffè Verde', 'Bici Torino']:
             if want not in txt: PROBLEMS.append(f'[{lang}] missing "{want}" on Together')

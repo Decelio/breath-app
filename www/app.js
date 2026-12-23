@@ -213,7 +213,7 @@ function stepsToday() { return native ? (D.steps.date === today() ? D.steps.toda
 function liveVals() {
   const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
   return {
-    stepsToday: num(st), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
+    stepsToday: num(st), stepsLeft: stepsLeft(), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
     stepsG: num(Math.round(stepsToday() * 0.00075 * CO2_PER_KM * 1000)) + ' g', stepsCo2: '\u2248 ' + num(st * 0.00075 * CO2_PER_KM * 1000) + ' g CO\u2082 ' + t('savedShort'),
     actSteps: num(T ? trkSteps() : 0), streak: num(streak()), points: num(D.points),
     score: num(E.score), weekKm: num(E.km, 1), totalKm: num(sum(D.acts, (a) => a.km), 1),
@@ -277,9 +277,14 @@ function checkBadges() { const fresh = []; BADGES.forEach(([id, , ok]) => { if (
 // ---------- steps (real sensor) ----------
 // Steps: the native log (updated every ~15 min in the background, and on every live reading)
 // is the single source of truth, so steps taken while Breath is closed are counted too.
+// a day over 100,000 steps is never true (the native log already checks every reading: StepLog.java)
+const okSteps = (v) => { v = Math.round(+v || 0); return v > 0 && v <= 1e5 ? v : 0; };
+// 1.0.23: clear the impossible days an older version may have written (and the goal they 'reached')
+for (const k of Object.keys(D.stepHist || {})) if (D.stepHist[k] > 1e5) { D.stepHist[k] = 0; if (D.goalDays && D.goalDays[k]) { delete D.goalDays[k]; D.points = Math.max(0, D.points - 20); } }
+if (D.steps && D.steps.today > 1e5) D.steps.today = 0;
 function applyDaily(today, key, days) {
-  const st = D.steps; if (days) for (const k of Object.keys(days)) { const v = Math.round(+days[k] || 0); if (v > (D.stepHist[k] || 0) || k !== key) D.stepHist[k] = v; }
-  if (key) { st.date = key; st.today = Math.max(0, Math.round(today || 0)); D.stepHist[key] = st.today; }
+  const st = D.steps; if (days) for (const k of Object.keys(days)) { const v = okSteps(days[k]); if (v > (D.stepHist[k] || 0) || k !== key) D.stepHist[k] = v; }
+  if (key) { st.date = key; st.today = okSteps(today); D.stepHist[key] = st.today; }
   const k = st.date;
   if (st.today >= D.profile.goalSteps && !D.goalDays[k] && D.profile.onboarded) { D.goalDays[k] = 1; addPoints(20); save(); confetti(); haptic('success'); toast(t('goalReached')); checkMissions(); }
   save(); refreshLive(); if (S.screen === 'track') updateTrack();
@@ -436,7 +441,7 @@ function newTrack(kind) { return { kind: kind || 'walk', state: 'idle', acc: 0, 
 function trkSteps() { const T = S.trk; if (!T || !FOOT[T.kind]) return 0; if (!native) return Math.round(T.m / stride());
   if (!D.steps.last) return T.steps;
   if (T.stepBase == null) { T.stepBase = D.steps.last - (T.steps || 0); }   // sensor arrived late: start counting now
-  return Math.max(T.steps, Math.round(D.steps.last - T.stepBase)); }
+  const n = Math.round(D.steps.last - T.stepBase); return Math.max(T.steps, n <= 60 + trkSecs() * 4 ? n : T.steps); }
 function trkMeters() { // GPS distance, or step distance when GPS was missing for a good part of the time
   const T = S.trk, gpsM = T.m, stepM = trkSteps() * stride(), secs = Math.max(1, trkSecs());
   const gap = T.gapMs + (T.state === 'run' && native && !catching && Date.now() - Math.max(T.lastGood, T.since) > 15000 ? Date.now() - Math.max(T.lastGood, T.since) : 0);
@@ -1241,7 +1246,7 @@ function goalAdvice() {
 
 // ---------- navigation & render ----------
 // Everything that can lie on top, topmost first (the reverse of render()): back closes exactly one of them.
-const BACK = [['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
+const BACK = [['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['more'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
   ['cv', () => { const c = S.cv, k = ['view', 'menu', 'info', 'muteAsk', 'micAsk', 'att', 'poll'].find((x) => c[x]); if (k) { c[k] = null; render(true); } else if (c.search != null) { c.search = null; render(true); } else Chat.close(); }],
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['postEdit'], ['posting'], ['post', () => A['post-close']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
   ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
@@ -1251,6 +1256,8 @@ function goBack() {
   if (S.screen === 'track') { trkClose(); return 'track'; }
   if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } return 'ob'; }
   if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); return 'sub'; }
+  if (S.screen === 'together' && Cloud.enabled && !['feed', 'chats'].includes(S.togTab)) { A['tog-tab']({ dataset: { v: 'feed' } }); return 'tab'; }
+  if (S.screen === 'insights' && S.insTab !== 'history') { S.insTab = 'history'; render(); return 'tab'; }
   const p = NAV.pop(); if (p) { S.togTab = p.tg; S.insTab = p.it; go(p.s, true); if (p.m) { S.meSub = p.m; render(); } return 'prev'; }
   if (S.screen !== 'home') { go('home', true); return 'home'; }
   if (AppP) AppP.minimizeApp(); return 'out';
@@ -1444,8 +1451,8 @@ function render(keepScroll) {
   const sc = app.querySelector('.scr'), top = keepScroll && sc ? sc.scrollTop : 0;
   killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
-  let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree ? Tree.fab() : '') : '');
-  if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
+  let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' ? Tree.fab() : '') : '');
+  if (S.more) html += vMore(); if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.view) html += vView(); if (S.crop) html += vCrop();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
@@ -1473,7 +1480,7 @@ function vOb() {
   const step = OB[S.ob], col = ['green', 'sky', 'pink', 'purple', 'sun', 'green', 'pink', 'purple', 'sky', 'green'][S.ob];
   const P = D.profile, opt = (field, val, label) => `<button class="chip${P[field] === val ? ' on' : ''}" data-a="ob-set" data-f="${field}" data-v="${val}">${label}</button>`;
   let body = '', mood = 'happy', hero = '';
-  if (step === 'hello') { hero = `<div class="col" style="align-items:center;gap:14px;padding:18px 0 6px"><img src="logo.png" alt="" width="132" height="132" style="border-radius:34px;box-shadow:0 16px 34px rgba(4,38,29,.35)"><h1 style="font-size:46px;letter-spacing:-.5px">${t('appName')}</h1><p class="mut" style="margin:0;font-weight:800;font-size:15px">${t('tagShort')}</p></div>`; body = `<p style="text-align:center;font-size:17px;margin:0;font-weight:700">${t('obHello')}</p>`; }
+  if (step === 'hello') { hero = `<div class="col" style="align-items:center;gap:14px;padding:18px 0 6px"><img src="breath-logo.webp" alt="Breath" width="190" height="190" style="border-radius:26px;box-shadow:0 16px 34px rgba(4,38,29,.35)"><h1 style="font-size:46px;letter-spacing:-.5px">${t('appName')}</h1><p class="mut" style="margin:0;font-weight:800;font-size:15px">${t('tagShort')}</p></div>`; body = `<p style="text-align:center;font-size:17px;margin:0;font-weight:700">${t('obHello')}</p>`; }
   if (step === 'lang') body = `<h2>${t('chooseLang')}</h2><div class="col">${LANGS.map(([c, n]) => `<button class="chip${D.lang === c ? ' on' : ''}" data-a="lang" data-v="${c}" style="min-height:54px;font-family:${c === 'fa' ? 'Vazirmatn' : 'Nunito'}">${n}</button>`).join('')}</div>`;
   if (step === 'name') body = `<h2>${t('qName')}</h2><label class="mut" for="obName">${t('qNameHint')}</label><input id="obName" class="txt" maxlength="24" autocomplete="given-name" value="${esc(P.name)}" placeholder="${t('namePh')}">`;
   if (step === 'sex') body = `<h2>${t('qSex')}</h2><div class="col">${opt('sex', 'f', t('sexF'))}${opt('sex', 'm', t('sexM'))}${opt('sex', 'o', t('sexO'))}${opt('sex', 'x', t('sexX'))}</div><p class="mut">${t('qSexWhy')}</p>`;
@@ -1525,55 +1532,58 @@ function vStarter() {
    ${steps.map(([ok, k, a]) => `<button class="lrow" data-a="${ok ? 'noop' : a}" data-v="walk" style=""><span style="width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;${ok ? 'background:var(--green);color:#fff' : 'border:2px solid var(--line)'}">${ok ? ic('check', 14) : ''}</span><span class="grow" style="text-align:start;${ok ? 'color:var(--green-d,#047857);font-weight:800' : ''}">${t(k)}</span>${ok ? '' : ic('chev', 18)}</button>`).join('')}
    <button class="mut" data-a="st-hide" style="background:none;border:0;align-self:flex-end;min-height:44px;min-width:64px;font-size:13px">${t('st_hide')}</button></div>`;
 }
-function vHome() {
-  const P = D.profile, st = stepsToday(), goal = P.goalSteps, pct = Math.min(1, st / goal), C = 2 * Math.PI * 54, E = earth(), lv = level(), sk = streak();
-  const mood = pct >= 1 ? 'cheer' : pct >= 0.5 ? 'walk' : new Date().getHours() < 9 ? 'sleepy' : 'wave';
-  const lastAct = D.acts.length ? D.acts[D.acts.length - 1].ts : 0, away = lastAct && Date.now() - lastAct > 3 * 864e5;
-  const msg = pct >= 1 ? t('msgGoal') : pct >= 0.5 ? t('msgHalf') : sk >= 2 ? tf('msgStreak', { n: num(sk) }) : away ? t('msgComeback') : t('msgStart');
-  const ms = missionsToday(), wk = [...Array(7)].map((_, i) => { const k = daysAgo(6 - i); return { k, km: dayKm(k), d: new Date(Date.now() - (6 - i) * 864e5) }; });
-  const mx = Math.max(1, ...wk.map((w) => w.km)), recent = D.acts.slice(-3).reverse(), h = new Date().getHours(), nt = nextTier();
-  const stepsBtn = native && S.stepsState !== 'on' ? `<button class="wpill" data-a="perm-steps" style="border:0">${ic('walk', 16)}${t('turnOnSteps')}</button>` : '';
-  return `<div class="scr">
-  <div class="hero">
-   <svg class="hills" viewBox="0 0 400 150" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70C70 20 130 40 200 66S330 20 400 56V150H0Z" fill="var(--green)" opacity=".16"/><path d="M0 104C90 60 160 84 230 100S350 74 400 96V150H0Z" fill="var(--green)" opacity=".2"/></svg>
-   <div class="row between hd"><div><div class="mut">${t(h < 12 ? 'helloM' : h < 18 ? 'helloA' : 'helloE')}</div><h2 dir="auto">${P.name ? esc(P.name) : t('friendCap')}</h2></div>
-    <div class="row" style="gap:8px">${WEBAPP ? '' : `<button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 21)}</button>`}${bellBtn()}</div></div>
-   <div class="hring"><svg width="246" height="246" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="var(--card)" stroke-width="6"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="var(--green-d)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg><div class="tree">${Nafi(mood, 176, lv, playful())}</div></div>
-   <div class="hnum" data-live="stepsToday">${num(st)}</div>
-   <div class="row" style="gap:4px;justify-content:center"><span class="mut" style="font-size:14.5px">${t('stepsForEarthToday')} / <span data-live="stepsGoal">${num(goal)}</span></span>${ib('steps')}</div>
-   <b style="font-weight:700">${msg}</b>${stepsBtn}
-  </div>
-  <div class="card tri"><button data-a="why" data-v="km"><b data-live="stepsKm">${num(st * 0.00075, 1)} ${t('km')}</b><span>${t('today')}${real ? '' : ' · ' + t('demoTag')}</span></button><button data-a="why" data-v="co2"><b data-live="stepsG">${num(Math.round(st * 0.00075 * CO2_PER_KM * 1000))} g</b><span>CO₂ ${t('savedShort')}</span></button><button data-a="why" data-v="streak" title="${t('streakTip')}"><b><span data-live="streak" style="font-size:inherit;color:inherit">${num(sk)}</span>${D.shields ? ` <small>${ic('shield', 14)}${num(D.shields)}</small>` : ''}</b><span>${t('streakDays')}</span></button></div>
-  <button class="card col" data-a="score" style="width:100%;text-align:start;gap:10px" aria-expanded="${!!S.scoreOpen}">
-    <div class="row between" style="width:100%"><div class="row" style="gap:10px;color:var(--green-d)">${ic('seedling', 24)}<b style="color:var(--ink)">${t('earthScore')}</b></div><b style="font-size:22px">${num(E.score)}<span class="mut">/${num(100)}</span></b></div>
-    <div class="bar" style="width:100%"><i style="width:${E.score}%;background:var(--green-d)"></i></div>
-    ${S.scoreOpen ? `<div class="col" style="width:100%;gap:4px"><div class="mut" style="white-space:normal;margin-bottom:4px">${t('info_earth')}</div>${[['dist', 40], ['co2', 25], ['freq', 20], ['comm', 15]].map(([k, m]) => `<div class="row between" style="font-size:14px"><span>${t('ep_' + k)}</span><b>${num(E.parts[k])} / ${num(m)}</b></div>`).join('')}</div>` : ''}</button>
-  ${native && S.hcAvail && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : ''}
-  ${S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : ''}
-  ${vStarter()}${mapCard()}${vCare()}
-  ${S.autoSavedN ? `<div class="card row c-green" style="gap:10px;align-items:center" role="status">${ic('check', 20)}<div class="grow"><b>${tf('autoSavedN', { n: num(S.autoSavedN) })}</b><div class="mut" style="font-size:13px">${t('autoSavedHint')}</div></div><button class="btn sm soft" data-a="auto-seen">${t('autoSavedSee')}</button></div>` : ''}
-  ${D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')} (${num(D.inbox.length)})</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
+// Home (1.0.23): one look tells the day. A landscape with the sapling, one idea for today, the week as a garden, and at most ONE notice.
+// Everything else has its own place: tools and rewards under Me, activities and Earth Score under History.
+const homeNotice = () => [
+  () => (Cloud.enabled ? serverCard() : ''),
+  () => S.shieldMsg ? `<div class="tint c-sky row" style="font-weight:700">${ic('shield', 22)}<span class="grow">${t('shieldUsed')}</span><button class="btn sm soft" data-a="shield-ok">${t('ok')}</button></div>` : '',
+  () => S.autoSavedN ? `<div class="card row c-green" style="gap:10px;align-items:center" role="status">${ic('check', 20)}<div class="grow"><b>${tf('autoSavedN', { n: num(S.autoSavedN) })}</b><div class="mut" style="font-size:13px">${t('autoSavedHint')}</div></div><button class="btn sm soft" data-a="auto-seen">${t('autoSavedSee')}</button></div>` : '',
+  () => D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')} (${num(D.inbox.length)})</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
    <div class="col" style="gap:10px;max-height:340px;overflow-y:auto">${D.inbox.slice().reverse().map((f) => `<div class="row"><div class="icon k-${f.kind}" style="width:40px;height:40px;color:#fff">${ic(KINDS[f.kind].ic, 20)}</div><div class="grow"><b>${t(f.kind)} · ${num(Math.round(f.secs / 60))} min</b><div class="mut">${new Date(f.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${f.gps ? ic('pin', 12) + ' ' : '≈ '}${num(autoKm(f), 1)} ${t('km')}${f.commute ? ` · <span class="pill c-sky" style="padding:2px 8px">${t('commuteTag')}</span>` : ''}</div></div><button class="btn sm" data-a="in-save" data-v="${f.id}">${t('save')}</button><button class="icon" data-a="in-drop" data-v="${f.id}" aria-label="${t('dismiss')}" style="width:40px;height:40px;background:var(--line);color:var(--mut)">${ic('x', 16)}</button></div>`).join('')}</div>
-   <div class="mut">${t('detectedHint')}</div></div>` : ''}
-  ${!D.acts.length ? `<button class="banner b-green" data-a="start" data-v="walk"><div class="icon" style="width:56px;height:56px;background:rgba(255,255,255,.22);color:#fff">${ic('play', 26)}</div><div class="grow"><b style="font-size:18px">${t('firstWalk')}</b><div style="font-size:14px;opacity:.95">${t('firstWalkHint')}</div></div></button>` : ''}
-  ${(() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })()}
-  <div class="card c-sun col"><div class="row between"><div class="row" style="gap:6px"><h3>${t('missions')}</h3>${ib('missions')}</div><span class="pill">${num(ms.filter((m) => m.done).length)}/${num(3)}</span></div>
-   ${ms.map((m) => `<button class="row" data-a="m-go" data-v="${m.id}" style="width:100%;text-align:start;min-height:44px"><div class="icon" style="width:36px;height:36px;${m.done ? 'background:var(--green);color:#fff' : ''}">${m.done ? ic('check', 18) : ic('target', 18)}</div><div class="grow" style="font-weight:700;${m.done ? 'color:var(--green-d,#047857)' : ''}">${t('m_' + m.id)}</div>${m.done ? `<span class="pill c-green" style="font-size:12px">${ic('check', 12)}${t('doneTag')}</span>` : `<span class="mut">+${num(5)}</span>`}</button>`).join('')}</div>
-  <div class="row" style="gap:6px"><h3>${t('startMoving')}</h3>${ib('moving')}</div>
-  <div class="g3">${KIND_IDS.map((k) => `<button class="kind" data-a="start" data-v="${k}"><span class="ki k-${k}">${ic(KINDS[k].ic, 26)}</span>${t(k)}</button>`).join('')}</div>
-  <button class="banner b-purple" data-a="impact"><div class="icon" style="background:rgba(255,255,255,.2);color:#fff">${ic('trophy')}</div><div class="grow col" style="gap:6px"><b style="font-size:16px">${t('impactBanner')}</b>
-   <span style="font-size:13px;opacity:.92">${nt ? tf('toTier', { n: num(nt.v - D.points), tier: t('tier_' + nt.id) }) : t('allTiers')}</span>
-   <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${nt ? Math.min(100, D.points / nt.v * 100) : 100}%;background:#fff"></i></div></div></button>
-  <button class="saopt" data-a="mut-open"><span>${ic('hand', 22)}</span><div class="grow"><b>${t('mutT')}</b><div class="mut">${t('mutTease')}</div></div>${ic('chev', 18)}</button>
-  <div class="card c-green col"><div class="row between" style="flex-wrap:wrap;gap:6px"><div class="row" style="gap:6px"><h3>${t('thisWeek')}</h3>${ib('week')}<button class="icon" data-a="share-week" aria-label="${t('shareWeek')}" style="width:40px;height:40px;background:rgba(255,255,255,.5)">${ic('share', 18)}</button></div><span class="pill" style="white-space:nowrap;flex-shrink:0">${num(E.km, 1)} ${t('km')} · ${num(E.co2, 1)} kg CO₂</span></div>
-   <div class="week">${wk.map((w, i) => `<button data-a="day-open" data-v="${w.k}" aria-label="${esc(w.d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:32px"><i style="height:${Math.max(6, w.km / mx * 100)}%;background:linear-gradient(180deg,var(--green),var(--green-d));${i === 6 ? '' : 'opacity:.6'}"></i><span class="mut" style="font-size:11px">${w.d.toLocaleDateString(LOC(), { weekday: 'narrow' })}</span></button>`).join('')}</div></div>
-  <div class="g2">
-   <button class="card col c-sky" data-a="breathe" style="gap:8px;text-align:start"><div class="icon" style="background:var(--b4);color:#fff">${ic('wind')}</div><b>${t('breatheTitle')}</b><span class="mut">${t('breatheSub')}</span></button>
-   <button class="card col c-sun" data-a="report" style="gap:8px;text-align:start"><div class="icon" style="background:linear-gradient(140deg,var(--sun),var(--sun-d));color:#fff">${ic('wrench')}</div><b>${t('reportTitle')}</b><span class="mut">${t('reportSub')}</span></button></div>
-  <div class="row" style="gap:6px"><h3>${t('recent')}</h3>${ib('recent')}</div>
-  ${recent.length ? `<div class="card col" style="padding:6px 16px;gap:0">${recent.map((a) => actRow(a)).join('')}</div>` : `<div class="card row c-green">${Nafi('wave', 64, lv)}<div class="grow"><b>${t('noActs')}</b><div class="mut">${t('noActsHint')}</div></div></div>`}
-  </div>`;
+   <div class="mut">${t('detectedHint')}</div></div>` : '',
+  () => native && S.hcAvail && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : '',
+  mapCard,
+  () => (() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })(),
+  vStarter
+].reduce((h, f) => h || f(), '');
+const IDEAS = ['stop', 'shop', 'phone', 'park', 'school'], M_ART = { walk1: 'stop', half: 'stop', goal: 'stop', bike: 'bike', cheer: 'heart', breathe: 'air', report: 'fix' };
+function vIdea() {
+  if (!D.acts.length) return `<button class="idea" data-a="start" data-v="walk"><i>${Scene.art('stop')}</i><span><small>${t('ideaT')}</small><b>${t('firstWalk')}</b><em>${t('firstWalkHint')}</em></span>${ic('chev', 18)}</button>`;
+  const day = Math.floor(Date.now() / 864e5), card = (id, title, sub) => `<button class="idea" data-a="m-go" data-v="${id}"><i>${Scene.art(M_ART[id])}</i><span><small>${t('ideaT')}</small><b>${title}</b>${sub ? `<em>${sub}</em>` : ''}</span>${ic('chev', 18)}</button>`;
+  if (!MISSIONS.walk1()) return card('walk1', t('idea_' + IDEAS[day % IDEAS.length]), t('m_walk1'));   // walking first: replacing a short trip is what Breath is for
+  const m = missionsToday().find((x) => !x.done && x.id !== 'half' && x.id !== 'goal');
+  return m ? card(m.id, t('m_' + m.id)) : `<div class="idea"><i>${Scene.art('done')}</i><span><small>${t('ideaT')}</small><b>${t('ideaDone')}</b></span></div>`;
 }
+function vGarden() {
+  const now = new Date(), wd = (now.getDay() + 6) % 7, goal = D.profile.goalSteps || 6000;
+  return `<div class="col" style="gap:4px"><div class="row between"><h3>${t('gardenT')}</h3><button class="icon" data-a="share-week" aria-label="${t('shareWeek')}" style="width:44px;height:44px;background:none;color:var(--green-d)">${ic('share', 19)}</button></div><div class="garden">${[...Array(7)].map((_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i - wd, 12), k = dk(d.getTime()), nm = d.toLocaleDateString(LOC(), { weekday: 'narrow' });
+    if (i > wd) return `<div>${Scene.dayTree(null)}<span>${nm}</span></div>`;
+    const st = i === wd ? stepsToday() : D.stepHist[k] || 0;
+    return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Scene.dayTree(Math.min(1, Math.max(st / goal, dayKm(k) * 1300 / goal)), i === wd)}<span>${nm}</span></button>`; }).join('')}</div></div>`;
+}
+function vHome() {
+  const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), k = Scene.when(h, D.settings.theme === 'dark');
+  const mood = pct >= 1 ? 'cheer' : pct >= 0.5 ? 'walk' : h < 9 && h > 4 ? 'sleepy' : 'wave', chip = (v, live, val, l, i) => `<button data-a="why" data-v="${v}">${ic(i, 19)}<b data-live="${live}">${val}</b><span>${l}</span></button>`;
+  return `<div class="scr home">
+  <div class="hh ${k}">${Scene.scene(k)}
+   <div class="row between hd"><div><small>${t(h >= 5 && h < 12 ? 'helloM' : h >= 12 && h < 18 ? 'helloA' : 'helloE')}</small><h2 dir="auto">${P.name ? esc(P.name) : t('friendCap')}</h2></div>${bellBtn()}</div>
+   <button class="hn" data-a="why" data-v="steps"><b data-live="stepsToday">${num(st)}</b><span data-live="stepsLeft">${stepsLeft()}</span></button>
+   ${native && S.stepsState !== 'on' ? `<button class="btn sm" data-a="perm-steps">${ic('walk', 16)}${t('turnOnSteps')}</button>` : ''}
+   <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? '#1F7A4B' : '#fff'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><button class="tree" data-a="tt-open" aria-label="${t('ttAsk')}">${Nafi(mood, 196, level(), playful())}</button></div>
+  </div>
+  <div class="hs"><div class="hchips">${chip('km', 'stepsKm', num(st * 0.00075, 1) + ' ' + t('km'), t('today') + (real ? '' : ' · ' + t('demoTag')), 'route')}${chip('co2', 'stepsG', num(Math.round(st * 0.00075 * CO2_PER_KM * 1000)) + ' g', 'CO₂ ' + t('savedShort'), 'leaf')}${chip('streak', 'streak', num(streak()), t('streakDays'), 'flame')}</div>
+  ${vIdea()}${homeNotice()}${vGarden()}</div></div>`;
+}
+const stepsLeft = () => { const n = (D.profile.goalSteps || 6000) - stepsToday(); return n > 0 ? tf('stepsLeft', { n: num(n) }) : t('stepsFull'); };
+// Tools (under Me): water and sitting, breathing, a report for the city, voice
+function vTools() { const row = (a, i, l, h) => `<button class="saopt" data-a="${a}"><span>${ic(i, 22)}</span><div class="grow"><b>${l}</b><div class="mut">${h}</div></div>${ic('chev', 18)}</button>`;
+  return `${subHead(t('toolsT'))}${vCare()}${row('breathe', 'wind', t('breatheTitle'), t('breatheSub'))}${row('report', 'wrench', t('reportTitle'), t('reportSub'))}${WEBAPP ? '' : `<button class="saopt" data-a="me-sub" data-v="voice"><span>${ic('mic', 22)}</span><div class="grow"><b>${t('voiceCommands')}</b></div>${ic('chev', 18)}</button>`}${row('mut-open', 'hand', t('mutT'), t('mutTease'))}`; }
+// "More": what is needed less often, one tap away
+function vMore() { const m = S.more, L = m === 'ins' ? [['ranks', 'trophy'], ['patterns', 'chart'], ['mapTab', 'map']] : [['people', 'users'], ['groups', 'chat'], ['challenges', 'trophy']], rq = pendingReqs();
+  return sheet('more-x', L.map(([k, i]) => `<button class="saopt" data-a="${m === 'ins' ? 'ins' : 'tog-tab'}" data-v="${k}"><span>${ic(i, 22)}</span><div class="grow"><b>${t(m === 'ins' ? k : 'tog_' + k)}</b><div class="mut">${t('more_' + k)}</div></div>${k === 'people' && rq ? `<b class="badge" style="position:static">${num(rq)}</b>` : ''}${ic('chev', 18)}</button>`).join('')); }
+const pendingReqs = () => (Array.isArray(S.reqs) ? S.reqs.filter((r) => r.incoming).length : 0) + (Array.isArray(S.gInvites) ? S.gInvites.length : 0);
+const moreHead = (a, home, title, inf) => `<div class="row" style="gap:10px"><button class="icon" data-a="${a}" data-v="${home}" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 class="grow" style="font-size:24px">${title}</h2>${inf ? ib(inf) : ''}${a === 'tog-tab' ? bellBtn() : ''}</div>`;
 function actRow(a) { const K = KINDS[a.kind] || KINDS.walk;
   return `<div class="row c-${K.c}" data-a="detail" data-v="${a.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1.5px solid var(--line);cursor:pointer"><div class="icon k-${a.kind}" style="width:42px;height:42px;color:#fff">${ic(K.ic, 20)}</div><div class="grow"><b>${esc(a.title || t(a.kind))} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><div class="mut">${new Date(a.ts).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${clock(a.secs)}${(a.pts || []).length > 1 ? ' · ' + ic('route', 13) : ''}${(a.photos || []).length ? ' · ' + ic('photo', 13) + num(a.photos.length) : ''}${a.gain ? ' · ↑' + num(a.gain) + ' m' : ''}${a.sim ? ' · ' + t('demoTag') : ''}${a.est ? ' · ' + t('estTag') : ''}${a.commute ? ' · ' + t('commuteTag') : ''}</div></div><b style="color:var(--cd)">+${num(Math.round(a.km * PTS_PER_KM[a.kind]))}</b></div>`; }
 
@@ -1612,11 +1622,9 @@ function vSummary() {
   <div class="row"><button class="btn grow c-green" data-a="share-act">${ic('share', 20)}${t('share')}</button><button class="btn line grow c-green" data-a="nav" data-v="home">${t('done')}</button></div></div>`;
 }
 
-function vInsights() {
-  const tab = (k) => `<button class="${S.insTab === k ? 'on' : ''}" data-a="ins" data-v="${k}" style="color:${S.insTab === k ? 'var(--cd)' : '#fff'}">${t(k)}</button>`;
-  return `<div class="scr s-purple c-purple"><div class="band b-purple"><div class="row" style="gap:8px"><h2>${t('scrHistory')}</h2>${ib(S.insTab === 'mapTab' ? 'map' : S.insTab)}</div><p class="mut" style="margin:4px 0 14px">${t('insightsSub')}</p>
-  <div class="seg" style="background:rgba(255,255,255,.18)">${tab('history')}${tab('ranks')}${tab('patterns')}${tab('mapTab')}</div></div>
-  ${S.insTab === 'history' ? vHistory() : S.insTab === 'ranks' ? vRanks() : S.insTab === 'patterns' ? vPatterns() : vMapTab()}</div>`;
+function vInsights() { const k = S.insTab, V = { history: vHistory, ranks: vRanks, patterns: vPatterns, mapTab: vMapTab }[k] || vHistory;
+  return `<div class="scr s-purple c-purple">${k === 'history' ? `<div class="row between"><h2>${t('scrHistory')}</h2><button class="btn sm soft" data-a="more" data-v="ins">${t('moreT')}${ic('down', 16)}</button></div>` : moreHead('ins', 'history', t(k), k === 'mapTab' ? 'map' : k)}
+  ${V()}</div>`;
 }
 function vMapTab() {
   const acts = D.acts.filter((a) => a.pts && a.pts.length > 1 && (S.mapKind === 'all' || a.kind === S.mapKind));
@@ -1701,7 +1709,11 @@ function vPatterns() {
   const hours = Array(24).fill(0); D.acts.forEach((a) => { hours[new Date(a.ts).getHours()] += a.secs / 60; }); const hm = Math.max(1, ...hours);
   const modes = KIND_IDS.map((k) => [k, sum(D.acts.filter((a) => a.kind === k), (a) => a.km)]), tot = Math.max(0.001, sum(modes, (m) => m[1]));
   const best = hours.indexOf(Math.max(...hours));
-  return `<div class="card col"><h3>${t('heatTitle')}</h3><div class="mut">${t('heatHint')}</div>
+  const E = earth();
+  return `<button class="card col" data-a="score" style="width:100%;text-align:start;gap:10px" aria-expanded="${!!S.scoreOpen}">
+    <div class="row between" style="width:100%"><div class="row" style="gap:10px;color:var(--green-d)">${ic('seedling', 24)}<b style="color:var(--ink)">${t('earthScore')}</b></div><b style="font-size:22px">${num(E.score)}<span class="mut">/${num(100)}</span></b></div>
+    <div class="bar" style="width:100%"><i style="width:${E.score}%;background:var(--green-d)"></i></div>
+    ${S.scoreOpen ? `<div class="col" style="width:100%;gap:4px"><div class="mut" style="white-space:normal;margin-bottom:4px">${t('info_earth')}</div>${[['dist', 40], ['co2', 25], ['freq', 20], ['comm', 15]].map(([k, m]) => `<div class="row between" style="font-size:14px"><span>${t('ep_' + k)}</span><b>${num(E.parts[k])} / ${num(m)}</b></div>`).join('')}</div>` : ''}</button><div class="card col"><h3>${t('heatTitle')}</h3><div class="mut">${t('heatHint')}</div>
    <div class="heat">${[0, 1, 2, 3, 4, 5, 6].map((r) => cols.map((c) => `<i style="background:${shade[lvl(c[r] || 0)]}"></i>`).join('')).join('')}</div>
    <div class="row mut" style="gap:6px;font-size:12px">${t('less')}${shade.map((x) => `<i style="width:14px;height:14px;border-radius:4px;background:${x};display:inline-block"></i>`).join('')}${t('more')}</div></div>
   <div class="card col c-pink"><h3>${t('histTitle')}</h3><div class="mut">${D.acts.length ? tf('histBest', { h: num(best) + ':00' }) : t('histEmpty')}</div>
@@ -2117,8 +2129,8 @@ function vTogether() {
      <div class="col" style="gap:0"><b style="margin-top:6px">${t('guardSees')}</b>${['km', 'last'].map((k) => `<div class="set"><span>${t('sees_' + k)}</span>${sw('sees-' + k, SE.sees[k], t('sees_' + k))}</div>`).join('')}</div></div>`;
   }
   return `<div class="scr s-pink c-pink">
-  <div class="row between"><h2>${t('scrSocial')}</h2>${bellBtn()}</div>
-  <div class="seg stabs" role="tablist">${['feed', 'chats', 'people', 'groups', 'challenges'].map((k) => { const n = k === 'chats' ? Chat.unreadTotal() : 0; return `<button class="${S.togTab === k ? 'on' : ''}" data-a="tog-tab" data-v="${k}">${t('tog_' + k)}${n ? ` <b class="badge" style="position:static;display:inline-flex">${n > 99 ? '99+' : num(n)}</b>` : ''}</button>`; }).join('')}</div>
+  ${S.togTab === 'feed' || S.togTab === 'chats' ? `<div class="row between"><h2>${t('scrSocial')}</h2><div class="row" style="gap:8px">${bellBtn()}<button class="icon" data-a="more" data-v="tog" aria-label="${t('moreT')}" style="position:relative;background:var(--card);color:var(--ink);width:44px;height:44px">${ic('plus', 22)}${pendingReqs() ? `<b class="badge">${num(pendingReqs())}</b>` : ''}</button></div></div>
+  <div class="seg stabs" role="tablist">${['feed', 'chats'].map((k) => { const n = k === 'chats' ? Chat.unreadTotal() : 0; return `<button class="${S.togTab === k ? 'on' : ''}" data-a="tog-tab" data-v="${k}">${t('tog_' + k)}${n ? ` <b class="badge" style="position:static;display:inline-flex">${n > 99 ? '99+' : num(n)}</b>` : ''}</button>`; }).join('')}</div>` : moreHead('tog-tab', Cloud.enabled ? 'feed' : 'chats', t('tog_' + S.togTab))}
   ${S.togTab === 'feed' ? vFeed() : S.togTab === 'chats' ? Chat.vChats() : S.togTab === 'groups' ? vGroups() : S.togTab === 'challenges' ? vChallenges() : `${serverCard()}${vPeople()}
   ${vWeekRace()}
   ${vRewards()}
@@ -2173,7 +2185,7 @@ const THEMES = [['nature', 'linear-gradient(135deg,#7FA65A,#2F6B47 55%,#B8793A)'
   ['blossom', 'linear-gradient(135deg,#F472B6,#BE185D)'], ['lavender', 'linear-gradient(135deg,#A78BFA,#5B21B6)'], ['dark', 'linear-gradient(135deg,#1F2937,#0B1220)']];
 function subHead(title, info) { return `<div class="row" style="gap:10px"><button class="icon" data-a="me-back" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 style="font-size:24px">${title}</h2>${info ? ib(info) : ''}</div>`; }
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -2190,7 +2202,7 @@ function vMe() {
   </div>
   <div class="card" style="padding:4px 18px">
    ${row('settings', 'var(--sky)', t('settings'))}
-   ${WEBAPP ? '' : row('voice', 'var(--teal)', t('voiceCommands'))}
+   ${row('tools', 'var(--teal)', t('toolsT'))}
    ${row('data', 'var(--mut)', t('yourData'))}
   </div>
   ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}</div>` : ''}
@@ -2250,7 +2262,7 @@ function vGuide() { D.guideSeen = true; save();
 function vAbout() {
   const yr = new Date().getFullYear();
   return `${subHead(t('about'))}
-  <div class="card col" style="align-items:center;text-align:center"><img src="logo.png" alt="" width="96" height="96" style="border-radius:26px">
+  <div class="card col" style="align-items:center;text-align:center"><img src="breath-logo.webp" alt="Breath" width="170" height="170" style="border-radius:24px">
    <h2 style="font-size:26px">${t('appName')}</h2><div class="mut">${t('tagShort')}</div><span class="pill c-green">${t('version')} ${VERSION}</span></div>
   <div class="card col"><b>${t('madeBy')}</b><p class="mut" style="margin:0">${t('aboutText')}</p>
    <a class="btn" href="${WEB()}">🌿 ${t('moreOnWeb')}</a><a class="btn soft" href="https://decelio.com/?lang=${D.lang || 'en'}">decelio.com</a></div>
@@ -2380,7 +2392,7 @@ function cropCut() { const C = S.crop, sw = C.bw / C.k, sh = C.bh / C.k, sx = (C
 function vNav() {
   const b = (k, n, c) => `<button data-a="nav" data-v="${k}" class="c-${c}${S.screen === k ? ' on' : ''}">${ic(n, 24)}${t('nav_' + k)}</button>`;
   const rec = S.trk && S.trk.state !== 'idle';
-  return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go${rec ? ' rec' : ''}" data-a="${rec ? 'trk-open' : 'start'}" data-v="walk" aria-label="${t(rec ? 'trkBack' : 'startActivity')}">${ic(rec ? 'pulse' : 'play', 28)}</button>${b('together', 'users', 'pink')}${b('me', 'settings', 'sky')}</nav>`;
+  return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go${rec ? ' rec' : ''}" data-a="${rec ? 'trk-open' : 'start'}" data-v="walk" aria-label="${t(rec ? 'trkBack' : 'startActivity')}">${ic(rec ? 'pulse' : 'play', 28)}</button>${b('together', 'users', 'pink')}${b('me', 'user', 'sky')}</nav>`;
 }
 function vBreathe() { const ph = Math.floor(S.bt / 4) % 2;
   return `<div class="ov" style="background:var(--b4);color:#fff;align-items:center;justify-content:center;gap:30px;padding:30px">
@@ -2483,7 +2495,8 @@ const A = {
   photo: () => { const n = document.getElementById('rNote'); if (n && S.report) S.report.note = n.value; photoIn.click(); },
   'report-cat': (el) => { const n = document.getElementById('rNote'); if (n) S.report.note = n.value; S.report.cat = el.dataset.v; render(true); },
   'report-send': () => sendReport(),
-  ins: (el) => { S.insTab = el.dataset.v; render(); if (S.insTab === 'ranks' && Cloud.enabled) loadBoard(); },
+  more: (el) => { S.more = el.dataset.v; render(true); }, 'more-x': () => { S.more = null; render(true); },
+  ins: (el) => { S.more = null; S.insTab = el.dataset.v; render(); if (S.insTab === 'ranks' && Cloud.enabled) loadBoard(); },
   range: (el) => { S.range = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   'rank-kind': (el) => { S.rankKind = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   'hist-kind': (el) => { S.histKind = el.dataset.v; render(true); },
@@ -2537,7 +2550,7 @@ const A = {
   'ppl-unfriend': async (el) => { try { await Cloud.unfriend(el.dataset.v); } catch (e) { toast(t('cloudErr')); } S.person = null; refreshPeople(); },
   'ppl-block-ask': (el) => { S.blockAsk = el.dataset.v; render(true); },
   'ppl-block': async (el) => { try { await Cloud.block(el.dataset.v); toast(t('blocked')); } catch (e) { toast(t('cloudErr')); } S.person = null; S.found = (S.found || []).filter((x) => x.user_id !== el.dataset.v); refreshPeople(); },
-  'tog-tab': (el) => { S.togTab = el.dataset.v; render(true); if (S.togTab === 'feed') loadFeed(); if (S.togTab === 'chats') { Chat.loadChats(); if (!Array.isArray(S.friends)) loadPeople(); } if (S.togTab === 'groups') loadGroups(); if (S.togTab === 'challenges') loadChallenges(); },
+  'tog-tab': (el) => { S.more = null; S.togTab = el.dataset.v; render(true); if (S.togTab === 'feed') loadFeed(); if (S.togTab === 'chats') { Chat.loadChats(); if (!Array.isArray(S.friends)) loadPeople(); } if (S.togTab === 'groups') loadGroups(); if (S.togTab === 'challenges') loadChallenges(); },
   'post-menu': (el) => { S.postMenu = S.postMenu === el.dataset.v ? null : el.dataset.v; render(true); },
   'post-del': async (el) => { const p = findPost(el.dataset.v), ph = p && p.photo; try { await Cloud.postDelete(el.dataset.v); if (ph) Cloud.postMediaDelete(ph).catch(() => {}); toast(t('postDeleted')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; if (Array.isArray(S.profPosts)) S.profPosts = S.profPosts.filter((x) => x.id !== el.dataset.v); render(true); loadFeed(); if (S.group) loadGroupTab(); },
   'post-vis': async (el) => { const v = el.dataset.w; try { await Cloud.postVisibility(el.dataset.v, v); eachPost(el.dataset.v, (x) => { x.visibility = v; }); toast(t('vis_' + v)); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; render(true); },

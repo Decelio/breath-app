@@ -10,6 +10,12 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
 CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read().split('CHECK_JS = r"""')[1].split('"""')[0]
 PROBLEMS = []
+def tog(pg, tab):   # 1.0.23: friends, groups and challenges are behind "+"
+    back = pg.locator('.scr [data-a=tog-tab][data-v=feed]')
+    if not pg.locator('[data-a=more][data-v=tog]').count() and back.count(): back.first.click(); pg.wait_for_timeout(120)
+    if tab in ('feed', 'chats'): pg.locator(f'.scr [data-a=tog-tab][data-v={tab}]').first.click(); return
+    pg.click('[data-a=more][data-v=tog]'); pg.wait_for_timeout(80); pg.click(f'.ov [data-a=tog-tab][data-v={tab}]')
+
 def back_checks(p):
     """The phone's back button closes one thing at a time and never leaves the app from an open page."""
     errs = []; b, pg = new_page(p, errs); tag = '[back]'; onboard(pg, 'en')
@@ -26,7 +32,7 @@ def back_checks(p):
     for lang in ['en', 'fa', 'it', 'de', 'nl']:
         pg.evaluate("(l) => { const T = window.BreathTest; T.D.lang = l; T.S.screen = 'home'; T.render(); }", lang)
         for scr in ['home', 'insights', 'together', 'me']:
-            pg.evaluate("(s) => { const T = window.BreathTest; T.S.screen = s; T.S.meSub = null; T.render(); }", scr); pg.click('.tt-fab')
+            pg.evaluate("(s) => { const T = window.BreathTest; T.S.screen = s; T.S.meSub = null; T.render(); }", scr); pg.locator('[data-a=tt-open]').first.click()
             for i in range(4):
                 pg.click(f'[data-a=tt-q] >> nth={i}'); pg.wait_for_timeout(420); a = pg.locator('.tt-msg.tree').last.inner_text(); no = pg.evaluate("window.I18N[window.BreathTest.D.lang].ttNoAnswer")
                 if a == no or a == '…' or pg.evaluate("window.I18N[window.BreathTest.D.lang].netErr") == a: fail(f'{tag} [{lang}] Sapling has no answer to suggested question {scr}/{i}')
@@ -37,8 +43,8 @@ def back_checks(p):
             pg.evaluate("(x) => { const T = window.BreathTest; T.S.screen = 'home'; T.S.voice = { st: 'listen', text: '' }; T.onVoice({ type: 'partial', text: x }); T.onVoice({ type: 'final', text: x, all: [x] }); }", want[0]); pg.wait_for_timeout(100)
             if pg.evaluate('window.BreathTest.S.screen') != want[1]: fail(f'{tag} [{lang}] "{want[0]}" did not open {want[1]}')
             pg.evaluate("window.BreathTest.S.voice = null; window.BreathTest.render()")
-    pg.evaluate("window.BreathTest.D.lang = 'en'; window.BreathTest.S.screen = 'home'; window.BreathTest.render()"); pg.click('[data-a=water-add]'); pg.click('[data-a=why][data-v=streak]'); check(pg, tag + ' number explained'); back()
-    pg.click('[data-a=mut-open]'); pg.click('[data-a=mut][data-v=earth]'); check(pg, tag + ' mutualism')
+    pg.evaluate("window.BreathTest.D.lang = 'en'; window.BreathTest.S.screen = 'me'; window.BreathTest.S.meSub = 'tools'; window.BreathTest.render()"); pg.click('[data-a=water-add]'); pg.click('[data-a=why][data-v=sit]'); check(pg, tag + ' number explained'); back()
+    pg.evaluate("window.BreathTest.S.screen = 'me'; window.BreathTest.S.meSub = 'tools'; window.BreathTest.render()"); pg.click('[data-a=mut-open]'); pg.click('[data-a=mut][data-v=earth]'); check(pg, tag + ' mutualism')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
 def fail(msg): PROBLEMS.append(msg)
 def png_size(b): return struct.unpack('>II', b[16:24]) if b[:8] == b'\x89PNG\r\n\x1a\n' else None
@@ -200,7 +206,7 @@ def share_flow(p, lang, age='25-34'):
     pg.click('[data-a=me-back]')
     # an auto-detected activity (no route) can still be shared
     pg.evaluate("() => { const T = window.BreathTest; T.D.acts.push({ id: 'auto1', kind: 'walk', km: 1.6, secs: 1200, co2: 0.27, ts: Date.now() - 7200e3, auto: true, est: true, steps: 2100, pts: [] }); T.save(); }")
-    pg.click('[data-a=nav][data-v=home]'); pg.locator('[data-a=detail][data-v=auto1]').click(); check(pg, tag + ' no map card'); pg.locator('[data-a=detail-share]').first.click()
+    pg.click('[data-a=nav][data-v=insights]'); pg.locator('[data-a=detail][data-v=auto1]').first.click(); check(pg, tag + ' no map card'); pg.locator('[data-a=detail-share]').first.click()
     pg.wait_for_function("() => { const s = window.BreathTest.S.share; return s && s.img.meadow; }", timeout=20000); check(pg, tag + ' share without route')
     pg.keyboard.press('Escape')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
@@ -432,7 +438,7 @@ def cloud_flow(p, lang):
     if not gp or len(gp[-1]) != 3: fail(f'{tag} the gallery was not sent: {gp}')
     pg.evaluate("window.BreathTest.D.photos = []; window.BreathTest.D.gal = []; window.BreathTest.S.meSub = null; window.BreathTest.S.screen = 'together'; window.BreathTest.render()")
     # --- challenges: accept an invitation, see who's in, create a distance goal with a friend
-    pg.click('[data-a=tog-tab][data-v=challenges]'); pg.wait_for_timeout(600); check(pg, tag + ' challenges')
+    tog(pg, 'challenges'); pg.wait_for_timeout(600); check(pg, tag + ' challenges')
     if 'Piazza Castello' not in pg.inner_text('body'): fail(f'{tag} challenge invitation not shown')
     pg.click('[data-a=chx-yes][data-v=ch1]'); pg.wait_for_timeout(600)
     if state['chAns'] != [{'id': 'ch1', 'accept': True}]: fail(f'{tag} accepting a challenge failed')
@@ -452,7 +458,7 @@ def cloud_flow(p, lang):
     if not state['chMade'] or state['chMade'][-1]['type'] != 'distance' or state['chMade'][-1]['goal_km'] != 50 or state['chMade'][-1]['kind'] != 'bike' or not state['chMade'][-1]['invitees']:
         fail(f'{tag} challenge not created correctly: {state["chMade"]}')
     # --- groups: create, chat, invite a friend
-    pg.click('[data-a=tog-tab][data-v=groups]'); pg.wait_for_timeout(500); check(pg, tag + ' groups')
+    tog(pg, 'groups'); pg.wait_for_timeout(500); check(pg, tag + ' groups')
     pg.click('[data-a=g-new]'); pg.fill('#gName', 'Turin commuters'); pg.click('[data-a=g-create]'); pg.wait_for_timeout(900)
     if not any(c[1].endswith('/rpc/group_create') for c in calls): fail(f'{tag} group not created')
     pg.wait_for_timeout(500); check(pg, tag + ' group members')
@@ -472,7 +478,7 @@ def cloud_flow(p, lang):
         pg.fill('#gfQ', 'zzqq-nobody'); pg.click('[data-a=gf-search]'); pg.wait_for_timeout(400)
         if pg.locator('[data-a=ppl-req-guardme]').count(): fail(f'{tag} a made-up name found someone')
         check(pg, tag + ' guardian search'); pg.click('[data-a=gf-close]'); pg.wait_for_timeout(200)
-    pg.click('[data-a=nav][data-v=insights]'); pg.wait_for_timeout(200); pg.click('[data-a=ins][data-v=history]'); pg.wait_for_timeout(300)
+    pg.click('[data-a=nav][data-v=insights]'); pg.wait_for_timeout(500)
     if pg.locator('text=CO₂').count() < 1: fail(f'{tag} history does not show the CO2 spared')
     # --- posting an activity sends only the privacy-trimmed route
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pa1', kind: 'walk', km: 3.1, secs: 2400, co2: .53, ts: Date.now() - 3600e3, steps: 4000, gain: 0, pts: r }); T.save(); T.S.detail = 'pa1'; T.render(true); }", ROUTE)
@@ -490,7 +496,7 @@ def cloud_flow(p, lang):
         d = (lambda a, b: 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(b[0] - a[0]) / 2) ** 2 + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2)))
         if not first or d(ROUTE[0], first) < 190 or d(ROUTE[-1], P['route'][-1][-1]) < 190: fail(f'{tag} posted route is not trimmed: {first}')
         if P['body'] != 'Walked to the next tram stop' or P['group_id'] is not None: fail(f'{tag} post content wrong: {P}')
-    pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(600)
+    tog(pg, 'people'); pg.wait_for_timeout(600)
     prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
     if not prof or prof[-1].get('shares_circle') is not False: fail(f'{tag} before consent the server must be told shares_circle=false')
     pg.click('[data-a=consent]'); pg.wait_for_timeout(800)
@@ -598,10 +604,10 @@ def cloud_flow(p, lang):
     pg.fill('#cvIn', 'half-typed'); pg.evaluate('window.BreathTest.render(true)')
     if pg.input_value('#cvIn') != 'half-typed': fail(f'{tag} a background refresh wiped the text being typed')
     pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
-    pg.click('[data-a=tog-tab][data-v=chats]'); pg.wait_for_timeout(500)
+    tog(pg, 'chats'); pg.wait_for_timeout(500)
     if 'See you at 8' not in pg.inner_text('body') or 'Turin commuters' not in pg.inner_text('body'): fail(f'{tag} chats list does not show the conversation and the group')
     else: check(pg, tag + ' chats list')
-    pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)
+    tog(pg, 'people'); pg.wait_for_timeout(300)
     pg.click('[data-a=ppl-open][data-v=p-kid]'); pg.wait_for_timeout(600); check(pg, tag + ' guardian tools')
     if pg.locator('a[href^="tel:"]').count(): fail(f'{tag} call button shown without a shared number')
     pg.click('[data-a=nudge]'); pg.wait_for_timeout(400)
@@ -681,8 +687,8 @@ def tree_check(p):
     for lang in ['en', 'fa']:
         errs = []; b, pg = new_page(p, errs, h); tag = f'[tree {lang}]'
         onboard(pg, lang); pg.wait_for_timeout(300)
-        if pg.locator('.tt-fab').count() != 1: fail(f'{tag} Tiny Tree not on the home screen'); b.close(); continue
-        pg.click('.tt-fab'); pg.wait_for_timeout(300); check(pg, tag + ' sheet')
+        if pg.locator('.hr [data-a=tt-open]').count() != 1: fail(f'{tag} Tiny Tree not on the home screen'); b.close(); continue
+        pg.click('.hr [data-a=tt-open]'); pg.wait_for_timeout(300); check(pg, tag + ' sheet')
         T = lambda k: pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", k)
         pg.locator('[data-a=tt-q]').first.click(); pg.wait_for_timeout(700)
         last = pg.locator('.tt-msg.tree').last.inner_text()
@@ -719,7 +725,7 @@ def old_server_check(p):
     onboard(pg, 'fa'); pg.wait_for_timeout(1200)
     if not any('lang' not in r for r in saved): fail(f'{tag} the profile was not saved again without the new columns')
     if pg.evaluate("window.BreathTest.D.cloud.handle") != 'ana.k': fail(f'{tag} the Breath ID was lost')
-    pg.click('[data-a=nav][data-v=together]'); pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(400)
+    pg.click('[data-a=nav][data-v=together]'); tog(pg, 'people'); pg.wait_for_timeout(400)
     if 'سرور نفس باید به‌روز شود' not in pg.inner_text('body'): fail(f'{tag} no "server needs an update" card')
     else: check(pg, tag + ' card')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 4' not in e and 'ERR_FAILED' not in e); b.close()
@@ -749,7 +755,7 @@ def session_checks(p):
     pg.evaluate("() => Cloud.friends().catch(() => null)")
     if sum(1 for x in hits if x.endswith('/auth/v1/signup')) != signups: fail(f'{tag} a refused sign-in silently created a new account')
     if pg.evaluate("window.BreathTest.D.cloud.token") != '': fail(f'{tag} a refused sign-in kept the dead token (the signed-out card would never show)')
-    pg.click('[data-a=nav][data-v=together]'); pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(300)
+    pg.click('[data-a=nav][data-v=together]'); tog(pg, 'people'); pg.wait_for_timeout(300)
     if pg.locator('[data-a=cloud-new]').count() != 1: fail(f'{tag} signed-out card not shown')
     else: check(pg, tag + ' signed-out card')
     # starting over makes exactly one new account; a later refused renewal must not make another one silently
