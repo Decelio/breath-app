@@ -23,6 +23,13 @@ The owner rejected word-by-word Persian ("ریشه‌ها را نمناک نگه
 ## iPhone version (2026-12-23)
 decelio.com/app/index.html = www/ + config.webApp, built by `node website/make-app.js` into website/app (never edit there), tested by `python3 tests/e2e_iphone.py`, published with the site. In app.js: WEBAPP / real (= native or WEBAPP), webGeo, keepAwake, webSteps. Limits: records only while open, no day-long steps, no push yet (possible later with Web Push), voice hidden. Never tried on a real iPhone yet. After every app release: rebuild and publish it too. "Decelio Group" is not a registered company: write only "Decelio".
 
+## Agreed with the owner: never change these without asking him first
+(On 2026-12-23 the 1.0.23 redesign silently undid the first one; he was rightly angry. Before any redesign, compare with this list and CHANGELOG.)
+- Bottom bar: Home · History · ● · Social · Settings (خانه · سوابق · ● · اجتماعی · تنظیمات), gear icon for Settings. NOT "Me/من", NOT "Friends/دوستان". Page titles "My activity history" / "Social".
+- Finished missions show a green tick and "Done". Recording never locks the app (mini bar). "Mother Earth thanks you".
+- The person looks after a sapling, is not the sapling. Colours of nature. Logo and mascot = his picture.
+- A new name, a moved or a removed feature = say it in the outline and wait for his yes.
+
 ## Status
 **1.0.24 (2026-12-23): mascot = the logo character: www/sapling.js (data, made by docs/make-mascot.py) + www/mascot.js (Nafi(mood, size, level); faces drawn on the blank face; animation classes nf-* only from 90 px). Owner to do: only install.**
 **1.0.23 (2026-12-23): steps = StepLog.record(value, t, bootNo, upMs): restart only by Settings.Global.BOOT_COUNT, most(ms) = most steps a person can take in that time, repair() once for old logs, okSteps() in app.js; never go back to "lower value = restart". Logo = docs/logo-source.png (owner's picture; use it as it is, no invented waves/circles) + docs/make-logo.py. Home = vHome/vIdea/vGarden/homeNotice (ONE notice at most) + www/scene.js. Second layer = S.more ('ins'|'tog') vMore, me-sub 'tools' vTools. Owner's rule: a new feature goes to the second layer first. Owner to do: only install (schema stays 1.0.22). Plan: his own tests, first group at Polito, Google Play about early January 2027: start of the closed test.**

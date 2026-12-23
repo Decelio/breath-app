@@ -30,10 +30,10 @@ window.Nafi = function (mood, size, level, _pack, bare) {   // bare: without the
   if (mood === 'cheer') s += '<g fill="#FFC93C"><path d="M14 34l1.600 3.600 3.600 1.600-3.600 1.600L14 44.400l-1.600-3.600L8.800 39.200l3.600-1.600Z"/><path d="M106 54l1.300 2.900 2.900 1.300-2.900 1.300-1.300 2.900-1.300-2.900-2.900-1.300 2.900-1.300Z"/></g>';
   return s + '</svg>';
 };
-// The same character as a canvas, for share pictures. Drawn directly and only when fully decoded: Android WebViews showed the picture with its top missing.
+// The same character as a canvas, for share pictures. Drawn directly, when fully decoded, on a canvas in normal memory (willReadFrequently): the graphics memory of Android lost the top of the picture after several maps.
 window.Nafi.canvas = async function (mood, z, level) {
   const load = async (u) => { const i = new Image(); i.src = u; try { await i.decode(); } catch (e) { if (!i.width) return null; } return i; };
-  const A = window.SAPLING, lv = Math.max(0, Math.min(5, level || 0)), c = document.createElement('canvas'), n = Math.round(z), x = c.getContext('2d'); c.width = c.height = n;
+  const A = window.SAPLING, lv = Math.max(0, Math.min(5, level || 0)), c = document.createElement('canvas'), n = Math.round(z), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = n;
   const v = window.Nafi(mood, n, lv, 0, true), im = await load(A.img), bl = await load(A.blank), sv = (await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v))) || (await load(URL.createObjectURL(new Blob([v], { type: 'image/svg+xml' }))));
   if (!im || !sv) return null;
   const s = 0.88 + lv * 0.024; x.save(); x.scale(n / 120, n / 120); x.translate(60, 109); x.scale(s, s); x.translate(-60 + 9.1, -109 + 0.6); x.scale(0.1565, 0.1565); x.drawImage(im, 0, 0, A.w, A.h);

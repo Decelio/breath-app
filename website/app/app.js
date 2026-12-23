@@ -812,7 +812,7 @@ let logoIm = null;
 const sharePal = { deep: '#12382A', paper: '#F4EFE0', ink: '#1C3A2B', leaf: '#CFE8C4' };
 async function drawShare(a, o) {
   const tpl = o.tpl, clear = !!CLEAR[tpl], story = o.fmt === 'story' && !clear, W = 1080, H = story ? 1920 : 1350, rtl = D.lang === 'fa';
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.textBaseline = 'alphabetic';
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.textBaseline = 'alphabetic';
   try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f, 'aب۱'))); } catch (e) {}
   logoIm = logoIm || await loadImg('logo.png', 3000, true);
   const pr = actPriv(a), segs = pr.segs, L = shareParts(a, o.st), title = (o.title == null ? actTitle(a) : o.title).trim(), when = actWhen(a), n0 = !segs.length && (a.pts || []).length > 1 ? 'routeHidden' : '';
@@ -863,7 +863,7 @@ async function drawShare(a, o) {
 function statRow1(x, v, u, y, px, ink) { x.font = cFont(900, px); const vw = x.measureText(v).width; x.font = cFont(700, px * 0.42); const uw = u ? x.measureText(u).width + px * 0.14 : 0, x0 = (x.canvas.width - vw - uw) / 2; cText(x, v, x0, y, 900, px, ink, 'start'); if (u) cText(x, u, x0 + vw + px * 0.14, y, 700, px * 0.42, ink, 'start'); }
 const canvasUrl = (c, png) => new Promise((ok) => c.toBlob((b) => ok(b ? URL.createObjectURL(b) : null), png ? 'image/png' : 'image/jpeg', 0.93));
 // the screen shows a half-size copy, so eight pictures don't fill the phone's memory
-const smallUrl = (c, png) => { const q = document.createElement('canvas'); q.width = c.width / 2; q.height = c.height / 2; const x = q.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, q.width, q.height); return canvasUrl(q, png); };
+const smallUrl = (c, png) => { const q = document.createElement('canvas'); q.width = c.width / 2; q.height = c.height / 2; const x = q.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, q.width, q.height); return canvasUrl(q, png); };
 const freeShare = (s, k) => { for (const m of [s.img, s.pv || {}]) { if (m[k]) URL.revokeObjectURL(m[k]); delete m[k]; } };
 const urlData = async (u) => new Promise(async (ok, no) => { try { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(await (await fetch(u)).blob()); } catch (e) { no(e); } });
 let shareSeq = 0;
@@ -938,7 +938,7 @@ function actCard(a) { if (a.list) return { t: 'sum', n: a.title || tf('cardActsN
   return { t: 'act', k: a.kind, km: +(+a.km).toFixed(2), s: Math.round(a.secs || 0), c: +(+(a.co2 || 0)).toFixed(2), d: a.ts }; }
 // a simple, beautiful picture for days and weeks (activities keep their map card)
 async function drawSummary(c) {
-  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), rtl = D.lang === 'fa';
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }), rtl = D.lang === 'fa';
   const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0E3B2E'); g.addColorStop(1, '#1F6B4E'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.fillStyle = 'rgba(155,231,196,.14)'; for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(140 + i * 110, 1050 + (i % 3) * 40, 60, 26, (i % 2 ? .6 : -.6), 0, Math.PI * 2); x.fill(); }
   x.textAlign = 'center'; x.fillStyle = '#9BE7C4'; x.font = '800 40px Nunito, Vazirmatn, sans-serif';
@@ -1572,14 +1572,15 @@ function vHome() {
    <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? '#1F7A4B' : '#fff'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><button class="tree" data-a="tt-open" aria-label="${t('ttAsk')}">${Nafi(mood, 196, level(), playful())}</button></div>
   </div>
   <div class="hs"><div class="hchips">${chip('km', 'stepsKm', num(st * 0.00075, 1) + ' ' + t('km'), t('today') + (real ? '' : ' · ' + t('demoTag')), 'route')}${chip('co2', 'stepsG', num(Math.round(st * 0.00075 * CO2_PER_KM * 1000)) + ' g', 'CO₂ ' + t('savedShort'), 'leaf')}${chip('streak', 'streak', num(streak()), t('streakDays'), 'flame')}</div>
-  ${vIdea()}${homeNotice()}${vGarden()}</div></div>`;
+  ${vIdea()}${D.acts.length ? `<button class="msall" data-a="more" data-v="ms">${missionsToday().map((m) => `<i class="${m.done ? 'on' : ''}">${m.done ? ic('check', 12) : ''}</i>`).join('')}<span>${t('msAll')}</span>${ic('chev', 15)}</button>` : ''}${homeNotice()}${vGarden()}</div></div>`;
 }
 const stepsLeft = () => { const n = (D.profile.goalSteps || 6000) - stepsToday(); return n > 0 ? tf('stepsLeft', { n: num(n) }) : t('stepsFull'); };
 // Tools (under Me): water and sitting, breathing, a report for the city, voice
 function vTools() { const row = (a, i, l, h) => `<button class="saopt" data-a="${a}"><span>${ic(i, 22)}</span><div class="grow"><b>${l}</b><div class="mut">${h}</div></div>${ic('chev', 18)}</button>`;
   return `${subHead(t('toolsT'))}${vCare()}${row('breathe', 'wind', t('breatheTitle'), t('breatheSub'))}${row('report', 'wrench', t('reportTitle'), t('reportSub'))}${WEBAPP ? '' : `<button class="saopt" data-a="me-sub" data-v="voice"><span>${ic('mic', 22)}</span><div class="grow"><b>${t('voiceCommands')}</b></div>${ic('chev', 18)}</button>`}${row('mut-open', 'hand', t('mutT'), t('mutTease'))}`; }
 // "More": what is needed less often, one tap away
-function vMore() { const m = S.more, L = m === 'ins' ? [['ranks', 'trophy'], ['patterns', 'chart'], ['mapTab', 'map']] : [['people', 'users'], ['groups', 'chat'], ['challenges', 'trophy']], rq = pendingReqs();
+function vMore() { if (S.more === 'ms') return sheet('more-x', `<h3>${t('msAll')}</h3>` + missionsToday().map((m) => `<button class="row" data-a="m-go" data-v="${m.id}" style="width:100%;text-align:start;min-height:48px"><div class="icon" style="width:36px;height:36px;${m.done ? 'background:var(--green);color:#fff' : ''}">${ic(m.done ? 'check' : 'target', 18)}</div><div class="grow" style="font-weight:700;${m.done ? 'color:var(--green-d)' : ''}">${t('m_' + m.id)}</div>${m.done ? `<span class="pill c-green" style="font-size:12px">${ic('check', 12)}${t('doneTag')}</span>` : `<span class="mut">+${num(5)}</span>`}</button>`).join(''));
+  const m = S.more, L = m === 'ins' ? [['ranks', 'trophy'], ['patterns', 'chart'], ['mapTab', 'map']] : [['people', 'users'], ['groups', 'chat'], ['challenges', 'trophy']], rq = pendingReqs();
   return sheet('more-x', L.map(([k, i]) => `<button class="saopt" data-a="${m === 'ins' ? 'ins' : 'tog-tab'}" data-v="${k}"><span>${ic(i, 22)}</span><div class="grow"><b>${t(m === 'ins' ? k : 'tog_' + k)}</b><div class="mut">${t('more_' + k)}</div></div>${k === 'people' && rq ? `<b class="badge" style="position:static">${num(rq)}</b>` : ''}${ic('chev', 18)}</button>`).join('')); }
 const pendingReqs = () => (Array.isArray(S.reqs) ? S.reqs.filter((r) => r.incoming).length : 0) + (Array.isArray(S.gInvites) ? S.gInvites.length : 0);
 const moreHead = (a, home, title, inf) => `<div class="row" style="gap:10px"><button class="icon" data-a="${a}" data-v="${home}" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 class="grow" style="font-size:24px">${title}</h2>${inf ? ib(inf) : ''}${a === 'tog-tab' ? bellBtn() : ''}</div>`;
@@ -2391,7 +2392,7 @@ function cropCut() { const C = S.crop, sw = C.bw / C.k, sh = C.bh / C.k, sx = (C
 function vNav() {
   const b = (k, n, c) => `<button data-a="nav" data-v="${k}" class="c-${c}${S.screen === k ? ' on' : ''}">${ic(n, 24)}${t('nav_' + k)}</button>`;
   const rec = S.trk && S.trk.state !== 'idle';
-  return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go${rec ? ' rec' : ''}" data-a="${rec ? 'trk-open' : 'start'}" data-v="walk" aria-label="${t(rec ? 'trkBack' : 'startActivity')}">${ic(rec ? 'pulse' : 'play', 28)}</button>${b('together', 'users', 'pink')}${b('me', 'user', 'sky')}</nav>`;
+  return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go${rec ? ' rec' : ''}" data-a="${rec ? 'trk-open' : 'start'}" data-v="walk" aria-label="${t(rec ? 'trkBack' : 'startActivity')}">${ic(rec ? 'pulse' : 'play', 28)}</button>${b('together', 'users', 'pink')}${b('me', 'settings', 'sky')}</nav>`;
 }
 function vBreathe() { const ph = Math.floor(S.bt / 4) % 2;
   return `<div class="ov" style="background:var(--b4);color:#fff;align-items:center;justify-content:center;gap:30px;padding:30px">
@@ -2794,7 +2795,7 @@ const A = {
   mut: (el) => { S.mut = el.dataset.v; render(true); },
   'mut-open': () => { go('me'); S.meSub = 'mutual'; render(); },
   'ins-opt': async () => { const on = !D.settings.insights; D.settings.insights = on; save(); render(true); try { await Cloud.setInsights(on); toast(t(on ? 'insOn' : 'insOff')); } catch (e) { D.settings.insights = !on; save(); toast(t('cloudErr')); render(true); } },
-  'm-go': (el) => { const v = el.dataset.v; if (v === 'breathe' || v === 'report') return A[v](el); if (v === 'cheer') { S.togTab = 'people'; return A.nav({ dataset: { v: 'together' } }); } if (v === 'half' || v === 'goal') { S.why = 'steps'; return render(true); } A.start({ dataset: { v: v === 'bike' ? 'bike' : 'walk' } }); },
+  'm-go': (el) => { const v = el.dataset.v; S.more = null; if (v === 'breathe' || v === 'report') return A[v](el); if (v === 'cheer') { S.togTab = 'people'; return A.nav({ dataset: { v: 'together' } }); } if (v === 'half' || v === 'goal') { S.why = 'steps'; return render(true); } A.start({ dataset: { v: v === 'bike' ? 'bike' : 'walk' } }); },
   'move-on': async () => { D.settings.moveOn = !D.settings.moveOn; save(); const ok = await scheduleReminders(true); if (D.settings.moveOn && !ok && native) toast(t('notifDenied')); render(true); },
   water: async () => { D.settings.water = !D.settings.water; save(); const ok = await scheduleReminders(true); if (D.settings.water && !ok && native) toast(t('notifDenied')); render(true); },
   saver: () => { D.settings.saver = !D.settings.saver; save(); render(true); },

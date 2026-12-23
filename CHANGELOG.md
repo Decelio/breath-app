@@ -4,6 +4,9 @@
 No server work: this version runs on schema 1.0.22.
 Changed
 - The Sapling in the app is now the character of the logo (cut out of the owner's picture: docs/make-mascot.py -> www/sapling.js). Seven moods with their own faces, a small movement when it is large, and it still grows with the level: sprout, flowers, blossoms, fruit, butterfly and ladybug. Used everywhere: home, helper button, stickers, share pictures.
+Fixed
+- The bottom bar is again Social and Settings, as agreed in 1.0.18 (1.0.23 had renamed them Friends and Me).
+- Today's missions with their green ticks are back, one tap from the idea card on Home.
 
 ## 1.0.23 (2026-12-23)
 No server work: this version runs on schema 1.0.22.
