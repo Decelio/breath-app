@@ -5,7 +5,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
 global.window = {}; global.navigator = { language: 'en' };
 for (const f of ['i18n.js', 'i18n-it.js', 'i18n-de.js', 'i18n-nl.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
 const I = window.I18N, app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
-for (const f of ['app.js', 'cloud.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'scene.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
+for (const f of ['app.js', 'cloud.js', 'sapling.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'scene.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
 // 1. every language has every key, with the same {placeholders}
 const ph = (v) => (String(v).match(/\{\w+\}/g) || []).sort().join();
 for (const L of ['fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en)) {
