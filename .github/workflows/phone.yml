@@ -26,7 +26,7 @@ jobs:
           ram-size: 4096M
           cores: 4
           disk-size: 6G
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: node tests/phone/${{ startsWith(github.ref_name, 'phone/share') && 'share' || 'walk' }}.mjs
       - uses: actions/upload-artifact@v4
