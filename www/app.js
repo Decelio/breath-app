@@ -5,7 +5,18 @@ const app = document.getElementById('app');
 const Cap = window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const plug = (n) => { if (!native) return null; try { return Cap.Plugins[n] || Cap.registerPlugin(n); } catch (e) { return null; } };
-const Geo = plug('Geolocation'), Notif = plug('LocalNotifications'), Hap = plug('Haptics'),
+// The iPhone version (decelio.com/app, config.webApp): the same app from the Home Screen, with the browser's own GPS. No background work, no step sensor.
+const WEBAPP = !native && !!(window.BREATH_CONFIG || {}).webApp, real = native || WEBAPP;
+const webErr = (e) => (e && e.code === 1 ? 'denied' : 'weak');
+const webGeo = WEBAPP && navigator.geolocation ? {
+  checkPermissions: async () => ({ location: 'prompt' }),   // iPhone asks by itself at the first position
+  requestPermissions: () => new Promise((ok) => navigator.geolocation.getCurrentPosition(() => ok({ location: 'granted' }), (e) => ok({ location: e.code === 1 ? 'denied' : 'granted' }), { enableHighAccuracy: true, timeout: 15000 })),
+  getCurrentPosition: (o) => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, o)),
+  watchPosition: async (o, cb) => navigator.geolocation.watchPosition((x) => cb(x), (e) => cb(null, e), { enableHighAccuracy: true, timeout: 20000, maximumAge: 1000 }),
+  clearWatch: async ({ id }) => navigator.geolocation.clearWatch(id) } : null;
+let wake = null;   // the screen stays on while recording: a locked iPhone stops every web app
+async function keepAwake(on) { if (!WEBAPP || !navigator.wakeLock) return; try { if (on && !document.hidden && (!wake || wake.released)) wake = await navigator.wakeLock.request('screen'); else if (!on && wake) { const w = wake; wake = null; await w.release(); } } catch (e) {} }
+const Geo = plug('Geolocation') || webGeo, Notif = plug('LocalNotifications'), Hap = plug('Haptics'),
   Share = plug('Share'), FS = plug('Filesystem'), AppP = plug('App'), Steps = plug('StepCounter'),
   AutoDet = plug('AutoDetect'), Voice = plug('BreathVoice'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher'), MotionP = plug('Motion'), Health = plug('Health');
 const CFG = window.BREATH_CONFIG || {};
@@ -196,7 +207,8 @@ const actPts = (a) => a.km * (PTS_PER_KM[a.kind] || 0);
 const approx = (a) => (a.est ? '≈ ' : '');
 function actsSince(days) { const from = Date.now() - days * 864e5; return D.acts.filter((a) => a.ts >= from); }
 const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
-function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : (3240 + (S.demoSteps || 0)); }
+const webSteps = () => { const T = S.trk; return Math.round(sum(D.acts.filter((a) => FOOT[a.kind] && dk(a.ts) === today()), (a) => a.steps || 0) + (T && T.start && FOOT[T.kind] ? T.m / stride() : 0)); };   // steps of recorded walks
+function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : WEBAPP ? webSteps() : (3240 + (S.demoSteps || 0)); }
 // One place computes the numbers that several screens show, so they can never disagree.
 function liveVals() {
   const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
@@ -419,7 +431,7 @@ Kalman.prototype.step = function (la, lo, acc, t) {
 };
 function stride() { const b = STRIDE[S.trk ? S.trk.kind : 'walk'] || 0.76; return D.profile.sex === 'f' ? b * 0.93 : b; }
 function trkSecs() { const T = S.trk; return (T.acc + (T.state === 'run' ? Date.now() - T.since : 0)) / 1000; }
-function newTrack(kind) { return { kind: kind || 'walk', state: 'idle', acc: 0, since: 0, start: 0, m: 0, pts: [], skipped: 0, gps: native ? 'wait' : 'sim', accM: null,
+function newTrack(kind) { return { kind: kind || 'walk', state: 'idle', acc: 0, since: 0, start: 0, m: 0, pts: [], skipped: 0, gps: real ? 'wait' : 'sim', accM: null,
   watch: null, bgWatch: null, brk: true, simA: 0, gain: 0, alt: null, kf: null, stepBase: null, steps: 0, lastGood: 0, gapMs: 0, lastTick: 0, hist: [], line: 0, waitAt: Date.now(), here: null }; }
 function trkSteps() { const T = S.trk; if (!T || !FOOT[T.kind]) return 0; if (!native) return Math.round(T.m / stride());
   if (!D.steps.last) return T.steps;
@@ -443,7 +455,7 @@ let catching = false, fixOn = null;
 async function openTrack(kind) {
   const T = S.trk = newTrack(kind); go('track'); startMotion();
   if (FOOT[kind] && native && D.settings.stepsOn !== false) startSteps();
-  if (!native || (!RouteP && !Geo)) { T.gps = 'sim'; updateTrack(); return; }
+  if (!real || (!RouteP && !Geo)) { T.gps = 'sim'; updateTrack(); return; }
   if (Notif) { try { const p = await Notif.checkPermissions(); if (p.display !== 'granted') await Notif.requestPermissions(); } catch (e) {} }
   if (RouteP && await gpsReady(true)) return;
   if (RouteP) return;
@@ -452,7 +464,7 @@ async function openTrack(kind) {
     if (p.location !== 'granted') p = await Geo.requestPermissions({ permissions: ['location'] });
     if (p.location !== 'granted') { T.gps = 'denied'; updateTrack(); return; }
     T.watch = await Geo.watchPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 2000, interval: 1500, minimumUpdateInterval: 1000 },
-      (pos, err) => { if (err || !pos) { if (S.trk) { S.trk.gps = 'weak'; updateTrack(); } return; } const c = pos.coords; feed({ la: c.latitude, lo: c.longitude, acc: c.accuracy, alt: c.altitude, t: pos.timestamp || Date.now() }); });
+      (pos, err) => { if (err || !pos) { if (S.trk) { S.trk.gps = WEBAPP ? webErr(err) : 'weak'; updateTrack(); } return; } const c = pos.coords; feed({ la: c.latitude, lo: c.longitude, acc: c.accuracy, alt: c.altitude, v: c.speed == null ? undefined : c.speed, t: WEBAPP ? Date.now() : pos.timestamp || Date.now() }); });
   } catch (e) { T.gps = 'denied'; updateTrack(); }
 }
 // Permission, exact position, location switched on: says what is missing and starts listening. True when the phone can give positions.
@@ -531,12 +543,12 @@ function trkTick() { // once a second while running: GPS gap time, pace history,
   const T = S.trk; if (!T || T.state !== 'run') return;
   const now = Date.now(); T.lastTick = now;
   if (native && RouteP && T.start && now - (T.pollAt || 0) > 20000) { T.pollAt = now; if (now - (T.lastGood || 0) > 15000) catchUp(); }
-  if (T.gps === 'sim' || (!native)) { const v = KINDS[T.kind].sim / 3.6; T.m += v; T.simA += 0.035; if (T.kind === 'hike' || T.kind === 'mtb') T.gain += 0.12;
+  if (T.gps === 'sim' || !real) { const v = KINDS[T.kind].sim / 3.6; T.m += v; T.simA += 0.035; if (T.kind === 'hike' || T.kind === 'mtb') T.gain += 0.12;
     const base = { la: 45.0625, lo: 7.6625 }, p = { la: base.la + Math.sin(T.simA) * 0.004 + T.simA * 0.0004, lo: base.lo + Math.cos(T.simA * 1.3) * 0.005, t: now, v };
     const prev = T.pts[T.pts.length - 1]; T.pts.push(p); T.here = { la: p.la, lo: p.lo, acc: 5 }; drawHere(true); }
   readMotion();
   T.hist.push([now, trkMeters()]); while (T.hist.length && now - T.hist[0][0] > 60000) T.hist.shift();
-  if (!native || now - (T.lastMove || T.since) < 10000) T.moving = (T.moving || 0) + 1;
+  if (!real || now - (T.lastMove || T.since) < 10000) T.moving = (T.moving || 0) + 1;
   if (native && D.settings.autopause && (T.kind === 'run' || isRide(T.kind)) && trkSecs() > 30 && now - (T.lastMove || T.since) > 12000 && (!S.motion || S.motion.still || S.motion.motion < 0.12)) {
     T.acc += now - T.since; T.state = 'auto'; markRoute(); speak(t('autoPaused')); updateTrack(); return; }
   spokenUpdate(T); suggestKind(T);
@@ -559,7 +571,7 @@ function paceTxt(secs, m) { if (m < 30) return '–'; const p = secs / 60 / (m /
   return num(mm) + ':' + (ss < 10 ? num(0) : '') + num(ss === 60 ? 59 : ss); }
 function trkStart() { const T = S.trk; let first = false; if (T.state === 'auto') { T.state = 'pause'; } if (T.state === 'run') { T.acc += Date.now() - T.since; T.state = 'pause'; T.brk = true; }
   else { if (!T.start) { first = true; T.start = Date.now(); T.stepBase = D.steps.last || null; } else if (T.stepBase != null && D.steps.last) { T.steps = trkSteps(); T.stepBase = D.steps.last - T.steps; }
-    T.since = Date.now(); T.lastTick = 0; T.lastGood = first && T.gps === 'ok' ? Date.now() : T.lastGood || Date.now(); T.lastMove = Date.now(); T.state = 'run'; T.brk = true; haptic();
+    T.since = Date.now(); T.lastTick = 0; T.lastGood = first && T.gps === 'ok' ? Date.now() : T.lastGood || Date.now(); T.lastMove = Date.now(); T.state = 'run'; T.brk = true; haptic(); keepAwake(true);
     if (T.kf && T.here && T.here.acc <= 30 && (T.gps === 'ok' || T.gps === 'weak') && first) { T.pts.push({ la: T.kf.la, lo: T.kf.lo, t: Date.now() }); T.brk = false; } }   // the route starts right where you stand
   if (first && RouteP && native) { T.line = 1; RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg'), every: D.settings.saver ? 4000 : 1000 }).catch((e) => { T.err = String((e && e.message) || e); if (S.trk === T) { gpsReady(true).then((ok) => { if (ok) RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg') }).catch(() => {}); }); } }); }
   else if (native) markRoute();
@@ -572,11 +584,11 @@ async function trkFinish() {
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
-  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: km * CO2_PER_KM, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !native || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
+  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: km * CO2_PER_KM, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
     pts: simplify(T.pts.map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0])) };
   if (a.pts.length < 2 && !a.sim) a.noMap = GPS_NO[T.gps] || T.gps === 'approx' ? T.gps : 'weak';   // so the page can say why there is no map
   const pts = Math.round(km * PTS_PER_KM[T.kind]);
-  D.acts.push(a); addPoints(pts); save(); Cloud.enabled && Cloud.queue(a);
+  D.acts.push(a); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
   go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
@@ -591,18 +603,18 @@ function simplify(P, max) { max = max || 700; if (P.length < 3) return P; let to
     out = P.filter((q, i) => keep[i]); tol *= 1.6; } while (out.length > max); return out; }
 const recording = () => !!(S.trk && S.trk.start && S.trk.state !== 'idle');
 // While recording, closing the tracker only minimises it: the walk goes on and a live bar stays on top of every screen (1.0.18)
-function trkClose() { if (recording()) { go('home'); return; } stopWatch(S.trk); S.trk = null; go('home'); }
+function trkClose() { if (recording()) { go('home'); return; } keepAwake(false); stopWatch(S.trk); S.trk = null; go('home'); }
 function vMini() { if (!recording() || S.screen === 'track' || S.screen === 'ob') return ''; const T = S.trk, K = KINDS[T.kind], run = T.state === 'run';
   return `<div class="mini c-${K.c}" role="region" aria-label="${t('trkBack')}"><button class="mini-open" data-a="trk-open"><span class="mini-dot${run ? ' on' : ''}"></span>${ic(K.ic, 18)}<b id="miniT">${clock(trkSecs())}</b><span id="miniK">${num(trkMeters() / 1000, 2)} ${t('km')}</span></button>
    <button class="mini-btn" data-a="trk-go" aria-label="${t(run ? 'pause' : 'resume')}">${ic(run ? 'pause' : 'play', 18)}</button></div>`; }
 function updateMini() { const a = document.getElementById('miniT'), b = document.getElementById('miniK'); if (!a || !recording()) return; a.textContent = clock(trkSecs()); b.textContent = num(trkMeters() / 1000, 2) + ' ' + t('km'); }
 // What stands between you and a map, said on the recording screen itself, with the button that solves it
-function gpsWhy(T) { if (!native || !T || T.gps === 'sim') return ''; if (T.gps === 'denied' || T.gps === 'off' || T.gps === 'approx') return T.gps; return !T.pts.length && T.waitAt && Date.now() - T.waitAt > 25000 ? 'sky' : ''; }
+function gpsWhy(T) { if (!real || !T || T.gps === 'sim') return ''; if (T.gps === 'denied' || T.gps === 'off' || T.gps === 'approx') return T.gps; return !T.pts.length && T.waitAt && Date.now() - T.waitAt > 25000 ? 'sky' : ''; }
 function paintGpsHelp(T) { const el = document.getElementById('tHelp'); if (!el) return; const w = gpsWhy(T); if (el.dataset.w === w) return; el.dataset.w = w; el.style.display = w ? '' : 'none'; if (w) el.innerHTML = `<div class="grow"><b>${t('gh_' + w)}</b><div class="mut">${t('gh_' + w + 'H')}</div></div>${w === 'sky' ? '' : `<button class="btn sm" data-a="gps-fix" data-v="${w}">${t(w === 'off' ? 'ghOn' : 'ghAllow')}</button>`}`; }
 // "Allow all the time" is explained before Android asks for it
 const vBgAsk = () => sheet('bg-x', `<div class="row" style="gap:12px"><div class="icon">${ic('map', 22)}</div><h3 class="grow">${t('bgT')}</h3></div><p style="margin:0;line-height:1.7">${t('bgP')}</p><div class="tint" style="line-height:1.7"><b>${t('bgHow')}</b></div><div class="mut">${t('bgPriv')}</div><button class="btn" data-a="bg-go">${t('next')}</button>`);
 async function autoGpsOn() { try { const r = await AutoDet.setGps({ on: true }); S.gpsOk = !!r.granted; D.settings.autoGps = !!r.granted; if (!r.granted) { toast(t('autoGpsDenied')); AutoDet.setGps({ on: false }).catch(() => {}); } else { D.settings.auto = true; toast(t('autoGpsOn')); startAuto(true); } } catch (e) { D.settings.autoGps = false; toast(t('autoGpsDenied')); } save(); if (S.meSub === 'gps') loadGpsState(); render(true); }
-async function gpsFix(w) { if (!RouteP) return; try { if (w === 'off') await RouteP.turnOn(); else if (w === 'battery') await RouteP.batteryPage(); else { const r = await RouteP.ask(); if (!r.fine) openSettings('app'); } } catch (e) {} if (S.trk) gpsReady(false); if (S.meSub === 'gps') loadGpsState(); }
+async function gpsFix(w) { if (WEBAPP && S.trk && !recording()) { const k = S.trk.kind; await stopWatch(S.trk); await openTrack(k); render(true); if (S.trk && S.trk.gps === 'denied') toast(t('webLoc')); return; } if (!RouteP) return; try { if (w === 'off') await RouteP.turnOn(); else if (w === 'battery') await RouteP.batteryPage(); else { const r = await RouteP.ask(); if (!r.fine) openSettings('app'); } } catch (e) {} if (S.trk) gpsReady(false); if (S.meSub === 'gps') loadGpsState(); }
 async function loadGpsState() { if (!RouteP) { S.gpsSt = { web: 1 }; return; } try { S.gpsSt = await RouteP.state(); S.gpsOk = !!S.gpsSt.bg; } catch (e) { S.gpsSt = { err: String(e.message || e) }; } if (S.meSub === 'gps') render(true); }
 // Settings → map check: every condition with a tick, and a live test that shows your dot on the map
 function vGps() { const G = S.gpsSt, F = S.gpsTest && S.gpsTest !== 'wait' ? S.gpsTest : null; if (!native) return `${subHead(t('gpsPage'))}<div class="card mut">${t('mapAppOnly')}</div>`;
@@ -637,7 +649,7 @@ function updateTrack() {
 
 // ---------- maps ----------
 // Drawn by map.js (BMap: free vector maps from OpenFreeMap / OpenStreetMap, no key). The web demo and the tests draw a plain route instead.
-const mapsOn = () => (native || window.BreathMaps) && window.BMap && BMap.canGL();
+const mapsOn = () => (real || window.BreathMaps) && window.BMap && BMap.canGL();
 const mapLook = () => (MAP_ST[D.settings.mapLook] ? D.settings.mapLook : 'std');
 function killMap() { if (window.BMap) BMap.lift(); }
 function mapFail(el, svg) { return (k) => { if (!el.isConnected) return; if (k !== 'tiles') el.innerHTML = svg(); if (!el.querySelector('.mapoff')) el.insertAdjacentHTML('beforeend', `<div class="pill mapoff">${t('mapOffline')}</div>`); }; }
@@ -899,6 +911,7 @@ async function sendShare(to) {
 }
 function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
 async function shareText(text) { if (native && Share) { try { await Share.share({ text }); return; } catch (e) { return; } }
+  if (WEBAPP && navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch (e) { toast(text); } }
 
 
@@ -951,8 +964,8 @@ photoIn.addEventListener('change', async () => {
   S.report.photo = make(1280, 0.72); S.report.thumb = make(420, 0.6); URL.revokeObjectURL(img.src); render();
 });
 async function openReport() {
-  S.report = { cat: '', note: '', photo: null, thumb: null, loc: null, locState: native ? 'wait' : 'none' }; render();
-  if (!native || !Geo) return;
+  S.report = { cat: '', note: '', photo: null, thumb: null, loc: null, locState: real ? 'wait' : 'none' }; render();
+  if (!real || !Geo) return;
   try { let p = await Geo.checkPermissions(); if (p.location !== 'granted') p = await Geo.requestPermissions({ permissions: ['location'] });
     if (p.location !== 'granted') { S.report.locState = 'none'; render(); return; }
     const pos = await Geo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
@@ -1455,7 +1468,7 @@ function render(keepScroll) {
 
 // ---------- views ----------
 // 1.0.14: "want a Guardian?" left the start (nothing to act on yet); instead: who invited you? (they become your first Guardian)
-const OB = ['hello', 'lang', 'name', 'sex', 'age', 'goal', 'offer', 'invited', 'perms', 'done'];
+const OB = ['hello', 'lang', 'name', 'sex', 'age', 'goal', 'offer', 'invited', 'perms', 'done'].filter((x) => !(WEBAPP && x === 'perms'));
 function vOb() {
   const step = OB[S.ob], col = ['green', 'sky', 'pink', 'purple', 'sun', 'green', 'pink', 'purple', 'sky', 'green'][S.ob];
   const P = D.profile, opt = (field, val, label) => `<button class="chip${P[field] === val ? ' on' : ''}" data-a="ob-set" data-f="${field}" data-v="${val}">${label}</button>`;
@@ -1504,7 +1517,7 @@ const WHY = { km: ['distance', 'map', 'insights'], time: ['time', 'clock'], pace
 function vWhy() { const k = S.why, W = WHY[k] || WHY.km; return sheet('why-x', `<div class="row" style="gap:12px"><div class="icon">${ic(W[1], 22)}</div><h3 class="grow">${t(W[0])}</h3></div><p style="margin:0;font-size:16px;line-height:1.7">${t('why_' + k)}</p>${W[2] ? `<button class="btn" data-a="why-go" data-v="${W[2]}">${t('why_go_' + W[2])}</button>` : ''}`); }
 function vStarter() {
   if (D.starterHidden) return '';
-  const steps = [[!!(D.acts && D.acts.length), 'st1', 'start'], [!!D.invitedOnce, 'st2', 'invite'], [!!D.chJoinedOnce, 'st3', 'st-ch'], [!!D.guideSeen, 'st4', 'st-guide']];
+  const steps = [[!!(D.acts && D.acts.length), WEBAPP ? 'firstWalk' : 'st1', 'start'], [!!D.invitedOnce, 'st2', 'invite'], [!!D.chJoinedOnce, 'st3', 'st-ch'], [!!D.guideSeen, 'st4', 'st-guide']];
   const done = steps.filter((x) => x[0]).length;
   if (done === steps.length) { return D.starterCelebrated ? '' : `<div class="card row c-green" style="gap:10px">${Nafi('cheer', 56, level())}<b class="grow">${t('st_done')}</b><button class="btn sm soft" data-a="st-hide">${t('close')}</button></div>`; }
   return `<div class="card col c-green" style="gap:8px"><div class="row between"><h3>${ic('sparkle', 20)} ${t('st_T')}</h3><span class="pill">${num(done)}/${num(steps.length)}</span></div>
@@ -1524,13 +1537,13 @@ function vHome() {
   <div class="hero">
    <svg class="hills" viewBox="0 0 400 150" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70C70 20 130 40 200 66S330 20 400 56V150H0Z" fill="var(--green)" opacity=".16"/><path d="M0 104C90 60 160 84 230 100S350 74 400 96V150H0Z" fill="var(--green)" opacity=".2"/></svg>
    <div class="row between hd"><div><div class="mut">${t(h < 12 ? 'helloM' : h < 18 ? 'helloA' : 'helloE')}</div><h2 dir="auto">${P.name ? esc(P.name) : t('friendCap')}</h2></div>
-    <div class="row" style="gap:8px"><button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 21)}</button>${bellBtn()}</div></div>
+    <div class="row" style="gap:8px">${WEBAPP ? '' : `<button class="mic" data-a="voice" aria-label="${t('voiceBtn')}">${ic('mic', 21)}</button>`}${bellBtn()}</div></div>
    <div class="hring"><svg width="246" height="246" viewBox="0 0 124 124" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="62" cy="62" r="54" fill="none" stroke="var(--card)" stroke-width="6"/><circle data-ring="steps" cx="62" cy="62" r="54" fill="none" stroke="var(--green-d)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 62 62)"/></svg><div class="tree">${Nafi(mood, 176, lv, playful())}</div></div>
    <div class="hnum" data-live="stepsToday">${num(st)}</div>
    <div class="row" style="gap:4px;justify-content:center"><span class="mut" style="font-size:14.5px">${t('stepsForEarthToday')} / <span data-live="stepsGoal">${num(goal)}</span></span>${ib('steps')}</div>
    <b style="font-weight:700">${msg}</b>${stepsBtn}
   </div>
-  <div class="card tri"><button data-a="why" data-v="km"><b data-live="stepsKm">${num(st * 0.00075, 1)} ${t('km')}</b><span>${t('today')}${native ? '' : ' · ' + t('demoTag')}</span></button><button data-a="why" data-v="co2"><b data-live="stepsG">${num(Math.round(st * 0.00075 * CO2_PER_KM * 1000))} g</b><span>CO₂ ${t('savedShort')}</span></button><button data-a="why" data-v="streak" title="${t('streakTip')}"><b><span data-live="streak" style="font-size:inherit;color:inherit">${num(sk)}</span>${D.shields ? ` <small>${ic('shield', 14)}${num(D.shields)}</small>` : ''}</b><span>${t('streakDays')}</span></button></div>
+  <div class="card tri"><button data-a="why" data-v="km"><b data-live="stepsKm">${num(st * 0.00075, 1)} ${t('km')}</b><span>${t('today')}${real ? '' : ' · ' + t('demoTag')}</span></button><button data-a="why" data-v="co2"><b data-live="stepsG">${num(Math.round(st * 0.00075 * CO2_PER_KM * 1000))} g</b><span>CO₂ ${t('savedShort')}</span></button><button data-a="why" data-v="streak" title="${t('streakTip')}"><b><span data-live="streak" style="font-size:inherit;color:inherit">${num(sk)}</span>${D.shields ? ` <small>${ic('shield', 14)}${num(D.shields)}</small>` : ''}</b><span>${t('streakDays')}</span></button></div>
   <button class="card col" data-a="score" style="width:100%;text-align:start;gap:10px" aria-expanded="${!!S.scoreOpen}">
     <div class="row between" style="width:100%"><div class="row" style="gap:10px;color:var(--green-d)">${ic('seedling', 24)}<b style="color:var(--ink)">${t('earthScore')}</b></div><b style="font-size:22px">${num(E.score)}<span class="mut">/${num(100)}</span></b></div>
     <div class="bar" style="width:100%"><i style="width:${E.score}%;background:var(--green-d)"></i></div>
@@ -1569,7 +1582,7 @@ function vTrack() {
   const ride = isRide(T.kind), cell = (id, l, v, x) => `<div><b id="${id}"${x || ''}>${v}</b><span>${l}</span></div>`;
   return `<div class="scr trk s-${K.c}">
   <div class="tmap"><div class="map" id="tMap"></div>
-   <div class="ttop"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill" id="tGps" style="background:var(--card);white-space:normal;text-align:center">${t('gps_wait')}</span><button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button></div><div class="thelp" id="tHelp" style="display:none" role="alert"></div></div>
+   <div class="ttop"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill" id="tGps" style="background:var(--card);white-space:normal;text-align:center">${t('gps_wait')}</span>${WEBAPP ? '<span style="width:44px"></span>' : `<button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button>`}</div><div class="thelp" id="tHelp" style="display:none" role="alert"></div></div>
   <div class="tpan">
    <div class="hrow" id="tKinds">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px">${ic(KINDS[k].ic, 18)}${t(k)}</button>`).join('')}</div>
    <div><div class="tbig" id="tDist">0.00</div><div class="mut" style="text-align:center">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div>
@@ -1577,7 +1590,7 @@ function vTrack() {
    <div class="card row c-sun" id="tSug" style="display:none;gap:10px"><div class="icon">${ic('sparkle')}</div><b class="grow"></b><button class="btn sm" data-a="sug-yes">${t('switch')}</button><button class="btn sm soft" data-a="sug-no">${t('no')}</button></div>
    <div class="mut" id="tSkip" style="font-weight:700;color:var(--pink-d)"></div>
    <div class="row"><button class="btn grow" id="tBtn" data-a="trk-go" style="min-height:62px;font-size:19px">${t('start')}</button><button class="btn line" id="tFin" data-a="trk-fin" style="min-height:62px" disabled>${t('finish')}</button></div>
-   <div class="mut" style="text-align:center">${t('keepOpen')}</div></div></div>`;
+   <div class="mut" style="text-align:center">${t(WEBAPP ? 'webKeep' : 'keepOpen')}</div></div></div>`;
 }
 function vSummary() {
   const s = S.sum, a = s.a;
@@ -1710,7 +1723,7 @@ function personRow(p, kind) {
    <button class="icon" data-a="g-rm" data-v="${p.id}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button>`}</div>`;
 }
 function weekStart() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
-function myWeekSteps() { if (!native) return stepsToday() + 18400; let n = 0; const s = weekStart(); for (let d = new Date(s); d <= new Date(); d.setDate(d.getDate() + 1)) { const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); n += k === D.steps.date ? D.steps.today : (D.stepHist[k] || 0); } return n; }
+function myWeekSteps() { if (!real) return stepsToday() + 18400; let n = 0; const s = weekStart(); for (let d = new Date(s); d <= new Date(); d.setDate(d.getDate() + 1)) { const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); n += k === D.steps.date ? D.steps.today : (D.stepHist[k] || 0); } return n; }
 function km30() { return sum(D.acts.filter((a) => a.ts > Date.now() - 30 * 864e5), (a) => a.km); }
 function vWeekRace() {
   const me = myWeekSteps(), left = 7 - ((new Date().getDay() + 6) % 7);
@@ -2177,7 +2190,7 @@ function vMe() {
   </div>
   <div class="card" style="padding:4px 18px">
    ${row('settings', 'var(--sky)', t('settings'))}
-   ${row('voice', 'var(--teal)', t('voiceCommands'))}
+   ${WEBAPP ? '' : row('voice', 'var(--teal)', t('voiceCommands'))}
    ${row('data', 'var(--mut)', t('yourData'))}
   </div>
   ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}</div>` : ''}
@@ -2210,7 +2223,7 @@ function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col
   <div class="card col"><b>${t('vcCheck')}</b><div class="mut">${t('vcCheckH')}</div><button class="btn soft" data-a="vf-check">${ic('copy', 18)}${t('pd_copy')}</button></div>`; }
 function deviceInfo() {
   const ua = navigator.userAgent || '', and = (ua.match(/Android\s+([\d.]+)/) || [])[1] || '?', mdl = (ua.match(/;\s*([^;)]+)\s+Build\//) || [])[1] || '?';
-  return `Breath ${VERSION} · ${native ? 'Android ' + and + ' · ' + mdl : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
+  return `Breath ${VERSION} · ${native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
 }
 function vSupport() {
   return `${subHead(t('support'))}
@@ -2241,7 +2254,7 @@ function vAbout() {
    <h2 style="font-size:26px">${t('appName')}</h2><div class="mut">${t('tagShort')}</div><span class="pill c-green">${t('version')} ${VERSION}</span></div>
   <div class="card col"><b>${t('madeBy')}</b><p class="mut" style="margin:0">${t('aboutText')}</p>
    <a class="btn" href="${WEB()}">🌿 ${t('moreOnWeb')}</a><a class="btn soft" href="https://decelio.com/?lang=${D.lang || 'en'}">decelio.com</a></div>
-  <div class="card col"><b>${t('copyright')}</b><p class="mut" style="margin:0">© ${yr} Decelio Group. ${t('rightsReserved')}</p>
+  <div class="card col"><b>${t('copyright')}</b><p class="mut" style="margin:0">© ${yr} Decelio. ${t('rightsReserved')}</p>
    <p class="mut" style="margin:0">${t('trademarkNote')}</p></div>
   <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
    <div class="mut">• MapLibre GL JS (BSD-3-Clause)<br>• OpenFreeMap, © OpenMapTiles<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
@@ -2250,7 +2263,7 @@ function vAbout() {
 }
 function vSettings() {
   const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
-  return `${subHead(t('settings'))}
+  return `${subHead(t('settings'))}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
   <h3>${t('setGeneral')}</h3><div class="card" style="padding:4px 18px">
    <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
    <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
@@ -2817,7 +2830,7 @@ app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
 let tickN = 0;
 setInterval(() => {
   tickN++;
-  if (S.trk && S.trk.state === 'run') { trkTick(); if (!native) S.demoSteps = (S.demoSteps || 0) + 2; }
+  if (S.trk && S.trk.state === 'run') { trkTick(); if (!real) S.demoSteps = (S.demoSteps || 0) + 2; }
   if (S.screen === 'track') updateTrack(); else updateMini();
   if (tickN % 5 === 0) refreshLive();
   if (tickN % 45 === 0 && !document.hidden && Cloud.enabled) { const u = unreadN(); loadNotifs().then(() => { if (unreadN() !== u) render(true); }); }
@@ -2834,8 +2847,8 @@ if (AppP) {
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
 window.BreathApp = { face, loadFaces, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText, cardTag };
-if (!native) window.BreathTest = { doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S.trk && RouteP) { if (recording()) catchUp(); else gpsReady(false); } if (S.meSub === 'gps') loadGpsState(); if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
+if (!native && (!WEBAPP || location.hostname === 'localhost')) window.BreathTest = { doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
+document.addEventListener('visibilitychange', () => { if (WEBAPP && recording() && S.trk.state === 'run') { const T = S.trk; if (document.hidden) T.hidAt = Date.now(); else { keepAwake(true); if (T.hidAt && Date.now() - T.hidAt > 15000) { T.brk = true; toast(t('webGap')); } T.hidAt = 0; } } if (!document.hidden) { if (S.trk && RouteP) { if (recording()) catchUp(); else gpsReady(false); } if (S.meSub === 'gps') loadGpsState(); if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
 healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') render(true); });
 if (D.settings.stepsOn) startSteps(); else syncDaily();
@@ -2846,5 +2859,6 @@ if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!
 if (Push && !D.settings.askedNotif) { D.settings.askedNotif = true; save();
   Push.checkPermissions().then((p) => (p.receive === 'granted' || p.receive === 'denied') ? p : Push.requestPermissions()).then((p) => { S.pushPerm = p.receive; if (p.receive === 'granted' && D.profile.onboarded) setupPush(false); }).catch(() => {}); }
 if (native && Cap.DEBUG) window.BreathDebug = { S, D, BMap: () => window.BMap, gpsReport, voiceReport, go, openTrack, trkStart, trkFinish, openShare, render, save, A, drawShare, resumeRoute, loadGpsState };
+if (WEBAPP) { if (location.search.length > 3 && D.webLink !== location.search) { D.webLink = location.search; save(); onLink(location.href); } if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }
 cloudSync().then(() => Promise.all([loadMyPage(), loadNotifs(), checkServer(), setupPush(true)])).then(() => { if (unreadN()) render(true); });
 }
