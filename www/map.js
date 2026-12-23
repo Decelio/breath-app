@@ -78,10 +78,10 @@ function settle() { if (cur && cur.idle) drop(); }
 /** o: { key, routes, look, here, center, colorOf, live, d3, pad, onfail(kind), ends, km } */
 async function show(el, o) {
   if (!el) return null;
-  if (cur && cur.key === o.key && cur.look === o.look) { el.appendChild(cur.box); cur.idle = false; cur.o = Object.assign(cur.o, o); if (cur.m) { cur.m.resize(); } data(cur); return cur; }
+  if (cur && cur.key === o.key && cur.look === o.look) { el.appendChild(cur.box); cur.idle = false; cur.o = Object.assign(cur.o, o); if (cur.m) { cur.m.resize(); } data(cur); if (o.live && o.here && !cur.placed) update({ here: o.here }); return cur; }
   drop(); if (!canGL()) { o.onfail && o.onfail('gl'); return null; }
   const box = document.createElement('div'); box.className = 'bmap'; el.appendChild(box);
-  const c = cur = { key: o.key, look: o.look, box, o, follow: true, idle: false, m: null, ok: false, bad: 0, raster: o.look === 'topo' };
+  const c = cur = { key: o.key, look: o.look, box, o, follow: true, placed: !!o.here, idle: false, m: null, ok: false, bad: 0, raster: o.look === 'topo' };
   let G; try { G = await load(); } catch (e) { if (cur === c) { drop(); o.onfail && o.onfail('lib'); } return null; }
   if (cur !== c) return null;
   const P = ptsOf(o.routes || []), st = o.here ? [o.here.lo, o.here.la] : o.center ? [o.center[1], o.center[0]] : P.length ? [P[P.length - 1][1], P[P.length - 1][0]] : [7.6869, 45.0703];
