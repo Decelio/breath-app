@@ -13,7 +13,7 @@ Native Java: StepLog/StepStore/StepWorker/BootReceiver (background steps), Steps
 Server: Supabase (`supabase/schema.sql`, RLS tests in `supabase/test/`). Credentials in `www/config.js` (URL + publishable/anon key; never the secret key). Download link and join page URL are also there.
 
 ## Checks (run all before delivering)
-node tests/static.test.js · node tests/voice.test.js · node tests/routes.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · python3 tests/e2e_social.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
+node tests/static.test.js · node tests/voice.test.js · node tests/routes.test.js · node tests/coach.test.js · python3 tests/e2e.py · python3 tests/e2e_cloud.py · python3 tests/e2e_social.py · (android) ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
 Store assets: `python3 tests/store_shots.py`, texts in `store/listing.md`.
 Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
 
@@ -33,6 +33,7 @@ decelio.com/app/index.html = www/ + config.webApp, built by `node website/make-a
 - A new name, a moved or a removed feature = say it in the outline and wait for his yes.
 
 ## Status
+**1.0.28 (2026-12-23): coach.js (Coach.plan(days)) + upPlan/upTitle/upWay/vUp/checkUp in app.js, S.up sheet, #tUp in the tracker, D.upDay; reminder 101 takes its text from it. Planner with real alternative routes (OpenStreetMap) still only proposed. Owner to do: only install.**
 **1.0.27 (2026-12-23): www/routes.js (Routes.passes(list, 'act'|'heat') = lines with colour + width by number of passes, 28 m cells; Routes.bins) tested by tests/routes.test.js; vMapTab/multiActs/multiData/vRangeBars, S.mr = {r, mode, met, ids, from, to, bar}; share colour 'multi', paintLine o.meta. Owner to do: only install. PROPOSED, waiting for his yes: route planner (longer/new ways on foot or by bike) on OpenStreetMap data with "open in Google Maps" (Maps URLs); not Google's Routes API on our map (terms forbid a non-Google map).**
 **1.0.26 (2026-12-23): Nafi.ready() puts the picture into the page once, all mascots use <use href="#nf-img">; Nafi.day(v) = week garden. Owner to do: only install.**
 **1.0.25 (2026-12-23): HealthAlarm.java = water (210-217) and daily walk (101) alarms + buttons for these and MoveReminder (4242); set by BreathSystem.setHealthAlarms from scheduleReminders(); no longer Capacitor notifications. Emulator test: branch phone/remind<n>. Website photos: people in motion or planting, never empty nature (owner's wish). Owner to do: only install.**

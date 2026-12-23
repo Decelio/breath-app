@@ -65,7 +65,7 @@ def run(lang, theme, full):
             for kind in ['hike', 'bike']:
                 click('nav [data-a=start]'); click(f'[data-a=trk-kind][data-v={kind}]'); check(f'track {kind} idle'); click('#tBtn'); pg.wait_for_timeout(6500); check(f'track {kind} running')
                 click('#tBtn'); check(f'track {kind} paused'); click('#tFin'); pg.wait_for_timeout(2700); check(f'summary {kind}'); click('[data-a=nav][data-v=home]')
-            check('home with activities'); pg.mouse.wheel(0, 3000); check('home bottom')
+            check('home with activities'); click('[data-a=up-open]'); check('a little more than usual'); click('[data-a=up-other]'); check('another idea'); click('[data-a=up-x]'); pg.mouse.wheel(0, 3000); check('home bottom')
             click('[data-a=nav][data-v=insights]'); click('[data-a=detail]'); check('activity detail'); click('[data-a=detail-del]'); check('detail delete confirm'); click('[data-a=detail-close]')
             click('[data-a=nav][data-v=me]'); click('[data-a=me-sub][data-v=tools]'); check('tools'); click('[data-a=breathe]'); check('breathing'); click('[data-a=breathe-close]')
             click('[data-a=report]'); click('[data-a=report-cat][data-v=path]'); check('report'); click('[data-a=report-send]'); check('tools after report'); click('[data-a=nav][data-v=me]')

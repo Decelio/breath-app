@@ -261,6 +261,7 @@ function missionsToday() {
 function checkMissions() {
   if (!D.profile.onboarded) return;
   const k = today(); D.missionsDone[k] = D.missionsDone[k] || [];
+  checkUp();
   missionsToday().forEach((m) => { if (m.done && !D.missionsDone[k].includes(m.id)) { D.missionsDone[k].push(m.id); addPoints(5); toast(tf('missionDone', { m: t('m_' + m.id) })); haptic('success'); } });
   save();
 }
@@ -357,7 +358,7 @@ async function scheduleReminders(ask) {
     const Sy = plug('BreathSystem'); if (Sy) Sy.setMoveReminder({ on: !!(D.settings.notif && D.settings.moveOn), minutes: D.settings.moveMins, from: D.settings.wakeH, to: D.settings.sleepH, title: t('nSitTitle'), body: t('nSitBody') }).catch(() => {});
     const list = [], health = [], own = (items) => Sy ? Sy.setHealthAlarms({ items, m15: t('snz15'), h1: t('snz60'), no: t('snzNo') }).catch(() => {}) : null;   // water and walk: with snooze buttons (HealthAlarm.java)
     if (!D.settings.notif) { await own([]); return true; }
-    if (D.settings.remind) { const [h, m] = D.settings.remindAt.split(':').map(Number); health.push({ id: 101, title: t('nMoveTitle'), body: t('nMoveBody'), hour: h, minute: m }); }
+    if (D.settings.remind) { const [h, m] = D.settings.remindAt.split(':').map(Number); const n = new Date(), p = upPlan(n.getHours() * 60 + n.getMinutes() >= h * 60 + m ? 1 : 0), over = p.done >= p.goal; health.push({ id: 101, title: over || !D.acts.length ? t('nMoveTitle') : upTitle(p), body: over || !D.acts.length ? t('nMoveBody') : p.why === 'rest' ? t('nMoveBody') : upWay(p), hour: h, minute: m }); }
     if (D.settings.water) { const ev = D.settings.waterEvery || 3; for (let h = D.settings.wakeH + 1, i = 0; h < D.settings.sleepH && i < 8; h += ev, i++) health.push({ id: 210 + i, title: t('nWaterTitle'), body: t('nWaterBody'), hour: h, minute: 0 }); }
     await own(health);
     const ck = D.settings.checkin; if (ck.on) { const [h, m] = ck.time.split(':').map(Number); list.push({ id: 302, title: t('nCheckTitle'), body: D.guardians[0] ? tf('nCheckBody', { n: D.guardians[0].name }) : t('nCheckBody0'), schedule: { on: { weekday: ck.day + 1, hour: h, minute: m } } }); }
@@ -597,7 +598,7 @@ async function trkFinish() {
   D.acts.push(a); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
-  go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
+  S.upN = 0; go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
 }
 // Fewer points, same shape (Douglas-Peucker): 3 m tolerance, coarser only when a route is still very long.
 function simplify(P, max) { max = max || 700; if (P.length < 3) return P; let tol = 3, out = P;
@@ -644,6 +645,8 @@ function updateTrack() {
   const h = T.hist, w = h.length > 1 ? [h[0], h[h.length - 1]] : null, dm = w ? w[1][1] - w[0][1] : 0, ds = w ? (w[1][0] - w[0][0]) / 1000 : 0;
   if (ride) { set('tPace', secs > 5 ? num(km / (secs / 3600), 1) : '–'); set('tNow', ds > 10 ? num(dm / 1000 / (ds / 3600), 1) : '–'); }
   else { set('tPace', paceTxt(secs, m)); set('tNow', ds > 10 && dm > 10 ? paceTxt(ds, dm) : '–'); }
+  const ub = document.getElementById('tUp'); if (ub) { const p = T.up || (T.up = upPlan()), same = p.ride === ride, d = p.done + secs / 60; ub.style.display = same && p.why !== 'rest' ? '' : 'none'; ub.querySelector('i').style.width = Math.min(100, d / p.goal * 100) + '%'; ub.querySelector('span').textContent = d >= p.goal ? tf('upDone', { n: num(p.goal) }) : tf('upLeft', { l: num(Math.ceil(p.goal - d)), n: num(p.goal) });
+    if (same && d >= p.goal && p.done < p.goal && !T.upSaid) { T.upSaid = true; toast(tf('upDone', { n: num(p.goal) })); haptic('success'); } }
   set('tSrc', T.src === 'steps' ? t('srcSteps') : t('srcGps'));
   const g = T.gps === 'ok' ? tf('gpsOk', { m: num(Math.round(T.accM || 0)) }) : t('gps_' + T.gps); paintGpsHelp(T);
   set('tGps', T.state === 'auto' ? t('autoPausedShort') : g); set('tBtn', T.state === 'run' ? t('pause') : T.state === 'pause' || T.state === 'auto' ? t('resume') : t('start'));
@@ -1246,7 +1249,7 @@ function goalAdvice() {
 
 // ---------- navigation & render ----------
 // Everything that can lie on top, topmost first (the reverse of render()): back closes exactly one of them.
-const BACK = [['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['more'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
+const BACK = [['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
   ['cv', () => { const c = S.cv, k = ['view', 'menu', 'info', 'muteAsk', 'micAsk', 'att', 'poll'].find((x) => c[x]); if (k) { c[k] = null; render(true); } else if (c.search != null) { c.search = null; render(true); } else Chat.close(); }],
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['postEdit'], ['posting'], ['post', () => A['post-close']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
   ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
@@ -1452,7 +1455,7 @@ function render(keepScroll) {
   killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' && !(S.screen === 'insights' && (S.hSel || S.insTab === 'mapTab')) ? Tree.fab() : '') : '');
-  if (S.more) html += vMore(); if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
+  if (S.more) html += vMore(); if (S.up) html += vUp(); if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.view) html += vView(); if (S.crop) html += vCrop();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
@@ -1546,11 +1549,28 @@ const homeNotice = () => [
   () => (() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })(),
   vStarter
 ].reduce((h, f) => h || f(), '');
-const IDEAS = ['stop', 'shop', 'phone', 'park', 'school'], M_ART = { walk1: 'stop', half: 'stop', goal: 'stop', bike: 'bike', cheer: 'heart', breathe: 'air', report: 'fix' };
+const M_ART = { walk1: 'stop', half: 'stop', goal: 'stop', bike: 'bike', cheer: 'heart', breathe: 'air', report: 'fix' };
+// ---------- a little more than usual (1.0.28, coach.js) ----------
+const upMin = (k, ride) => sum(D.acts.filter((a) => dk(a.ts) === k && (ride ? isRide(a.kind) : FOOT[a.kind])), (a) => (a.secs || 0) / 60);
+// shift 1 = the plan for tomorrow (for the reminder), where today already counts as yesterday
+function upPlan(shift) { shift = shift || 0; const L = [...Array(21)].map((_, i) => daysAgo(i + 1 - shift)), foot = L.map((k) => upMin(k, false)), bike = L.map((k) => upMin(k, true)), ride = sum(bike, (x) => x) > sum(foot, (x) => x);
+  const p = Coach.plan(ride ? bike : foot), n = Math.floor(Date.now() / 864e5) + shift + (S.upN || 0), W = ride ? UP_RIDE : UP_WALK; return Object.assign(p, { ride, kind: ride ? 'bike' : 'walk', done: shift ? 0 : upMin(today(), ride), way: W[n % W.length], more: Math.max(0, p.goal - p.usual) }); }
+const UP_WALK = ['stop', 'long', 'next', 'turn', 'errand'], UP_RIDE = ['rlong', 'rerrand', 'rpark'];
+const upTitle = (p) => p.why === 'up' ? tf(p.ride ? 'upRide' : 'upWalk', { n: num(p.goal), u: num(p.usual) }) : tf('up_' + p.why, { n: num(p.goal), u: num(p.usual) });
+const upWay = (p) => tf('upw_' + p.way, { m: num(p.more || 5), h: num(Math.max(1, Math.round((p.more || 5) / 2))) });
+function checkUp() { const k = today(); if (D.upDay === k || !D.acts.some((a) => dk(a.ts) === k)) return; const p = upPlan(); if (p.done < p.goal) return; D.upDay = k; addPoints(5); save(); toast(tf('upDone', { n: num(p.goal) })); haptic('success'); }
+function vUp() { const p = upPlan(), left = Math.max(0, Math.ceil(p.goal - p.done)), W = (p.ride ? UP_RIDE : UP_WALK);
+  return sheet('up-x', `<h3 style="font-size:21px;line-height:1.5">${upTitle(p)}</h3>
+  <div class="upbar" aria-hidden="true"><i style="width:${Math.min(100, p.done / p.goal * 100)}%"></i>${p.usual && p.usual < p.goal ? `<u style="inset-inline-start:${p.usual / p.goal * 100}%"></u>` : ''}</div>
+  <div class="row between mut"><span>${p.done >= 1 ? tf('upSoFar', { d: num(Math.floor(p.done)), l: num(left) }) : p.usual ? tf('upUsual', { u: num(p.usual) }) : t('upFirst')}</span><b>${tf('hlMin', { n: num(p.goal) })}</b></div>
+  ${p.why === 'rest' ? '' : `<div class="card row" style="gap:12px;background:var(--green-t);border:0"><i style="width:84px;border-radius:14px;overflow:hidden;flex:none">${Scene.art(p.ride ? 'bike' : 'stop')}</i><div class="grow"><b>${upWay(p)}</b></div></div>
+  ${W.length > 1 ? `<button class="btn soft" data-a="up-other">${t('upOther')}</button>` : ''}`}
+  <button class="btn" data-a="start" data-v="${p.kind}">${ic('play', 18)}${t('upGo')}</button>`); }
 function vIdea() {
   if (!D.acts.length) return `<button class="idea" data-a="start" data-v="walk"><i>${Scene.art('stop')}</i><span><small>${t('ideaT')}</small><b>${t('firstWalk')}</b><em>${t('firstWalkHint')}</em></span>${ic('chev', 18)}</button>`;
-  const day = Math.floor(Date.now() / 864e5), card = (id, title, sub) => `<button class="idea" data-a="m-go" data-v="${id}"><i>${Scene.art(M_ART[id])}</i><span><small>${t('ideaT')}</small><b>${title}</b>${sub ? `<em>${sub}</em>` : ''}</span>${ic('chev', 18)}</button>`;
-  if (!MISSIONS.walk1()) return card('walk1', t('idea_' + IDEAS[day % IDEAS.length]), t('m_walk1'));   // walking first: replacing a short trip is what Breath is for
+  const card = (id, title, sub) => `<button class="idea" data-a="m-go" data-v="${id}"><i>${Scene.art(M_ART[id])}</i><span><small>${t('ideaT')}</small><b>${title}</b>${sub ? `<em>${sub}</em>` : ''}</span>${ic('chev', 18)}</button>`;
+  const p = upPlan();   // walking first, a little more than usual: replacing a short trip is what Breath is for
+  if (p.done < p.goal) return `<button class="idea" data-a="up-open"><i>${Scene.art(p.ride ? 'bike' : 'stop')}</i><span><small>${t('ideaT')}</small><b>${p.done >= 3 ? tf('upLeft', { l: num(Math.ceil(p.goal - p.done)), n: num(p.goal) }) : upTitle(p)}</b>${p.why === 'rest' ? '' : `<em>${upWay(p)}</em>`}</span>${ic('chev', 18)}</button>`;
   const m = missionsToday().find((x) => !x.done && x.id !== 'half' && x.id !== 'goal');
   return m ? card(m.id, t('m_' + m.id)) : `<div class="idea"><i>${Scene.art('done')}</i><span><small>${t('ideaT')}</small><b>${t('ideaDone')}</b></span></div>`;
 }
@@ -1599,6 +1619,7 @@ function vTrack() {
    <div><div class="tbig" id="tDist">0.00</div><div class="mut" style="text-align:center">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div>
    <div class="tgrid">${cell('tTime', t('time'), '0:00')}${cell('tPace', t(ride ? 'avgSpeed' : 'avgPace'), '–')}${cell('tNow', t(ride ? 'nowSpeed' : 'nowPace'), '–')}${cell('tCo2', t('co2Saved'), '0.00')}${FOOT[T.kind] ? cell('tSteps', t('shareSteps'), '0', ' data-live="actSteps"') : ''}${climb ? cell('tGain', t('elevation'), '0 m') : ''}${FOOT[T.kind] && !climb ? `<div><b data-live="stepsToday">0</b><span>${t('todayTotal')}</span></div>` : ''}</div>
    <div class="card row c-sun" id="tSug" style="display:none;gap:10px"><div class="icon">${ic('sparkle')}</div><b class="grow"></b><button class="btn sm" data-a="sug-yes">${t('switch')}</button><button class="btn sm soft" data-a="sug-no">${t('no')}</button></div>
+ <div class="tup" id="tUp"><div class="upbar"><i></i></div><span class="mut"></span></div>
    <div class="mut" id="tSkip" style="font-weight:700;color:var(--pink-d)"></div>
    <div class="row"><button class="btn grow" id="tBtn" data-a="trk-go" style="min-height:62px;font-size:19px">${t('start')}</button><button class="btn line" id="tFin" data-a="trk-fin" style="min-height:62px" disabled>${t('finish')}</button></div>
    <div class="mut" style="text-align:center">${t(WEBAPP ? 'webKeep' : 'keepOpen')}</div></div></div>`;
@@ -2487,7 +2508,7 @@ const A = {
   'perm-steps': async () => { const ok = await startSteps(); if (!ok && native) toast(t('steps_' + S.stepsState)); render(true); },
   'perm-notif': async () => { D.settings.remind = true; save(); S.permNotif = await scheduleReminders(true); render(); },
   nav: (el) => go(el.dataset.v),
-  start: (el) => openTrack(el.dataset.v),
+  start: (el) => { S.up = null; openTrack(el.dataset.v); },
   'trk-kind': (el) => { if (S.trk && !S.trk.start) { S.trk.kind = el.dataset.v; render(); } },
   'trk-go': () => { trkStart(); if (S.screen !== 'track') render(true); }, 'trk-fin': () => trkFinish(), 'trk-close': () => trkClose(), 'trk-open': () => go('track'),
   'share-act': () => openSa(S.sum.a.id),
@@ -2530,7 +2551,7 @@ const A = {
   photo: () => { const n = document.getElementById('rNote'); if (n && S.report) S.report.note = n.value; photoIn.click(); },
   'report-cat': (el) => { const n = document.getElementById('rNote'); if (n) S.report.note = n.value; S.report.cat = el.dataset.v; render(true); },
   'report-send': () => sendReport(),
-  more: (el) => { S.more = el.dataset.v; render(true); }, 'more-x': () => { S.more = null; render(true); },
+  more: (el) => { S.more = el.dataset.v; render(true); }, 'up-open': () => { S.up = true; render(true); }, 'up-x': () => { S.up = null; render(true); }, 'up-other': () => { S.upN = (S.upN || 0) + 1; render(true); }, 'more-x': () => { S.more = null; render(true); },
   ins: (el) => { S.more = null; S.insTab = el.dataset.v; render(); if (S.insTab === 'ranks' && Cloud.enabled) loadBoard(); },
   range: (el) => { S.range = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   'rank-kind': (el) => { S.rankKind = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
