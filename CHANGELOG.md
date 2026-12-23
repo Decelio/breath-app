@@ -4,6 +4,11 @@
 No server work: this version runs on schema 1.0.22.
 New
 - A little more than usual: Home suggests today's minutes from your own last three weeks, one small step up (20 becomes 25), with a way to get them (one stop early, the longer way home, ...). The next step comes when the last one has become usual; easier after a break or a very long day; never more than an hour. Progress while recording, 5 points when reached, and the daily walk reminder says the same. For people who mostly cycle it speaks of cycling. (coach.js, tests/coach.test.js)
+- Several activities of different types: a clear colour per type (walking green, cycling blue, ...), shades for the single ones, with km per type; on the map, on pictures (with a small key) and in posts.
+Fixed
+- A post of several activities lost the colours, the thickness and the types (one green line). It now carries them, for everyone who sees it. Posts made before stay as they were.
+- The route preview in the post sheet was squeezed away.
+- Walking about in one building no longer counts as passing the same way many times.
 
 ## 1.0.27 (2026-12-23)
 No server work: this version runs on schema 1.0.22.

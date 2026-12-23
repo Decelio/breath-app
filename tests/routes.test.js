@@ -11,6 +11,8 @@ r = R.passes([A('a', street(0).concat(street(0, true)))], 'heat'); ok(share(r, 2
 r = R.passes([A('a', street(0))], 'heat'); ok(share(r, 1) > 0.97, 'one walk is 1');
 r = R.passes([A('a', [[45, 7], [45.001, 7]]), A('b', [[46, 9], [46.001, 9]])], 'act'); ok(r.lines.length === 2 && r.lines.every((l) => l.seg.every((p) => Math.abs(p[0] - l.seg[0][0]) < 0.01)), 'no line between two activities');
 r = R.passes([A('a', [[45, 7], [45.001, 7], [45.02, 7], [45.021, 7]])], 'act'); ok(r.lines.length === 2, 'a hole in the recording stays a hole');
+{ const P = []; for (let i = 0; i < 1500; i++) P.push([45.06 + rnd() * 50 / 110540, 7.68 + rnd() * 50 / 78600]); r = R.passes([A('in', P)], 'heat'); ok(r.max <= 2, 'an hour in one building is not many passes: ' + r.max); }
+{ const K = (id, kind, s) => ({ id, kind, segs: [s] }); r = R.passes([K('a', 'walk', street(0)), K('b', 'bike', street(200)), K('c', 'bike', street(400))], 'kind'); const c = [0, 1, 2].map((i) => r.lines.find((l) => l.i === i).c); ok(new Set(c).size === 3 && c[0] === R.kindOf('walk'), 'types have their own colours'); const blue = (h) => parseInt(h.slice(5), 16) > parseInt(h.slice(3, 5), 16); ok(!blue(c[0]) && blue(c[1]) && blue(c[2]), 'both rides are blue'); }
 ok(R.passes([], 'act').lines.length === 0 && R.passes([A('x', [])], 'act').lines.length === 0, 'nothing to draw');
 const big = Array.from({ length: 300 }, (_, i) => A('w' + i, street((i % 9) * 150))), t0 = Date.now(); R.passes(big, 'act'); ok(Date.now() - t0 < 1500, 'fast enough: ' + (Date.now() - t0) + ' ms');
 ok(new Set(R.colors(8)).size === 8 && new Set(R.colors(40)).size > 30, 'colours differ');

@@ -721,7 +721,7 @@ S.virt = {}; let virtN = 0;
 const findAct = (id) => S.virt[id] || D.acts.find((a) => a.id === id);
 // the private (start, end and zones hidden) route of an activity; a part never shows more than the whole would
 function actPriv(a, hm) {
-  if (a.list) { const L = a.list.map((x) => privateRoute(x.pts || [], hm)); return { segs: L.flatMap((x) => x.segs), byAct: L.map((x, i) => ({ id: a.list[i].id, segs: x.segs })).filter((x) => x.segs.length), kinds: L.flatMap((x, i) => x.segs.map(() => a.list[i].kind)), hidden: L.some((x) => x.hidden) && !L.some((x) => x.segs.length), cut: L.some((x) => x.cut) }; }
+  if (a.list) { const L = a.list.map((x) => privateRoute(x.pts || [], hm)); return { segs: L.flatMap((x) => x.segs), byAct: L.map((x, i) => ({ id: a.list[i].id, kind: a.list[i].kind, segs: x.segs })).filter((x) => x.segs.length), kinds: L.flatMap((x, i) => x.segs.map(() => a.list[i].kind)), hidden: L.some((x) => x.hidden) && !L.some((x) => x.segs.length), cut: L.some((x) => x.cut) }; }
   return privateRoute(a.pts || [], hm, null, a.range); }
 function combineActs(list, title) { list = list.slice().sort((x, y) => x.ts - y.ts); if (!list.length) return null; if (list.length === 1 && !title) return list[0];
   const by = {}; list.forEach((a) => { by[a.kind] = (by[a.kind] || 0) + a.km; }); const kind = Object.keys(by).sort((x, y) => by[y] - by[x])[0], id = 'v' + (++virtN);
@@ -732,7 +732,7 @@ function partAct(a, f0, f1) { const P = a.pts || [], cum = [0], tm = [0]; if (P.
   const T = cum[cum.length - 1], at = (f) => { let i = cum.findIndex((c) => c >= f * T); return i < 0 ? P.length - 1 : i; }, i0 = at(f0), i1 = Math.max(i0 + 1, at(f1)), kf = (cum[i1] - cum[i0]) / Math.max(1, T), tf2 = (tm[i1] - tm[i0]) / Math.max(1, tm[tm.length - 1]), id = 'part';
   return (S.virt[id] = Object.assign({}, a, { id, virt: true, part: true, base: a.id, range: [i0, i1], km: a.km * kf, secs: a.secs * tf2, co2: a.co2 * kf, steps: Math.round((a.steps || 0) * kf), gain: Math.round((a.gain || 0) * kf) })); }
 const rangeActs = (k) => { const n = new Date(); n.setHours(0, 0, 0, 0); const from = k === 'today' ? n.getTime() : k === 'week' ? n.getTime() - 6 * 864e5 : new Date(n.getFullYear(), n.getMonth(), 1).getTime(); return D.acts.filter((a) => a.ts >= from); };
-const actName = (a) => (a.title && !a.part ? a.title : a.part ? tf('partOf', { k: t(a.kind) }) : t(a.kind));
+const actName = (a) => (a.title && !a.part ? a.title : a.list && a.n > 1 ? tf('cardActsN', { n: num(a.n) }) : a.part ? tf('partOf', { k: t(a.kind) }) : t(a.kind));
 
 // ---------- share studio (1.0.21) ----------
 // One place for everything: swipe through finished pictures, change what you like, then choose where it goes.
@@ -818,9 +818,13 @@ async function drawShare(a, o) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.textBaseline = 'alphabetic';
   try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f, 'aب۱'))); } catch (e) {}
   logoIm = logoIm || await loadImg('logo.png', 3000, true);
-  const pr = actPriv(a), many = a.list && pr.segs.length > 1 ? Routes.passes(pr.byAct, 'act').lines : null, segs = many ? many.map((l) => l.seg) : pr.segs, meta = many && many.map((l) => ({ c: o.col === 'multi' ? l.c : '', w: l.w })), L = shareParts(a, o.st), title = (o.title == null ? actTitle(a) : o.title).trim(), when = actWhen(a), n0 = !segs.length && (a.pts || []).length > 1 ? 'routeHidden' : '';
+  const pr = actPriv(a), many = a.list && pr.segs.length > 1 ? Routes.passes(pr.byAct, Object.keys(a.by).length > 1 ? 'kind' : 'act').lines : null, segs = many ? many.map((l) => l.seg) : pr.segs, meta = many && many.map((l) => ({ c: o.col === 'multi' ? l.c : '', w: l.w })), L = shareParts(a, o.st), title = (o.title == null ? actTitle(a) : o.title).trim(), when = actWhen(a), n0 = !segs.length && (a.pts || []).length > 1 ? 'routeHidden' : '';
   const col = SHARE_COL[o.col] === undefined ? SHARE_COL.orange : SHARE_COL[o.col], gift = o.gift && a.co2 > 0 ? tf('shareGift', { g: a.co2 >= 1 ? num(a.co2, 1) + ' kg' : num(Math.round(a.co2 * 1000)) + ' g' }) : '';
-  const out = (note, used) => ({ canvas: c, note: note || (CLEAR[tpl] ? n0 : ''), tpl: used || tpl, png: clear, cut: pr.cut, hidden: pr.hidden });
+  // which colour is which type, on the picture itself
+  const kinds = a.list && Object.keys(a.by).length > 1 && o.col === 'multi' && many ? kindRow(a.list) : null;
+  const legend = () => { if (!kinds || clear) return; const px = 27, tx = kinds.map((r) => t(r.k) + ' ' + num(r.km, 1) + ' ' + t('km')); x.font = cFont(800, px); const w = tx.map((s) => x.measureText(s).width + 62), tot = Math.min(W - 60, w.reduce((p, q) => p + q, 0) + 22), y = story ? (tpl === 'poster' ? 262 : 214) : tpl === 'poster' ? 112 : 70; let X = (W - tot) / 2 + 24;
+    x.fillStyle = 'rgba(255,255,255,.93)'; rr(x, (W - tot) / 2, y - 32, tot, 64, 32); x.fill(); (rtl ? kinds.map((r, i) => i).reverse() : kinds.map((r, i) => i)).forEach((i) => { const dx = rtl ? X + w[i] - 36 : X + 9; x.fillStyle = Routes.kindOf(kinds[i].k); x.beginPath(); x.arc(dx, y, 10, 0, 7); x.fill(); x.font = cFont(800, px); x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.fillStyle = '#1C3A2B'; x.fillText(tx[i], rtl ? dx - 20 : dx + 20, y + 9); X += w[i]; }); };
+  const out = (note, used) => (legend(), { canvas: c, note: note || (CLEAR[tpl] ? n0 : ''), tpl: used || tpl, png: clear, cut: pr.cut, hidden: pr.hidden });
   const shade = (v, b) => { x.shadowColor = v ? 'rgba(0,0,0,.5)' : 'transparent'; x.shadowBlur = v ? b || 18 : 0; };
   const brand = (X, y, ink, px, al) => { px = px || 44; x.font = cFont(900, px); const w = x.measureText('Breath').width, lz = px * 1.25, tot = w + (logoIm ? lz + px * 0.32 : 0); let l = al === 'center' ? (W - tot) / 2 : al === 'end' ? (rtl ? X : W - X - tot) : rtl ? W - X - tot : X;
     if (logoIm) { x.save(); rr(x, l, y - px * 0.98, lz, lz, lz * 0.28); x.clip(); x.drawImage(logoIm, l, y - px * 0.98, lz, lz); x.restore(); l += lz + px * 0.32; } x.direction = 'ltr'; x.textAlign = 'left'; x.fillStyle = ink; x.fillText('Breath', l, y); };
@@ -852,7 +856,7 @@ async function drawShare(a, o) {
   if (tpl === 'poster') {   // quiet paper, one strong line
     const ink = sharePal.ink, sb = '#6D7F70', m = 54, line = o.col === 'white' ? '#1C3A2B' : col; x.fillStyle = sharePal.paper; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(28,58,43,.22)'; x.lineWidth = 2; rr(x, m, story ? 200 : m, W - 2 * m, H - (story ? 420 : 2 * m), 34); x.stroke();
     const b0 = story ? 220 : m, b1 = H - (story ? 220 : m), y0 = b1 - 110 - sh; cText(x, title, W / 2, y0 - 66, 900, story ? 72 : 60, ink, 'center', W - 240); cText(x, when, W / 2, y0 - 18, 700, 31, sb, 'center', W - 240);
-    const area = { x: m + 20, y: b0 + 20, w: W - 2 * m - 40, h: y0 - 150 - b0 - 20 };
+    const kd = kinds ? 66 : 0, area = { x: m + 20, y: b0 + 20 + kd, w: W - 2 * m - 40, h: y0 - 150 - b0 - 20 - kd };
     if (segs.length) paintLine(x, toPx(segs, fitBox(segs, area, 70)), { meta, w: 20, color: line || undefined }); else { const z = Math.min(area.h - 30, 620), tr = await treeImg('cheer', z); if (tr) x.drawImage(tr, (W - z) / 2, area.y + (area.h - z) / 2, z, z); }
     if (L.length) statRow(x, L, y0 + 22, px * 0.9, ink, sb, { center: true, pad: 100 }); brand(0, b1 - 40, ink, 38, 'center'); return out(n0); }
   // the sapling's meadow: also right when there is no route
@@ -1649,7 +1653,7 @@ function vInsights() { const k = S.insTab, V = { history: vHistory, ranks: vRank
   ${V()}</div>`;
 }
 // ---------- many activities together (1.0.27): one map, a colour for each, thicker where you often go, and bars for the range ----------
-const MR = () => S.mr || (S.mr = { r: 'month', mode: 'act', met: 'km', ids: null, from: '', to: '', bar: -1 });
+const MR = () => S.mr || (S.mr = { r: 'month', mode: '', met: 'km', ids: null, from: '', to: '', bar: -1 });
 function multiActs() { const m = MR(), n = new Date(); n.setHours(0, 0, 0, 0); let L, from, to = Date.now();
   if (m.r === 'sel' && m.ids) { L = D.acts.filter((a) => m.ids[a.id]); from = Math.min(...L.map((a) => a.ts)); to = Math.max(...L.map((a) => a.ts)); if (!L.length) from = to; }
   else { const c = (x, end) => new Date(x + (end ? 'T23:59:59' : 'T00:00:00')).getTime();
@@ -1657,9 +1661,14 @@ function multiActs() { const m = MR(), n = new Date(); n.setHours(0, 0, 0, 0); l
     if (m.r === 'own' && m.to) to = c(m.to, true); if (to < from) [from, to] = [c(m.to), c(m.from, true)];
     L = D.acts.filter((a) => a.ts >= from && a.ts <= to && (S.mapKind === 'all' || a.kind === S.mapKind)); }
   return { L: L.slice().sort((x, y) => x.ts - y.ts), from, to }; }
+// several types together: colour by type first (owner, 2026-12-23)
+const kindsIn = (L) => KIND_IDS.filter((k) => L.some((a) => a.kind === k));
+const mrMode = (W) => MR().mode || (kindsIn(W).length > 1 ? 'kind' : 'act');
+const kindRow = (L) => kindsIn(L).map((k) => { const q = L.filter((a) => a.kind === k); return { k, n: q.length, km: sum(q, (a) => +a.km || 0) }; });
+const kindPills = (rows) => `<div class="kpl">${rows.map((r) => `<span><i style="background:${Routes.kindOf(r.k)}"></i>${ic((KINDS[r.k] || KINDS.walk).ic, 16)}${t(KINDS[r.k] ? r.k : 'walk')} <b>${num(r.km, 1)} ${t('km')}</b></span>`).join('')}</div>`;
 let multiMemo = null;
-function multiData() { const m = MR(), { L, from, to } = multiActs(), W = L.filter((a) => a.pts && a.pts.length > 1), key = [m.mode, W.length, W.map((a) => a.id).join('')].join('|');
-  if (!multiMemo || multiMemo.key !== key) { const P = Routes.passes(W.map((a) => ({ id: a.id, segs: [a.pts] })), m.mode); multiMemo = { key, lines: P.lines, max: P.max, col: {} }; const c = Routes.colors(W.length); W.forEach((a, i) => { multiMemo.col[a.id] = c[i]; }); }
+function multiData() { const m = MR(), { L, from, to } = multiActs(), W = L.filter((a) => a.pts && a.pts.length > 1), mode = mrMode(W), key = [mode, W.length, L.length, W.map((a) => a.id).join('')].join('|');
+  if (!multiMemo || multiMemo.key !== key) { const P = Routes.passes(W.map((a) => ({ id: a.id, kind: a.kind, segs: [a.pts] })), mode); multiMemo = { key, mode, lines: P.lines, max: P.max, col: {} }; const c = mode === 'kind' ? Routes.kindColors(W) : Routes.colors(W.length); W.forEach((a, i) => { multiMemo.col[a.id] = c[i]; }); if (mode === 'kind') L.forEach((a) => { if (!multiMemo.col[a.id]) multiMemo.col[a.id] = Routes.kindOf(a.kind); }); }
   return Object.assign({ L, W, from, to }, multiMemo); }
 const MET = { km: (a) => a.km, time: (a) => (a.secs || 0) / 60, acts: () => 1 };
 const metTxt = (k, v) => k === 'km' ? num(v, 1) + ' ' + t('km') : k === 'time' ? num(Math.round(v)) + ' min' : num(v) + ' ' + t('pActs');
@@ -1667,19 +1676,19 @@ function vRangeBars(M) { const m = MR(), B = Routes.bins(M.L, M.from, M.to, MET[
   const best = B.bins.reduce((x, b) => (!x || b.sum > x.sum ? b : x), null), say = (b) => `${B.unit === 'week' ? tf('weekOf', { d: f(b) }) : f(b, B.unit === 'month' ? { month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' })}: ${metTxt(m.met, b.sum)}`;
   return `<div class="card col" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3>${t('rangeBars')}</h3><div class="row" style="gap:6px">${['km', 'time', 'acts'].map((k) => `<button class="chip${m.met === k ? ' on' : ''}" data-a="mr-met" data-v="${k}" style="min-height:40px;padding:0 12px">${t(k === 'acts' ? 'pActs' : k)}</button>`).join('')}</div></div>
    <div class="mut" role="status" style="min-height:22px">${B.max ? say(hit && hit.sum ? hit : best) : t('histNone')}</div>
-   <div class="rbars">${B.bins.map((b, i) => `<div role="button" tabindex="0" data-a="mr-bar" data-v="${i}" aria-label="${esc(say(b))}" class="${m.bar === i ? 'on' : ''}"><div style="height:${B.max ? (b.sum / B.max * 100).toFixed(1) : 0}%">${b.parts.slice().reverse().map(([id, v]) => `<i style="flex:${v};background:${m.mode === 'act' && M.col[id] || 'var(--green)'}"></i>`).join('')}</div></div>`).join('')}</div>
+   <div class="rbars">${B.bins.map((b, i) => `<div role="button" tabindex="0" data-a="mr-bar" data-v="${i}" aria-label="${esc(say(b))}" class="${m.bar === i ? 'on' : ''}"><div style="height:${B.max ? (b.sum / B.max * 100).toFixed(1) : 0}%">${b.parts.slice().reverse().map(([id, v]) => `<i style="flex:${v};background:${M.mode !== 'heat' && M.col[id] || 'var(--green)'}"></i>`).join('')}</div></div>`).join('')}</div>
    <div class="row between mut" style="font-size:12px"><span>${n ? f(B.bins[0]) : ''}</span>${n > 6 ? `<span>${f(B.bins[n >> 1])}</span>` : ''}${n > 1 ? `<span>${f(B.bins[n - 1])}</span>` : ''}</div>
    <div class="g3" style="gap:8px">${[[num(sum(M.L, (a) => a.km), 1), t('km')], [num(M.L.length), t('pActs')], [num(sum(M.L, (a) => a.co2 || 0), 1), t('co2Kg')]].map(([v, l]) => `<div class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:19px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`).join('')}</div></div>`; }
 function vMapTab() {
   const m = MR(), M = multiData(), few = M.W.length <= 8, d = (a) => new Date(a.ts).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
   const bar = (c, a, b) => `<div class="col" style="gap:4px"><div style="height:12px;border-radius:9px;background:linear-gradient(${D.lang === 'fa' ? 270 : 90}deg,${c.join(',')})"></div><div class="row between mut" style="font-size:12.5px"><span>${a}</span><span>${b}</span></div></div>`;
-  const legend = !M.W.length ? '' : m.mode === 'heat' ? `<div class="row wrap" style="gap:12px">${[1, 2, 3, 5, 10].map((n, i, L) => (n > 1 && n > M.max ? '' : `<span class="row mut" style="gap:6px;font-weight:700"><i style="width:22px;height:${4 + i * 3}px;border-radius:9px;background:${Routes.HEAT[i]};display:block"></i>${i === 4 ? num(10) + '+' : L[i + 1] - n > 1 ? num(n) + '–' + num(L[i + 1] - 1) : num(n)}</span>`)).join('')}<span class="mut">${t('timesPassed')}</span></div>`
+  const legend = !M.W.length ? '' : M.mode === 'kind' ? kindPills(kindRow(M.L)) : M.mode === 'heat' ? `<div class="row wrap" style="gap:12px">${[1, 2, 3, 5, 10].map((n, i, L) => (n > 1 && n > M.max ? '' : `<span class="row mut" style="gap:6px;font-weight:700"><i style="width:22px;height:${4 + i * 3}px;border-radius:9px;background:${Routes.HEAT[i]};display:block"></i>${i === 4 ? num(10) + '+' : L[i + 1] - n > 1 ? num(n) + '–' + num(L[i + 1] - 1) : num(n)}</span>`)).join('')}<span class="mut">${t('timesPassed')}</span></div>`
     : few ? '' : bar(Routes.RAMP, d(M.W[0]), d(M.W[M.W.length - 1]));
-  const row = (a) => `<div class="mrow"><i style="background:${m.mode === 'act' ? M.col[a.id] || 'var(--line)' : 'transparent'}"></i><div class="grow">${actRow(a)}</div></div>`, own = m.r === 'own';
+  const row = (a) => `<div class="mrow"><i style="background:${M.mode !== 'heat' ? M.col[a.id] || 'var(--line)' : 'transparent'}"></i><div class="grow">${actRow(a)}</div></div>`, own = m.r === 'own';
   return `<div class="hrow">${(m.ids ? ['sel'] : []).concat(['week', 'month', 'm3', 'all', 'own']).map((k) => `<button class="chip${m.r === k ? ' on' : ''}" data-a="mr-r" data-v="${k}" style="flex:none;min-height:42px">${k === 'sel' ? tf('selN', { n: num(Object.keys(m.ids).length) }) : t({ week: 'week', month: 'month', m3: 'months3', all: 'allTime', own: 'ownRange' }[k])}</button>`).join('')}</div>
   ${own ? `<div class="g2" style="gap:10px"><label class="col" style="gap:4px"><span class="mut">${t('fromD')}</span><input type="date" class="txt" data-mr="from" aria-label="${t('fromD')}" value="${esc(m.from)}" max="${today()}"></label><label class="col" style="gap:4px"><span class="mut">${t('toD')}</span><input type="date" class="txt" data-mr="to" aria-label="${t('toD')}" value="${esc(m.to)}" max="${today()}"></label></div>` : ''}
   ${m.r === 'sel' ? '' : `<div class="hrow">${['all'].concat(KIND_IDS.filter((k) => D.acts.some((a) => a.kind === k) || S.mapKind === k)).map((k) => `<button class="chip${S.mapKind === k ? ' on' : ''}" data-a="map-kind" data-v="${k}" style="flex:none;min-height:40px">${k === 'all' ? t('allKinds') : t(k)}</button>`).join('')}</div>`}
-  <div class="seg" role="tablist">${['act', 'heat'].map((k) => `<button class="${m.mode === k ? 'on' : ''}" data-a="mr-mode" data-v="${k}">${t('mode_' + k)}</button>`).join('')}</div>
+  <div class="seg" role="tablist">${(kindsIn(M.L).length > 1 ? ['kind', 'act', 'heat'] : ['act', 'heat']).map((k) => `<button class="${M.mode === k ? 'on' : ''}" data-a="mr-mode" data-v="${k}">${t('mode_' + k)}</button>`).join('')}</div>
   <div class="map" id="allMap" style="height:380px"></div>${legend}
   ${M.W.length ? `<div class="mut" style="font-size:13.5px">${t('thickHint')}</div>` : ''}
   ${vRangeBars(M)}
@@ -1815,15 +1824,20 @@ function vRewards() {
 }
 // ---------- Breath feed ----------
 // A posted route is only the privacy-trimmed line (start/end and private zones removed), at most 300 points.
-function postRoute(a) { const segs = actPriv(a, Math.max(200, hideM())).segs; const n = sum(segs, (x) => x.length), step = Math.max(1, Math.ceil(n / 300));
+function postRoute(a) { const segs = actPriv(a, Math.max(200, hideM())).segs; const n = sum(segs, (x) => x.length), step = Math.max(1, Math.ceil(n / (a.list ? 700 : 300)));
   return segs.length ? segs.map((sg) => sg.filter((q, i) => i % step === 0 || i === sg.length - 1).map((q) => [+q[0].toFixed(5), +q[1].toFixed(5)])) : null; }
-function postSvg(route, kind, w, h) {
+// for each piece of a post's route: type and number of the activity, so everyone sees the same colours and widths
+function postSk(a) { if (!a.list) return null; const o = []; actPriv(a, Math.max(200, hideM())).byAct.forEach((x, i) => x.segs.forEach(() => o.push([x.kind, i]))); return o.length > 1 && o.length < 200 ? o : null; }
+function postLines(route, sk) { if (!Array.isArray(sk) || sk.length !== route.length) return null; const G = new Map(); route.forEach((s, i) => { const e = Array.isArray(sk[i]) ? sk[i] : [], id = Number(e[1]) || 0; if (!G.has(id)) G.set(id, { id, kind: KINDS[e[0]] ? e[0] : 'walk', segs: [] }); G.get(id).segs.push(s); });
+  const L = [...G.values()]; return Routes.passes(L, kindsIn(L).length > 1 ? 'kind' : 'act').lines; }
+function postSvg(route, kind, w, h, sk) {
   if (!Array.isArray(route) || !route.length) return ''; w = w || 320; h = h || 240;
   const all = route.flat(), xs = all.map((q) => merc(q[0], q[1])[0]), ys = all.map((q) => merc(q[0], q[1])[1]), hex = KIND_HEX[kind] || '#2F7D4F';
   const mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys), k = Math.min((w - 64) / Math.max(1e-9, mxx - mnx), (h - 72) / Math.max(1e-9, mxy - mny));
   const P = (q) => { const m = merc(q[0], q[1]); return (w / 2 + (m[0] - (mnx + mxx) / 2) * k).toFixed(1) + ',' + (h / 2 + (m[1] - (mny + mxy) / 2) * k).toFixed(1); };
   const ln = (c, sw) => route.map((sg) => `<polyline points="${sg.map(P).join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
-  return `<svg class="rmap" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${t('routeLbl')}"><rect width="${w}" height="${h}" fill="var(--rm)"/><g fill="none" stroke="var(--rm2)" stroke-width="1.5"><path d="M-10 ${h * .2}C${w * .3} ${h * .05} ${w * .5} ${h * .42} ${w + 10} ${h * .18}M-10 ${h * .42}C${w * .3} ${h * .28} ${w * .55} ${h * .66} ${w + 10} ${h * .4}M-10 ${h * .64}C${w * .3} ${h * .5} ${w * .6} ${h * .9} ${w + 10} ${h * .62}M-10 ${h * .88}C${w * .35} ${h * .72} ${w * .6} ${h * 1.1} ${w + 10} ${h * .84}"/></g>${ln('var(--card)', 10)}${ln(hex, 5.5)}</svg>`;
+  const many = postLines(route, sk), lm = many && ((c) => many.map((l) => `<polyline points="${l.seg.map(P).join(' ')}" fill="none" stroke="${c || l.c}" stroke-width="${(4 * l.w + (c ? 4 : 0)).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`).join(''));
+  return `<svg class="rmap" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${t('routeLbl')}"><rect width="${w}" height="${h}" fill="var(--rm)"/><g fill="none" stroke="var(--rm2)" stroke-width="1.5"><path d="M-10 ${h * .2}C${w * .3} ${h * .05} ${w * .5} ${h * .42} ${w + 10} ${h * .18}M-10 ${h * .42}C${w * .3} ${h * .28} ${w * .55} ${h * .66} ${w + 10} ${h * .4}M-10 ${h * .64}C${w * .3} ${h * .5} ${w * .6} ${h * .9} ${w + 10} ${h * .62}M-10 ${h * .88}C${w * .35} ${h * .72} ${w * .6} ${h * 1.1} ${w + 10} ${h * .84}"/></g>${many ? lm('var(--card)') + lm('') : ln('var(--card)', 10) + ln(hex, 5.5)}</svg>`;
 }
 // Photos of posts are private files: fetched with my sign-in after drawing, then kept
 const pmUrls = new Map();
@@ -1833,20 +1847,21 @@ const VIS_IC = { me: 'lock', friends: 'users', public: 'globe' };
 const okRoute = (r) => Array.isArray(r) && r.length;
 function pStats(p) { const X = p.extra || {}, it = (i, v) => `<span>${ic(i, 15)}${v}</span>`; return `<div class="pst">${X.n > 1 ? it('list', tf('cardActsN', { n: num(X.n) })) : ''}${it(KINDS[p.kind].ic, (p.estimated ? '≈ ' : '') + num(+p.km, 2) + ' ' + t('km'))}${it('clock', clock(p.seconds || 0))}${it('leaf', num(+p.co2_kg || 0, 2) + ' kg CO₂')}${+X.gain > 0 ? it('mountain', num(X.gain) + ' m') : ''}</div>`; }
 function pMedia(p) { const K = KINDS[p.kind], X = p.extra || {}, rt = okRoute(p.route), ph = Array.isArray(p.photos) && p.photos.length ? p.photos : p.photo ? [p.photo] : [], id = esc(p.id), ar = ph.length ? Math.max(0.8, Math.min(1.91, +X.ar || 0.8)) : 1;
-  const sl = ph.map((x) => pmImg(x, tf('photoOf', { n: p.name }))).concat(rt ? [rMap(p.route, p.kind, X.nomap)] : []);
+  const sl = ph.map((x) => pmImg(x, tf('photoOf', { n: p.name }))).concat(rt ? [rMap(p.route, p.kind, X.nomap, X.sk)] : []);
   if (!sl.length) return K ? `<div class="pmw flat k-${p.kind}" data-dt="${id}">${ic(K.ic, 74)}</div>${bigStats(p)}` : '';
   return `<div class="pmw" data-dt="${id}" style="--ar:${ar}">${sl.length > 1 ? `<div class="car">${sl.map((x) => `<div class="csl">${x}</div>`).join('')}</div><div class="cdots">${sl.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><em class="cnum">${num(1)}/${num(sl.length)}</em>` : sl[0]}</div>${K ? bigStats(p) : ''}`; }
 // The three numbers that matter, large, like the cards of sport apps
 function bigStats(p) { const X = p.extra || {}, e = p.estimated ? '≈ ' : '', L = [[e + num(+p.km, 2), t('km'), t('sDist')]]; if (p.seconds) L.push([clock(p.seconds), '', t('time')]);
   if (+p.co2_kg > 0) L.push([+p.co2_kg >= 1 ? num(+p.co2_kg, 1) : num(Math.round(p.co2_kg * 1000)), +p.co2_kg >= 1 ? 'kg' : 'g', t('sCo2')]); if (+X.gain > 20) L.push([num(X.gain), t('uM'), t('sClimb')]);
-  return `<div class="bst">${L.slice(0, 4).map(([v, u, l]) => `<div><span>${l}</span><b>${v}${u ? ` <small>${u}</small>` : ''}</b></div>`).join('')}</div>`; }
+  return `<div class="bst">${L.slice(0, 4).map(([v, u, l]) => `<div><span>${l}</span><b>${v}${u ? ` <small>${u}</small>` : ''}</b></div>`).join('')}</div>${Array.isArray(X.items) && X.items.length > 1 ? kindPills(X.items.filter((q) => q && KINDS[q.kind]).map((q) => ({ k: q.kind, km: +q.km || 0 }))) : ''}`; }
 // A route on a real map. The line shows at once; the map picture is drawn by the phone, kept, and slides in underneath.
 const rmQ = new Map();
-const rmOpt = (kind) => ({ w: 800, h: 800, look: 'std', color: KIND_HEX[kind] || '#2F7D4F', pad: 120 });
-function rMap(route, kind, plain) { const o = rmOpt(kind); if (plain || !mapsOn() || isYoung()) return postSvg(route, kind); const u = BMap.cardKey(route, o); if (u) return `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`;
-  const k = 'r' + rmQ.size + '_' + Date.now() % 1e6; rmQ.set(k, { route, o }); return `<div class="rmh" data-rm="${k}">${postSvg(route, kind)}</div>`; }
+const rmOpt = (kind, sk) => ({ w: 800, h: 800, look: 'std', color: sk ? 'm' + JSON.stringify(sk) : KIND_HEX[kind] || '#2F7D4F', pad: 120 });
+function rMap(route, kind, plain, sk) { sk = Array.isArray(sk) && sk.length === route.length ? sk : null; const o = rmOpt(kind, sk); if (plain || !mapsOn() || isYoung()) return postSvg(route, kind, 0, 0, sk); const u = BMap.cardKey(route, o); if (u) return `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`;
+  const k = 'r' + rmQ.size + '_' + Date.now() % 1e6; rmQ.set(k, { route, o, sk }); return `<div class="rmh" data-rm="${k}">${postSvg(route, kind, 0, 0, sk)}</div>`; }
 function fillCards() { if (!mapsOn()) return; document.querySelectorAll('[data-rm]').forEach((el) => { const q = rmQ.get(el.dataset.rm); if (!q || el.dataset.go) return; el.dataset.go = '1';
-  BMap.card(q.route, q.o, (x, segs) => paintLine(x, segs, { w: 11, color: q.o.color, casing: '#fff', cw: 9, ends: true })).then((u) => { rmQ.delete(el.dataset.rm); if (u) document.querySelectorAll(`[data-rm="${el.dataset.rm}"]`).forEach((n) => { n.innerHTML = `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`; }); }).catch(() => {}); }); }
+  const many = q.sk && postLines(q.route, q.sk);
+  BMap.card(q.route, many ? Object.assign({ segs: many.map((l) => l.seg) }, q.o) : q.o, (x, segs) => paintLine(x, segs, many ? { w: 13, casing: '#fff', cw: 7, meta: many } : { w: 11, color: q.o.color, casing: '#fff', cw: 9, ends: true })).then((u) => { rmQ.delete(el.dataset.rm); if (u) document.querySelectorAll(`[data-rm="${el.dataset.rm}"]`).forEach((n) => { n.innerHTML = `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`; }); }).catch(() => {}); }); }
 // Post card: who on top, a full-width picture or route, then like / comment / reshare and the words
 function postCard(p, full) {
   const K = KINDS[p.kind] || null, o = p.orig, id = esc(p.id), X = p.extra || {};
@@ -1906,8 +1921,8 @@ function vPosting() {
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:12px;max-height:92%;overflow-y:auto">
    <h3>${t(o ? 'reshareT' : 'postTitle')}</h3>
    ${o ? `<div class="porig" style="margin:0">${pMedia(o)}<div class="pb"><b>${esc(o.name)}</b> ${esc(o.body || '')}</div></div>` : `
-   ${P.photos.length || r ? `<div class="car">${P.photos.map((u, i) => `<div class="csl"><img class="pm" src="${u}" alt=""><button class="icon cx" data-a="post-photo-x" data-v="${i}" aria-label="${t('remove')}">${ic('x', 16)}</button><button class="icon cx l" data-a="post-photo-crop" data-v="${i}" aria-label="${t('cropT')}">${ic('crop', 18)}</button></div>`).join('')}${r ? `<div class="csl">${rMap(r, a.kind, P.noMap)}</div>` : ''}</div>` : ''}
-   ${a ? `<div class="row" style="gap:8px;flex-wrap:wrap"><b>${esc(actName(a))} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><span class="mut">${clock(a.secs)}${a.list ? ' · ' + tf('cardActsN', { n: num(a.n) }) : ''}</span></div>` : ''}
+   ${P.photos.length || r ? `<div class="car">${P.photos.map((u, i) => `<div class="csl"><img class="pm" src="${u}" alt=""><button class="icon cx" data-a="post-photo-x" data-v="${i}" aria-label="${t('remove')}">${ic('x', 16)}</button><button class="icon cx l" data-a="post-photo-crop" data-v="${i}" aria-label="${t('cropT')}">${ic('crop', 18)}</button></div>`).join('')}${r ? `<div class="csl">${rMap(r, a.kind, P.noMap, postSk(a))}</div>` : ''}</div>` : ''}
+   ${a ? `<div class="row" style="gap:8px;flex-wrap:wrap"><b>${esc(actName(a))} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><span class="mut">${clock(a.secs)}</span></div>${a.list && Object.keys(a.by).length > 1 ? kindPills(kindRow(a.list)) : ''}` : ''}
    ${isYoung() ? '' : `<div class="row" style="gap:8px"><button class="btn sm soft" data-a="post-photo" ${P.photos.length > 5 ? 'disabled' : ''}>${ic('photo', 18)}${t('postAddPhoto')}${P.photos.length ? ' (' + num(P.photos.length) + '/' + num(6) + ')' : ''}</button></div>`}
    <div class="mut">${!a ? '' : r ? tf('sharePrivacy', { m: num(Math.max(200, hideM())) }) : t('postNoRoute')}</div>${r && !isYoung() ? `<div class="set" style="padding:0"><div class="grow"><b>${t('postMapSw')}</b><div class="mut">${t('postMapH')}</div></div>${sw2('post-map', !P.noMap, t('postMapSw'))}</div>` : ''}`}
    <textarea id="postBody" class="txt" rows="2" maxlength="500" placeholder="${t('postPlaceholder')}" aria-label="${t('postPlaceholder')}">${esc(P.body || '')}</textarea>
@@ -2149,7 +2164,7 @@ function vPerson() {
      ${sel ? (sel.L.length ? sel.L.map(fRow).join('') : `<div class="mut">${t('pDayNone')}</div>`) : ''}</div>
     <div class="card col" style="gap:0"><b style="margin-bottom:6px">${t('pRecent')}</b>${A.length ? A.slice(0, 8).map(fRow).join('') : `<div class="mut">${t('pNoActs')}</div>`}</div>`;
   const PP = S.profPosts, cnt = (v, l, a) => `<${a ? `button data-a="fl-open" data-v="${a}"` : 'div'} class="cnt"><b>${v == null ? '–' : num(v)}</b><span>${l}</span></${a ? 'button' : 'div'}>`, tab = linked && !mine ? (S.pTab || 'grid') : 'grid';
-  const tile2 = (x) => { const o = x.orig && !x.orig.gone ? x.orig : x, K = KINDS[o.kind]; return `<button class="gt${o.photo || okRoute(o.route) ? '' : ' flat k-' + (o.kind || 'walk')}" data-a="post-open" data-v="${esc(x.id)}" aria-label="${K ? t(o.kind) + ' ' + num(+o.km || 0, 1) + ' ' + t('km') : t('postTitle')}, ${lastSeen(x.created_at)}">${o.photo ? pmImg(o.photo) : okRoute(o.route) ? rMap(o.route, o.kind, (o.extra || {}).nomap) : ic(K ? K.ic : 'leaf', 40)}${x.orig ? `<i class="tr">${ic('repost', 16)}</i>` : mine && x.visibility && x.visibility !== 'friends' ? `<i class="tr">${ic(VIS_IC[x.visibility], 16)}</i>` : ''}${K ? `<em>${num(+o.km || 0, 1)} ${t('km')}</em>` : ''}</button>`; };
+  const tile2 = (x) => { const o = x.orig && !x.orig.gone ? x.orig : x, K = KINDS[o.kind]; return `<button class="gt${o.photo || okRoute(o.route) ? '' : ' flat k-' + (o.kind || 'walk')}" data-a="post-open" data-v="${esc(x.id)}" aria-label="${K ? t(o.kind) + ' ' + num(+o.km || 0, 1) + ' ' + t('km') : t('postTitle')}, ${lastSeen(x.created_at)}">${o.photo ? pmImg(o.photo) : okRoute(o.route) ? rMap(o.route, o.kind, (o.extra || {}).nomap, (o.extra || {}).sk) : ic(K ? K.ic : 'leaf', 40)}${x.orig ? `<i class="tr">${ic('repost', 16)}</i>` : mine && x.visibility && x.visibility !== 'friends' ? `<i class="tr">${ic(VIS_IC[x.visibility], 16)}</i>` : ''}${K ? `<em>${num(+o.km || 0, 1)} ${t('km')}</em>` : ''}</button>`; };
   const grid = PP == null ? `<div class="pgr">${'<div class="skel" style="aspect-ratio:1;border-radius:0"></div>'.repeat(6)}</div>` : PP.length ? `<div class="pgr">${(mine ? `<button class="gt add" data-a="new-post" aria-label="${t('newPost')}">${ic('plus', 40)}</button>` : '') + PP.map(tile2).join('')}</div>${moreBtn(PP, 'page')}` : `<div class="col" style="align-items:center;text-align:center;padding:26px 20px;gap:8px;color:var(--mut)">${ic(!linked && !mine && !(G && G.public) ? 'lock' : 'camera', 40)}${mine ? `<button class="btn" data-a="new-post">${ic('plus', 18)}${t('newPost')}</button>` : ''}<div>${mine ? t('pageEmptyMe') : !linked && !(G && G.public) ? tf('pagePrivate', { name: esc(p.name) }) : t('noPostsYet')}</div></div>`;
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-green" style="background:transparent">
    <div class="row between"><button class="icon" data-a="ppl-close" aria-label="${t('back')}" style="background:var(--card)">${ic('back', 20)}</button><b dir="ltr">${p.handle ? '@' + esc(p.handle) : t('profileT')}</b>${mine ? '<span style="width:44px"></span>' : `<button class="icon" data-a="prof-more" aria-label="${t('moreOpts')}" aria-expanded="${!!S.personMore}" style="background:var(--card)">${ic('dots', 20)}</button>`}</div>
@@ -2665,7 +2680,7 @@ const A = {
   'post-send': async () => { const P = S.posting, a = P.ro ? null : findAct(P.id); keepBody(); if (!a && !P.ro && !P.photos.length && !P.body.trim()) { toast(t('postEmpty')); return; } const sel = document.getElementById('postTo'); P.grp = (sel && sel.value) || ''; P.busy = true; render(true);
     try { const photos = []; if (P.photos.length) P.ar = await ratioOf(P.photos[0]); for (const u of P.photos) photos.push(await Cloud.uploadPost(await (await fetch(u)).blob()));
       const base = { group_id: P.grp || null, visibility: P.grp ? 'friends' : P.vis, body: P.body.trim() };
-      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
+      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })), ...(postSk(a) ? { sk: postSk(a) } : {}) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
       if (!P.grp && !P.ro) { D.settings.postVis = P.vis; save(); }
       S.posting = null; S.detail = null; S.day = null; S.post = null; S.person = null; S.feedEnd = false; toast(t(P.ro ? 'resharedT' : 'posted')); haptic('success'); go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
     catch (e) { P.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('suspended') ? 'suspendedT' : m.includes('page_not_public') ? 'visNeedPage' : 'cloudErr')); render(true); } },
@@ -2822,7 +2837,7 @@ const A = {
   'h-sel': () => { S.hSel = S.hSel ? null : {}; render(true); },
   'h-tog': (el) => { const v = el.dataset.v; if (S.hSel[v]) delete S.hSel[v]; else S.hSel[v] = 1; render(true); },
   'h-day': (el) => { const L = D.acts.filter((a) => dk(a.ts) === el.dataset.v && (S.histKind === 'all' || a.kind === S.histKind)), on = L.every((a) => S.hSel[a.id]); L.forEach((a) => { if (on) delete S.hSel[a.id]; else S.hSel[a.id] = 1; }); render(true); },
-  'h-map': () => { if (!Object.keys(S.hSel).length) return; Object.assign(MR(), { ids: S.hSel, r: 'sel', bar: -1 }); S.hSel = null; S.insTab = 'mapTab'; render(); },
+  'h-map': () => { if (!Object.keys(S.hSel).length) return; Object.assign(MR(), { ids: S.hSel, r: 'sel', bar: -1, mode: '' }); S.hSel = null; S.insTab = 'mapTab'; render(); },
   'mr-r': (el) => { const m = MR(), v = el.dataset.v; if (v === 'own' && !m.from) { m.from = daysAgo(30); m.to = today(); } m.r = v; m.bar = -1; render(true); },
   'mr-mode': (el) => { MR().mode = el.dataset.v; render(true); }, 'mr-met': (el) => { MR().met = el.dataset.v; render(true); }, 'mr-bar': (el) => { const m = MR(), v = +el.dataset.v; m.bar = m.bar === v ? -1 : v; render(true); },
   'mr-share': () => { const L = multiActs().L; if (L.length) openSa(combineActs(L).id); },
@@ -2922,7 +2937,7 @@ if (AppP) {
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
 window.BreathApp = { face, loadFaces, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText, cardTag };
-if (!native && (!WEBAPP || location.hostname === 'localhost')) window.BreathTest = { doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
+if (!native && (!WEBAPP || location.hostname === 'localhost')) window.BreathTest = { postRoute, postSk, doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
 document.addEventListener('visibilitychange', () => { if (WEBAPP && recording() && S.trk.state === 'run') { const T = S.trk; if (document.hidden) T.hidAt = Date.now(); else { keepAwake(true); if (T.hidAt && Date.now() - T.hidAt > 15000) { T.brk = true; toast(t('webGap')); } T.hidAt = 0; } } if (!document.hidden) { if (S.trk && RouteP) { if (recording()) catchUp(); else gpsReady(false); } if (S.meSub === 'gps') loadGpsState(); if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
 healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') render(true); });
@@ -2933,7 +2948,7 @@ if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!
 // ask for notifications right at the first start (once), before onboarding — like other messengers
 if (Push && !D.settings.askedNotif) { D.settings.askedNotif = true; save();
   Push.checkPermissions().then((p) => (p.receive === 'granted' || p.receive === 'denied') ? p : Push.requestPermissions()).then((p) => { S.pushPerm = p.receive; if (p.receive === 'granted' && D.profile.onboarded) setupPush(false); }).catch(() => {}); }
-if (native && Cap.DEBUG) window.BreathDebug = { S, D, BMap: () => window.BMap, gpsReport, voiceReport, go, openTrack, trkStart, trkFinish, openShare, render, save, A, drawShare, resumeRoute, loadGpsState };
+if (native && Cap.DEBUG) window.BreathDebug = { postRoute, postSk, combineActs, S, D, BMap: () => window.BMap, gpsReport, voiceReport, go, openTrack, trkStart, trkFinish, openShare, render, save, A, drawShare, resumeRoute, loadGpsState };
 if (WEBAPP) { if (location.search.length > 3 && D.webLink !== location.search) { D.webLink = location.search; save(); onLink(location.href); } if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }
 cloudSync().then(() => Promise.all([loadMyPage(), loadNotifs(), checkServer(), setupPush(true)])).then(() => { if (unreadN()) render(true); });
 }
