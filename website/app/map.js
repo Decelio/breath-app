@@ -89,6 +89,7 @@ async function show(el, o) {
   catch (e) { drop(); o.onfail && o.onfail('gl'); return null; }
   const m = c.m; try { m.touchZoomRotate.disableRotation(); } catch (e) {}
   m.on('style.load', () => { if (cur !== c) return; overlay(m, o.look); data(c); });
+  m.on('click', (e) => { if (cur === c && c.o.ontap) c.o.ontap(e.lngLat.lat, e.lngLat.lng); });
   m.on('dragstart', () => { c.follow = false; box.parentElement && box.parentElement.classList.add('moved'); });
   m.on('sourcedata', (e) => { if ((e.sourceId === 'o' || e.sourceId === 'r') && e.tile) { c.ok = true; } });
   m.on('error', (e) => { c.last = String((e && e.error && e.error.message) || 'error').slice(0, 120); BMap.lastError = c.last; if (c.ok || (e && /glyph|font|sprite/i.test(c.last))) return; if (++c.bad >= 3) other(c); });
@@ -104,6 +105,7 @@ function data(c) { const m = c.m, o = c.o; if (!m || !m.getSource || !m.getSourc
   m.getSource('rt').setData(FC(lines(o.routes || [], o.colorOf)));
   const h = o.here; m.getSource('here').setData(FC(h ? [PT(h.la, h.lo)] : [])); m.getSource('acc').setData(FC(h && h.acc > 12 ? [ring(h.la, h.lo, Math.min(h.acc, 400))] : []));
   const d = []; if (o.ends) for (const r of o.routes || []) if (r.segs.length) { const s = r.segs[0], e = r.segs[r.segs.length - 1]; d.push(PT(s[0][0], s[0][1], { r: 7, c: '#2FA35B' })); if (e.length > 1) d.push(PT(e[e.length - 1][0], e[e.length - 1][1], { r: 7, c: '#23352B' })); }
+  for (const k of o.marks || []) d.push(PT(k[0], k[1], { r: 10, c: '#B5532F' }));
   for (const k of o.km || []) d.push(PT(k[0], k[1], { r: 9, c: '#23352B', n: String(k[2]) }));
   m.getSource('dots').setData(FC(d)); }
 function update(o) { if (!cur) return; Object.assign(cur.o, o); data(cur); if (o.here && cur.follow && cur.o.live && cur.m && !cur.idle) cur.m.easeTo({ center: [o.here.lo, o.here.la], duration: cur.placed ? 900 : 0, ...(cur.placed ? {} : { zoom: 16.5 }) }), cur.placed = true; }
@@ -158,5 +160,5 @@ async function card(route, o, draw) {
   const b = await new Promise((ok) => s.canvas.toBlob(ok, 'image/jpeg', 0.86)); if (!b) return null; put(k, b); const u = URL.createObjectURL(b); mem.set(k, u); return u;
 }
 const cardKey = (route, o) => mem.get(hash(JSON.stringify(route) + o.w + 'x' + o.h + o.look + (o.color || '')) + 'b') || '';
-window.BMap = { show, update, recenter, lift, settle, drop, snap, card, cardKey, LOOKS, canGL, get cur() { return cur; }, lastError: '' };
+window.BMap = { center: (la, lo, z) => { if (cur && cur.m) cur.m.jumpTo({ center: [lo, la], zoom: z }); }, fit: () => { if (cur && cur.m) fit(cur); }, show, update, recenter, lift, settle, drop, snap, card, cardKey, LOOKS, canGL, get cur() { return cur; }, lastError: '' };
 }

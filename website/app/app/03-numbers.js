@@ -1,0 +1,173 @@
+// steps, streaks, points, missions, badges, the phone's step sensor, reminders
+// ---------- derived numbers ----------
+const actPts = (a) => a.km * (PTS_PER_KM[a.kind] || 0);
+const approx = (a) => (a.est ? '≈ ' : '');
+function actsSince(days) { const from = Date.now() - days * 864e5; return D.acts.filter((a) => a.ts >= from); }
+const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
+const webSteps = () => { const T = S.trk; return Math.round(sum(D.acts.filter((a) => FOOT[a.kind] && dk(a.ts) === today()), (a) => a.steps || 0) + (T && T.start && FOOT[T.kind] ? T.m / stride() : 0)); };   // steps of recorded walks
+function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : WEBAPP ? webSteps() : (3240 + (S.demoSteps || 0)); }
+// One place computes the numbers that several screens show, so they can never disagree.
+function liveVals() {
+  const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
+  return {
+    stepsToday: num(st), stepsLeft: stepsLeft(), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
+    stepsG: num(Math.round(stepsToday() * 0.00075 * CO2_PER_KM * 1000)) + ' ' + t('uG'), stepsCo2: '\u2248 ' + num(st * 0.00075 * CO2_PER_KM * 1000) + ' g CO\u2082 ' + t('savedShort'),
+    actSteps: num(T ? trkSteps() : 0), streak: num(streak()), points: num(D.points),
+    score: num(E.score), weekKm: num(E.km, 1), totalKm: num(sum(D.acts, (a) => a.km), 1),
+    totalCo2: num(sum(D.acts, (a) => a.co2), 1), acts: num(D.acts.length)
+  };
+}
+function refreshLive() {
+  const v = liveVals();
+  document.querySelectorAll('[data-live]').forEach((el) => { const x = v[el.dataset.live]; if (x !== undefined && el.textContent !== x) el.textContent = x; });
+  document.querySelectorAll('[data-ring]').forEach((el) => {
+    const pct = el.dataset.ring === 'steps' ? Math.min(1, stepsToday() / (D.profile.goalSteps || 6000)) : 0;
+    const C = 2 * Math.PI * (+el.getAttribute('r') || 54); el.setAttribute('stroke-dasharray', (pct * C).toFixed(1) + ' ' + C.toFixed(1));
+  });
+}
+function dayKm(key) { return sum(D.acts.filter((a) => dk(a.ts) === key), (a) => a.km); }
+function activeDay(key) { return D.acts.some((a) => dk(a.ts) === key) || !!D.goalDays[key] || !!D.shielded[key]; }
+// Rest: ill, travelling, exams. D.rests = [[first day, last day], …]; those days neither count nor break the run of days, and all reminders are silent.
+const restDay = (k) => (D.rests || []).some(([a, b]) => k >= a && k <= b), resting = () => { const k = today(); return (D.rests || []).find(([a, b]) => k >= a && k <= b) || null; };
+function setRest(n) { const k = today(); D.rests = (D.rests || []).map(([a, b]) => (b >= k ? [a, daysAgo(1)] : [a, b])).filter(([a, b]) => a <= b).slice(-30); if (n) { const e = new Date(); e.setDate(e.getDate() + n - 1); D.rests.push([k, dk(e.getTime())]); } save(); scheduleReminders(false); }
+function streak() { let n = 0; for (let i = activeDay(today()) ? 0 : 1; ; i++) { const k = daysAgo(i); if (activeDay(k)) n++; else if (!restDay(k)) break; } return n; }
+function level() { let l = 0; LEVELS.forEach((v, i) => { if (D.points >= v) l = i; }); return l; }
+function earth() {
+  const wk = actsSince(7), km = sum(wk, (a) => a.km), co2 = km * CO2_PER_KM;
+  let days = 0; for (let i = 0; i < 7; i++) if (activeDay(daysAgo(i))) days++;
+  const circle = (S.circle || []).length, cheers = D.cheersSent.filter((x) => x > Date.now() - 7 * 864e5).length,
+    reps = D.reports.filter((r) => r.ts > Date.now() - 7 * 864e5).length;
+  const parts = { dist: Math.min(40, km / 15 * 40), co2: Math.min(25, co2 / 2.5 * 25), freq: Math.min(20, days / 5 * 20), comm: Math.min(15, circle * 5 + cheers * 2 + reps * 3) };
+  return { score: Math.round(parts.dist + parts.co2 + parts.freq + parts.comm), parts, km, co2, days };
+}
+function addPoints(n) { const before = level(); D.points += n; save(); if (level() > before) { S.levelUp = level(); } }
+
+// ---------- missions ----------
+const MISSIONS = {
+  walk1: () => sum(D.acts.filter((a) => dk(a.ts) === today()), (a) => a.km) >= 1,
+  breathe: () => D.breaths.some((b) => dk(b) === today()),
+  half: () => stepsToday() >= D.profile.goalSteps / 2,
+  goal: () => stepsToday() >= D.profile.goalSteps,
+  bike: () => D.acts.some((a) => a.kind === 'bike' && dk(a.ts) === today()),
+  cheer: () => D.cheersSent.some((x) => dk(x) === today()),
+  report: () => D.reports.some((r) => dk(r.ts) === today())
+};
+function missionsToday() {
+  const pool = ['walk1', 'breathe', 'half', 'goal', 'bike'].concat(Cloud.enabled ? ['cheer'] : []);
+  let h = 0; for (const c of today()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const pick = []; while (pick.length < 3) { const m = pool[h % pool.length]; if (!pick.includes(m)) pick.push(m); h = (h * 1103515245 + 12345) >>> 0; }
+  return pick.map((id) => ({ id, done: MISSIONS[id]() }));
+}
+function checkMissions() {
+  if (!D.profile.onboarded) return;
+  const k = today(); D.missionsDone[k] = D.missionsDone[k] || [];
+  checkUp();
+  missionsToday().forEach((m) => { if (m.done && !D.missionsDone[k].includes(m.id)) { D.missionsDone[k].push(m.id); addPoints(5); toast(tf('missionDone', { m: t('m_' + m.id) })); haptic('success'); } });
+  save();
+}
+
+// ---------- badges ----------
+const BADGES = [
+  ['first', 'green', () => D.acts.length >= 1], ['km10', 'sky', () => sum(D.acts, (a) => a.km) >= 10], ['km50', 'purple', () => sum(D.acts, (a) => a.km) >= 50],
+  ['streak3', 'sun', () => streak() >= 3], ['streak7', 'pink', () => streak() >= 7], ['early', 'sky', () => D.acts.some((a) => new Date(a.ts).getHours() < 8)],
+  ['rider', 'purple', () => sum(D.acts.filter((a) => a.kind === 'bike'), (a) => a.km) >= 20], ['goal', 'green', () => Object.keys(D.goalDays).length >= 1],
+  ['calm', 'sky', () => D.breaths.length >= 5], ['helper', 'pink', () => D.cheersSent.length >= 3], ['fixer', 'sun', () => D.reports.length >= 1]
+];
+function checkBadges() { const fresh = []; BADGES.forEach(([id, , ok]) => { if (!D.badges[id] && ok()) { D.badges[id] = Date.now(); fresh.push(id); addPoints(10); } }); save(); return fresh; }
+
+// ---------- steps (real sensor) ----------
+// Steps: the native log (updated every ~15 min in the background, and on every live reading)
+// is the single source of truth, so steps taken while Breath is closed are counted too.
+// a day over 100,000 steps is never true (the native log already checks every reading: StepLog.java)
+const okSteps = (v) => { v = Math.round(+v || 0); return v > 0 && v <= 1e5 ? v : 0; };
+// 1.0.23: clear the impossible days an older version may have written (and the goal they 'reached')
+for (const k of Object.keys(D.stepHist || {})) if (D.stepHist[k] > 1e5) { D.stepHist[k] = 0; if (D.goalDays && D.goalDays[k]) { delete D.goalDays[k]; D.points = Math.max(0, D.points - 20); } }
+if (D.steps && D.steps.today > 1e5) D.steps.today = 0;
+function applyDaily(today, key, days) {
+  const st = D.steps; if (days) for (const k of Object.keys(days)) { const v = okSteps(days[k]); if (v > (D.stepHist[k] || 0) || k !== key) D.stepHist[k] = v; }
+  if (key) { st.date = key; st.today = okSteps(today); D.stepHist[key] = st.today; }
+  const k = st.date;
+  if (st.today >= D.profile.goalSteps && !D.goalDays[k] && D.profile.onboarded) { D.goalDays[k] = 1; addPoints(20); save(); confetti(); haptic('success'); toast(t('goalReached')); checkMissions(); }
+  save(); refreshLive(); if (S.screen === 'track') updateTrack();
+}
+function onSteps(v, today, key) {
+  D.steps.last = v;
+  if (today != null) { applyDaily(Math.max(today, key === D.steps.date ? (S.hcToday || 0) : 0), key); return; }
+  // fallback for an old native build without the log
+  const st = D.steps, k = dk(Date.now());
+  if (st.date !== k) { st.date = k; st.base = v; } else if (v < (st.lastRaw || 0)) { st.base = v - ((st.lastRaw || 0) - st.base); }
+  st.lastRaw = v; applyDaily(Math.max(0, v - st.base), k);
+}
+// Health Connect: steps from every source (watch, phone, other apps). Several apps may record the same
+// steps, so we take, for each hour, the largest count among sources instead of adding them up.
+function dedupHourly(samples) {
+  const byHour = {};   // "YYYY-MM-DD|H" -> { source: steps }
+  for (const x of samples || []) {
+    const a = new Date(x.startDate).getTime(), b = Math.max(a + 1, new Date(x.endDate).getTime()), v = +x.value || 0, src = x.sourceId || 'x';
+    if (!v || !isFinite(a)) continue;
+    for (let t = a; t < b;) { const h = new Date(t); h.setMinutes(0, 0, 0); const end = Math.min(b, h.getTime() + 3600e3);
+      const key = dk(t) + '|' + h.getHours(), part = v * (end - t) / (b - a);
+      byHour[key] = byHour[key] || {}; byHour[key][src] = (byHour[key][src] || 0) + part; t = end; }
+  }
+  const days = {}; for (const [key, srcs] of Object.entries(byHour)) { const d = key.split('|')[0]; days[d] = (days[d] || 0) + Math.max(...Object.values(srcs)); }
+  return days;
+}
+async function healthAvailable() { if (!Health) return false; try { const a = await Health.isAvailable(); return !!(a && a.available); } catch (e) { return false; } }
+async function connectHealth() {
+  // Never send people to install another app on their own: explain first (the phone's step counter works without it).
+  if (!(await healthAvailable())) { S.hcHelp = true; render(true); return false; }
+  try { const r = await Health.requestAuthorization({ read: ['steps'] }); const ok = (r.readAuthorized || []).includes('steps');
+    D.settings.health = ok; save(); if (ok) { toast(t('hcConnected')); await syncDaily(); } else toast(t('hcDenied')); return ok; }
+  catch (e) { toast(t('hcDenied')); return false; }
+}
+async function healthDays() {
+  if (!Health || !D.settings.health) return null;
+  try { const from = new Date(Date.now() - 6 * 864e5); from.setHours(0, 0, 0, 0);
+    const r = await Health.readSamples({ dataType: 'steps', startDate: from.toISOString(), endDate: new Date().toISOString(), limit: 10000, ascending: true });
+    return dedupHourly(r.samples); } catch (e) { return null; }
+}
+function pushWidget() { if (!Steps || !Steps.setWidget) return; Steps.setWidget({ goal: D.profile.goalSteps || 6000, title: t('stepsForEarthToday'), sub: t('wSub'), hcToday: S.hcToday || 0 }).catch(() => {}); }
+// Final daily steps = the larger of Breath's own sensor log and Health Connect (never both added).
+async function syncDaily() {
+  let own = null, hc = null;
+  if (Steps && Steps.getDaily) { try { own = await Steps.getDaily(); } catch (e) {} }
+  hc = await healthDays();
+  const key = (own && own.key) || today(), days = Object.assign({}, (own && own.days) || {});
+  if (hc) for (const [d, v] of Object.entries(hc)) days[d] = Math.max(days[d] || 0, v);
+  if (hc) S.hcToday = Math.round(hc[key] || 0);
+  pushWidget();
+  if (own || hc) { S.stepSrc = hc && (hc[key] || 0) > ((own && own.today) || 0) ? 'hc' : 'phone'; applyDaily(Math.max((own && own.today) || 0, (hc && hc[key]) || 0), key, days); }
+}
+let stepsListening = false;
+async function startSteps() {
+  if (!Steps) return false;
+  try {
+    const a = await Steps.isAvailable(); if (!a.available) { S.stepsState = 'none'; return false; }
+    if (!stepsListening) { Steps.addListener('step', (e) => onSteps(e.steps, e.today, e.key)); stepsListening = true; }
+    await Steps.start(); S.stepsState = 'on'; D.settings.stepsOn = true; save(); syncDaily(); return true;
+  } catch (e) { S.stepsState = 'denied'; return false; }
+}
+
+// ---------- reminders ----------
+async function scheduleReminders(ask) {
+  if (AutoDet) AutoDet.setNotify({ on: !!(D.settings.notif && D.settings.autoNotify), title: t('nAutoTitle'), body: t(D.settings.autoSave ? 'nAutoSavedBody' : 'nAutoBody'), walk: t('walk'), run: t('run'), bike: t('bike'), lang: D.lang, gpsTitle: t('gpsTitle'), gpsBody: t('gpsBody'), gpsChannel: t('gpsChannel') }).catch(() => {});
+  if (!Notif) return false;
+  try {
+    await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303, 304, 210, 211, 212, 213, 214, 215, 216, 217].map((id) => ({ id })) }).catch(() => {});
+    // health: "time to move" is checked on the phone by the step worker (it knows when you sat still); water is a plain schedule
+    const Sy = plug('BreathSystem'); if (Sy) Sy.setMoveReminder({ on: !!(D.settings.notif && D.settings.moveOn && !resting()), minutes: D.settings.moveMins, from: D.settings.wakeH, to: D.settings.sleepH, title: t('nSitTitle'), body: t('nSitBody') }).catch(() => {});
+    const list = [], health = [], own = (items) => Sy ? Sy.setHealthAlarms({ items, m15: t('snz15'), h1: t('snz60'), no: t('snzNo') }).catch(() => {}) : null;   // water and walk: with snooze buttons (HealthAlarm.java)
+    if (!D.settings.notif) { await own([]); return true; }
+    const rs = resting(); if (rs) { await own([]); const at = new Date(rs[1] + 'T10:00:00'); at.setDate(at.getDate() + 1); await Notif.schedule({ notifications: [{ id: 304, title: t('restBackT'), body: t('restBackB'), schedule: { at } }] }).catch(() => {}); return true; }
+    if (D.settings.remind) { const [h, m] = D.settings.remindAt.split(':').map(Number); const n = new Date(), p = upPlan(n.getHours() * 60 + n.getMinutes() >= h * 60 + m ? 1 : 0), over = p.done >= p.goal; health.push({ id: 101, title: over || !D.acts.length ? t('nMoveTitle') : upTitle(p), body: over || !D.acts.length ? t('nMoveBody') : p.why === 'rest' ? t('nMoveBody') : upWay(p), hour: h, minute: m }); }
+    if (D.settings.water) { const ev = D.settings.waterEvery || 3; for (let h = D.settings.wakeH + 1, i = 0; h < D.settings.sleepH && i < 8; h += ev, i++) health.push({ id: 210 + i, title: t('nWaterTitle'), body: t('nWaterBody'), hour: h, minute: 0 }); }
+    await own(health);
+    const ck = D.settings.checkin; if (ck.on) { const [h, m] = ck.time.split(':').map(Number); list.push({ id: 302, title: t('nCheckTitle'), body: D.guardians[0] ? tf('nCheckBody', { n: D.guardians[0].name }) : t('nCheckBody0'), schedule: { on: { weekday: ck.day + 1, hour: h, minute: m } } }); }
+    if (D.settings.quiet) { const last = D.acts.length ? D.acts[D.acts.length - 1].ts : Date.now(); const at = new Date(last + D.settings.quiet * 864e5); at.setHours(18, 0, 0, 0);
+      if (at.getTime() > Date.now()) list.push({ id: 303, title: t('nQuietTitle'), body: D.guardians[0] ? tf('nQuietBody', { n: D.guardians[0].name }) : t('nQuietBody0'), schedule: { at } }); }
+    if (!list.length && !health.length && !D.settings.moveOn) return true;
+    let p = await Notif.checkPermissions();
+    if (p.display !== 'granted') { if (!ask) return false; p = await Notif.requestPermissions(); if (p.display !== 'granted') return false; }
+    if (list.length) await Notif.schedule({ notifications: list }); return true;
+  } catch (e) { return false; }
+}

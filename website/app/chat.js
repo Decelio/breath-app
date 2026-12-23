@@ -1,7 +1,7 @@
 // Breath chat (1.0.13): messenger-style conversations, one screen for direct and group chats.
 // One thread per person/group (mine on one side, theirs on the other), day separators, ticks (✓ sent, ✓✓ read),
 // replies (tap a message → Reply, or swipe it), photos, voice notes, copy/delete/report, and a unified chats list.
-// Loaded after app.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
+// Loaded after www/app/*.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
 const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText } = window.BreathApp;
