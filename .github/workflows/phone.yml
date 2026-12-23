@@ -23,18 +23,19 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          ram-size: 6144M
+          ram-size: 4096M
           cores: 4
           disk-size: 6G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
-          script: node tests/phone/walk.mjs
+          script: node tests/phone/${{ startsWith(github.ref_name, 'phone/share') && 'share' || 'walk' }}.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: phone, path: phone-out }
       - name: Keep the pictures on a side branch
         if: always()
         run: |
+          sudo dmesg | grep -iE 'oom|killed process|segfault' | tail -5 > phone-out/host.txt || true
           sudo apt-get install -y -q imagemagick >/dev/null 2>&1; cd phone-out && for f in *.png; do convert "$f" -resize 540x -quality 82 "${f%.png}.jpg" && rm "$f"; done || true
           git init -q -b phone-results && git config user.name ci && git config user.email ci@users.noreply.github.com && git add -A && git commit -qm "Phone test pictures"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" phone-results
