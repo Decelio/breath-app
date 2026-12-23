@@ -89,7 +89,7 @@ function parseLine(l) { const c = String(l || '').split(','); if (c.length < 2) 
 async function resumeRoute() {
   if (!RouteP || S.trk) return false; let r; try { r = await RouteP.state(); } catch (e) { return false; }
   if (!r.active || !r.start) return false;
-  const L = (await RouteP.lines({ from: 0 })).lines || [], T = S.trk = newTrack(r.kind); T.start = r.start; T.line = L.length; T.gps = 'wait'; T.back = true;
+  const L = (await RouteP.lines({ from: 0 })).lines || [], T = S.trk = newTrack(r.kind); T.start = r.start; T.line = L.length; T.gps = 'wait'; T.back = true; T.plan = D.planNow || null;
   if (!fixOn) fixOn = RouteP.addListener('fix', onFix);
   catching = true; T.state = 'pause'; let last = r.start;
   for (const l of L) { const f = parseLine(l); if (!f) continue; if (f.k === 'R') { if (T.state !== 'run') { T.state = 'run'; T.since = f.t; T.brk = true; T.lastGood = f.t; } } else if (f.k === 'P') { if (T.state === 'run') { T.acc += Math.max(0, f.t - T.since); T.state = 'pause'; T.brk = true; } } else { last = Math.max(last, f.t); feed(f); } }
@@ -132,7 +132,7 @@ function markRoute() { const T = S.trk; if (!RouteP || !T || !T.start) return; c
 const trkSegs = (T) => { const o = []; let c = []; for (const p of T.pts) { if (p.gap && c.length) { o.push(c); c = []; } c.push([p.la, p.lo, p.v || 1.4]); } if (c.length) o.push(c); return o; };
 const paintRoute = () => { drawHere(true); updateTrack(); };
 function drawHere(route) { const T = S.trk; if (catching || !T || S.screen !== 'track') return; if (!mapsOn()) { if (route) { const el = document.getElementById('tMap'); if (el) el.innerHTML = routeSvg(T.pts.map((p) => [p.la, p.lo, p.v])); } return; }
-  BMap.update(Object.assign({ here: T.here }, route ? { routes: [{ segs: trkSegs(T) }] } : {})); }
+  BMap.update(Object.assign({ here: T.here }, route ? { routes: planLine(T).concat({ segs: trkSegs(T) }) } : {})); }
 function paintTrackMap() { const T = S.trk; if (!T || S.screen !== 'track') return; if (mapsOn() && BMap.cur && BMap.cur.key === 'track' && (T.here || !T.last)) drawHere(true); else makeTrackMap(); }
 function trkTick() { // once a second while running: GPS gap time, pace history, demo movement
   const T = S.trk; if (!T || T.state !== 'run') return;
@@ -175,7 +175,7 @@ async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.s
   if (!T) return; if (RouteP) { try { await RouteP.warm({ on: false }); await RouteP.stop(); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
 async function trkFinish() {
   const T = S.trk; if (!T) return; if (T.state === 'run') { if (RouteP) await catchUp(); T.acc += Date.now() - T.since; T.state = 'pause'; }
-  await stopWatch(T);
+  D.planNow = null; await stopWatch(T);
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
@@ -198,7 +198,7 @@ function simplify(P, max) { max = max || 700; if (P.length < 3) return P; let to
     out = P.filter((q, i) => keep[i]); tol *= 1.6; } while (out.length > max); return out; }
 const recording = () => !!(S.trk && S.trk.start && S.trk.state !== 'idle');
 // While recording, closing the tracker only minimises it: the walk goes on and a live bar stays on top of every screen (1.0.18)
-function trkClose() { if (recording()) { go('home'); return; } keepAwake(false); stopWatch(S.trk); S.trk = null; go('home'); }
+function trkClose() { if (recording()) { go('home'); return; } keepAwake(false); D.planNow = null; stopWatch(S.trk); S.trk = null; go('home'); }
 function vMini() { if (!recording() || S.screen === 'track' || S.screen === 'ob') return ''; const T = S.trk, K = KINDS[T.kind], run = T.state === 'run';
   return `<div class="mini c-${K.c}" role="region" aria-label="${t('trkBack')}"><button class="mini-open" data-a="trk-open"><span class="mini-dot${run ? ' on' : ''}"></span>${ic(K.ic, 18)}<b id="miniT">${clock(trkSecs())}</b><span id="miniK">${num(trkMeters() / 1000, 2)} ${t('km')}</span></button>
    <button class="mini-btn" data-a="trk-go" aria-label="${t(run ? 'pause' : 'resume')}">${ic(run ? 'pause' : 'play', 18)}</button></div>`; }
@@ -242,4 +242,5 @@ function updateTrack() {
   const f = document.getElementById('tFin'); if (f) f.disabled = !T.start;
   const ch = document.getElementById('tKinds'); if (ch) ch.style.display = T.start ? 'none' : '';
   const sk = document.getElementById('tSkip'); if (sk) sk.textContent = T.skipped > 30 ? tf('skipped', { km: num(T.skipped / 1000, 2) }) : '';
+  planTick();
 }

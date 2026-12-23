@@ -83,10 +83,11 @@ function checkUp() { const k = today(); if (D.upDay === k || !D.acts.some((a) =>
 function vUp() { const p = upPlan(), left = Math.max(0, Math.ceil(p.goal - p.done)), W = (p.ride ? UP_RIDE : UP_WALK);
   return sheet('up-x', `<h3 style="font-size:21px;line-height:1.5">${upTitle(p)}</h3>
   <div class="upbar" aria-hidden="true"><i style="width:${Math.min(100, p.done / p.goal * 100)}%"></i>${p.usual && p.usual < p.goal ? `<u style="inset-inline-start:${p.usual / p.goal * 100}%"></u>` : ''}</div>
-  <div class="row between mut"><span>${p.done >= 1 ? tf('upSoFar', { d: num(Math.floor(p.done)), l: num(left) }) : p.usual ? tf('upUsual', { u: num(p.usual) }) : t('upFirst')}</span><b>${tf('hlMin', { n: num(p.goal) })}</b></div>
+  <div class="row between mut"><span>${p.done >= 1 ? tf('upSoFar', { d: num(Math.floor(p.done)), l: num(left) }) : p.usual ? tf('upUsual', { u: num(p.usual) }) : t('upFirst')}</span><b>${num(p.goal)} ${t('uMin')}</b></div>
   ${p.why === 'rest' ? '' : `<div class="card row" style="gap:12px;background:var(--green-t);border:0"><i style="width:84px;border-radius:14px;overflow:hidden;flex:none">${Scene.art(p.ride ? 'bike' : 'stop')}</i><div class="grow"><b>${upWay(p)}</b></div></div>
   ${W.length > 1 ? `<button class="btn soft" data-a="up-other">${t('upOther')}</button>` : ''}`}
-  <button class="btn" data-a="start" data-v="${p.kind}">${ic('play', 18)}${t('upGo')}</button>`); }
+  <button class="btn" data-a="plan-open" data-v="${p.kind}">${ic('route', 18)}${t('planUp')}</button>
+  <button class="btn soft" data-a="start" data-v="${p.kind}">${ic('play', 18)}${t('upGo')}</button>`); }
 function vIdea() {
   const rs = resting(); if (rs) return `<button class="idea" data-a="rest-off"><i>${Scene.art('done')}</i><span><small>${t('restOn')}</small><b>${t('restHome')}</b><em>${tf('restUntil', { d: new Date(rs[1] + 'T12:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) })}. ${t('restTap')}</em></span>${ic('chev', 18)}</button>`;
   if (!D.acts.length) return `<button class="idea" data-a="start" data-v="walk"><i>${Scene.art('stop')}</i><span><small>${t('ideaT')}</small><b>${t('firstWalk')}</b><em>${t('firstWalkHint')}</em></span>${ic('chev', 18)}</button>`;
@@ -135,7 +136,7 @@ function vTrack() {
   const ride = isRide(T.kind), cell = (id, l, v, x) => `<div><b id="${id}"${x || ''}>${v}</b><span>${l}</span></div>`;
   return `<div class="scr trk s-${K.c}">
   <div class="tmap"><div class="map" id="tMap"></div>
-   <div class="ttop"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill" id="tGps" style="background:var(--card);white-space:normal;text-align:center">${t('gps_wait')}</span>${WEBAPP ? '<span style="width:44px"></span>' : `<button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button>`}</div><div class="thelp" id="tHelp" style="display:none" role="alert"></div></div>
+   <div class="ttop"><button class="icon" data-a="trk-close" aria-label="${t(recording() ? 'trkMin' : 'close')}" style="background:var(--card)">${ic(recording() ? 'down' : 'x', 22)}</button><span class="pill" id="tGps" style="background:var(--card);white-space:normal;text-align:center">${t('gps_wait')}</span>${WEBAPP ? '<span style="width:44px"></span>' : `<button class="icon" data-a="voice" aria-label="${t('voiceBtn')}" style="background:var(--card);color:var(--cd)">${ic('mic', 20)}</button>`}</div>${T.plan ? `<div class="tplan" id="tPlan"><span>${ic('route', 18)}</span><b>${T.plan.n ? esc(T.plan.n) : t('planTo')}</b><button data-a="plan-drop" aria-label="${t('planDrop')}">${ic('x', 18)}</button></div>` : `<button class="tplan" data-a="plan-open"><span>${ic('search', 18)}</span><b>${t('planTo')}</b></button>`}<div class="thelp" id="tHelp" style="display:none" role="alert"></div></div>
   <div class="tpan">
    <div class="hrow" id="tKinds">${KIND_IDS.map((k) => `<button class="chip${T.kind === k ? ' on' : ''}" data-a="trk-kind" data-v="${k}" style="flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px">${ic(KINDS[k].ic, 18)}${t(k)}</button>`).join('')}</div>
    <div><div class="tbig" id="tDist">0.00</div><div class="mut" style="text-align:center">${t('distanceKm')} · <span id="tSrc">${t('srcGps')}</span></div></div>

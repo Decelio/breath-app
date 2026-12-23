@@ -6,5 +6,6 @@
   "android": {
     "adjustMarginsForEdgeToEdge": "force",
     "useLegacyBridge": true
-  }
+  },
+  "appendUserAgent": "BreathApp (+https://decelio.com)"
 }
