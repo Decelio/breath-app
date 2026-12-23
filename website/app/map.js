@@ -160,5 +160,5 @@ async function card(route, o, draw) {
   const b = await new Promise((ok) => s.canvas.toBlob(ok, 'image/jpeg', 0.86)); if (!b) return null; put(k, b); const u = URL.createObjectURL(b); mem.set(k, u); return u;
 }
 const cardKey = (route, o) => mem.get(hash(JSON.stringify(route) + o.w + 'x' + o.h + o.look + (o.color || '')) + 'b') || '';
-window.BMap = { fit: () => { if (cur && cur.m) fit(cur); }, show, update, recenter, lift, settle, drop, snap, card, cardKey, LOOKS, canGL, get cur() { return cur; }, lastError: '' };
+window.BMap = { center: (la, lo, z) => { if (cur && cur.m) cur.m.jumpTo({ center: [lo, la], zoom: z }); }, fit: () => { if (cur && cur.m) fit(cur); }, show, update, recenter, lift, settle, drop, snap, card, cardKey, LOOKS, canGL, get cur() { return cur; }, lastError: '' };
 }

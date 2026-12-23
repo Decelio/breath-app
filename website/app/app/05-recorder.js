@@ -131,9 +131,9 @@ function feed(f) {   // one position: { la, lo, acc, t, alt }
 function markRoute() { const T = S.trk; if (!RouteP || !T || !T.start) return; const base = Date.now() - T.acc - (T.state === 'run' ? Date.now() - T.since : 0); (T.state === 'run' ? RouteP.resume({ base }) : RouteP.pause({ base })).catch(() => {}); }
 const trkSegs = (T) => { const o = []; let c = []; for (const p of T.pts) { if (p.gap && c.length) { o.push(c); c = []; } c.push([p.la, p.lo, p.v || 1.4]); } if (c.length) o.push(c); return o; };
 const paintRoute = () => { drawHere(true); updateTrack(); };
-function drawHere(route) { const T = S.trk; if (catching || !T || S.screen !== 'track') return; if (!mapsOn()) { if (route) { const el = document.getElementById('tMap'); if (el) el.innerHTML = routeSvg(T.pts.map((p) => [p.la, p.lo, p.v])); } return; }
+function drawHere(route) { const T = S.trk; if (catching || !T || S.screen !== 'track') return; if (S.plan) { planSeen(); return; } if (!mapsOn()) { if (route) { const el = document.getElementById('tMap'); if (el) el.innerHTML = routeSvg(T.pts.map((p) => [p.la, p.lo, p.v])); } return; }
   BMap.update(Object.assign({ here: T.here }, route ? { routes: planLine(T).concat({ segs: trkSegs(T) }) } : {})); }
-function paintTrackMap() { const T = S.trk; if (!T || S.screen !== 'track') return; if (mapsOn() && BMap.cur && BMap.cur.key === 'track' && (T.here || !T.last)) drawHere(true); else makeTrackMap(); }
+function paintTrackMap() { const T = S.trk; if (!T || S.screen !== 'track') return; if (S.plan) { planSeen(); return; } if (mapsOn() && BMap.cur && BMap.cur.key === 'track' && (T.here || !T.last)) drawHere(true); else makeTrackMap(); }
 function trkTick() { // once a second while running: GPS gap time, pace history, demo movement
   const T = S.trk; if (!T || T.state !== 'run') return;
   const now = Date.now(); T.lastTick = now;

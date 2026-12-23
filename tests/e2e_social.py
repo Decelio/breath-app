@@ -206,7 +206,8 @@ def share_flow(p, lang, age='25-34'):
     pg.click('[data-a=me-back]')
     # an auto-detected activity (no route) can still be shared
     pg.evaluate("() => { const T = window.BreathTest; T.D.acts.push({ id: 'auto1', kind: 'walk', km: 1.6, secs: 1200, co2: 0.27, ts: Date.now() - 7200e3, auto: true, est: true, steps: 2100, pts: [] }); T.save(); }")
-    pg.click('[data-a=nav][data-v=insights]'); pg.locator('[data-a=detail][data-v=auto1]').first.click(); check(pg, tag + ' no map card'); pg.locator('[data-a=detail-share]').first.click()
+    pg.evaluate("BreathTest.S.detail = 'auto1'; BreathTest.render()"); pg.wait_for_timeout(150);   # not through History: shortly after midnight it is yesterday's
+    check(pg, tag + ' no map card'); pg.locator('[data-a=detail-share]').first.click()
     pg.wait_for_function("() => { const s = window.BreathTest.S.share; return s && s.img.meadow; }", timeout=20000); check(pg, tag + ' share without route')
     pg.keyboard.press('Escape')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
