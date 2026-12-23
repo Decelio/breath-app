@@ -1,60 +1,41 @@
-// Tiny Tree — Breath's mascot: a little sapling that grows with every step.
-// mood: happy | cheer | wave | walk | wow | sleepy | calm ; level 0..5: the crown grows, then flowers,
-// fruit, and at the top level a ladybug and a blue butterfly come to visit.
+// The Sapling: the walking character of the logo (owner's picture, cut out by docs/make-mascot.py → sapling.js), so app and logo are one.
+// mood: happy | cheer | wave | walk | wow | sleepy | calm (faces are drawn on the empty face) ; level 0..5: it grows, then a sprout, flowers
+// on the ground, blossoms, fruit, and at the top level a ladybug and a blue butterfly come to visit.
 // (The function keeps its old name, Nafi, so the rest of the app doesn't change.)
-window.Nafi = function (mood, size, level, pack) {
+window.Nafi = function (mood, size, level, _pack, bare) {   // bare: without the picture itself (Nafi.canvas draws it underneath)
   mood = mood || 'happy'; size = size || 96; level = Math.max(0, Math.min(5, level || 0));
-  const ink = '#1E293B', bark = '#A16207', barkD = '#78350F';
-  const g = `<defs>
-    <radialGradient id="ttCrown" gradientUnits="userSpaceOnUse" cx="48" cy="38" r="62"><stop offset="0" stop-color="#DCFCE7"/><stop offset=".45" stop-color="#4ADE80"/><stop offset="1" stop-color="#15803D"/></radialGradient>
-    <linearGradient id="ttBark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#CA8A04"/><stop offset="1" stop-color="#92400E"/></linearGradient>
-  </defs>`;
-  let s = `<svg class="nafi" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Breath" width="${size}" height="${size}" viewBox="0 0 120 120">${g}`;
-  // a soft rainbow behind the tree at the top level
-  if (level >= 5) s += `<g fill="none" stroke-width="4" opacity=".7"><path d="M10 96 A50 50 0 0 1 110 96" stroke="#F472B6"/><path d="M16 96 A44 44 0 0 1 104 96" stroke="#FBBF24"/><path d="M22 96 A38 38 0 0 1 98 96" stroke="#38BDF8"/></g>`;
-  s += `<ellipse cx="60" cy="110" rx="26" ry="5" fill="#000" opacity=".1"/>`;
-  // feet (little roots) — walking or standing
-  if (mood === 'walk') s += `<path d="M54 104 q-8 4 -14 2" stroke="${barkD}" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M66 104 q9 -1 13 -7" stroke="${barkD}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
-  else s += `<path d="M54 106 q-7 2 -11 0" stroke="${barkD}" stroke-width="4.5" stroke-linecap="round" fill="none"/><path d="M66 106 q7 2 11 0" stroke="${barkD}" stroke-width="4.5" stroke-linecap="round" fill="none"/>`;
-  // trunk
-  s += `<path d="M52 108 Q55 92 54 80 L66 80 Q65 92 68 108 Z" fill="url(#ttBark)"/><path d="M58 98 q2 -3 0 -6" stroke="${barkD}" stroke-width="1.6" fill="none" opacity=".6"/>`;
-  // branch arms
-  const arm = (d) => `<path d="${d}" stroke="${bark}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
-  const leafAt = (x, y, r) => `<path d="M${x} ${y} q6 -8 13 -4 q-5 8 -13 4z" fill="#4ADE80" transform="rotate(${r || 0} ${x} ${y})"/>`;
-  if (pack) s += `<rect x="70" y="84" width="16" height="20" rx="6" fill="#1D4ED8"/><rect x="72" y="88" width="12" height="8" rx="3" fill="#2563EB"/><path d="M75 92 q3 -4 6 0 q-3 3 -6 0z" fill="#86EFAC"/>`;
-  // crown: grows a little with each level
-  const sc = (0.84 + level * 0.04).toFixed(3);
-  s += `<g transform="translate(60 74) scale(${sc}) translate(-60 -74)">`;
-  s += `<g fill="url(#ttCrown)"><circle cx="60" cy="50" r="30"/><circle cx="36" cy="60" r="19"/><circle cx="84" cy="60" r="19"/><circle cx="48" cy="30" r="16"/><circle cx="73" cy="31" r="15"/><ellipse cx="60" cy="72" rx="34" ry="12"/></g>`;
-  s += `<ellipse cx="44" cy="30" rx="9" ry="5" fill="#fff" opacity=".55" transform="rotate(-25 44 30)"/><circle cx="29" cy="54" r="3" fill="#fff" opacity=".5"/>`;
-  // a fresh sprout on top
-  s += `<path d="M60 20 q1 -8 -2 -12" stroke="#15803D" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M58 9 q-9 -4 -12 3 q7 3 12 -3z" fill="#86EFAC"/>`;
-  if (level >= 1) s += `<path d="M59 11 q8 -6 13 0 q-7 5 -13 0z" fill="#4ADE80"/>`;
-  if (level >= 2) s += `<g fill="#22C55E" opacity=".9"><path d="M20 52 q-6 -9 1 -14 q5 7 -1 14z"/><path d="M100 52 q6 -9 -1 -14 q-5 7 1 14z"/></g>`;
-  if (level >= 3) { const fl = (x, y) => `<g transform="translate(${x} ${y})"><circle r="3.2" cy="-3.4" fill="#F9A8D4"/><circle r="3.2" cx="3.4" fill="#F9A8D4"/><circle r="3.2" cy="3.4" fill="#F9A8D4"/><circle r="3.2" cx="-3.4" fill="#F9A8D4"/><circle r="2.4" fill="#FDE047"/></g>`;
-    s += fl(33, 44) + fl(86, 45) + fl(70, 22); }
-  if (level >= 4) s += `<g fill="#EF4444"><circle cx="28" cy="68" r="4"/><circle cx="92" cy="70" r="4"/><circle cx="46" cy="20" r="3.5"/></g><g fill="#fff" opacity=".7"><circle cx="27" cy="66.6" r="1.2"/><circle cx="91" cy="68.6" r="1.2"/></g>`;
-  // face
-  if (mood === 'sleepy' || mood === 'calm') {
-    s += `<path d="M44 56 Q50 62 56 56" stroke="${ink}" stroke-width="3.5" stroke-linecap="round" fill="none"/><path d="M64 56 Q70 62 76 56" stroke="${ink}" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
-  } else {
-    const ry = mood === 'wow' ? 7.5 : 6.5;
-    s += `<ellipse cx="50" cy="55" rx="5.2" ry="${ry}" fill="${ink}"/><ellipse cx="70" cy="55" rx="5.2" ry="${ry}" fill="${ink}"/><circle cx="52.2" cy="52" r="2.1" fill="#fff"/><circle cx="72.2" cy="52" r="2.1" fill="#fff"/>`;
-  }
-  s += `<ellipse cx="40" cy="66" rx="6" ry="3.6" fill="#FDA4AF" opacity=".9"/><ellipse cx="80" cy="66" rx="6" ry="3.6" fill="#FDA4AF" opacity=".9"/>`;
-  if (mood === 'cheer' || mood === 'wave') s += `<path d="M52 66 Q60 79 68 66Z" fill="#BE123C"/><ellipse cx="60" cy="72.5" rx="4.4" ry="2.6" fill="#FB7185"/>`;
-  else if (mood === 'wow') s += `<ellipse cx="60" cy="70" rx="4" ry="5" fill="#BE123C"/>`;
-  else if (mood === 'sleepy' || mood === 'calm') s += `<path d="M55 69 Q60 73 65 69" stroke="${ink}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
-  else s += `<path d="M52 67 Q60 76 68 67" stroke="${ink}" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
+  const A = window.SAPLING, [fx, fy, fw, fh] = A.face, K = 0.1565, big = size >= 90;
+  const pic = (src, x, y, w, h) => bare ? '' : `<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" decoding="sync"/>`;
+  const ink = (d, w) => `<path d="${d}" stroke="#E9C48A" stroke-width="${w + 4}" stroke-linecap="round" fill="none" opacity=".55" transform="translate(0 2)"/><path d="${d}" stroke="#2A1608" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+  const smileEyes = ink('M418 297C424 262 462 256 475 287', 9) + ink('M538 288C545 264 559 272 562 302', 7.5);
+  const shut = ink('M417 278C427 300 463 301 476 279', 8) + ink('M536 280C543 298 556 298 562 284', 7);
+  const mouth = (d) => `<path d="${d}" fill="#7A2412" stroke="#2A1608" stroke-width="5" stroke-linejoin="round"/>`;
+  const face = { cheer: smileEyes + mouth('M488 299Q511 306 533 299Q530 330 511 330Q492 329 488 299Z') + '<ellipse cx="511" cy="323" rx="10" ry="5" fill="#E8735A"/>',
+    wow: '<g fill="#2A1608"><ellipse cx="447" cy="281" rx="16" ry="20"/><ellipse cx="550" cy="284" rx="10" ry="18"/></g><g fill="#fff"><circle cx="453" cy="273" r="6"/><circle cx="553" cy="276" r="4"/></g>' + mouth('M499 312a12 13 0 1 0 24 0a12 13 0 1 0-24 0Z'),
+    sleepy: shut + ink('M500 308Q511 314 522 308', 6), calm: shut + ink('M494 303Q511 322 529 303', 7) }[mood];
+  const cheeks = face ? '<g fill="#F08A6C" opacity=".38"><ellipse cx="430" cy="318" rx="20" ry="11"/><ellipse cx="548" cy="318" rx="11" ry="9"/></g>' : '';
+  let s = `<svg class="nafi${big ? ' nf-' + mood : ''}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Breath" width="${size}" height="${size}" viewBox="0 0 120 120"><defs><linearGradient id="nfG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A5CF45"/><stop offset="1" stop-color="#3F7F2C"/></linearGradient><radialGradient id="nfR" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FF9C86"/><stop offset=".5" stop-color="#E23B2E"/><stop offset="1" stop-color="#9C1717"/></radialGradient><radialGradient id="nfP" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#FFE3EE"/><stop offset="1" stop-color="#F48FB5"/></radialGradient></defs>`;
+  const flower = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-10" rx="7.5" ry="10" fill="url(#nfP)" transform="rotate(${a})"/>`).join('')}<circle r="5.5" fill="#FFD54A"/></g>`;
+  s += `<g transform="translate(60 109) scale(${(0.88 + level * 0.024).toFixed(3)}) translate(-60 -109)"><g class="nf-b"><g transform="translate(9.1 .6) scale(${K})">${pic(A.img, 0, 0, A.w, A.h)}${face ? pic(A.blank, fx, fy, fw, fh) + cheeks + face : ''}`;
+  if (level >= 3) s += flower(205, 215, 1.9) + flower(330, 262, 1.6) + flower(425, 105, 1.9);
+  if (level >= 4) s += [[250, 118, 17], [135, 300, 15], [470, 165, 15]].map(([x, y, r]) => `<path d="M${x} ${y - r}q2-12 10-15" stroke="#5B3A17" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#nfR)"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.4}" r="${r * 0.22}" fill="#fff" opacity=".85"/>`).join('');
+  s += '</g></g>';
+  // the ground it walks on
+  s += '<ellipse cx="62" cy="113.5" rx="46" ry="4.5" fill="#000" opacity=".12"/><path d="M14 112Q34 103.500 60 103.500T106 112Q84 117 60 117T14 112Z" fill="url(#nfG)"/><path d="M27 107.500l-1.500-4M30 106.500l.5-4.500M88 106.500l1.500-4M91 107.500l2.500-3.500" stroke="#6BA32F" stroke-width="1.300" stroke-linecap="round"/>';
+  if (level >= 1) s += '<g transform="translate(-68 -1)"><path d="M97 109q1-6-1-10" stroke="#5E9A2E" stroke-width="1.500" fill="none" stroke-linecap="round"/><path d="M96 99q-7-3-9 2q5 3 9-2ZM96 99q6-5 10-1q-4 5-10 1Z" fill="#8CC63F"/></g>';
+  if (level >= 2) s += [[22, 109], [35, 111.5], [82, 112]].map(([x, y]) => flower(x, y, 0.17)).join('');
+  if (level >= 5) s += '<g transform="translate(93 105.500)"><ellipse rx="4.500" ry="3.800" fill="#D92A1C"/><path d="M0-3.800V3.800" stroke="#1B1B1B" stroke-width=".8"/><circle cx="-1.900" cy="-.8" r=".9" fill="#1B1B1B"/><circle cx="1.900" cy="1.100" r=".9" fill="#1B1B1B"/><circle cx="-4.500" cy="-.6" r="1.900" fill="#1B1B1B"/></g><g transform="translate(103 24) rotate(-12)"><g class="nf-fly"><path d="M0 0C-8-10-13-2-8 4C-11 8-5 11 0 4Z" fill="#2F7DE1"/><path d="M0 0C8-10 13-2 8 4C11 8 5 11 0 4Z" fill="#6DB1FF"/><path d="M0-3V6" stroke="#17315F" stroke-width="1.400" stroke-linecap="round"/></g></g>';
   s += '</g>';
-  // branch arms, in front of the crown
-  if (mood === 'cheer') s += arm('M55 94 Q36 94 24 80') + arm('M65 94 Q84 94 96 80') + leafAt(22, 80, -130) + leafAt(98, 80, -50);
-  else if (mood === 'wave') s += arm('M55 94 Q46 96 42 102') + arm('M65 94 Q86 92 97 78') + leafAt(98, 78, -55);
-  else if (mood === 'walk') s += arm('M55 94 Q45 94 40 100') + arm('M65 93 Q80 92 90 86') + leafAt(91, 86, -30);
-  else s += arm('M55 95 Q47 97 43 103') + arm('M65 95 Q73 97 77 103');
-  // visitors at the top level: a ladybug on a branch and a blue butterfly
-  if (level >= 5) s += `<g transform="translate(18 92)"><ellipse rx="6" ry="5" fill="#DC2626"/><path d="M0 -5 V5" stroke="#111" stroke-width="1"/><circle cx="-2.5" cy="-1" r="1.2" fill="#111"/><circle cx="2.5" cy="1.5" r="1.2" fill="#111"/><circle cx="-6" cy="-1" r="2.5" fill="#111"/></g>
-    <g transform="translate(101 26) rotate(-12)"><path d="M0 0 C-9 -11 -15 -2 -9 4 C-13 9 -6 13 0 4 Z" fill="#3B82F6"/><path d="M0 0 C9 -11 15 -2 9 4 C13 9 6 13 0 4 Z" fill="#60A5FA"/><path d="M0 -3 V7" stroke="#1E3A8A" stroke-width="1.6" stroke-linecap="round"/></g>`;
-  if (mood === 'sleepy') s += `<text x="94" y="40" font-size="14" font-weight="800" fill="#7C3AED" font-family="Nunito,sans-serif">z</text><text x="103" y="28" font-size="10" font-weight="800" fill="#A78BFA" font-family="Nunito,sans-serif">z</text>`;
+  if (mood === 'sleepy') s += '<g font-weight="800" fill="#7C6AD8" font-family="Nunito,sans-serif"><text x="98" y="34" font-size="13">z</text><text x="107" y="23" font-size="9" opacity=".75">z</text></g>';
+  if (mood === 'cheer') s += '<g fill="#FFC93C"><path d="M14 34l1.600 3.600 3.600 1.600-3.600 1.600L14 44.400l-1.600-3.600L8.800 39.200l3.600-1.600Z"/><path d="M106 54l1.300 2.900 2.900 1.300-2.900 1.300-1.300 2.900-1.300-2.900-2.900-1.300 2.900-1.300Z"/></g>';
   return s + '</svg>';
+};
+// The same character as a canvas, for share pictures. Drawn directly, when fully decoded, on a canvas in normal memory (willReadFrequently): the graphics memory of Android lost the top of the picture after several maps.
+window.Nafi.canvas = async function (mood, z, level) {
+  const load = async (u) => { const i = new Image(); i.src = u; try { await i.decode(); } catch (e) { if (!i.width) return null; } return i; };
+  const A = window.SAPLING, lv = Math.max(0, Math.min(5, level || 0)), c = document.createElement('canvas'), n = Math.round(z), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = n;
+  const v = window.Nafi(mood, n, lv, 0, true), im = await load(A.img), bl = await load(A.blank), sv = (await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(v))) || (await load(URL.createObjectURL(new Blob([v], { type: 'image/svg+xml' }))));
+  if (!im || !sv) return null;
+  const s = 0.88 + lv * 0.024; x.save(); x.scale(n / 120, n / 120); x.translate(60, 109); x.scale(s, s); x.translate(-60 + 9.1, -109 + 0.6); x.scale(0.1565, 0.1565); x.drawImage(im, 0, 0, A.w, A.h);
+  if (bl && ['cheer', 'wow', 'sleepy', 'calm'].includes(mood)) x.drawImage(bl, ...A.face); x.restore(); x.drawImage(sv, 0, 0, n, n); return c;
 };
