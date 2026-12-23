@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.30 (2026-12-24)
+No server work beyond 1.0.29.
+New
+- The way, inside Breath: "Where to?" on the recording page and in today's idea. Search a place or tap the map; choose the shortest way, a little more (enough for today's minutes, at least 5) or a new way (streets you have not walked). Walking or cycling, with your own pace.
+- A loop: 15 to 90 minutes, back where you started, two to choose from.
+- The chosen way stays on the recording map, with what is left; a buzz and a line when you leave it, a word when you arrive. Also opens in Google Maps.
+- Ways come from OpenStreetMap (FOSSGIS), places from Photon (komoot). Asked once before the first use; what you walked before never leaves the phone. Addresses of the servers are in config.js.
+Fixed
+- "20 minutes sitting" in the sheet of today's idea is now "20 minutes".
+
 ## 1.0.29 (2026-12-23)
 Server: run supabase/schema.sql once (1.0.29). The app also works before that.
 Fixed
