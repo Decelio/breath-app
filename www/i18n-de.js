@@ -1,5 +1,6 @@
 // Breath — Deutsch
 window.I18N.de = {
+ restTap: "Schon zurück? Tippe hier.",
  stillT: "Noch unterwegs?", stillB: "Breath zeichnet noch auf, aber du bist seit einer Stunde am selben Ort. Tippe zum Beenden.",
  uG: "g", uKg: "kg", uMin: "Min.",
  bkT: "Sicherung", bkH: "Eine Datei mit deinen Wegen, Routen, Schritten und Punkten. Fotos und Chats sind nicht dabei. Bewahre sie sicher auf: Sie zeigt, wo du gehst.", bkSave: "Sicherung speichern", bkOpen: "Sicherung öffnen", bkDone: "{n} Aktivitäten sind wieder da", bkNone: "Alles aus dieser Datei ist schon hier", bkBad: "Das ist keine Sicherung von Breath", gpxBtn: "Route als Datei speichern (GPX)", restT: "Ruhetage", restH: "Krank, auf Reisen oder in Prüfungen? Deine Serie wartet und die Erinnerungen bleiben still.", restNo: "Keine Ruhe", restOn: "In Ruhe", restDays: "{n} Tage", restUntil: "bis {d}", restHome: "Ruh dich aus. Deinem Setzling geht es gut.", restOver: "Willkommen zurück", restBackT: "Schön, dass du wieder da bist", restBackB: "Für den Anfang reicht ein kurzer Spaziergang.", delFail: "Der Server war nicht erreichbar, deshalb wurde nichts gelöscht. Versuch es online noch einmal.",

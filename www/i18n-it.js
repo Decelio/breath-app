@@ -1,5 +1,6 @@
 // Breath — Italiano
 window.I18N.it = {
+ restTap: "Già tornato? Tocca qui.",
  stillT: "Sei ancora in cammino?", stillB: "Breath sta ancora registrando, ma sei fermo da un’ora. Tocca per terminare.",
  uG: "g", uKg: "kg", uMin: "min",
  bkT: "Copia di sicurezza", bkH: "Un file con camminate, percorsi, passi e punti. Foto e chat non sono incluse. Conservalo in un posto sicuro: mostra dove cammini.", bkSave: "Salva una copia", bkOpen: "Apri una copia", bkDone: "{n} attività recuperate", bkNone: "Tutto il contenuto di questo file è già qui", bkBad: "Questo non è un file di Breath", gpxBtn: "Salva il percorso in un file (GPX)", restT: "Giorni di riposo", restH: "Sei malato, in viaggio o sotto esame? La tua serie ti aspetta e i promemoria tacciono.", restNo: "Nessun riposo", restOn: "A riposo", restDays: "{n} giorni", restUntil: "fino a {d}", restHome: "Riposa con calma. La tua piantina sta bene.", restOver: "Bentornato", restBackT: "Che bello rivederti", restBackB: "Per ricominciare basta una breve camminata.", delFail: "Il server non risponde, quindi non è stato cancellato nulla. Riprova quando sei online.",

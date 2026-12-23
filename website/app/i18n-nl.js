@@ -1,5 +1,6 @@
 // Breath — Nederlands
 window.I18N.nl = {
+ restTap: "Al terug? Tik hier.",
  stillT: "Nog onderweg?", stillB: "Breath neemt nog op, maar je bent al een uur op dezelfde plek. Tik om te stoppen.",
  uG: "g", uKg: "kg", uMin: "min",
  bkT: "Reservekopie", bkH: "Eén bestand met je wandelingen, routes, stappen en punten. Foto’s en chats zitten er niet in. Bewaar het veilig: het laat zien waar je loopt.", bkSave: "Reservekopie opslaan", bkOpen: "Reservekopie openen", bkDone: "{n} activiteiten zijn terug", bkNone: "Alles uit dit bestand staat hier al", bkBad: "Dit is geen reservekopie van Breath", gpxBtn: "Route opslaan als bestand (GPX)", restT: "Rustdagen", restH: "Ziek, op reis of examens? Je reeks wacht en herinneringen blijven stil.", restNo: "Geen rust", restOn: "Rust", restDays: "{n} dagen", restUntil: "tot en met {d}", restHome: "Doe rustig aan. Met je zaailing gaat het goed.", restOver: "Welkom terug", restBackT: "Fijn dat je er weer bent", restBackB: "Een korte wandeling is genoeg om te beginnen.", delFail: "De server was niet bereikbaar, dus er is niets verwijderd. Probeer het opnieuw als je online bent.",

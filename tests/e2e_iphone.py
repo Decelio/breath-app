@@ -39,7 +39,7 @@ with sync_playwright() as p:
         if SHOTS: pg.screenshot(path=f'{SHOTS}/ip_{lang}_2.png')
         pg.locator('[data-a=trk-fin]').first.click(); pg.wait_for_timeout(700)
         a = pg.evaluate("(()=>{const L=window.BreathTest.D.acts;return L[L.length-1]})()")
-        if not a or a['sim'] or len(a['pts']) < 2: fail(f'{lang} walk saved as demo or without a map: {a}')
+        if not a or a['sim'] or a.get('rt') != 1 or pg.evaluate('window.BreathTest.D.acts.slice(-1)[0].pts.length') < 2: fail(f'{lang} walk saved as demo or without a map: {a}')
         if pg.evaluate("window.BreathApp.stepsToday()") < 40: fail(lang + ' steps of the walk are not counted today')
         if SHOTS: pg.screenshot(path=f'{SHOTS}/ip_{lang}_3.png')
         pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.reload(); pg.wait_for_timeout(1200); srvless = c.set_offline(True); pg.reload(); pg.wait_for_timeout(800)
