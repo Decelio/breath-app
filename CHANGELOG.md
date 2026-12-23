@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.27 (2026-12-23)
+No server work: this version runs on schema 1.0.22.
+Changed
+- History shows only today's activities; every other day opens from the calendar. "Choose several" lists all days, with one tap for a whole day.
+New
+- Several activities together (History > More > Map, or choose several > See together): a colour for each, a colour scale from old to new when there are more than eight, and a line that grows thicker the more often the way was used. Second view: how often. Ranges: week, month, 3 months, all, own dates.
+- Bars for the range (km, time, number), by day, week or month, in the colours of the map; tap a bar for its value.
+- Share pictures of several activities give each its own colour (before: all one colour).
+
 ## 1.0.26 (2026-12-23)
 No server work: this version runs on schema 1.0.22.
 Changed

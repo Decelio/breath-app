@@ -53,15 +53,15 @@ const ptsOf = (routes) => routes.flatMap((r) => r.segs.flat());
 function bounds(pts) { let a = 90, b = -90, c = 180, d = -180; for (const p of pts) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); } return [[c, a], [d, b]]; }
 // one coloured line per run of the same colour, so a long route stays light
 function lines(routes, colorOf) { const f = []; for (const r of routes) for (const s of r.segs) { if (s.length < 2) continue;
-  if (r.color) { f.push(LN(s.map((p) => [p[1], p[0]]), { c: r.color })); continue; }
+  if (r.color) { f.push(LN(s.map((p) => [p[1], p[0]]), { c: r.color, w: r.w || 1, o: f.length })); continue; }
   let cur = [[s[0][1], s[0][0]]], col = null; for (let i = 1; i < s.length; i++) { const c = colorOf(s[i][2] || 1.4); if (col && c !== col) { f.push(LN(cur, { c: col })); cur = [cur[cur.length - 1]]; } col = c; cur.push([s[i][1], s[i][0]]); } f.push(LN(cur, { c: col })); }
   return f; }
 function overlay(m, look) {
   const E = FC([]), dark = look === 'dark';
   for (const id of ['acc', 'rt', 'here', 'dots']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: E });
-  const add = (l) => { if (!m.getLayer(l.id)) m.addLayer(l); }, lw = W([8, 2.5, 13, 5, 17, 9]), J = { 'line-cap': 'round', 'line-join': 'round' };
+  const add = (l) => { if (!m.getLayer(l.id)) m.addLayer(l); }, by = (v) => ['*', v, ['coalesce', ['get', 'w'], 1]], lw = W([8, by(2.5), 13, by(5), 17, by(9)]), J = { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['coalesce', ['get', 'o'], 0] };
   add({ id: 'x-acc', type: 'fill', source: 'acc', paint: { 'fill-color': '#2F8F5B', 'fill-opacity': 0.13 } });
-  add({ id: 'x-cas', type: 'line', source: 'rt', layout: J, paint: { 'line-color': dark ? 'rgba(0,0,0,.6)' : '#fff', 'line-width': W([8, 5, 13, 9.5, 17, 15]) } });
+  add({ id: 'x-cas', type: 'line', source: 'rt', layout: J, paint: { 'line-color': dark ? 'rgba(0,0,0,.6)' : '#fff', 'line-width': W([8, ['+', 2.5, by(2.5)], 13, ['+', 4.5, by(5)], 17, ['+', 6, by(9)]]) } });
   add({ id: 'x-rt', type: 'line', source: 'rt', layout: J, paint: { 'line-color': ['get', 'c'], 'line-width': lw } });
   add({ id: 'x-dots', type: 'circle', source: 'dots', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
   add({ id: 'x-km', type: 'symbol', source: 'dots', filter: ['has', 'n'], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': 10.5, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });

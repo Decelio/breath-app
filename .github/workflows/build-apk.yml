@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Static checks (syntax, translations, buttons, GPS accuracy)
-        run: node tests/static.test.js && node tests/voice.test.js
+        run: node tests/static.test.js && node tests/voice.test.js && node tests/routes.test.js
       - name: Install Playwright
         run: |
           pip install playwright==1.48.0

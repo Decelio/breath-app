@@ -669,18 +669,16 @@ function makeMap(id, a) {
   const km = []; let cum = 0, n = 1; for (let i = 1; i < pts.length; i++) { cum += hav({ la: pts[i - 1][0], lo: pts[i - 1][1] }, { la: pts[i][0], lo: pts[i][1] }) / 1000; if (cum >= n && a.km < 60) { if (a.km < 15 || n % 5 === 0) km.push([pts[i][0], pts[i][1], n]); n++; } }
   BMap.show(el, { key: id + a.id, look: mapLook(), routes: [{ segs: [pts] }], colorOf: speedColor, ends: true, km, onfail: mapFail(el, () => routeSvg(pts)) }); mapBtns(el);
 }
-function makeMultiMap(id, acts) {
-  const el = document.getElementById(id); if (!el) return; el.classList.toggle('big', !!S.mapBig);
-  if (!mapsOn() || !acts.length) { el.innerHTML = routesSvg(acts); return; }
-  BMap.show(el, { key: id + acts.length + S.mapKind, look: mapLook(), routes: acts.map((a) => ({ segs: [a.pts], color: KIND_HEX[a.kind] || '#10B981' })), onfail: mapFail(el, () => routesSvg(acts)) }); mapBtns(el);
+function makeMultiMap(id) {
+  const el = document.getElementById(id); if (!el) return; el.classList.toggle('big', !!S.mapBig); const M = multiData(), svg = () => linesSvg(M.lines);
+  if (!mapsOn() || !M.lines.length) { el.innerHTML = svg(); return; }
+  BMap.show(el, { key: id + M.key, look: mapLook(), routes: M.lines.map((l) => ({ segs: [l.seg], color: l.c, w: l.w })), onfail: mapFail(el, svg) }); mapBtns(el);
 }
-function routesSvg(acts) {
-  if (!acts.length) return routeSvg([]);
-  const pts = acts.flatMap((a) => a.pts), la = pts.map((p) => p[0]), lo = pts.map((p) => p[1]), mnA = Math.min(...la), mxA = Math.max(...la), mnO = Math.min(...lo), mxO = Math.max(...lo);
-  const w = 340, h = 340, pad = 24, s = Math.min((w - 2 * pad) / Math.max(1e-6, mxO - mnO), (h - 2 * pad) / Math.max(1e-6, mxA - mnA));
-  const X = (o) => pad + (o - mnO) * s + ((w - 2 * pad) - (mxO - mnO) * s) / 2, Y = (a) => h - pad - (a - mnA) * s - ((h - 2 * pad) - (mxA - mnA) * s) / 2;
-  const lines = acts.map((a) => `<polyline points="${a.pts.map((p) => X(p[1]).toFixed(1) + ',' + Y(p[0]).toFixed(1)).join(' ')}" fill="none" stroke="${KIND_HEX[a.kind]}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`).join('');
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${w}" height="${h}" fill="var(--green-t)"/><path d="M0 90H340M0 200H340M0 290H340M80 0V340M190 0V340M280 0V340" stroke="#fff" stroke-width="9" opacity=".7"/>${lines}</svg>`;
+function linesSvg(L) {
+  if (!L.length) return routeSvg([]);
+  const w = 340, h = 380, f = fitBox(L.map((l) => l.seg), { x: 0, y: 0, w, h }, 34);
+  const pl = (l, c, x) => `<polyline points="${l.seg.map((p) => f.P(p[0], p[1]).map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${(4.5 * l.w + x).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${w}" height="${h}" fill="var(--green-t)"/><path d="M0 90H340M0 200H340M0 310H340M80 0V380M190 0V380M280 0V380" stroke="#fff" stroke-width="9" opacity=".7"/>${L.map((l) => pl(l, '#fff', 3)).join('')}${L.map((l) => pl(l, l.c, 0)).join('')}</svg>`;
 }
 function routeSvg(pts) {
   if (!pts || pts.length < 2) return `<div style="height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--green-d)">${Nafi('wave', 84, level())}<b>${t('routeHere')}</b></div>`;
@@ -720,7 +718,7 @@ S.virt = {}; let virtN = 0;
 const findAct = (id) => S.virt[id] || D.acts.find((a) => a.id === id);
 // the private (start, end and zones hidden) route of an activity; a part never shows more than the whole would
 function actPriv(a, hm) {
-  if (a.list) { const L = a.list.map((x) => privateRoute(x.pts || [], hm)); return { segs: L.flatMap((x) => x.segs), kinds: L.flatMap((x, i) => x.segs.map(() => a.list[i].kind)), hidden: L.some((x) => x.hidden) && !L.some((x) => x.segs.length), cut: L.some((x) => x.cut) }; }
+  if (a.list) { const L = a.list.map((x) => privateRoute(x.pts || [], hm)); return { segs: L.flatMap((x) => x.segs), byAct: L.map((x, i) => ({ id: a.list[i].id, segs: x.segs })).filter((x) => x.segs.length), kinds: L.flatMap((x, i) => x.segs.map(() => a.list[i].kind)), hidden: L.some((x) => x.hidden) && !L.some((x) => x.segs.length), cut: L.some((x) => x.cut) }; }
   return privateRoute(a.pts || [], hm, null, a.range); }
 function combineActs(list, title) { list = list.slice().sort((x, y) => x.ts - y.ts); if (!list.length) return null; if (list.length === 1 && !title) return list[0];
   const by = {}; list.forEach((a) => { by[a.kind] = (by[a.kind] || 0) + a.km; }); const kind = Object.keys(by).sort((x, y) => by[y] - by[x])[0], id = 'v' + (++virtN);
@@ -737,7 +735,7 @@ const actName = (a) => (a.title && !a.part ? a.title : a.part ? tf('partOf', { k
 // One place for everything: swipe through finished pictures, change what you like, then choose where it goes.
 // Pictures: map, 3D map, night, poster, your own photo, the sapling's meadow, and two see-through stickers.
 const SHARE_ST = ['km', 'time', 'pace', 'gain', 'co2', 'steps', 'pts'];
-const SHARE_COL = { orange: '#FC6A2C', green: '#1FA35B', white: '#FFFFFF', dark: '#17231A', speed: '' };
+const SHARE_COL = { multi: '', orange: '#FC6A2C', green: '#1FA35B', white: '#FFFFFF', dark: '#17231A', speed: '' };
 const MAP_ST = { std: 1, light: 1, dark: 1, topo: 1 };
 const CLEAR = { sticker: 1, route: 1 };
 function shareTpls(a) { const seg = actPriv(a).segs.length > 0, mp = seg && mapsOn() && !isYoung();
@@ -775,12 +773,13 @@ function loadImg(src, ms, local) { return new Promise((res) => { const im = new 
 function paintLine(x, segs, o) {
   const go = (pp) => { x.beginPath(); pp.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); };
   x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
-  if (o.casing) { x.strokeStyle = o.casing; x.lineWidth = o.w + (o.cw || 12); segs.forEach(go); }
+  const mw = (i) => (o.meta && o.meta[i] ? 0.62 * o.w * o.meta[i].w : o.w);
+  if (o.casing) { x.strokeStyle = o.casing; segs.forEach((s, i) => { x.lineWidth = mw(i) + (o.cw || 12); go(s); }); }
   if (o.glow) { x.shadowColor = o.glow; x.shadowBlur = o.blur || 30; }
   x.lineWidth = o.w;
-  for (const s of segs) { if (o.color) { x.strokeStyle = o.color; go(s); } else for (let i = 1; i < s.length; i++) { x.strokeStyle = speedColor(s[i][2] || 1.4); go([s[i - 1], s[i]]); } }
+  let si = -1; for (const s of segs) { si++; x.lineWidth = mw(si); const mc = o.meta && o.meta[si] && o.meta[si].c; if (mc || o.color) { x.strokeStyle = mc || o.color; go(s); } else for (let i = 1; i < s.length; i++) { x.strokeStyle = speedColor(s[i][2] || 1.4); go([s[i - 1], s[i]]); } }
   x.restore();
-  if (o.ends && segs.length) { const dot = (q, c) => { x.beginPath(); x.arc(q[0], q[1], o.w * 0.95, 0, 7); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.arc(q[0], q[1], o.w * 0.58, 0, 7); x.fillStyle = c; x.fill(); }; const l = segs[segs.length - 1]; dot(segs[0][0], '#1FA35B'); dot(l[l.length - 1], '#17231A'); }
+  if (o.ends && segs.length && !o.meta) { const dot = (q, c) => { x.beginPath(); x.arc(q[0], q[1], o.w * 0.95, 0, 7); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.arc(q[0], q[1], o.w * 0.58, 0, 7); x.fillStyle = c; x.fill(); }; const l = segs[segs.length - 1]; dot(segs[0][0], '#1FA35B'); dot(l[l.length - 1], '#17231A'); }
 }
 const toPx = (segs, f) => segs.map((s) => s.map((p) => { const q = f.P(p[0], p[1]); return [q[0], q[1], p[2]]; }));
 const cFont = (w, px) => `${w} ${px}px ${D.lang === 'fa' ? 'Vazirmatn, Nunito' : 'Nunito, Vazirmatn'}, sans-serif`;
@@ -816,16 +815,16 @@ async function drawShare(a, o) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.textBaseline = 'alphabetic';
   try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f, 'aب۱'))); } catch (e) {}
   logoIm = logoIm || await loadImg('logo.png', 3000, true);
-  const pr = actPriv(a), segs = pr.segs, L = shareParts(a, o.st), title = (o.title == null ? actTitle(a) : o.title).trim(), when = actWhen(a), n0 = !segs.length && (a.pts || []).length > 1 ? 'routeHidden' : '';
+  const pr = actPriv(a), many = a.list && pr.segs.length > 1 ? Routes.passes(pr.byAct, 'act').lines : null, segs = many ? many.map((l) => l.seg) : pr.segs, meta = many && many.map((l) => ({ c: o.col === 'multi' ? l.c : '', w: l.w })), L = shareParts(a, o.st), title = (o.title == null ? actTitle(a) : o.title).trim(), when = actWhen(a), n0 = !segs.length && (a.pts || []).length > 1 ? 'routeHidden' : '';
   const col = SHARE_COL[o.col] === undefined ? SHARE_COL.orange : SHARE_COL[o.col], gift = o.gift && a.co2 > 0 ? tf('shareGift', { g: a.co2 >= 1 ? num(a.co2, 1) + ' kg' : num(Math.round(a.co2 * 1000)) + ' g' }) : '';
   const out = (note, used) => ({ canvas: c, note: note || (CLEAR[tpl] ? n0 : ''), tpl: used || tpl, png: clear, cut: pr.cut, hidden: pr.hidden });
   const shade = (v, b) => { x.shadowColor = v ? 'rgba(0,0,0,.5)' : 'transparent'; x.shadowBlur = v ? b || 18 : 0; };
   const brand = (X, y, ink, px, al) => { px = px || 44; x.font = cFont(900, px); const w = x.measureText('Breath').width, lz = px * 1.25, tot = w + (logoIm ? lz + px * 0.32 : 0); let l = al === 'center' ? (W - tot) / 2 : al === 'end' ? (rtl ? X : W - X - tot) : rtl ? W - X - tot : X;
     if (logoIm) { x.save(); rr(x, l, y - px * 0.98, lz, lz, lz * 0.28); x.clip(); x.drawImage(logoIm, l, y - px * 0.98, lz, lz); x.restore(); l += lz + px * 0.32; } x.direction = 'ltr'; x.textAlign = 'left'; x.fillStyle = ink; x.fillText('Breath', l, y); };
-  if (tpl === 'route') { const ink = o.col === 'dark' ? '#17231A' : '#fff'; if (segs.length) paintLine(x, toPx(segs, fitBox(segs, { x: 60, y: 60, w: 960, h: 1110 }, 40)), { w: 22, color: col || undefined, glow: 'rgba(0,0,0,.28)', blur: 18 }); shade(ink === '#fff'); brand(0, H - 70, ink, 50, 'center'); shade(0); return out(); }
+  if (tpl === 'route') { const ink = o.col === 'dark' ? '#17231A' : '#fff'; if (segs.length) paintLine(x, toPx(segs, fitBox(segs, { x: 60, y: 60, w: 960, h: 1110 }, 40)), { meta, w: 22, color: col || undefined, glow: 'rgba(0,0,0,.28)', blur: 18 }); shade(ink === '#fff'); brand(0, H - 70, ink, 50, 'center'); shade(0); return out(); }
   if (tpl === 'sticker') { const ink = o.col === 'dark' ? '#17231A' : '#fff', top = L.slice(0, 3), rh = segs.length ? 420 : 0, tot = top.length * 186 + rh + (gift ? 66 : 0) + 100; let y = (H - tot) / 2; shade(ink === '#fff');
     for (const [v, u, l] of top) { cText(x, l, W / 2, y + 36, 700, 34, ink, 'center', 900); statRow1(x, v, u, y + 138, 104, ink); y += 186; } shade(0);
-    if (segs.length) { paintLine(x, toPx(segs, fitBox(segs, { x: 210, y: y + 6, w: 660, h: 390 }, 20)), { w: 16, color: col || undefined, glow: 'rgba(0,0,0,.28)', blur: 14 }); y += rh; }
+    if (segs.length) { paintLine(x, toPx(segs, fitBox(segs, { x: 210, y: y + 6, w: 660, h: 390 }, 20)), { meta, w: 16, color: col || undefined, glow: 'rgba(0,0,0,.28)', blur: 14 }); y += rh; }
     shade(ink === '#fff'); if (gift) { cText(x, gift, W / 2, y + 42, 700, 34, ink, 'center', 980); y += 66; } brand(0, y + 76, ink, 48, 'center'); shade(0); return out(); }
   const px = story ? 92 : 80, sh = statH(L.length, px), foot = story ? 250 : 74;   // Instagram covers the lowest part of a story
   // title, numbers and brand over a picture
@@ -840,18 +839,18 @@ async function drawShare(a, o) {
     if (!S1) return Object.assign(await drawShare(a, Object.assign({}, o, { tpl: segs.length ? 'poster' : 'meadow' })), { note: segs.length ? 'mapFallback' : n0 });
     x.drawImage(S1.canvas, 0, 0); if (look === 'dark') { const v = x.createRadialGradient(W / 2, H * 0.36, 200, W / 2, H * 0.4, H * 0.75); v.addColorStop(0, 'rgba(6,20,14,0)'); v.addColorStop(1, 'rgba(6,20,14,.7)'); x.fillStyle = v; x.fillRect(0, 0, W, H); }
     if (d3) { const g = x.createLinearGradient(0, 0, 0, H * 0.3); g.addColorStop(0, 'rgba(214,232,224,.95)'); g.addColorStop(1, 'rgba(214,232,224,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H * 0.3); }
-    const lc = tpl === 'night' && o.col === 'dark' ? '#8BE0A8' : col; paintLine(x, S1.segs, tpl === 'night' ? { w: 13, color: lc || undefined, glow: lc || '#8BE0A8', blur: 44 } : { w: 15, color: col || undefined, casing: o.col === 'white' ? 'rgba(23,35,26,.7)' : '#fff', cw: 11, ends: true });
-    if (tpl === 'night') paintLine(x, S1.segs, { w: 4, color: 'rgba(255,255,255,.85)' });
+    const lc = tpl === 'night' && o.col === 'dark' ? '#8BE0A8' : col; paintLine(x, S1.segs, tpl === 'night' ? { meta, w: 13, color: lc || undefined, glow: lc || '#8BE0A8', blur: 44 } : { meta, w: 15, color: col || undefined, casing: o.col === 'white' ? 'rgba(23,35,26,.7)' : '#fff', cw: 11, ends: true });
+    if (tpl === 'night') paintLine(x, S1.segs, { meta, w: 4, color: 'rgba(255,255,255,.85)' });
     fade(T, 0.94); overlay('#fff', 'rgba(255,255,255,.8)'); x.font = '600 18px sans-serif'; x.direction = 'ltr'; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.62)'; x.fillText(S1.credit, W / 2, H - (story ? 200 : 20)); return out(); }
   if (tpl === 'photo' && o.photo) { const im = await loadImg(o.photo, 6000, true); if (im) { const k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k; x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); }
     else { x.fillStyle = sharePal.deep; x.fillRect(0, 0, W, H); }
     const T = topOf(); fade(T, 0.9); overlay('#fff', 'rgba(255,255,255,.82)');
-    if (segs.length) { const y = story ? 240 : 64, bx = { x: rtl ? 64 : W - 334, y, w: 270, h: 270 }; paintLine(x, toPx(segs, fitBox(segs, bx, 16)), { w: 12, color: col || undefined, glow: 'rgba(0,0,0,.55)', blur: 20 }); } return out(); }
+    if (segs.length) { const y = story ? 240 : 64, bx = { x: rtl ? 64 : W - 334, y, w: 270, h: 270 }; paintLine(x, toPx(segs, fitBox(segs, bx, 16)), { meta, w: 12, color: col || undefined, glow: 'rgba(0,0,0,.55)', blur: 20 }); } return out(); }
   if (tpl === 'poster') {   // quiet paper, one strong line
     const ink = sharePal.ink, sb = '#6D7F70', m = 54, line = o.col === 'white' ? '#1C3A2B' : col; x.fillStyle = sharePal.paper; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(28,58,43,.22)'; x.lineWidth = 2; rr(x, m, story ? 200 : m, W - 2 * m, H - (story ? 420 : 2 * m), 34); x.stroke();
     const b0 = story ? 220 : m, b1 = H - (story ? 220 : m), y0 = b1 - 110 - sh; cText(x, title, W / 2, y0 - 66, 900, story ? 72 : 60, ink, 'center', W - 240); cText(x, when, W / 2, y0 - 18, 700, 31, sb, 'center', W - 240);
     const area = { x: m + 20, y: b0 + 20, w: W - 2 * m - 40, h: y0 - 150 - b0 - 20 };
-    if (segs.length) paintLine(x, toPx(segs, fitBox(segs, area, 70)), { w: 20, color: line || undefined }); else { const z = Math.min(area.h - 30, 620), tr = await treeImg('cheer', z); if (tr) x.drawImage(tr, (W - z) / 2, area.y + (area.h - z) / 2, z, z); }
+    if (segs.length) paintLine(x, toPx(segs, fitBox(segs, area, 70)), { meta, w: 20, color: line || undefined }); else { const z = Math.min(area.h - 30, 620), tr = await treeImg('cheer', z); if (tr) x.drawImage(tr, (W - z) / 2, area.y + (area.h - z) / 2, z, z); }
     if (L.length) statRow(x, L, y0 + 22, px * 0.9, ink, sb, { center: true, pad: 100 }); brand(0, b1 - 40, ink, 38, 'center'); return out(n0); }
   // the sapling's meadow: also right when there is no route
   const g = x.createLinearGradient(0, 0, 0, H * 0.7); g.addColorStop(0, '#BFE3E6'); g.addColorStop(0.6, '#E9F3DB'); g.addColorStop(1, '#FBF1D2'); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -869,6 +868,7 @@ const freeShare = (s, k) => { for (const m of [s.img, s.pv || {}]) { if (m[k]) U
 const urlData = async (u) => new Promise(async (ok, no) => { try { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(await (await fetch(u)).blob()); } catch (e) { no(e); } });
 let shareSeq = 0;
 async function openShare(id) { const a = findAct(id); if (!a) return; const o = shareOpts();
+  if (a.list) o.col = 'multi'; else if (o.col === 'multi') o.col = 'orange';
   S.share = Object.assign(o, { id, base: id, tpl: '' }); const ph = await actPhotos(a); if (S.share !== o) return; if (ph.length) o.photo = ph[0].big;
   const L = shareTpls(a), last = (D.settings.share || {}).tpl; o.tpl = ph.length && !L.includes('map') ? 'photo' : L.includes(last) && (last !== 'photo' || o.photo) ? last : L[0]; render(true); shSnap(o.tpl); paintShare(); }
 const openSa = openShare;
@@ -890,7 +890,7 @@ onePic.addEventListener('change', async () => { const f = onePic.files && onePic
   const u = await compress(f, pickFor === 'share' ? 2000 : 1600, 0.86); if (!u) { toast(t('mediaErr')); return; }
   if (pickFor === 'share' && S.share) { S.share.photo = u; S.share.tpl = 'photo'; shRedo(['photo']); } else if (pickFor === 'act' && S.actPh) { await addActPhoto(S.actPh, u); } else if (pickFor === 'post' && S.posting) { keepBody(); S.posting.photos = S.posting.photos.concat(u).slice(0, 6); render(true); } });
 function keepBody() { const b = document.getElementById('postBody'); if (b && S.posting) S.posting.body = b.value; }
-function saveShareOpts() { const s = S.share; D.settings.share = { v: 21, tpl: s.tpl, fmt: s.fmt, st: s.st, map: s.map, col: s.col, gift: s.gift }; save(); }
+function saveShareOpts() { const s = S.share; D.settings.share = { v: 21, tpl: s.tpl, fmt: s.fmt, st: s.st, map: s.map, col: s.col === 'multi' ? (D.settings.share || {}).col || 'orange' : s.col, gift: s.gift }; save(); }
 async function sendShare(to) {
   const s = S.share; if (!s || !s.img[s.tpl]) return; const a = findAct(s.id); if (!a) return; saveShareOpts(); let src = s.img[s.tpl]; const png = !!CLEAR[s.tpl], ext = png ? 'png' : 'jpg', mime = png ? 'image/png' : 'image/jpeg';
   if (to === 'ig' && !png && s.fmt !== 'story') { toast(t('shMaking')); try { const r = await drawShare(a, Object.assign({}, s, { fmt: 'story' })); src = await canvasUrl(r.canvas, false) || src; } catch (e) {} }   // a story fills the whole screen
@@ -1451,7 +1451,7 @@ function render(keepScroll) {
   const sc = app.querySelector('.scr'), top = keepScroll && sc ? sc.scrollTop : 0;
   killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
-  let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' ? Tree.fab() : '') : '');
+  let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' && !(S.screen === 'insights' && (S.hSel || S.insTab === 'mapTab')) ? Tree.fab() : '') : '');
   if (S.more) html += vMore(); if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.view) html += vView(); if (S.crop) html += vCrop();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
@@ -1464,7 +1464,7 @@ function render(keepScroll) {
   if (S.screen === 'track' && S.trk) { makeTrackMap(); updateTrack(); }
   if (S.screen === 'summary' && S.sum && (S.sum.a.pts || []).length > 1) makeMap('sMap', S.sum.a);
   if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a); }
-  else if (S.screen === 'insights' && S.insTab === 'mapTab') makeMultiMap('allMap', D.acts.filter((a) => a.pts && a.pts.length > 1 && (S.mapKind === 'all' || a.kind === S.mapKind)));
+  else if (S.screen === 'insights' && S.insTab === 'mapTab') makeMultiMap('allMap');
   if (window.BMap) BMap.settle(); fillCards(); fillPics(); if (S.crop) cropMount(); if (S.view) viewMount();
   paintBars();
   if (S.screen === 'impact') { const el = document.getElementById('slides'); let x0 = null;
@@ -1627,12 +1627,43 @@ function vInsights() { const k = S.insTab, V = { history: vHistory, ranks: vRank
   return `<div class="scr s-purple c-purple">${k === 'history' ? `<div class="row between"><h2>${t('scrHistory')}</h2><button class="btn sm soft" data-a="more" data-v="ins">${t('moreT')}${ic('down', 16)}</button></div>` : moreHead('ins', 'history', t(k), k === 'mapTab' ? 'map' : k)}
   ${V()}</div>`;
 }
+// ---------- many activities together (1.0.27): one map, a colour for each, thicker where you often go, and bars for the range ----------
+const MR = () => S.mr || (S.mr = { r: 'month', mode: 'act', met: 'km', ids: null, from: '', to: '', bar: -1 });
+function multiActs() { const m = MR(), n = new Date(); n.setHours(0, 0, 0, 0); let L, from, to = Date.now();
+  if (m.r === 'sel' && m.ids) { L = D.acts.filter((a) => m.ids[a.id]); from = Math.min(...L.map((a) => a.ts)); to = Math.max(...L.map((a) => a.ts)); if (!L.length) from = to; }
+  else { const c = (x, end) => new Date(x + (end ? 'T23:59:59' : 'T00:00:00')).getTime();
+    from = m.r === 'week' ? n.getTime() - 6 * 864e5 : m.r === 'month' ? new Date(n.getFullYear(), n.getMonth(), 1).getTime() : m.r === 'm3' ? new Date(n.getFullYear(), n.getMonth() - 2, 1).getTime() : m.r === 'own' && m.from ? c(m.from) : D.acts.length ? Math.min(...D.acts.map((a) => a.ts)) : n.getTime();
+    if (m.r === 'own' && m.to) to = c(m.to, true); if (to < from) [from, to] = [c(m.to), c(m.from, true)];
+    L = D.acts.filter((a) => a.ts >= from && a.ts <= to && (S.mapKind === 'all' || a.kind === S.mapKind)); }
+  return { L: L.slice().sort((x, y) => x.ts - y.ts), from, to }; }
+let multiMemo = null;
+function multiData() { const m = MR(), { L, from, to } = multiActs(), W = L.filter((a) => a.pts && a.pts.length > 1), key = [m.mode, W.length, W.map((a) => a.id).join('')].join('|');
+  if (!multiMemo || multiMemo.key !== key) { const P = Routes.passes(W.map((a) => ({ id: a.id, segs: [a.pts] })), m.mode); multiMemo = { key, lines: P.lines, max: P.max, col: {} }; const c = Routes.colors(W.length); W.forEach((a, i) => { multiMemo.col[a.id] = c[i]; }); }
+  return Object.assign({ L, W, from, to }, multiMemo); }
+const MET = { km: (a) => a.km, time: (a) => (a.secs || 0) / 60, acts: () => 1 };
+const metTxt = (k, v) => k === 'km' ? num(v, 1) + ' ' + t('km') : k === 'time' ? num(Math.round(v)) + ' min' : num(v) + ' ' + t('pActs');
+function vRangeBars(M) { const m = MR(), B = Routes.bins(M.L, M.from, M.to, MET[m.met]), n = B.bins.length, f = (b, o) => new Date(b.from).toLocaleDateString(LOC(), o || (B.unit === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' })), hit = B.bins[m.bar];
+  const best = B.bins.reduce((x, b) => (!x || b.sum > x.sum ? b : x), null), say = (b) => `${B.unit === 'week' ? tf('weekOf', { d: f(b) }) : f(b, B.unit === 'month' ? { month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' })}: ${metTxt(m.met, b.sum)}`;
+  return `<div class="card col" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3>${t('rangeBars')}</h3><div class="row" style="gap:6px">${['km', 'time', 'acts'].map((k) => `<button class="chip${m.met === k ? ' on' : ''}" data-a="mr-met" data-v="${k}" style="min-height:40px;padding:0 12px">${t(k === 'acts' ? 'pActs' : k)}</button>`).join('')}</div></div>
+   <div class="mut" role="status" style="min-height:22px">${B.max ? say(hit && hit.sum ? hit : best) : t('histNone')}</div>
+   <div class="rbars">${B.bins.map((b, i) => `<div role="button" tabindex="0" data-a="mr-bar" data-v="${i}" aria-label="${esc(say(b))}" class="${m.bar === i ? 'on' : ''}"><div style="height:${B.max ? (b.sum / B.max * 100).toFixed(1) : 0}%">${b.parts.slice().reverse().map(([id, v]) => `<i style="flex:${v};background:${m.mode === 'act' && M.col[id] || 'var(--green)'}"></i>`).join('')}</div></div>`).join('')}</div>
+   <div class="row between mut" style="font-size:12px"><span>${n ? f(B.bins[0]) : ''}</span>${n > 6 ? `<span>${f(B.bins[n >> 1])}</span>` : ''}${n > 1 ? `<span>${f(B.bins[n - 1])}</span>` : ''}</div>
+   <div class="g3" style="gap:8px">${[[num(sum(M.L, (a) => a.km), 1), t('km')], [num(M.L.length), t('pActs')], [num(sum(M.L, (a) => a.co2 || 0), 1), t('co2Kg')]].map(([v, l]) => `<div class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:19px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`).join('')}</div></div>`; }
 function vMapTab() {
-  const acts = D.acts.filter((a) => a.pts && a.pts.length > 1 && (S.mapKind === 'all' || a.kind === S.mapKind));
-  return `<div class="row wrap" style="gap:8px">${['all'].concat(KIND_IDS).map((k) => `<button class="chip${S.mapKind === k ? ' on' : ''}" data-a="map-kind" data-v="${k}" style="min-height:40px">${k === 'all' ? t('allKinds') : t(k)}</button>`).join('')}</div>
-  <div class="map" id="allMap" style="height:380px"></div>
-  <div class="row wrap" style="gap:10px">${KIND_IDS.map((k) => `<span class="row mut" style="gap:6px;font-weight:700"><i style="width:14px;height:6px;border-radius:9px;background:${KIND_HEX[k]};display:block"></i>${t(k)}</span>`).join('')}</div>
-  ${acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${acts.slice(-8).reverse().map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('mapEmpty')}</div></div>`}`;
+  const m = MR(), M = multiData(), few = M.W.length <= 8, d = (a) => new Date(a.ts).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
+  const bar = (c, a, b) => `<div class="col" style="gap:4px"><div style="height:12px;border-radius:9px;background:linear-gradient(${D.lang === 'fa' ? 270 : 90}deg,${c.join(',')})"></div><div class="row between mut" style="font-size:12.5px"><span>${a}</span><span>${b}</span></div></div>`;
+  const legend = !M.W.length ? '' : m.mode === 'heat' ? `<div class="row wrap" style="gap:12px">${[1, 2, 3, 5, 10].map((n, i, L) => (n > 1 && n > M.max ? '' : `<span class="row mut" style="gap:6px;font-weight:700"><i style="width:22px;height:${4 + i * 3}px;border-radius:9px;background:${Routes.HEAT[i]};display:block"></i>${i === 4 ? num(10) + '+' : L[i + 1] - n > 1 ? num(n) + '–' + num(L[i + 1] - 1) : num(n)}</span>`)).join('')}<span class="mut">${t('timesPassed')}</span></div>`
+    : few ? '' : bar(Routes.RAMP, d(M.W[0]), d(M.W[M.W.length - 1]));
+  const row = (a) => `<div class="mrow"><i style="background:${m.mode === 'act' ? M.col[a.id] || 'var(--line)' : 'transparent'}"></i><div class="grow">${actRow(a)}</div></div>`, own = m.r === 'own';
+  return `<div class="hrow">${(m.ids ? ['sel'] : []).concat(['week', 'month', 'm3', 'all', 'own']).map((k) => `<button class="chip${m.r === k ? ' on' : ''}" data-a="mr-r" data-v="${k}" style="flex:none;min-height:42px">${k === 'sel' ? tf('selN', { n: num(Object.keys(m.ids).length) }) : t({ week: 'week', month: 'month', m3: 'months3', all: 'allTime', own: 'ownRange' }[k])}</button>`).join('')}</div>
+  ${own ? `<div class="g2" style="gap:10px"><label class="col" style="gap:4px"><span class="mut">${t('fromD')}</span><input type="date" class="txt" data-mr="from" aria-label="${t('fromD')}" value="${esc(m.from)}" max="${today()}"></label><label class="col" style="gap:4px"><span class="mut">${t('toD')}</span><input type="date" class="txt" data-mr="to" aria-label="${t('toD')}" value="${esc(m.to)}" max="${today()}"></label></div>` : ''}
+  ${m.r === 'sel' ? '' : `<div class="hrow">${['all'].concat(KIND_IDS.filter((k) => D.acts.some((a) => a.kind === k) || S.mapKind === k)).map((k) => `<button class="chip${S.mapKind === k ? ' on' : ''}" data-a="map-kind" data-v="${k}" style="flex:none;min-height:40px">${k === 'all' ? t('allKinds') : t(k)}</button>`).join('')}</div>`}
+  <div class="seg" role="tablist">${['act', 'heat'].map((k) => `<button class="${m.mode === k ? 'on' : ''}" data-a="mr-mode" data-v="${k}">${t('mode_' + k)}</button>`).join('')}</div>
+  <div class="map" id="allMap" style="height:380px"></div>${legend}
+  ${M.W.length ? `<div class="mut" style="font-size:13.5px">${t('thickHint')}</div>` : ''}
+  ${vRangeBars(M)}
+  ${M.L.length > 1 ? `<button class="btn" data-a="mr-share">${ic('share', 18)}${t('shareTogether')}</button>` : ''}
+  ${M.L.length ? `<div class="card col" style="padding:6px 16px;gap:0">${M.L.slice(few ? -8 : -12).reverse().map(row).join('')}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t(D.acts.length ? 'histNone' : 'mapEmpty')}</div></div>`}`;
 }
 // Every activity, day by day, with a kind filter; tap one for its route, sharing or deleting.
 // History by day (1.0.17): a month calendar — steps and km on every day — and a page for any day you tap.
@@ -1677,13 +1708,16 @@ function vHistory() {
   const earth = `<div class="card col c-green" style="gap:12px;background:linear-gradient(135deg,var(--green-t),var(--card))"><div class="row" style="gap:10px">${Nafi('cheer', 56, level())}<div class="grow"><b style="font-size:17px">${t('earthGift')}</b><div class="mut">${t('earthGiftHint')}</div></div></div>
     <div class="g3" style="gap:8px">${[[num(co2M, 1), t('co2Month')], [num(co2All, 1), t('co2All')], [num(sum(real, (a) => a.km), 0), t('kmAll')]].map(([v, l]) => `<div class="tint col" style="gap:2px;align-items:center;padding:12px 6px;background:var(--card)"><b style="font-size:20px;color:var(--green-d)">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`).join('')}</div>
     <div class="mut" style="font-size:13px">${tf('treesEq', { n: num(Math.max(0, co2All / 0.06), 0) })}</div></div>`;
-  return `${earth}${vCalendar()}<div class="row wrap" style="gap:8px">${chips}</div>
-  ${D.acts.length ? `<button class="btn sm ${S.hSel ? '' : 'soft'}" data-a="h-sel" aria-pressed="${!!S.hSel}">${ic('list', 18)}${t(S.hSel ? 'cancel' : 'hSelect')}</button>` : ''}
-  ${days.length ? days.map((d) => { const km = sum(d.acts.filter((a) => !a.est), (a) => a.km), est = d.acts.some((a) => a.est);
-    return `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</b><span class="mut">${num(d.acts.length)} · ${est && !km ? '≈ ' : ''}${num(km || sum(d.acts, (a) => a.km), 1)} ${t('km')} · 🌿 ${num(sum(d.acts.filter((a) => !a.est), (a) => a.co2 || 0), 2)} kg CO₂</span></div>
-     <div class="card col" style="padding:6px 16px;gap:0">${d.acts.map((a) => S.hSel ? selRow(a, S.hSel, 'h-tog') : actRow(a)).join('')}</div></div>`; }).join('')
-   : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('histNone')}</div></div>`}
-  ${older ? `<button class="btn soft" data-a="hist-more">${t('histMore')}</button>` : ''}${S.hSel ? `<button class="btn" data-a="h-share" style="position:sticky;bottom:10px;z-index:3" ${Object.keys(S.hSel).length ? '' : 'disabled'}>${ic('share', 18)}${tf('hShareN', { n: num(Object.keys(S.hSel).length) })}</button>` : ''}`;
+  const tk = today(), mine = D.acts.filter((a) => dk(a.ts) === tk).sort((x, y) => y.ts - x.ts), nSel = S.hSel ? Object.keys(S.hSel).length : 0;
+  const pick = D.acts.length ? `<button class="btn sm ${S.hSel ? '' : 'soft'}" data-a="h-sel" aria-pressed="${!!S.hSel}">${ic(S.hSel ? 'x' : 'list', 18)}${t(S.hSel ? 'cancel' : 'hSelect')}</button>` : '';
+  // Every day but today is behind the calendar (owner, 2026-12-23)
+  if (!S.hSel) return `${earth}${vCalendar()}<div class="row between" style="gap:8px"><h3>${t('today')}</h3>${pick}</div>
+  ${mine.length ? `<div class="card col" style="padding:6px 16px;gap:0">${mine.map((a) => actRow(a)).join('')}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('todayNone')}</div></div>`}`;
+  return `<div class="row between" style="gap:8px"><b>${t('hPickHint')}</b>${pick}</div><div class="row wrap" style="gap:8px">${chips}</div>
+  ${days.length ? days.map((d) => `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</b><button class="btn sm soft" data-a="h-day" data-v="${d.k}">${t(d.acts.every((a) => S.hSel[a.id]) ? 'dayOff' : 'dayAll')}</button></div>
+     <div class="card col" style="padding:6px 16px;gap:0">${d.acts.map((a) => selRow(a, S.hSel, 'h-tog')).join('')}</div></div>`).join('') : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('histNone')}</div></div>`}
+  ${older ? `<button class="btn soft" data-a="hist-more">${t('histMore')}</button>` : ''}
+  <div class="hbar"><button class="btn grow" data-a="h-map" ${nSel ? '' : 'disabled'}>${ic('map', 18)}${tf('hMapN', { n: num(nSel) })}</button><button class="btn soft" data-a="h-share" ${nSel ? '' : 'disabled'} aria-label="${tf('hShareN', { n: num(nSel) })}">${ic('share', 20)}</button></div>`;
 }
 // Rankings: each kind by km, plus a total score (Green Points: km x points per km of that kind). Estimated activities never count.
 function vRanks() {
@@ -2426,7 +2460,7 @@ function vShare() { const s = S.share, a = findAct(s.id); if (!a) return ''; con
   const stl = { km: t('sDist'), time: t('time'), pace: t(isRide(a.kind) ? 'sSpeed' : 'sPace'), gain: t('sClimb'), co2: t('sCo2'), pts: t('greenPoints'), steps: t('shareSteps') };
   const tray = s.tool === 'text' ? `<input id="shTitle" class="txt" maxlength="40" value="${esc(s.title == null ? actTitle(a) : s.title)}" aria-label="${t('shTitleL')}"><button class="btn sm" data-a="sh-title">${t('save')}</button>`
     : s.tool === 'nums' ? `<div class="row wrap" style="gap:8px">${SHARE_ST.filter((k) => (k !== 'steps' || a.steps) && (k !== 'gain' || a.gain)).map((k) => chip('sh-st', k, s.st[k], stl[k])).join('')}${chip('sh-gift', '1', s.gift, '🌿 ' + t('shGift'))}</div>`
-    : s.tool === 'color' ? `<div class="hrow" style="justify-content:center">${Object.keys(SHARE_COL).map((k) => `<button class="swt${s.col === k ? ' on' : ''}" data-a="sh-col" data-v="${k}" aria-pressed="${s.col === k}" aria-label="${t('cl_' + k)}"><i style="background:${SHARE_COL[k] || 'linear-gradient(90deg,#22C55E,#FACC15,#F43F5E)'}"></i></button>`).join('')}</div>`
+    : s.tool === 'color' ? `<div class="hrow" style="justify-content:center">${Object.keys(SHARE_COL).filter((k) => k !== 'multi' || (findAct(s.id) || {}).list).map((k) => `<button class="swt${s.col === k ? ' on' : ''}" data-a="sh-col" data-v="${k}" aria-pressed="${s.col === k}" aria-label="${t('cl_' + k)}"><i style="background:${SHARE_COL[k] || (k === 'multi' ? 'conic-gradient(#1F8A5B 0 25%,#E4572E 0 50%,#2E6FDB 0 75%,#E0A100 0)' : 'linear-gradient(90deg,#22C55E,#FACC15,#F43F5E)')}"></i></button>`).join('')}</div>`
     : s.tool === 'look' ? `<div class="hrow">${['std', 'light', 'topo'].map((k) => chip('sh-map', k, s.map === k, t('ms_' + k))).join('')}</div>`
     : s.tool === 'part' ? `<div class="mut" id="shPart">${partTxt(a)}</div><label class="mut" for="shF0">${t('saFrom')}</label><input type="range" id="shF0" min="0" max="95" value="${Math.round(s.f0 * 100)}"><label class="mut" for="shF1">${t('saTo')}</label><input type="range" id="shF1" min="5" max="100" value="${Math.round(s.f1 * 100)}">`
     : s.tool === 'priv' ? `<div class="row" style="gap:8px;align-items:flex-start">${ic('shield', 20)}<div class="grow">${tf('sharePrivacy', { m: num(hideM()) })}${zones().length ? ' ' + tf('shareZones', { n: num(zones().length) }) : ''}</div></div>${b.list || !(b.pts || []).length ? '' : `<button class="btn sm soft" data-a="sh-zone">${ic('pin', 16)}${t('zoneAddStart')}</button>`}` : '';
@@ -2766,6 +2800,11 @@ const A = {
   'share-week': () => { const L = rangeActs('week'); if (!L.length) { toast(t('histNone')); return; } openSa(combineActs(L, t('cardWeekTitle')).id); },
   'h-sel': () => { S.hSel = S.hSel ? null : {}; render(true); },
   'h-tog': (el) => { const v = el.dataset.v; if (S.hSel[v]) delete S.hSel[v]; else S.hSel[v] = 1; render(true); },
+  'h-day': (el) => { const L = D.acts.filter((a) => dk(a.ts) === el.dataset.v && (S.histKind === 'all' || a.kind === S.histKind)), on = L.every((a) => S.hSel[a.id]); L.forEach((a) => { if (on) delete S.hSel[a.id]; else S.hSel[a.id] = 1; }); render(true); },
+  'h-map': () => { if (!Object.keys(S.hSel).length) return; Object.assign(MR(), { ids: S.hSel, r: 'sel', bar: -1 }); S.hSel = null; S.insTab = 'mapTab'; render(); },
+  'mr-r': (el) => { const m = MR(), v = el.dataset.v; if (v === 'own' && !m.from) { m.from = daysAgo(30); m.to = today(); } m.r = v; m.bar = -1; render(true); },
+  'mr-mode': (el) => { MR().mode = el.dataset.v; render(true); }, 'mr-met': (el) => { MR().met = el.dataset.v; render(true); }, 'mr-bar': (el) => { const m = MR(), v = +el.dataset.v; m.bar = m.bar === v ? -1 : v; render(true); },
+  'mr-share': () => { const L = multiActs().L; if (L.length) openSa(combineActs(L).id); },
   'h-share': () => { const L = D.acts.filter((a) => S.hSel[a.id]); if (!L.length) { toast(t('selHint')); return; } S.hSel = null; openSa(combineActs(L).id); },
   'new-post': (el) => { S.pick = { sel: {}, grp: el.dataset.v || '' }; S.person = null; render(true); },
   'pk-close': () => { S.pick = null; render(true); },
@@ -2777,7 +2816,7 @@ const A = {
     shareCard(card, () => shareText(cardText(card) + ' 🌿 decelio.com/breath.html')); },
 
   'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; const gone = D.acts.find((x) => x.id === id); ((gone && gone.photos) || []).forEach((k) => Pics.del(k)); D.acts = D.acts.filter((x) => x.id !== id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
-  'map-kind': (el) => { S.mapKind = el.dataset.v; render(true); },
+  'map-kind': (el) => { S.mapKind = el.dataset.v; MR().bar = -1; render(true); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': async () => { D.profile.offer = true; save();
     if (Cloud.enabled) { try { await cloudSync(); } catch (e) {} if (D.cloud.code) { shareText(tf('beGuardianLink', { link: joinLink('g') })); return; } }
@@ -2838,7 +2877,8 @@ app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'ck-day') { D.settings.checkin.day = +el.value; save(); scheduleReminders(true); }
   if (a === 'ck-time') { D.settings.checkin.time = el.value; save(); scheduleReminders(true); }
   if (a === 'quiet') { D.settings.quiet = +el.value; save(); scheduleReminders(true); }
-  if (a === 'hide-m') { D.settings.hideM = +el.value; save(); } });
+  if (a === 'hide-m') { D.settings.hideM = +el.value; save(); }
+  if (el.dataset.mr && el.value) { const m = MR(); m[el.dataset.mr] = el.value; m.bar = -1; render(true); } });
 
 // ---------- timers & lifecycle ----------
 let tickN = 0;

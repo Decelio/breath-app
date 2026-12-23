@@ -75,7 +75,10 @@ def run(lang, theme, full):
                 click('[data-a=nav][data-v=home]'); click('[data-a=nav][data-v=insights]')
                 if pg.locator('[data-a=ins][data-v=history]').count(): click('[data-a=ins][data-v=history]')
                 click('[data-a=more]'); check('more'); click(f'[data-a=ins][data-v={tab}]'); check('insights ' + tab)
-            click('[data-a=map-kind][data-v=hike]'); check('map filtered')
+            click('[data-a=map-kind]', 1); check('map filtered'); click('[data-a=map-kind][data-v=all]')
+            # 1.0.27: many activities together
+            click('[data-a=mr-mode][data-v=heat]'); check('map how often'); click('[data-a=mr-r][data-v=own]'); check('map own range'); click('[data-a=mr-met][data-v=acts]'); pg.locator('[data-a=mr-bar]').last.click(); check('map bars')
+            click('[data-a=ins][data-v=history]'); click('[data-a=h-sel]'); check('choose activities'); click('[data-a=h-day]'); click('[data-a=h-map]'); check('chosen on the map')
             # 1.0.17: history calendar, a day page, sharing a day/week (no cloud here: straight to the picture)
             click('[data-a=ins][data-v=history]'); check('history calendar'); click('.cal-d.now'); check('day page')
             click('.ov [data-a=day-open]'); check('previous day'); click('[data-a=day-close]')
