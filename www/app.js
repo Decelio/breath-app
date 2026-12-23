@@ -150,6 +150,7 @@ const ICON = {
   trophy: '<path d="M8 21l8 0"/><path d="M12 17l0 4"/><path d="M7 4l10 0"/><path d="M17 4v8a5 5 0 0 1 -10 0v-8"/><path d="M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>',
   sparkle: '<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6"/>',
   mic: '<path d="M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/>',
+  at: '<path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0v-1.5a9 9 0 1 0 -5.5 8.28"/>',
   chev: '<path d="M9 6l6 6l-6 6"/>',
   back: '<path d="M15 6l-6 6l6 6"/>',
   shield: '<path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/>',
@@ -1232,6 +1233,7 @@ const BACK = [['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['postEdit'], ['posting'], ['post', () => A['post-close']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
   ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
 function goBack() {
+  if (window.Mention && Mention.open()) { Mention.hide(); return 'closed'; }
   const b = BACK.find(([k]) => S[k]); if (b) { if (b[1]) b[1](); else { S[b[0]] = null; render(true); } return 'closed'; }
   if (S.screen === 'track') { trkClose(); return 'track'; }
   if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } return 'ob'; }
@@ -1298,7 +1300,7 @@ if (Push) {
 }
 
 // ---------- notifications (bell), direct messages, profiles ----------
-const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group', follow: 'n_follow', reshare: 'n_reshare', mod_removed: 'n_mod_removed', mod_done: 'n_mod_done', comment_reply: 'n_comment_reply', nudge_water: 'n_nudge_water', nudge_sit: 'n_nudge_sit' };
+const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group', follow: 'n_follow', reshare: 'n_reshare', mod_removed: 'n_mod_removed', mod_done: 'n_mod_done', comment_reply: 'n_comment_reply', nudge_water: 'n_nudge_water', nudge_sit: 'n_nudge_sit', mention: 'n_mention', mention_g: 'n_mention_g' };
 // Is the server's schema.sql as new as this app? ('' = function missing, i.e. older than 1.0.11; null = could not ask)
 const vNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0).reduce((a, x) => a * 1000 + x, 0);
 async function checkServer() { if (!Cloud.enabled || !D.profile.onboarded) return;   // never contact the server before onboarding
@@ -1325,7 +1327,7 @@ function vBell() {
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="bell-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:8px;max-height:80vh;overflow-y:auto">
    <div class="row between"><h3>${ic('bell', 20)} ${t('notifsTitle')}</h3><button class="icon" data-a="bell-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
    ${serverCard()}${notifOffCard()}${N == null ? `<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div></div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
-     <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users', reshare: 'repost', mod_removed: 'gavel', mod_done: 'check', comment_reply: 'chat', nudge_water: 'glass', nudge_sit: 'chair' }[n.type] || 'user', 18)}</div>
+     <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users', reshare: 'repost', mod_removed: 'gavel', mod_done: 'check', comment_reply: 'chat', nudge_water: 'glass', nudge_sit: 'chair', mention: 'at', mention_g: 'at' }[n.type] || 'user', 18)}</div>
      <div class="grow" style="min-width:0"><div style="${n.read ? '' : 'font-weight:800'}">${esc(tf(NOTIF_T[n.type] || 'n_dm', { name: n.actor_name }))}</div><div class="mut" style="font-size:12px">${lastSeen(n.created_at)}</div></div>
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
   </div></div>`;
@@ -1335,8 +1337,8 @@ function closeBell() { S.bell = false; (Array.isArray(S.notifs) ? S.notifs : [])
 function notifGo(n) {
   closeBell(); const who = n.actor;
   if (n.type === 'dm') return openDm(who, n.actor_name);
-  if (n.type === 'group_msg' && n.ref) { go('together'); S.togTab = 'chats'; return Chat.open('g', n.ref, ''); }
-  if (['comment', 'post_cheer', 'reshare', 'comment_reply'].includes(n.type) && n.ref) { go('together'); S.togTab = 'feed'; return openPost(n.ref); }
+  if ((n.type === 'group_msg' || n.type === 'mention_g') && n.ref) { go('together'); S.togTab = 'chats'; return Chat.open('g', n.ref, ''); }
+  if (['comment', 'post_cheer', 'reshare', 'comment_reply', 'mention'].includes(n.type) && n.ref) { go('together'); S.togTab = 'feed'; return openPost(n.ref); }
   if (n.type === 'mod_removed') { S.modNote = 'loading'; render(true); return Cloud.modNotice(n.ref).then((x) => { S.modNote = x; render(true); }).catch(() => { S.modNote = null; toast(t('cloudErr')); render(true); }); }
   if (n.type === 'mod_done') return;
   if (n.type === 'nudge_water' || n.type === 'nudge_sit' || n.type === 'nudge') { go('home'); return; }
@@ -1438,6 +1440,7 @@ function render(keepScroll) {
   if (keep) { const n = document.getElementById(keep.id); if (n) { n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.cv) Chat.after();
+  if (window.Mention) Mention.after();
   if (S.screen === 'track' && S.trk) { makeTrackMap(); updateTrack(); }
   if (S.screen === 'summary' && S.sum && (S.sum.a.pts || []).length > 1) makeMap('sMap', S.sum.a);
   if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a); }
@@ -1775,9 +1778,9 @@ function postCard(p, full) {
     <button class="icon" data-a="post-menu" data-v="${id}" aria-label="${t('moreOpts')}" style="background:none;color:var(--mut)">${ic('dots', 22)}</button></div>
    ${S.postMenu === p.id ? `<div class="row wrap" style="gap:8px;padding:0 16px 12px">${p.mine ? `${p.group_id || !p.visibility ? '' : ['me', 'friends'].concat(S.myPage && S.myPage.public ? 'public' : []).map((v) => `<button class="chip${p.visibility === v ? ' on' : ''}" data-a="post-vis" data-v="${id}" data-w="${v}">${ic(VIS_IC[v], 15)} ${t('vis_' + v)}</button>`).join('')}<button class="btn sm soft" data-a="post-edit" data-v="${id}">${ic('edit', 16)}${t('edit')}</button><button class="btn sm c-pink" data-a="post-del" data-v="${id}">${ic('trash', 16)}${t('del1')}</button>` : `<button class="btn sm soft" data-a="post-report" data-v="${id}">${ic('flag', 16)}${t('reportBtn')}</button>`}</div>` : ''}
    ${S.postEdit === p.id ? `<div class="col" style="padding:0 16px 14px;gap:8px"><textarea id="peBody" class="txt" rows="3" maxlength="500" aria-label="${t('postPlaceholder')}">${esc(p.body || '')}</textarea><div class="row"><button class="btn sm grow" data-a="pe-save" data-v="${id}">${t('save')}</button><button class="btn sm line grow" data-a="pe-x">${t('cancel')}</button></div></div>` : ''}
-   ${o ? `${p.body && S.postEdit !== p.id ? `<div class="pb" dir="auto">${esc(p.body)}</div>` : ''}<div class="porig">${o.gone ? `<div class="mut" style="padding:16px">${t('postGone')}</div>` : `<button class="po-h" data-a="ppl-open" data-v="${esc(o.author)}" data-n="${esc(o.name)}"><b dir="auto">${esc(o.name)}</b> <span class="mut" dir="ltr">${o.handle ? '@' + esc(o.handle) : ''}</span></button>${pMedia(o)}${o.body ? `<div class="pb" dir="auto">${esc(o.body)}</div>` : ''}`}</div>` : pMedia(p)}
+   ${o ? `${p.body && S.postEdit !== p.id ? `<div class="pb" dir="auto">${at(p.body)}</div>` : ''}<div class="porig">${o.gone ? `<div class="mut" style="padding:16px">${t('postGone')}</div>` : `<button class="po-h" data-a="ppl-open" data-v="${esc(o.author)}" data-n="${esc(o.name)}"><b dir="auto">${esc(o.name)}</b> <span class="mut" dir="ltr">${o.handle ? '@' + esc(o.handle) : ''}</span></button>${pMedia(o)}${o.body ? `<div class="pb" dir="auto">${at(o.body)}</div>` : ''}`}</div>` : pMedia(p)}
    <div class="pas">${p.can_react === false ? `<span class="mut">${t('reactAdults')}</span>` : `${act('post-cheer', 'heart', p.cheered, t('likeBtn') + ' ' + num(+p.cheers))}${full ? '' : act('post-open', 'chat', false, t('commentsTitle') + ' ' + num(+p.comments))}${p.can_reshare ? act('post-re', 'repost', false, t('reshareBtn')) : ''}${K ? act('post-send-to', 'send', false, t('sendToFriends')) : ''}`}</div>
-   ${liked}${p.body && !o && S.postEdit !== p.id ? `<div class="pb" dir="auto"><b>${esc(p.name)}</b> ${esc(p.body)}</div>` : ''}
+   ${liked}${p.body && !o && S.postEdit !== p.id ? `<div class="pb" dir="auto"><b>${esc(p.name)}</b> ${at(p.body)}</div>` : ''}
    ${!full && +p.comments > 0 ? `<button class="pcm" data-a="post-open" data-v="${id}">${p.last_comment ? `<span dir="auto"><b>${esc(p.last_comment.name)}</b> ${esc(p.last_comment.body)}</span>` : ''}<span class="mut">${tf('seeComments', { n: num(+p.comments) })}</span></button>` : ''}</article>`;
 }
 // double tap = like, with a heart that opens over the picture; a single tap opens the post
@@ -1795,17 +1798,25 @@ function vFeed(gid) {
   return `${Cloud.enabled ? `<button class="newp" data-a="new-post" data-v="${esc(gid || '')}">${face(D.cloud.uid, D.profile.name)}<span class="grow">${t('newPostH')}</span><i>${ic('plus', 22)}</i></button>` : ''}${gid || (L && L.length) ? '' : `<div class="card row c-green">${Nafi('wave', 56, level())}<div class="grow mut">${t('feedHint')}</div></div>`}
    ${L.length ? L.map((p) => postCard(p)).join('') + moreBtn(L, gid ? 'group' : 'feed') : `<div class="card mut">${t(gid ? 'groupFeedEmpty' : 'feedEmpty')}</div>`}`;
 }
-function cmt(c, p, sub) { const id = esc(c.id); return `<div class="cmt${sub ? ' sub' : ''}"><button data-a="ppl-open" data-v="${esc(c.author)}" data-n="${esc(c.name)}" aria-label="${esc(tf('openProfileOf', { n: c.name }))}" style="min-width:44px;min-height:44px">${face(c.author, c.name)}</button><div class="grow"><div dir="auto" style="overflow-wrap:anywhere;white-space:pre-wrap"><b>${esc(c.name)}</b> ${esc(c.body)}</div>
-   <div class="cmta"><span>${ago(c.created_at)}</span>${+c.likes ? `<span>${tf('likesN', { n: num(+c.likes) })}</span>` : ''}${p.can_react === false ? '' : `<button data-a="cmt-reply" data-v="${id}" data-n="${esc(c.name)}">${t('reply')}</button>`}${c.can_delete ? `<button data-a="cmt-del" data-v="${id}">${t('del1')}</button>` : ''}${c.mine ? '' : `<button data-a="cmt-report" data-v="${id}">${t('reportBtn')}</button>`}</div></div>
-   ${c.likes == null || p.can_react === false ? '' : `<button class="pa${c.liked ? ' on' : ''}" data-a="cmt-like" data-v="${id}" aria-label="${t('likeBtn')}" aria-pressed="${!!c.liked}">${ic('heart', 18)}</button>`}</div>`; }
+const at = (x) => window.Mention ? Mention.text(x) : esc(x);
+function cmt(c, p, sub) { const id = esc(c.id), who = `data-a="ppl-open" data-v="${esc(c.author)}" data-n="${esc(c.name)}"`, like = !(c.likes == null || p.can_react === false);
+  return `<div class="cmt${sub ? ' sub' : ''}${c.id === 'tmp' ? ' tmp' : ''}"><button class="cf" ${who} aria-label="${esc(tf('openProfileOf', { n: c.name }))}">${face(c.author, c.name)}</button><div class="grow">
+   <div class="cn"><b dir="auto">${esc(c.name)}</b>${c.author === p.author ? `<i>${t('cmtAuthor')}</i>` : ''}<span>${ago(c.created_at)}</span></div><div class="cb" dir="auto">${at(c.body)}</div>
+   <div class="cmta">${p.can_react === false ? '' : `<button data-a="cmt-reply" data-v="${id}" data-n="${esc(c.name)}">${t('reply')}</button>`}${c.can_delete ? `<button data-a="cmt-del" data-v="${id}">${t('del1')}</button>` : ''}${c.mine ? '' : `<button data-a="cmt-report" data-v="${id}">${t('reportBtn')}</button>`}</div></div>
+   ${like ? `<button class="cl${c.liked ? ' on' : ''}" data-a="cmt-like" data-v="${id}" aria-label="${t('likeBtn')}" aria-pressed="${!!c.liked}">${ic('heart', 17)}<small>${+c.likes ? num(+c.likes) : ''}</small></button>` : ''}</div>`; }
+// replies stay folded under their comment (more than two), like on Instagram
+function cmtThread(c, p, all) { const R = all.filter((x) => x.parent === c.id), open = R.length < 3 || (S.cmtOpen || {})[c.id] || R.some((x) => x.id === 'tmp');
+  return cmt(c, p) + (open ? R.map((x) => cmt(x, p, true)).join('') : '') + (R.length > 2 ? `<button class="cmore" data-a="cmt-more" data-v="${esc(c.id)}" aria-expanded="${!!open}">${open ? t('repliesHide') : tf('repliesSee', { n: num(R.length) })}</button>` : ''); }
 function vPostSheet() {
   const p = findPost(S.post); if (!p) return S.comments === 'loading' ? `<div class="ov" style="background:var(--bg)"><div class="scr"><div class="skel" style="height:260px"></div><div class="skel"></div></div></div>` : '';
   const C = S.comments;
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-pink" style="background:transparent">
    <div class="row between"><button class="icon" data-a="post-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button><h2 style="font-size:20px">${t('commentsTitle')}</h2><span style="width:48px"></span></div>
    ${postCard(p, true)}
-   ${C === 'loading' || !C ? '<div class="skel" style="width:70%"></div><div class="skel"></div>' : C.length ? C.filter((c) => !c.parent).map((c) => cmt(c, p) + C.filter((x) => x.parent === c.id).map((x) => cmt(x, p, true)).join('')).join('') : `<div class="mut" style="text-align:center;padding:14px">${t('noComments')}</div>`}
-   ${p.can_react === false ? '' : `<div class="cbar">${S.cmtTo ? `<div class="row mut" style="gap:8px"><span class="grow">${tf('replyTo', { n: esc(S.cmtTo.n) })}</span><button class="icon" data-a="cmt-unreply" aria-label="${t('cancel')}" style="width:40px;height:40px">${ic('x', 16)}</button></div>` : ''}<div class="hrow" style="justify-content:space-between">${['❤️', '🌿', '👏', '🔥', '😍', '💪'].map((e) => `<button class="emo" data-a="cmt-emo" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div><div class="row"><input id="cmtIn" class="txt grow" maxlength="500" placeholder="${t('writeComment')}" aria-label="${t('writeComment')}"><button class="btn" data-a="cmt-send" aria-label="${t('send')}">${ic('send', 18)}</button></div></div>`}</div></div>`;
+   ${C === 'loading' || !C ? '<div class="skel" style="width:70%"></div><div class="skel"></div>' : C.length ? `<div class="cmts">${C.filter((c) => !c.parent).map((c) => cmtThread(c, p, C)).join('')}</div>` : `<div class="mut" style="text-align:center;padding:14px">${t('noComments')}</div>`}
+   ${p.can_react === false ? '' : `<div class="cbar"><div class="hrow">${['❤️', '🌿', '👏', '🔥', '😍', '💪'].map((e) => `<button class="emo" data-a="cmt-emo" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div>
+     <div class="cpill">${S.cmtTo ? (() => { const q = (Array.isArray(C) ? C : []).find((x) => x.id === S.cmtTo.id); return `<div class="cto" style="--c:${Chat.colorOf(q ? q.author : '')}"><span class="grow"><b dir="auto">${tf('replyTo', { n: esc(S.cmtTo.n) })}</b><small dir="auto">${esc(q ? q.body : '')}</small></span><button class="icon" data-a="cmt-unreply" aria-label="${t('cancel')}">${ic('x', 16)}</button></div>`; })() : ''}
+     <div class="cline">${face(D.cloud.uid, D.profile.name)}<input id="cmtIn" class="grow" dir="auto" maxlength="500" autocomplete="off" placeholder="${t('writeComment')}" aria-label="${t('writeComment')}"><button class="cgo" data-a="cmt-send" aria-label="${t('send')}">${ic('send', 19)}</button></div></div></div>`}</div></div>`;
 }
 function vPosting() {
   const P = S.posting, a = P.ro ? null : findAct(P.id), o = P.ro ? findPost(P.ro) : null; if (P.ro && !o) return '';
@@ -2258,7 +2269,7 @@ function vSettings() {
   <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
    ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
-   ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) : ''}
+   ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) + sw('mall', SE.mentionAll !== false && !isYoung(), t('atAll'), t(isYoung() ? 'atAllYoung' : 'atAllH')) : ''}
    ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
    ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
    ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
@@ -2549,11 +2560,12 @@ const A = {
   'post-open': (el) => openPost(el.dataset.v),
   'post-close': () => { S.post = null; S.onePost = null; S.comments = null; S.cmtTo = null; render(true); },
   'cmt-send': async () => { const i = document.getElementById('cmtIn'), v = (i && i.value || '').trim(), to = S.cmtTo; if (!v || !S.post) return; i.value = ''; S.cmtTo = null;
-    if (Array.isArray(S.comments)) { S.comments = S.comments.concat({ id: 'tmp', author: D.cloud.uid, name: D.profile.name || t('you'), body: v, created_at: new Date().toISOString(), mine: true, parent: to && (to.p || to.id) }); render(true); }
+    if (Array.isArray(S.comments)) { S.comments = S.comments.concat({ id: 'tmp', author: D.cloud.uid, name: D.profile.name || t('you'), body: v, created_at: new Date().toISOString(), mine: true, parent: to && (to.p || to.id) }); if (to) (S.cmtOpen || (S.cmtOpen = {}))[to.p || to.id] = true; render(true); }
     try { await Cloud.comment(S.post, v, to && to.id); S.comments = await Cloud.comments(S.post); eachPost(S.post, (p) => { p.comments = S.comments.length; p.last_comment = { name: D.profile.name || t('you'), body: v }; }); haptic('light'); }
     catch (e) { if (Array.isArray(S.comments)) S.comments = S.comments.filter((c) => c.id !== 'tmp'); toast(t(String(e.message).includes('too_many') ? 'tooManyTries' : 'cloudErr')); } render(true); },
   'cmt-emo': (el) => { const i = document.getElementById('cmtIn'); if (i) { i.value += el.dataset.v; i.focus(); } },
-  'cmt-reply': (el) => { const c = (S.comments || []).find((x) => x.id === el.dataset.v); S.cmtTo = { id: el.dataset.v, n: el.dataset.n, p: c && c.parent }; render(true); const i = document.getElementById('cmtIn'); if (i) i.focus(); },
+  'cmt-reply': (el) => { const c = (S.comments || []).find((x) => x.id === el.dataset.v); S.cmtTo = { id: el.dataset.v, n: el.dataset.n, p: c && c.parent }; render(true); const i = document.getElementById('cmtIn'); if (!i) return; if (c && c.parent && c.handle && !c.mine && !i.value.trim()) i.value = '@' + c.handle + ' '; i.focus(); },
+  'cmt-more': (el) => { const o = S.cmtOpen || (S.cmtOpen = {}); o[el.dataset.v] = !o[el.dataset.v]; render(true); },
   'cmt-unreply': () => { S.cmtTo = null; render(true); },
   'cmt-like': async (el) => { const c = (S.comments || []).find((x) => x.id === el.dataset.v); if (!c) return; const fl = () => { c.liked = !c.liked; c.likes = Math.max(0, +c.likes + (c.liked ? 1 : -1)); render(true); }; fl(); haptic('light'); try { await Cloud.commentLike(c.id); } catch (e) { fl(); toast(t('cloudErr')); } },
   'post-likers': async (el) => { S.likers = { id: el.dataset.v, list: null }; render(true); let L = []; try { L = await Cloud.postLikers(el.dataset.v) || []; } catch (e) { toast(t('cloudErr')); } if (S.likers) { S.likers.list = L; render(true); loadFaces(L.map((x) => x.user_id)); } },
@@ -2747,6 +2759,7 @@ const A = {
   theme: (el) => { D.settings.theme = el.dataset.v; save(); render(true); },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
   remind: async () => { D.settings.remind = !D.settings.remind; save(); const ok = await scheduleReminders(true); if (D.settings.remind && !ok && native) toast(t('notifDenied')); render(true); },
+  'mall': async () => { if (isYoung()) { toast(t('atAllYoung')); return; } const on = D.settings.mentionAll === false; D.settings.mentionAll = on; save(); render(true); try { await Cloud.setMentionAll(on); } catch (e) { D.settings.mentionAll = !on; save(); render(true); toast(t('cloudErr')); } },
   'rr': async () => { const on = D.settings.readReceipts === false; D.settings.readReceipts = on; save(); render(true); try { await Cloud.setReceipts(on); } catch (e) { D.settings.readReceipts = !on; save(); render(true); toast(t('cloudErr')); } },
   'water-add': () => { D.care = { d: today(), w: careWater() + 1 }; save(); haptic('light'); if (careWater() === 8) { toast(t('waterDone')); confetti(); } render(true); },
   'care-set': () => { go('me'); S.meSub = 'settings'; render(); setTimeout(() => { const e = document.getElementById('hlCard'); if (e) e.scrollIntoView({ block: 'start' }); }, 80); },
@@ -2820,7 +2833,7 @@ if (AppP) {
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
-window.BreathApp = { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText, cardTag };
+window.BreathApp = { face, loadFaces, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText, cardTag };
 if (!native) window.BreathTest = { doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (S.trk && RouteP) { if (recording()) catchUp(); else gpsReady(false); } if (S.meSub === 'gps') loadGpsState(); if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();

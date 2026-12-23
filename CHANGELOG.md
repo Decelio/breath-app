@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.22 (2026-12-23)
+Owner: run supabase/schema.sql (1.0.22) and redeploy the push function (texts for mentions).
+New
+- @mentions in comments, posts, chats and groups (www/mention.js + mention_suggest / mention_tell in schema.sql). Suggestions: friends, people of the group, public pages, then a full ID. The mentioned person gets a bell entry and a push, also when the group is muted, but only if they can open that place. At most 10 per text, 30 strangers a day; under-18s hear only from friends and groups. Setting: "Anyone can mention me". Unread mention = @ badge in the chats list.
+- Chat look rebuilt: mine right and theirs left in every language, grouped bubbles with a tail, faces in groups, quotes in the writer's colour with a picture preview, real ticks, time inside the last line, photos edge to edge, one floating input with the reply inside, swipe left to reply.
+- Comments look rebuilt: name and time on one line, folded replies, likes beside the comment, author label, the answered comment above the input, @name put in when answering a reply.
+Changed
+- About 770 Persian texts in the app and the Persian website rewritten as natural Persian instead of word-by-word translation.
+Fixed
+- "Your routes never leave your phone" (in every language) now says: except the ones you share. "No messages found" in people search. The starter list spoke of you as the sapling.
+
 ## 1.0.21 (2026-12-23)
 No server work: this version runs on schema 1.0.20.
 Fixed

@@ -628,6 +628,24 @@ select t.as_user('00000000-0000-0000-0000-0000000000f5'); select t.ok((select co
 select t.as_user('00000000-0000-0000-0000-0000000000f6'); select send_request('00000000-0000-0000-0000-0000000000f7', 'guard_me');
 select t.as_user('00000000-0000-0000-0000-0000000000f7'); select t.ok(send_request('00000000-0000-0000-0000-0000000000f6', 'guard_you') = 'accepted', 'a matching request is accepted straight away');
 select t.as_user('00000000-0000-0000-0000-0000000000f5');
+-- mentions: f5 (public page), f6 a friend of f5, f7 its Guardian, f8 a minor
+select set_handle('m.five');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select set_handle('m.six'); select t.as_user('00000000-0000-0000-0000-0000000000f7'); select set_handle('m.seven'); select t.as_user('00000000-0000-0000-0000-0000000000f8'); select set_handle('m.eight');
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); select t.ok((select relation from mention_suggest('') order by 1 limit 1) = 'friend' and (select count(*) from mention_suggest('')) >= 1, 'an empty @ suggests friends');
+select t.ok((select handle from mention_suggest('m.si') limit 1) = 'm.six', 'suggestions follow the letters');
+create temp table p22 as select post_new('{"body":"walk with @m.six. and mail a@m.seven","visibility":"friends"}'::jsonb) as id; grant select on p22 to authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from my_notifications() where type = 'mention' and ref = (select id from p22)) = 1, 'a mention in a post is announced');
+select t.as_user('00000000-0000-0000-0000-0000000000f7'); select t.ok((select count(*) from my_notifications() where type = 'mention' and ref = (select id from p22)) = 0, 'an e-mail address is not a mention');
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); create temp table g22 as select group_create('Mention', null, 'invite') as id; grant select on g22 to authenticated;
+select group_post((select id from g22), 'hello @m.six @m.nobody');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from my_notifications() where type = 'mention_g' and ref = (select id from g22)) = 0, 'someone outside the group hears nothing');
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); select t.ok((select not sees from mention_suggest('m.six', (select id from g22)) limit 1), 'the list says who cannot see the group');
+reset role; insert into group_members(group_id, user_id) values ((select id from g22), '00000000-0000-0000-0000-0000000000f6');
+set role authenticated; select t.as_user('00000000-0000-0000-0000-0000000000f5'); select group_post((select id from g22), 'hello @m.six, and @M.SIX again'); select group_post((select id from g22), '@m.six');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from my_notifications() where type = 'mention_g' and ref = (select id from g22)) = 1, 'a member is told once');
+select t.fails($$select mention_tell('@m.five', 'mention', null)$$, 'permission denied');
+select set_mention_all(false);
+select t.as_user('00000000-0000-0000-0000-0000000000f5');
 -- push diagnostics
 select t.ok((push_status()->>'my_phones')::int = 0 and (push_status()->>'configured')::boolean = false, 'push status works without set-up');
 select t.ok(push_test() ? 'my_log', 'push test answers with the status');

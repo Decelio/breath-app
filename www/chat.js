@@ -4,7 +4,7 @@
 // Loaded after app.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText } = window.BreathApp;
+const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {   // Tabler Icons (MIT)
@@ -25,12 +25,12 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 (function chatStyles() {
   const st = document.createElement('style');
   st.textContent = `
-.tg{background:#DDE9D2;color:#0F1A14;z-index:30;overflow:hidden}
+.tg{--me:#E6FBCF;--it:#fff;--mt:#6C7F6B;--mtme:#4E9A4A;--ac:#2F8F4E;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.5'%3E%3Cpath d='M-5 120 C 30 95, 45 130, 80 100 S 120 70, 150 85' stroke-dasharray='2 9'/%3E%3Ccircle cx='96' cy='34' r='9'/%3E%3Ccircle cx='122' cy='34' r='9'/%3E%3Cpath d='M96 34l9-14h10l7 14M105 20l-3-5h-5M115 20l3-6h5'/%3E%3Cpath d='M28 30c0-8 6-13 13-13 0 8-6 13-13 13zm0 0 6-6'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.4'%3E%3Cellipse cx='30' cy='72' rx='4' ry='7' transform='rotate(-15 30 72)'/%3E%3Cellipse cx='42' cy='62' rx='4' ry='7' transform='rotate(-15 42 62)'/%3E%3Cellipse cx='66' cy='136' rx='4' ry='7' transform='rotate(-15 66 136)'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(165deg,#D9E7C3 0%,#BFD9B2 48%,#A5CDB4 100%);background-size:140px 140px,cover;color:#0F1A14;z-index:30;overflow:hidden}
 .tg-h{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);color:var(--ink);box-shadow:0 1px 0 var(--line);min-height:64px;flex:none}
 .tg-h .who{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;text-align:start;min-height:48px;padding:0}
 .tg-h .who b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-h .who small{color:var(--mut);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px;object-fit:cover}
-.tg-rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tg-rx button{border:0;border-radius:999px;padding:2px 10px;font-size:15px;background:rgba(0,0,0,.06);color:inherit;cursor:pointer;min-height:34px;min-width:44px}.tg-rx button.mine{background:rgba(52,168,83,.22);outline:1.5px solid #34A853}
+.tg-rx{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px;clear:both}.tg-rx button{border:0;border-radius:999px;padding:2px 10px;font-size:15px;font-weight:700;background:rgba(47,143,78,.13);color:inherit;cursor:pointer;min-height:34px;min-width:44px}.tg-rx button.mine{background:#2F8F4E;color:#fff}
 .tg-emo{display:flex;justify-content:space-around;padding:4px 0 8px;border-bottom:1px solid var(--line);margin-bottom:4px}.tg-emo button{font-size:24px;background:none;border:0;min-width:44px;min-height:44px;cursor:pointer;justify-content:center;padding:0}
 .tg-pin{display:flex;align-items:center;gap:10px;width:100%;border:0;background:var(--card);color:var(--ink);padding:8px 14px;border-bottom:1px solid var(--line);text-align:start;font:inherit;cursor:pointer;min-height:48px}.tg-pin span span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--mut)}.tg-pin b{font-size:13px;color:#34A853}
 .tg-search{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--card);border-bottom:1px solid var(--line)}.tg-search input{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--line);padding:0 14px;font:inherit;background:var(--bg);color:var(--ink)}
@@ -42,33 +42,41 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg-card-r{display:flex;justify-content:space-around;gap:6px;padding:10px 6px}
 .tg-card-r span{display:flex;flex-direction:column;align-items:center}.tg-card-r b{font-size:17px}.tg-card-r small{font-size:11px;color:var(--mut)}
 .tg-av.lg{width:54px;height:54px;font-size:22px}
-.tg-body{flex:1;overflow-y:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:3px;
-  /* Breath wallpaper: route line, bike, footsteps and a leaf on a fresh green gradient */
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.28'%3E%3Cpath d='M-5 120 C 30 95, 45 130, 80 100 S 120 70, 150 85' stroke-dasharray='2 9'/%3E%3Ccircle cx='96' cy='34' r='9'/%3E%3Ccircle cx='122' cy='34' r='9'/%3E%3Cpath d='M96 34l9-14h10l7 14M105 20l-3-5h-5M115 20l3-6h5'/%3E%3Cpath d='M28 30c0-8 6-13 13-13 0 8-6 13-13 13zm0 0 6-6'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.22'%3E%3Cellipse cx='30' cy='72' rx='4' ry='7' transform='rotate(-15 30 72)'/%3E%3Cellipse cx='42' cy='62' rx='4' ry='7' transform='rotate(-15 42 62)'/%3E%3Cellipse cx='66' cy='136' rx='4' ry='7' transform='rotate(-15 66 136)'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(160deg,#58C4A6 0%,#3FAE92 45%,#2E9C86 100%);background-size:140px 140px,cover}
-.tg-day{align-self:center;background:rgba(0,40,30,.35);color:#fff;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 12px;margin:8px 0}
-.tg-row{display:flex;flex-direction:column;align-items:flex-start;transition:transform .15s}
-.tg-row.me{align-items:flex-end}
-.tg-b{max-width:82%;background:#fff;color:#0F1A14;border-radius:16px 16px 16px 6px;padding:7px 10px 5px;box-shadow:0 1px 1px rgba(0,0,0,.12);overflow-wrap:anywhere;white-space:pre-wrap;cursor:pointer;position:relative;text-align:start}
-.tg-row.me .tg-b{background:#E1F8CF;border-radius:16px 16px 6px 16px}
-[dir=rtl] .tg-b{border-radius:16px 16px 6px 16px}[dir=rtl] .tg-row.me .tg-b{border-radius:16px 16px 16px 6px}
+.tg-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 10px 8px;display:flex;flex-direction:column;gap:2px;direction:ltr}   /* mine right, theirs left in every language, like Telegram */
+.tg-day{align-self:center;background:rgba(56,92,60,.46);color:#fff;font-size:13px;font-weight:700;border-radius:999px;padding:4px 12px;margin:10px 0 6px;}
+.tg-row{display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;transition:transform .15s;position:relative}
+.tg-row.me{justify-content:flex-end}.tg-row.first{margin-top:6px}
+.tg-row>.av{width:36px;flex:none;padding:0;border:0;background:none;min-height:0;line-height:0}.tg-row>.av .tg-av{width:36px;height:36px;font-size:15px}
+.tg-b{--bg:var(--it);max-width:min(82%,440px);min-width:64px;background:var(--bg);color:#0F1A14;border-radius:18px;padding:6px 11px;box-shadow:0 1px 1.5px rgba(40,60,40,.16);overflow-wrap:anywhere;cursor:pointer;position:relative;font-size:16px;line-height:1.42;text-align:start}
+.g .tg-b{max-width:min(78%,440px)}
+.tg-row:not(.me):not(.first) .tg-b{border-top-left-radius:6px}.tg-row:not(.me) .tg-b{border-bottom-left-radius:6px}
+.tg-row.me .tg-b{--bg:var(--me);border-bottom-right-radius:6px}.tg-row.me:not(.first) .tg-b{border-top-right-radius:6px}
+.tg-tail{position:absolute;bottom:0;width:11px;height:17px;fill:var(--bg);left:-6px}.tg-row.me .tg-tail{left:auto;right:-6px;transform:scaleX(-1)}
 .tg-b.sel{outline:3px solid #34A853}
-.tg-n{display:block;font-size:13.5px;font-weight:800;margin-bottom:1px}
-.tg-q{display:block;border-inline-start:3px solid #34A853;background:rgba(52,168,83,.1);border-radius:6px;padding:3px 8px;margin:2px 0 4px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
-.tg-q b{display:block;color:#1E7E34;font-size:13px}
-.tg-m{float:inline-end;margin-inline-start:10px;margin-top:6px;font-size:11.5px;color:#6B7F72;display:inline-flex;gap:3px;align-items:center;line-height:1}
-.tg-row.me .tg-m{color:#3B9A55}.tg-m .rd{color:#1D9BF0;letter-spacing:-3px}
-.tg-img{display:block;max-width:240px;max-height:300px;min-width:120px;min-height:90px;border-radius:12px;margin:-2px -4px 4px;background:rgba(0,0,0,.08);object-fit:cover}
+.tg-n{display:block;font-size:14px;font-weight:800;line-height:1.35;margin-bottom:1px}
+.tg-t{display:block;white-space:pre-wrap;text-align:start}.tg-t::after{content:"";display:block;clear:both}
+.tg-q{display:flex;align-items:center;gap:8px;border-inline-start:3px solid var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:7px;padding:4px 9px;margin:3px 0 4px;font-size:14px;line-height:1.35;cursor:pointer;max-width:100%;overflow:hidden}
+.tg-q>span{min-width:0;flex:1}.tg-q b,.tg-q small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-q b{color:var(--c);font-size:14px}.tg-q small{font-size:14px;opacity:.82}
+.tg-q img{width:36px;height:36px;border-radius:6px;object-fit:cover;flex:none;background:rgba(0,0,0,.08)}
+.tg-m{float:inline-end;margin-inline-start:12px;margin-top:7px;font-size:12px;color:var(--mt);display:inline-flex;gap:3px;align-items:center;line-height:1;white-space:nowrap;user-select:none}.tg-m>span{display:inline-flex;gap:3px;align-items:center}
+.tg-row.me .tg-m{color:var(--mtme)}.tg-m svg{flex:none}.tg-m .rd{color:#2B9BE8;display:inline-flex}
+.tg-b.med{padding:3px}.tg-b.med .tg-t{padding:4px 8px 3px}.tg-b.med .tg-n,.tg-b.med .tg-q{margin-inline:7px}.tg-b.med .tg-rx{padding:0 6px 4px}
+.tg-b.med>.tg-m,.tg-row.bige .tg-m,.stkb .tg-m{position:absolute;right:9px;bottom:9px;margin:0;background:rgba(20,40,25,.5);color:#fff!important;border-radius:999px;padding:4px 8px}.tg-b.med>.tg-m .rd{color:#9ED8FF}
+.tg-img{display:block;width:auto;max-width:100%;max-height:340px;min-width:150px;min-height:110px;border-radius:15px;background:rgba(0,0,0,.08);object-fit:cover}
 .tg-v{display:flex;align-items:center;gap:10px;min-width:200px}
 .tg-v button{width:42px;height:42px;border-radius:50%;border:0;background:#34A853;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
 .tg-wave{flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden}.tg-wave i{display:block;height:100%;width:0;background:#34A853}
-.tg-reply{display:flex;align-items:center;gap:10px;background:var(--card);color:var(--ink);padding:8px 12px;border-top:1px solid var(--line);flex:none}
-.tg-reply .grow{border-inline-start:3px solid #34A853;padding-inline-start:8px;min-width:0}
-.tg-reply .grow div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
-.tg-in{display:flex;align-items:flex-end;gap:6px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom));flex:none;border-top:1px solid var(--line)}
-.tg-in textarea{flex:1;border:0;background:var(--bg);color:var(--ink);border-radius:22px;padding:12px 16px;font:inherit;font-size:16px;resize:none;max-height:120px;min-height:46px}
+.tg-reply{display:flex;align-items:center;gap:8px;padding:7px 4px 7px 12px;color:var(--ink);border-bottom:1px solid var(--line)}[dir=rtl] .tg-reply{padding:7px 12px 7px 4px}
+.tg-reply .grow{--c:#2F8F4E;border-inline-start:3px solid var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:7px;padding:4px 9px;min-width:0;display:flex;gap:8px;align-items:center;font-size:14px;line-height:1.35}
+.tg-reply .grow>span{min-width:0}.tg-reply b{color:var(--c)!important}.tg-reply b,.tg-reply small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-reply small{font-size:14px;color:var(--mut)}.tg-reply img{width:36px;height:36px;border-radius:6px;object-fit:cover;flex:none}
+.tg-in{display:flex;align-items:flex-end;gap:7px;padding:4px 8px calc(8px + env(safe-area-inset-bottom));flex:none}
+.tg-pill{flex:1;min-width:0;background:var(--card);color:var(--ink);border-radius:25px;box-shadow:0 1px 3px rgba(40,60,40,.2);overflow:hidden}.tg-line{display:flex;align-items:flex-end}
+.tg-in textarea{flex:1;min-width:0;border:0;background:none;color:var(--ink);padding:13px 2px 12px;font:inherit;font-size:16.5px;line-height:1.45;resize:none;max-height:132px;min-height:50px;outline:none}
+.tg-in textarea:placeholder-shown{direction:ltr}[dir=rtl] .tg-in textarea:placeholder-shown{direction:rtl}
+.tg-line .tg-ic{width:46px;height:50px}.tg-in>.tg-ic.go{width:50px;height:50px;box-shadow:0 1px 3px rgba(40,60,40,.25)}
 .tg-ic{width:46px;height:46px;border-radius:50%;border:0;background:none;color:var(--mut);display:flex;align-items:center;justify-content:center;flex:none}
-.tg-ic.go{background:#34A853;color:#fff}
-.tg-rec{flex:1;display:flex;align-items:center;gap:10px;color:#D93025;font-weight:800;min-height:46px;padding:0 8px}
+.tg-ic.go{background:#2F8F4E;color:#fff}
+.tg-rec{flex:1;display:flex;align-items:center;gap:10px;color:#D93025;font-weight:800;min-height:50px;padding:0 4px}
 .tg-rec .dot{width:12px;height:12px;border-radius:50%;background:#D93025;animation:tgb 1s infinite}@keyframes tgb{50%{opacity:.2}}
 .tg-menu{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;z-index:5}
 .tg-menu .card{width:100%;border-radius:24px 24px 0 0;display:flex;flex-direction:column;gap:2px;padding:12px}
@@ -83,22 +91,21 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg-list .top small{color:var(--mut);font-size:12.5px;flex:none}
 .tg-list .bot{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14.5px}.tg-list .bot span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-list .un{min-width:24px;height:24px;border-radius:12px;background:#34A853;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 7px}
+.tg-row::after{content:"";position:absolute;right:-46px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:rgba(56,92,60,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14l-4-4l4-4M5 10h11a4 4 0 1 1 0 8h-1'/%3E%3C/svg%3E") center/18px no-repeat;opacity:0;transition:opacity .12s}.tg-row.sw::after{opacity:1}
+.tg-list .un.at2{background:#2F8F4E;padding:0 6px}
 .tg-fab{margin:8px 4px 4px;align-self:flex-end;width:58px;height:58px;border-radius:50%;border:0;background:#34A853;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
 .tg-row.pop .tg-b{animation:tgpop .22s ease-out}@keyframes tgpop{from{transform:scale(.6) translateY(24px);opacity:0}}
 .tg-b.beat{animation:tgbeat .35s ease-out}@keyframes tgbeat{40%{transform:scale(1.05)}}
-.tg-row:not(.first) .tg-b{border-radius:16px}
-.tg-row.bige .tg-b{background:none!important;box-shadow:none;font-size:46px;line-height:1.15;padding:0 4px}.tg-row.bige .tg-m,.stkb .tg-m{background:rgba(0,40,30,.4);color:#fff!important;border-radius:999px;padding:3px 8px}
-.tg-b.stkb{background:none!important;box-shadow:none;padding:0}.stk{display:inline-flex;flex-direction:column;align-items:center}.stk b{margin-top:-6px;background:#fff;color:#28603F;border-radius:999px;padding:3px 12px;font-size:14px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.tg-row.bige .tg-b{background:none!important;box-shadow:none;font-size:48px;line-height:1.2;padding:0 4px 24px;min-width:90px}.tg-row.bige .tg-tail,.stkb .tg-tail{display:none}.tg-row.bige .tg-m,.stkb .tg-m{bottom:0;right:4px}
+.tg-b.stkb{background:none!important;box-shadow:none;padding:0 0 26px}.stk{display:inline-flex;flex-direction:column;align-items:center}.stk b{margin-top:-6px;background:#fff;color:#28603F;border-radius:999px;padding:3px 12px;font-size:14px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .stkg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tg-menu .stkg button{padding:8px 0;justify-content:center}.stkg .stk b{font-size:11.5px;padding:2px 8px;margin-top:-2px}
 .attg{display:flex;justify-content:space-around;padding:10px 0}.tg-menu .attg button{flex-direction:column;gap:8px;font-size:13px;padding:6px;flex:1;justify-content:flex-start;text-align:center}.attg span{width:56px;height:56px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center}
 .tg-bars{display:flex;align-items:center;gap:2px;height:26px;flex:1}.tg-bars i{width:3px;border-radius:2px;background:rgba(0,0,0,.24)}.tg-bars i.on{background:#34A853}[data-theme=dark] .tg-bars i{background:rgba(255,255,255,.3)}[data-theme=dark] .tg-bars i.on{background:#6FC27F}
 .tg-v .spd{width:44px;height:30px;min-height:30px;border-radius:999px;background:rgba(52,168,83,.16);color:#1E7E34;font-weight:800;font-size:13px}[data-theme=dark] .tg-v .spd{color:#9BE7C4}
-.tg-end{position:absolute;bottom:84px;inset-inline-end:14px;width:46px;height:46px;border-radius:50%;background:var(--card);color:var(--mut);box-shadow:0 2px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:3}.tg-end[hidden],#cvStk[hidden]{display:none}
+.tg-end{position:absolute;bottom:76px;inset-inline-end:14px;width:46px;height:46px;border-radius:50%;background:var(--card);color:var(--mut);box-shadow:0 2px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:3}.tg-end[hidden],#cvStk[hidden]{display:none}
 .poll{min-width:230px;display:flex;flex-direction:column;gap:4px;white-space:normal}.poll>b{font-size:16.5px}.poll small{opacity:.7}.poll button{display:flex;gap:10px;align-items:center;min-height:44px;text-align:start;width:100%}.poll .pn{width:40px;font-weight:800;font-size:13px;flex:none}.poll .pn i{display:block;width:20px;height:20px;border-radius:50%;border:2px solid #34A853}.poll u{display:block;height:5px;border-radius:3px;background:#34A853;margin-top:4px;transition:width .3s}.poll .me .grow>span{font-weight:800}
-[data-theme=dark] .tg{background:#0E1621;color:#E8EEF7}
-[data-theme=dark] .tg-body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.28'%3E%3Cpath d='M-5 120 C 30 95, 45 130, 80 100 S 120 70, 150 85' stroke-dasharray='2 9'/%3E%3Ccircle cx='96' cy='34' r='9'/%3E%3Ccircle cx='122' cy='34' r='9'/%3E%3Cpath d='M96 34l9-14h10l7 14M105 20l-3-5h-5M115 20l3-6h5'/%3E%3Cpath d='M28 30c0-8 6-13 13-13 0 8-6 13-13 13zm0 0 6-6'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.22'%3E%3Cellipse cx='30' cy='72' rx='4' ry='7' transform='rotate(-15 30 72)'/%3E%3Cellipse cx='42' cy='62' rx='4' ry='7' transform='rotate(-15 42 62)'/%3E%3Cellipse cx='66' cy='136' rx='4' ry='7' transform='rotate(-15 66 136)'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(160deg,#123A35,#0E2A2A);background-size:140px 140px,cover}
-[data-theme=dark] .tg-b{background:#182533;color:#E8EEF7}[data-theme=dark] .tg-row.me .tg-b{background:#2B5278}
-[data-theme=dark] .tg-m,[data-theme=dark] .tg-row.me .tg-m{color:#8FA9C4}[data-theme=dark] .tg-q b{color:#6FC27F}
+[data-theme=dark] .tg{--me:#245A41;--it:#1E293B;--mt:#94A3B8;--mtme:#A5D3B0;--ac:#7FD39A;color:#EAF2EC;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' opacity='.07'%3E%3Cpath d='M-5 120 C 30 95, 45 130, 80 100 S 120 70, 150 85' stroke-dasharray='2 9'/%3E%3Ccircle cx='96' cy='34' r='9'/%3E%3Ccircle cx='122' cy='34' r='9'/%3E%3Cpath d='M96 34l9-14h10l7 14M105 20l-3-5h-5M115 20l3-6h5'/%3E%3Cpath d='M28 30c0-8 6-13 13-13 0 8-6 13-13 13zm0 0 6-6'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.05'%3E%3Cellipse cx='30' cy='72' rx='4' ry='7' transform='rotate(-15 30 72)'/%3E%3Cellipse cx='42' cy='62' rx='4' ry='7' transform='rotate(-15 42 62)'/%3E%3Cellipse cx='66' cy='136' rx='4' ry='7' transform='rotate(-15 66 136)'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(165deg,#0F1A24,#0B1614);background-size:140px 140px,cover}
+[data-theme=dark] .tg-b{color:#EAF2EC}[data-theme=dark] .tg-q{background:color-mix(in srgb,var(--c) 22%,transparent)}[data-theme=dark] .tg-m .rd{color:#7CC8FF}[data-theme=dark] .tg-link,[data-theme=dark] .tg .at{color:#8FC9FF!important}
 `;
   document.head.appendChild(st);
 })();
@@ -167,7 +174,7 @@ window.Chat = (() => {
   const noCard = (body) => String(body || '').replace(CARD_RE, '').trim();
   // Sapling stickers: a mood of the app's own mascot and a short word (nothing is downloaded)
   const STK = { hello: 'wave', bravo: 'cheer', go: 'walk', wow: 'wow', night: 'sleepy', calm: 'calm', thanks: 'happy', earth: 'cheer' };
-  const sticker = (k, z) => STK[k] ? `<span class="stk">${window.Nafi(STK[k], z || 132, { hello: 2, bravo: 5, go: 1, wow: 3, night: 2, calm: 4, thanks: 3, earth: 5 }[k])}<b>${t('stk_' + k)}</b></span>` : `<span>🌱</span>`;
+  const sticker = (k, z) => STK[k] ? `<span class="stk">${window.Nafi(STK[k], z || 132, { hello: 2, bravo: 5, go: 1, wow: 3, night: 2, calm: 4, thanks: 3, earth: 5 }[k])}<b dir="auto">${t('stk_' + k)}</b></span>` : `<span>🌱</span>`;
   const pollOf = (b) => { try { const j = JSON.parse(b); return j && typeof j.q === 'string' && Array.isArray(j.o) ? { q: j.q, o: j.o.slice(0, 8).map(String) } : null; } catch (e) { return null; } };
   const preview = (kind, body) => kind === 'sticker' ? '🌱 ' + t('sticker') : kind === 'poll' ? '📊 ' + ((pollOf(body) || {}).q || t('poll')) : kind === 'image' ? '📷 ' + (body || t('photo')) : kind === 'voice' ? '🎤 ' + t('voiceMsg') : (cardOf(body) ? '🌿 ' : '') + noCard(body);
   function cardHtml(c) { const n = (v, d) => num(+v || 0, d), K = c.k && KINDS[c.k];
@@ -179,7 +186,7 @@ window.Chat = (() => {
     return `<span class="tg-card" ${c.t === 'ch' ? 'data-a="cv-card-ch" role="button" tabindex="0"' : ''}><span class="tg-card-h" style="background:${bg}">${ic(icon, 18)}<b dir="auto">${title}</b></span>
       ${rows.length ? `<span class="tg-card-r">${rows.map((r) => `<span><b>${r[0]}</b><small>${r[1]}</small></span>`).join('')}</span>` : `<span class="tg-card-r" style="padding:10px 12px">${esc(t('cardChOpen'))}</span>`}</span>`; }
   // web addresses in messages become tappable; Breath invite links (decelio.com/join…) open right here in the app
-  const linkify = (txt) => esc(txt).replace(/https?:\/\/[^\s<>"']+/g, (u) => { const raw = u.replace(/&amp;/g, '&'); return `<span role="link" tabindex="0" class="tg-link" data-a="cv-link" data-v="${esc(raw)}" style="color:#1D73D2;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer">${u}</span>`; });
+  const linkify = (txt) => String(txt || '').split(/(https?:\/\/[^\s<>"']+)/).map((x, i) => { if (!(i % 2)) return window.Mention ? Mention.text(x) : esc(x); const u = esc(x), raw = x; return `<span role="link" tabindex="0" class="tg-link" data-a="cv-link" data-v="${esc(raw)}" style="color:#1D73D2;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer">${u}</span>`; }).join('');
   const fmtSecs = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   // ---------- open / load / close ----------
@@ -197,7 +204,7 @@ window.Chat = (() => {
     if (S.cv !== c) return;
     loadReacts(c); if (c.k === 'g') Cloud.groupPinned(c.id).then((p) => { if (S.cv === c) { c.pin = p; render(true); } }).catch(() => {});
     if (c.k === 'g') { Cloud.groupRead(c.id).catch(() => {}); if (!c.name) { const g = [].concat(S.gchats || [], S.groups || []).find((x) => x.id === c.id); if (g) { c.name = g.name; c.sub = tf('nMembers', { n: num(+g.members) }); } } }
-    stick = true; render(true);
+    stick = true; render(true); if (c.k === 'g' && Array.isArray(c.msgs)) loadFaces(c.msgs.map((m) => m.author));
   }
   async function pull() {
     const c = S.cv; if (!c || !Array.isArray(c.msgs)) return;
@@ -357,24 +364,34 @@ window.Chat = (() => {
   async function wave(m) { if (waves.has(m.id) || !m.media) return; waves.set(m.id, null);
     try { const u = urls.get(m.media) || await Cloud.mediaUrl(m.media); urls.set(m.media, u); const buf = await (await fetch(u)).arrayBuffer(), AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, d = (await new AC(1, 8000, 8000).decodeAudioData(buf)).getChannelData(0), N = 34, k = Math.floor(d.length / N), W = [];
       for (let i = 0; i < N; i++) { let mx = 0; for (let j = 0; j < k; j += 7) mx = Math.max(mx, Math.abs(d[i * k + j])); W.push(mx); } const top = Math.max(0.02, ...W); waves.set(m.id, W.map((x) => Math.max(3, Math.round(x / top * 24)))); if (S.cv) render(true); } catch (e) { /* flat bars stay */ } }
-  function bubble(m, prev) {
-    const c = S.cv, g = c.k === 'g', first = !prev || prev.mine !== m.mine || (g && prev.author !== m.author) || dayKey(prev.created_at) !== dayKey(m.created_at);
-    const name = g && !m.mine && first ? `<span class="tg-n" role="button" tabindex="0" data-a="cv-person" data-v="${esc(m.author)}" data-n="${esc(m.name)}" style="color:${colorOf(m.author)};cursor:pointer">${esc(m.name)}</span>` : '';
-    const qn = m.reply_to ? (g ? (m.reply_name || '') : (m.reply_mine ? t('you') : c.name)) : '';
-    const quote = m.reply_to ? `<span class="tg-q" dir="auto" data-q="${esc(m.reply_to)}"><b>${esc(qn)}</b>${m.reply_body == null && m.reply_kind == null ? esc(t('msgDeleted')) : esc(preview(m.reply_kind, m.reply_body))}</span>` : '';
-    const tick = m.mine ? (m.pending ? ic('clock', 12) : g ? '<span>✓</span>' : m.read ? `<span class="rd" aria-label="${t('seen')}">✓✓</span>` : '<span>✓</span>') : '';
-    const meta = `<span class="tg-m">${m.edited_at ? `<i style="font-style:normal">${t('edited')}</i> ` : ''}${hhmm(m.created_at)}${tick}</span>`;
-    let content = '';
-    if (m.kind === 'image') { const u = urls.get(m.media); content = `<img class="tg-img" data-media="${esc(m.media)}" data-a="cv-view" data-v="${esc(m.id)}" ${u ? `src="${u}"` : ''} alt="${t('photo')}">${m.body ? `<span dir="auto">${esc(m.body)}</span>` : ''}`; }
-    else if (m.kind === 'voice') { const on = S.cvPlay === m.id && audio && !audio.paused;
-      content = `<span class="tg-v"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-bars" id="pl-${esc(m.id)}" aria-hidden="true">${(waves.get(m.id) || Array(34).fill(4)).map((h) => `<i style="height:${h}px"></i>`).join('')}</span><small id="pt-${esc(m.id)}">${fmtSecs(m.secs)}</small>${S.cvPlay === m.id ? `<button class="spd" data-a="cv-speed" aria-label="${t('voiceSpeed')}">${num(S.cvRate || 1, S.cvRate === 1.5 ? 1 : 0)}×</button>` : ''}</span>`; }
-    else if (m.kind === 'poll') content = pollHtml(m);
-    else { const cd = cardOf(m.body), rest = cd ? noCard(m.body) : m.body;
-      content = cd ? `${cardHtml(cd)}${rest && rest !== cardText(cd) ? `<span dir="auto">${linkify(rest)}</span>` : ''}` : `<span dir="auto">${linkify(m.body)}</span>`; }
+  const TICK = { one: '<svg width="13" height="10" viewBox="0 0 13 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 5.4 4.6 8.4 11 1.6"/></svg>', two: '<svg width="17" height="10" viewBox="0 0 17 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.2 5.4 4.3 8.4 10.7 1.6M7.6 7.6 8.5 8.4 15 1.6"/></svg>' };
+  const TAIL = '<svg class="tg-tail" viewBox="0 0 11 17" aria-hidden="true"><path d="M11 17H1.2C.2 17-.2 15.8.7 15.2 4.3 12.9 6 9.2 6 3V0h5z"/></svg>';
+  const MINE = '#2F8F4E', dirOf = (x) => /^[^A-Za-z\u00C0-\u024F]*[\u0591-\u08FF]/.test(x || '') ? 'rtl' : /[A-Za-z\u00C0-\u024F]/.test(x || '') ? 'ltr' : document.documentElement.dir;
+  const sameTurn = (a, b) => a && b && a.mine === b.mine && (S.cv.k !== 'g' || a.author === b.author) && dayKey(a.created_at) === dayKey(b.created_at) && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 10 * 6e4;
+  // the quoted message: its writer's colour, name, one line, and a small picture when it was a photo
+  function quoteIn(kind, body, id, name, col) { const q = (S.cv && Array.isArray(S.cv.msgs) ? S.cv.msgs : []).find((x) => x.id === id), pic = kind === 'image' && q && q.media;
+    return `${pic ? `<img data-media="${esc(q.media)}" ${urls.get(q.media) ? `src="${urls.get(q.media)}"` : ''} alt="">` : ''}<span><b dir="auto">${esc(name)}</b><small dir="auto">${body == null && kind == null ? esc(t('msgDeleted')) : esc(kind === 'image' ? body || t('photo') : preview(kind, body)).replace(/\n/g, ' ')}</small></span>`; }
+  const colBy = (mine, id) => mine ? MINE : colorOf(id);
+  function bubble(m, prev, next) {
+    const c = S.cv, g = c.k === 'g', first = !sameTurn(prev, m), last = !sameTurn(m, next);
+    const name = g && !m.mine && first ? `<span class="tg-n" role="button" tabindex="0" data-a="cv-person" data-v="${esc(m.author)}" data-n="${esc(m.name)}" dir="auto" style="color:${colorOf(m.author)};cursor:pointer">${esc(m.name)}</span>` : '';
+    const src = m.reply_to && (Array.isArray(c.msgs) ? c.msgs : []).find((x) => x.id === m.reply_to), qMine = src ? src.mine : m.reply_mine;
+    const quote = m.reply_to ? `<span class="tg-q" dir="${dirOf(m.reply_kind === 'image' || m.reply_kind === 'voice' ? '' : noCard(m.reply_body))}" data-q="${esc(m.reply_to)}" style="--c:${colBy(qMine, g ? (src ? src.author : m.reply_name) : c.id)}">${quoteIn(m.reply_kind, m.reply_body, m.reply_to, qMine ? t('you') : g ? m.reply_name || '' : c.name)}</span>` : '';
+    const tick = m.mine ? (m.pending ? ic('clock', 12) : !g && m.read ? `<span class="rd" role="img" aria-label="${t('seen')}">${TICK.two}</span>` : TICK.one) : '';
+    const meta = `<span class="tg-m"><span dir="ltr">${m.edited_at ? `<i style="font-style:normal">${t('edited')}</i> ` : ''}${hhmm(m.created_at)}${tick}</span></span>`;
     const R = (c.reacts || {})[m.id], rx = R && R.length ? `<span class="tg-rx">${R.map((x) => `<button data-a="cv-react" data-v="${esc(m.id)}" data-e="${esc(x.emoji)}" class="${x.mine ? 'mine' : ''}" aria-label="${esc(x.emoji)} ${num(+x.n)}">${esc(x.emoji)}${+x.n > 1 ? ' ' + num(+x.n) : ''}</button>`).join('')}</span>` : '';
-    if (m.kind === 'sticker') return `<div class="tg-row ${m.mine ? 'me' : ''}${m.fresh ? ' pop' : ''}" data-mid="${esc(m.id)}" style="margin-top:6px"><div class="tg-b stkb" data-mid="${esc(m.id)}" tabindex="0" aria-label="${t('sticker')}: ${STK[m.body] ? t('stk_' + m.body) : ''}">${name}${quote}${sticker(m.body)}${rx}${meta}</div></div>`;
+    const para = (html, end) => `<span class="tg-t" dir="auto">${html}${end || ''}</span>`;
+    let content = '', cls = '';
+    if (m.kind === 'image') { const u = urls.get(m.media); cls = ' med'; content = `<img class="tg-img" data-media="${esc(m.media)}" data-a="cv-view" data-v="${esc(m.id)}" ${u ? `src="${u}"` : ''} alt="${t('photo')}">${m.body ? para(linkify(m.body), meta) + rx : rx + meta}`; if (rx && !m.body) cls = ' med rxm'; }
+    else if (m.kind === 'voice') { const on = S.cvPlay === m.id && audio && !audio.paused;
+      content = `<span class="tg-v" dir="ltr"><button data-a="cv-play" data-v="${esc(m.id)}" aria-label="${t(on ? 'pause' : 'play')}">${ic(on ? 'pause' : 'play', 20)}</button><span class="tg-bars" id="pl-${esc(m.id)}" aria-hidden="true">${(waves.get(m.id) || Array(34).fill(4)).map((h) => `<i style="height:${h}px"></i>`).join('')}</span>${S.cvPlay === m.id ? `<button class="spd" data-a="cv-speed" aria-label="${t('voiceSpeed')}">${num(S.cvRate || 1, S.cvRate === 1.5 ? 1 : 0)}×</button>` : ''}</span><span class="tg-t" dir="ltr"><small id="pt-${esc(m.id)}" class="tg-dur">${fmtSecs(m.secs)}</small>${meta}</span>${rx}`; }
+    else if (m.kind === 'poll') content = pollHtml(m) + rx + para('', meta);
+    else if (m.kind === 'sticker') { cls = ' stkb'; content = sticker(m.body) + rx + meta; }
+    else { const cd = cardOf(m.body), rest = cd ? noCard(m.body) : m.body, txt = cd ? (rest && rest !== cardText(cd) ? linkify(rest) : '') : linkify(m.body);
+      content = (cd ? cardHtml(cd) : '') + (rx ? (txt ? para(txt) : '') + rx + para('', meta) : para(txt, meta)); }
     const big = m.kind === 'text' && !m.reply_to && EMOJI.test(m.body) ? ' bige' : '';
-    return `<div class="tg-row ${m.mine ? 'me' : ''}${m.pending ? ' pop' : ''}${first ? ' first' : ''}${big}" data-mid="${esc(m.id)}" style="${first ? 'margin-top:6px' : ''}"><div class="tg-b ${c.menu === m.id ? 'sel' : ''}" data-mid="${esc(m.id)}" tabindex="0" aria-label="${t(m.mine ? 'msgTapInfo' : 'msgHoldHint')}">${name}${quote}${content}${rx}${meta}</div></div>`;
+    const av = g && !m.mine ? (last ? `<button class="av" data-a="cv-person" data-v="${esc(m.author)}" data-n="${esc(m.name)}" aria-label="${esc(tf('openProfileOf', { n: m.name }))}">${face(m.author, m.name)}</button>` : '<span class="av"></span>') : '';
+    return `<div class="tg-row${m.mine ? ' me' : ''}${m.pending || m.fresh ? ' pop' : ''}${first ? ' first' : ''}${last ? ' last' : ''}${big}" data-mid="${esc(m.id)}">${av}<div class="tg-b${cls}${c.menu === m.id ? ' sel' : ''}" dir="ltr" data-mid="${esc(m.id)}" tabindex="0" aria-label="${m.kind === 'sticker' ? t('sticker') + ': ' + (STK[m.body] ? t('stk_' + m.body) : '') : t(m.mine ? 'msgTapInfo' : 'msgHoldHint')}">${name}${quote}${content}${last && !cls && !big ? TAIL : ''}</div></div>`;
   }
   function vChat() {
     const c = S.cv, M = Array.isArray(c.msgs) ? c.msgs : [];
@@ -382,10 +399,10 @@ window.Chat = (() => {
     if (c.msgs == null) body = `<div class="tg-day">${t('loading')}</div>`;
     else if (c.msgs === 'error') body = `<div class="tg-day">${t('cloudErr')}</div>`;
     else if (!M.length) body = `<div class="tg-day" style="margin:auto">${c.k === 'dm' ? tf('dmEmpty', { name: esc(c.name) }) : t('chatEmpty')}</div>`;
-    else M.forEach((m, i) => { const p = M[i - 1]; if (!p || dayKey(p.created_at) !== dayKey(m.created_at)) body += `<div class="tg-day">${esc(dayLabel(m.created_at))}</div>`; body += bubble(m, p); });
+    else M.forEach((m, i) => { const p = M[i - 1]; if (!p || dayKey(p.created_at) !== dayKey(m.created_at)) body += `<div class="tg-day">${esc(dayLabel(m.created_at))}</div>`; body += bubble(m, p, M[i + 1]); });
     const R = c.reply, mm = c.menu && M.find((x) => x.id === c.menu), vm = c.view && M.find((x) => x.id === c.view);
     const canDel = mm && !mm.pending && (mm.mine || mm.can_delete);
-    return `<div class="ov tg" role="dialog" aria-label="${esc(c.name)}">
+    return `<div class="ov tg${c.k === 'g' ? ' g' : ''}" role="dialog" aria-label="${esc(c.name)}">
      <div class="tg-h"><button class="tg-ic" data-a="cv-close" aria-label="${t('back')}">${ic('back', 22)}</button>
       <button class="who" data-a="cv-info">${c.k === 'g' ? avatar('', c.name, c.id) : avatar(c.avatar, c.name, c.id)}<span style="min-width:0"><b dir="auto">${esc(c.name || '…')}</b><small dir="auto" id="cvSub" style="${c.typing ? 'color:#34A853' : ''}">${esc(c.typing ? (c.k === 'g' ? tf('typingG', { n: c.typing }) : t('typing')) : (c.sub || (c.k === 'g' ? t('gInfoTap') : t('dmInfoTap'))))}</small></span></button>
       <button class="tg-ic" data-a="cv-search" aria-label="${t('searchChat')}">${ic('search', 22)}</button>
@@ -396,12 +413,12 @@ window.Chat = (() => {
          return F.length ? F.map((m) => `<button data-a="cv-jump" data-v="${esc(m.id)}"><b>${esc(m.mine ? t('you') : (c.k === 'g' ? m.name : c.name))}</b><span dir="auto">${esc(noCard(m.body).slice(0, 90))}</span><small>${hhmm(m.created_at)}</small></button>`).join('') : `<div class="mut" style="padding:12px">${t('searchNone')}</div>`; })()}</div>` : ''}` : ''}
      ${c.pin ? `<button class="tg-pin" data-a="cv-jump" data-v="${esc(c.pin.id)}">${ic('tack', 18)}<span class="grow" style="min-width:0"><b>${t('pinnedMsg')}</b><span dir="auto">${esc(c.pin.body ? noCard(c.pin.body) : preview(c.pin.kind, ''))}</span></span></button>` : ''}
      <div class="tg-body" id="cvBox">${body}</div><button class="tg-end" id="cvEnd" data-a="cv-end" aria-label="${t('toEnd')}" hidden>${ic('toend', 22)}</button>
-     ${c.edit ? `<div class="tg-reply">${ic('pencil', 20)}<div class="grow"><b style="color:#1E7E34">${t('editing')}</b><div>${esc(c.edit.body || '')}</div></div><button class="tg-ic" data-a="cv-unedit" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
-     ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow"><b style="color:#1E7E34">${esc(R.mine ? t('you') : R.name || c.name)}</b><div>${esc(preview(R.kind, R.body))}</div></div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
-     <div class="tg-in">${c.rec
-       ? `<button class="tg-ic" data-a="cv-rec-cancel" aria-label="${t('delete')}">${ic('trash', 22)}</button><div class="tg-rec"><span class="dot"></span><span id="recT">0:00</span><span class="mut" style="font-weight:600">${t('recording')}</span></div><button class="tg-ic go" data-a="cv-rec-send" aria-label="${t('send')}">${ic('send', 20)}</button>`
-       : `<button class="tg-ic" data-a="cv-att" aria-label="${t('attach')}">${ic('clip', 23)}</button><textarea id="cvIn" rows="1" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"></textarea>
-          <button class="tg-ic" id="cvStk" data-a="cv-att-stk" aria-label="${t('sticker')}">${ic('sticker', 23)}</button><button class="tg-ic go" id="cvGo" data-a="cv-mic" aria-label="${t('recordVoice')}">${ic('mic', 20)}</button>`}</div>
+     <div class="tg-in"><div class="tg-pill">${c.edit ? `<div class="tg-reply">${ic('pencil', 20)}<div class="grow"><span><b>${t('editing')}</b><small dir="auto">${esc(c.edit.body || '')}</small></span></div><button class="tg-ic" data-a="cv-unedit" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
+     ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow" style="--c:${colBy(R.mine, c.k === 'g' ? R.author : c.id)}">${quoteIn(R.kind || 'text', R.body, R.id, R.mine ? t('you') : R.name || c.name)}</div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
+     <div class="tg-line">${c.rec
+       ? `<button class="tg-ic" data-a="cv-rec-cancel" aria-label="${t('del1')}">${ic('trash', 22)}</button><div class="tg-rec"><span class="dot"></span><span id="recT">0:00</span><span class="mut" style="font-weight:600">${t('recording')}</span></div>`
+       : `<button class="tg-ic" id="cvStk" data-a="cv-att-stk" aria-label="${t('sticker')}">${ic('sticker', 24)}</button><textarea id="cvIn" rows="1" dir="auto" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"></textarea><button class="tg-ic" data-a="cv-att" aria-label="${t('attach')}">${ic('clip', 23)}</button>`}</div></div>
+     ${c.rec ? `<button class="tg-ic go" data-a="cv-rec-send" aria-label="${t('send')}">${ic('send', 21)}</button>` : `<button class="tg-ic go" id="cvGo" data-a="cv-mic" aria-label="${t('recordVoice')}">${ic('mic', 22)}</button>`}</div>
      ${mm ? `<div class="tg-menu" data-a="cv-unmenu"><div class="card" data-a="noop">
         ${mm.pending ? '' : `<div class="tg-emo">${EMO.map((e) => `<button data-a="cv-react" data-v="${esc(mm.id)}" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div>`}
         <button data-a="cv-reply" data-v="${esc(mm.id)}">${ic('reply', 20)}${t('reply')}</button>
@@ -437,8 +454,8 @@ window.Chat = (() => {
     toggleSend(); swipe(b);
   }
   function toggleSend() { const i = document.getElementById('cvIn'), g = document.getElementById('cvGo'); if (!i || !g) return;
-    const has = !!i.value.trim(), sk = document.getElementById('cvStk'); if (sk) sk.hidden = has; g.dataset.a = has ? 'cv-send' : 'cv-mic'; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', 20);
-    i.style.height = 'auto'; i.style.height = Math.min(120, i.scrollHeight) + 'px'; }
+    const has = !!i.value.trim(); g.dataset.a = has ? 'cv-send' : 'cv-mic'; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', has ? 21 : 22);
+    i.style.height = 'auto'; i.style.height = Math.min(132, i.scrollHeight) + 'px'; }
   // swipe a message sideways to reply (like Telegram)
   let tapId = '', tapAt = 0, tapT = null;
   function swipe(box) {
@@ -455,11 +472,11 @@ window.Chat = (() => {
     box.oncontextmenu = (e) => { const r2 = e.target.closest('.tg-row'); if (r2) { e.preventDefault(); menuFor(r2.dataset.mid); } };   // mouse: right click; phones: long press
     box.onkeydown = (e) => { const b2 = e.target.closest && e.target.closest('.tg-b'); if (b2 && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu')) { e.preventDefault(); menuFor(b2.dataset.mid); } };
     box.ontouchmove = (e) => { if (x0 == null || !row) return; const mx = e.touches[0].clientX - x0, my = Math.abs(e.touches[0].clientY - y0); if (Math.abs(mx) > 8 || my > 8) { clearTimeout(hold); hold = null; } if (my > 30) { x0 = null; row.style.transform = ''; return; }
-      dx = document.documentElement.dir === 'rtl' ? Math.max(0, mx) : Math.min(0, mx); row.style.transform = `translateX(${Math.max(-70, Math.min(70, dx))}px)`; };
-    box.ontouchend = () => { clearTimeout(hold); hold = null; if (row) row.style.transform = ''; if (x0 != null && Math.abs(dx) > 60 && row) { setReply(row.dataset.mid); haptic('light'); } x0 = null; row = null; };
+      dx = Math.min(0, mx); row.classList.toggle('sw', dx < -30); row.style.transform = `translateX(${Math.max(-70, Math.min(70, dx))}px)`; };
+    box.ontouchend = () => { clearTimeout(hold); hold = null; if (row) { row.style.transform = ''; row.classList.remove('sw'); } if (x0 != null && Math.abs(dx) > 60 && row) { setReply(row.dataset.mid); haptic('light'); } x0 = null; row = null; };
   }
   function setReply(id) { const c = S.cv; const m = c && Array.isArray(c.msgs) && c.msgs.find((x) => x.id === id); if (!m || m.pending) return;
-    c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus(); }
+    c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, author: m.author, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus(); }
 
   // ---------- chats list (Together → Chats) ----------
   function vChats() {
@@ -473,7 +490,7 @@ window.Chat = (() => {
       ${S.dmchats == null ? `<div class="mut" style="padding:12px">${t('loading')}</div>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
         ${r.k === 'g' ? `<div class="tg-av lg" style="background:${colorOf(r.id)}">${ic('users', 24)}</div>` : avatar(r.av, r.name, r.id, 'lg')}
         <div class="mid"><div class="top"><b>${esc(r.name)}${muted(r.k, r.id) ? ` <span style="color:var(--mut)" aria-label="${t('muted')}">${ic('bellOff', 14)}</span>` : ''}</b><small>${r.mine && r.k === 'dm' ? `<span style="color:#34A853">${r.read ? '✓✓' : '✓'}</span> ` : ''}${esc(listTime(r.at))}</small></div>
-         <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.un ? `<b class="un" style="${muted(r.k, r.id) ? 'background:#9AA5B1' : ''}">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t('chatsNone')}</p>`}
+         <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.k === 'g' && r.un && (Array.isArray(S.notifs) ? S.notifs : []).some((n) => n.type === 'mention_g' && n.ref === r.id && !n.read) ? '<b class="un at2" aria-hidden="true">@</b>' : ''}${r.un ? `<b class="un" style="${muted(r.k, r.id) ? 'background:#9AA5B1' : ''}">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t('chatsNone')}</p>`}
       <button class="tg-fab" data-a="cv-new" aria-label="${t('newChat')}">${ic('pencil', 24)}</button></div>
       ${S.cvNew ? vNew() : ''}`;
   }

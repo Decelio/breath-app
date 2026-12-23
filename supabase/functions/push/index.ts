@@ -7,6 +7,8 @@
 
 const TEXTS: Record<string, Record<string, string>> = {
  "en": {
+  "mention": "{name} mentioned you. See where.",
+  "mention_g": "{name} mentioned you in a group",
   "friend": "{name} wants to be your friend",
   "guard_you": "{name} offers to be your Guardian",
   "guard_me": "{name} asks you to be their Guardian",
@@ -29,28 +31,32 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} replied to your comment"
  },
  "fa": {
+  "mention": "{name} تو را منشن کرد. ببین چه نوشته",
+  "mention_g": "{name} در یک گروه تو را منشن کرد",
   "friend": "{name} می‌خواهد دوستت باشد",
-  "guard_you": "{name} پیشنهاد داده نگهبانت باشد",
-  "guard_me": "{name} از تو خواسته نگهبانش باشی",
-  "accepted": "{name} درخواستت را پذیرفت",
+  "guard_you": "{name} می‌خواهد نگهبانت باشد",
+  "guard_me": "{name} از تو می‌خواهد نگهبانش باشی",
+  "accepted": "{name} درخواستت را قبول کرد",
   "comment": "{name} زیر پستت نظر داد",
-  "post_cheer": "{name} پستت را تشویق کرد",
-  "cheer": "{name} برایت تشویق فرستاد 💚",
-  "nudge": "{name} یادت انداخت: وقت یک قدم‌زدن کوتاه است؟ 🌿",
-  "dm": "{name} برایت پیام فرستاد",
-  "challenge": "{name} تو را به یک چالش دعوت کرد",
-  "group": "{name} تو را به یک گروه دعوت کرد",
+  "post_cheer": "{name} پستت را پسندید",
+  "cheer": "{name} تشویقت کرد 💚",
+  "nudge": "{name} می‌گوید: کمی راه برویم؟ 🌿",
+  "dm": "{name} پیام داد",
+  "challenge": "{name} به یک چالش دعوتت کرد",
+  "group": "{name} به یک گروه دعوتت کرد",
   "test": "{name}، اعلان‌های نفس کار می‌کنند 🌿",
   "group_msg": "{name} در گروه نوشت",
   "follow": "{name} صفحه‌ات را دنبال کرد",
   "reshare": "{name} پستت را بازنشر کرد",
-  "mod_removed": "چیزی که منتشر کرده بودی حذف شد. برای دیدن دلیل بزن.",
+  "mod_removed": "چیزی که منتشر کرده بودی حذف شد. دلیلش را ببین.",
   "mod_done": "گزارشت را بررسی کردیم. ممنون.",
-  "nudge_water": "{name} یادت انداخت: یک لیوان آب؟ 💧",
-  "nudge_sit": "{name} می‌گوید: یک دقیقه بلند شو و کش‌وقوس برو 🌿",
+  "nudge_water": "{name} می‌گوید: یک لیوان آب بخور 💧",
+  "nudge_sit": "{name} می‌گوید: بلند شو و کمی کش‌وقوس برو 🌿",
   "comment_reply": "{name} به نظرت پاسخ داد"
  },
  "it": {
+  "mention": "{name} ti ha menzionato. Guarda dove.",
+  "mention_g": "{name} ti ha menzionato in un gruppo",
   "friend": "{name} vuole essere tuo amico",
   "guard_you": "{name} si offre come tuo Guardiano",
   "guard_me": "{name} ti chiede di essere il suo Guardiano",
@@ -73,6 +79,8 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} ha risposto al tuo commento"
  },
  "de": {
+  "mention": "{name} hat dich erwähnt. Sieh nach, wo.",
+  "mention_g": "{name} hat dich in einer Gruppe erwähnt",
   "friend": "{name} möchte mit dir befreundet sein",
   "guard_you": "{name} bietet an, dein Guardian zu sein",
   "guard_me": "{name} bittet dich, Guardian zu sein",
@@ -95,6 +103,8 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} hat auf deinen Kommentar geantwortet"
  },
  "nl": {
+  "mention": "{name} noemde je. Kijk waar.",
+  "mention_g": "{name} noemde je in een groep",
   "friend": "{name} wil je vriend zijn",
   "guard_you": "{name} biedt aan je Guardian te zijn",
   "guard_me": "{name} vraagt jou Guardian te zijn",

@@ -312,6 +312,8 @@ def cloud_flow(p, lang):
         elif path.endswith('/rpc/challenge_create'): state['chMade'].append(json.loads(body_in)); body = 'ch2'
         elif path.endswith('/rpc/challenge_answer'): state['chAns'].append(json.loads(body_in)); state['chs'][0]['my_status'] = 'joined'; body = None
         elif path.endswith('/rpc/challenge_board'): body = [{'user_id': 'p-ana', 'name': 'Ana', 'status': 'joined', 'km': 12.4}]
+        elif path.endswith('/rpc/mention_suggest'): q = json.loads(body_in)['q']; state['mq'] = json.loads(body_in); body = [x for x in [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'relation': 'friend', 'sees': True}, {'user_id': 'p-sam', 'name': 'Samira', 'handle': 'samira', 'relation': 'public', 'sees': False}] if q.lower() in x['handle']]
+        elif path.endswith('/rpc/set_mention_all'): body = None
         elif path.endswith('/rpc/search_people'): q = json.loads(body_in)['q']; body = [x for x in state['people'] if q.lower() in (x['name'] + x['handle']).lower()]
         elif path.endswith('/rpc/send_request'): state['sent'].append(json.loads(body_in)); body = 'sent'
         elif path.endswith('/rpc/my_requests'): body = state['reqs']
@@ -380,6 +382,15 @@ def cloud_flow(p, lang):
     if not any(c[1].endswith('/rpc/comment_new') and 'Bravo' in (c[2] or '') for c in calls): fail(f'{tag} comment not sent')
     pg.click('[data-a=cmt-like]'); pg.click('[data-a=cmt-reply]'); pg.fill('#cmtIn', 'And again'); pg.click('[data-a=cmt-send]'); pg.wait_for_timeout(500); check(pg, tag + ' replies')
     if state['comments'][-1].get('parent') != 'c1' or not any(c[1].endswith('/rpc/comment_like') for c in calls): fail(f'{tag} reply or comment like not sent')
+    # @mention in a comment: the list, picking a person, the tappable name
+    pg.fill('#cmtIn', 'Look '); pg.locator('#cmtIn').press_sequentially('@an'); pg.wait_for_timeout(500)
+    if pg.locator('.atbox button').count() != 1 or state.get('mq', {}).get('post') != 'po1': fail(f'{tag} typing @ in a comment suggests nobody')
+    else:
+        check(pg, tag + ' mention list'); pg.locator('.atbox button').first.click()
+        if pg.input_value('#cmtIn') != 'Look @ana.k ': fail(f'{tag} picking a person did not put the ID in the text')
+        pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+        if pg.locator('.cb .at').count() < 1: fail(f'{tag} a mention is not a tappable name')
+        if pg.evaluate("window.Mention.text('a@b.com https://x.y/@ana <b> @ana.k.')").count('at-open') != 1: fail(f'{tag} e-mail or link taken for a mention')
     pg.click('[data-a=post-close]'); pg.click('[data-a=post-likers][data-v=po1]'); pg.wait_for_timeout(300); check(pg, tag + ' likers'); pg.click('button[data-a=likers-x]')
     pg.click('[data-a=post-menu][data-v=po1]'); pg.click('[data-a=post-report][data-v=po1]'); check(pg, tag + ' report reasons'); pg.click('[data-a=rep-go][data-v=spam]'); pg.wait_for_timeout(300)
     if not any(c[1].endswith('/rpc/report_content') for c in calls): fail(f'{tag} report not sent')
@@ -709,7 +720,7 @@ def old_server_check(p):
     if not any('lang' not in r for r in saved): fail(f'{tag} the profile was not saved again without the new columns')
     if pg.evaluate("window.BreathTest.D.cloud.handle") != 'ana.k': fail(f'{tag} the Breath ID was lost')
     pg.click('[data-a=nav][data-v=together]'); pg.click('[data-a=tog-tab][data-v=people]'); pg.wait_for_timeout(400)
-    if 'سرور نفس به‌روزرسانی لازم دارد' not in pg.inner_text('body'): fail(f'{tag} no "server needs an update" card')
+    if 'سرور نفس باید به‌روز شود' not in pg.inner_text('body'): fail(f'{tag} no "server needs an update" card')
     else: check(pg, tag + ' card')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 4' not in e and 'ERR_FAILED' not in e); b.close()
 

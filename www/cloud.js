@@ -188,6 +188,8 @@ window.Cloud = (() => {
     myMutes: () => rpc('my_mutes'),
     msgInfo: (chat, msg) => rpc('msg_info', { chat, msg }),
     setReceipts: (on_) => rpc('set_read_receipts', { on_ }),
+    setMentionAll: (on_) => rpc('set_mention_all', { on_ }),
+    mentions: (q, w) => rpc('mention_suggest', Object.assign({ q }, w || {})),
     react: (chat, msg, emoji) => rpc('msg_react', { chat, msg, emoji }),
     reactionsOf: (chat, ids) => rpc('msg_reactions_of', { chat, ids }),
     groupPin: (gid, msg) => rpc('group_pin', { gid, msg }),

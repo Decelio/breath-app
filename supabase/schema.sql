@@ -2159,7 +2159,7 @@ create index if not exists posts_reshare on public.posts(reshare_of);
 alter table public.content_reports add column if not exists resolved_at timestamptz;
 alter table public.notifications drop constraint if exists notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
-  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit'));
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g'));
 
 create or replace function public.is_adult(u uuid) returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select age_band in ('18-24', '25-34', '35-49', '50+') from profiles where id = u), false);
@@ -2481,7 +2481,7 @@ do $$ declare t text; begin
 end $$;
 alter table public.notifications drop constraint if exists notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
-  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit'));
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g'));
 
 -- totals on a profile now include walks Breath detected by itself (the app marks them with "about"); points and rankings still don't
 create or replace function public.profile_view(uid uuid)
@@ -2644,6 +2644,7 @@ begin
   end if;
   insert into comments(post_id, author, body, parent) values (p.id, auth.uid(), trim(comment_new.body), coalesce(c.parent, c.id)) returning comments.id into nid;   -- one level of replies
   if c.id is not null and c.author <> auth.uid() and c.author <> p.author then perform notify(c.author, 'comment_reply', auth.uid(), p.id); end if;
+  perform mention_tell(comment_new.body, 'mention', p.id, array[p.author, c.author]);      -- these two already heard about it
   return nid;
 end $$;
 create or replace function public.post_comments2(post uuid) returns setof jsonb language plpgsql stable security definer set search_path = public as $$
@@ -2734,10 +2735,95 @@ do $$ declare f text; begin
 end $$;
 
 -- =====================================================================
+-- 1.0.22: @mentions in comments, posts, chats and groups
+-- Suggestions: friends first, then people of the same group, then public pages, then anyone whose full ID was typed.
+-- Someone is told only when they can open the place where they were mentioned, so a private post or chat never leaks.
+-- =====================================================================
+alter table public.profiles add column if not exists mention_all boolean not null default true;   -- false: only friends and people of my groups can notify me
+create or replace function public.set_mention_all(on_ boolean) returns void language sql security definer set search_path = public as $$
+  update profiles set mention_all = coalesce(set_mention_all.on_, true) where id = auth.uid();
+$$;
+-- the people a text points at (an e-mail address or a link is not a mention); at most 10 per text
+create or replace function public.mentioned(body text) returns setof uuid language sql stable security definer set search_path = public as $$
+  select distinct p.id from (select m[1] as h from regexp_matches(lower(coalesce(mentioned.body, '')), '(?:^|[^a-z0-9._@/])@([a-z0-9._]{3,20})(?![a-z0-9._])', 'g') m limit 10) x
+  join profiles p on p.handle in (x.h, rtrim(x.h, '.'));
+$$;
+-- tells them, once per place and 10 minutes; returns the ones who were told now
+create or replace function public.mention_tell(body text, typ text, ref uuid, skip uuid[] default '{}') returns uuid[] language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); u uuid; told uuid[] := '{}'; p posts; near boolean; far int;
+begin
+  if me is null or position('@' in coalesce(mention_tell.body, '')) = 0 then return told; end if;
+  if typ = 'mention' then select * into p from posts where posts.id = mention_tell.ref; end if;
+  select count(*) into far from notifications n where n.actor = me and n.type in ('mention', 'mention_g') and n.created_at > now() - interval '1 day' and not linked(me, n.user_id);
+  for u in select mentioned(mention_tell.body) loop
+    if u = me or u = any (coalesce(skip, '{}')) or blocked_between(me, u) then continue; end if;
+    if typ = 'mention' and not can_see_post(p, u) then continue; end if;
+    if typ = 'mention_g' and not in_group(mention_tell.ref, u) then continue; end if;
+    near := linked(me, u) or typ = 'mention_g' or (typ = 'mention' and p.group_id is not null);
+    if not near and (is_minor(u) or is_minor(me) or far >= 30 or not (select mention_all from profiles where id = u)) then continue; end if;
+    perform notify(u, typ, me, mention_tell.ref);
+    if exists (select 1 from notifications n where n.user_id = u and n.type = typ and n.actor = me and n.ref = mention_tell.ref and n.created_at = now()) then told := told || u; if not near then far := far + 1; end if; end if;
+  end loop;
+  return told;
+end $$;
+create or replace function public.trg_post_mentions() returns trigger language plpgsql security definer set search_path = public as $$
+begin perform mention_tell(new.body, 'mention', new.id); return new; end $$;
+drop trigger if exists post_mentions on public.posts;
+create trigger post_mentions after insert on public.posts for each row when (new.body is not null) execute function public.trg_post_mentions();
+
+create or replace function public.mention_suggest(q text default '', grp uuid default null, post uuid default null, dm uuid default null)
+returns table(user_id uuid, name text, handle text, relation text, sees boolean) language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); v text := lower(trim(both '@ ' from coalesce(mention_suggest.q, ''))); k text; mine boolean := is_minor(auth.uid()); p posts; g uuid;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  v := left(v, 24); k := replace(replace(replace(v, '\', '\\'), '%', '\%'), '_', '\_');
+  if mention_suggest.post is not null then select * into p from posts where posts.id = mention_suggest.post; if p.id is null or not can_see_post(p, me) then p := null; end if; end if;
+  g := coalesce(mention_suggest.grp, p.group_id); if g is not null and not in_group(g, me) then g := null; end if;
+  return query
+  select x.id, x.n, x.h, x.rel, case when p.id is not null then can_see_post(p, x.id) when mention_suggest.grp is not null then in_group(mention_suggest.grp, x.id) when mention_suggest.dm is not null then x.id = mention_suggest.dm else true end
+  from (
+    select r.id, coalesce(r.display_name, 'Friend') as n, r.handle as h,
+      case when linked(me, r.id) then 'friend' when g is not null and in_group(g, r.id) then 'member' when page_public(r.id) and not mine then 'public' else 'id' end as rel,
+      r.searchable as srch
+    from profiles r
+    where r.id <> me and r.handle is not null
+      and (v = '' or r.handle like k || '%' or lower(r.display_name) like k || '%' or lower(r.display_name) like '% ' || k || '%')
+  ) x
+  where not blocked_between(me, x.id) and (x.rel in ('friend', 'member') or (x.rel = 'public' and length(v) >= 2) or (x.h = v and (x.srch or page_public(x.id))))
+  order by array_position(array['friend', 'member', 'public', 'id'], x.rel), (x.h = v) desc, x.n limit 8;
+end $$;
+
+-- group messages: a mentioned person hears it even when the group is muted, and only once (the mention replaces the normal push)
+create or replace function public.group_post(id uuid, body text default '', reply_to uuid default null, kind text default 'text', media text default null, secs int default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid; b text := trim(coalesce(group_post.body, '')); gname text; me text; u uuid; told uuid[] := '{}';
+begin
+  if not in_group(group_post.id, auth.uid()) then raise exception 'not_member'; end if;
+  if daily_count('group_messages', 'author', auth.uid()) >= 300 then raise exception 'too_many_tries'; end if;
+  if not media_ok(group_post.media, group_post.kind) or (group_post.media is not null and split_part(group_post.media, '/', 1) <> auth.uid()::text) then raise exception 'bad_media'; end if;
+  if group_post.reply_to is not null and not exists (select 1 from group_messages m where m.id = group_post.reply_to and m.group_id = group_post.id) then raise exception 'not_found'; end if;
+  insert into group_messages(group_id, author, body, reply_to, kind, media, secs)
+    values (group_post.id, auth.uid(), b, group_post.reply_to, group_post.kind, group_post.media, group_post.secs) returning group_messages.id into mid;
+  if group_post.kind in ('text', 'image') then told := mention_tell(b, 'mention_g', group_post.id); end if;
+  select name into gname from groups where groups.id = group_post.id;
+  select coalesce(display_name, 'Friend') into me from profiles where profiles.id = auth.uid();
+  for u in select m.user_id from group_members m where m.group_id = group_post.id and m.user_id <> auth.uid() and not m.user_id = any (told)
+           and not blocked_between(m.user_id, auth.uid()) and not is_muted(m.user_id, 'g:' || group_post.id) loop
+    perform push_send(u, 'group_msg', auth.uid(), group_post.id, me || ': ' || preview_of(group_post.kind, b), gname);
+  end loop;
+  return mid;
+end $$;
+do $$ declare f text; begin
+  foreach f in array array['mentioned(text)', 'mention_tell(text, text, uuid, uuid[])', 'trg_post_mentions()'] loop execute 'revoke execute on function public.' || f || ' from public, anon, authenticated'; end loop;
+  foreach f in array array['set_mention_all(boolean)', 'mention_suggest(text, uuid, uuid, uuid)', 'group_post(uuid, text, uuid, text, text, int)'] loop
+    execute 'revoke execute on function public.' || f || ' from public, anon'; execute 'grant execute on function public.' || f || ' to authenticated'; end loop;
+end $$;
+
+-- =====================================================================
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.20' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.22' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';
