@@ -8,7 +8,7 @@ function mapFail(el, svg) { return (k) => { if (!el.isConnected) return; if (k !
 function mapBtns(el, live) { el.insertAdjacentHTML('beforeend', `<div class="mbtns">${live ? `<button class="icon rec" data-a="map-me" aria-label="${t('mapMe')}">${ic('aim', 22)}</button>` : `<button class="icon" data-a="map-big" aria-label="${t('mapBig')}">${ic(S.mapBig ? 'x' : 'expand', 22)}</button>`}<button class="icon" data-a="map-look" aria-label="${t('mapLookBtn')}">${ic('map', 22)}</button></div>`); }
 function makeTrackMap() { const el = document.getElementById('tMap'), T = S.trk; if (!el || !T) return; const svg = () => routeSvg(T.pts.map((p) => [p.la, p.lo, p.v]));
   if (!mapsOn()) { el.innerHTML = svg(); return; }
-  BMap.show(el, { key: 'track', live: true, look: mapLook(), routes: [{ segs: trkSegs(T) }], here: T.here, center: T.last, colorOf: speedColor, onfail: mapFail(el, svg) }); if (!el.querySelector('.mbtns')) mapBtns(el, true); }
+  BMap.show(el, { key: 'track', live: true, look: mapLook(), routes: planLine(T).concat({ segs: trkSegs(T) }), here: T.here, center: T.last, colorOf: speedColor, onfail: mapFail(el, svg) }); if (!el.querySelector('.mbtns')) mapBtns(el, true); }
 function makeMap(id, a) {
   const el = document.getElementById(id), pts = (a && a.pts) || []; if (!el) return; el.classList.toggle('big', !!S.mapBig);
   if (!mapsOn() || pts.length < 2) { el.innerHTML = routeSvg(pts); return; }

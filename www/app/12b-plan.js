@@ -42,7 +42,10 @@ function vPlan() { const P = S.plan, tab = (m, l) => `<button role="tab" aria-se
 function makePlanMap() { const el = document.getElementById('pMap'), P = S.plan; if (!el || !P) return; const L = P.list || [], R = L.map((r, i) => ({ segs: [r.pts], color: PLAN_C[planKey(r, i)], w: P.sel === i ? 1.25 : 0.7, i })).sort((a, b) => (a.i === P.sel) - (b.i === P.sel)), h = planHere(), all = L.flatMap((r) => r.pts), svg = () => (all.length ? linesSvg(R.map((r) => ({ seg: r.segs[0], c: r.color, w: r.w }))) : '');
   if (!mapsOn()) { el.innerHTML = svg(); return; }
   const mark = P.to ? [[P.to.la, P.to.lo]] : [];
-  BMap.show(el, { key: 'plan', look: mapLook(), routes: R, here: h ? { la: h[0], lo: h[1], acc: 5 } : null, center: h, marks: mark, pad: 46, ontap: P.mode === 'to' && !L.length && !P.busy && !P.ask ? (la, lo) => { P.to = { la, lo, n: '' }; planFind(); } : null, onfail: mapFail(el, svg) }); const c = BMap.cur, k = P.n + ':' + L.length; if (c && c.key === 'plan') { BMap.update({ routes: R, marks: mark, ontap: c.o.ontap }); if (L.length && P.fitted !== k) { P.fitted = k; BMap.fit(); } } }
+  BMap.show(el, { key: 'plan', look: mapLook(), routes: R, here: h ? { la: h[0], lo: h[1], acc: 5 } : null, center: h, marks: mark, pad: 46, ontap: P.mode === 'to' && !L.length && !P.busy && !P.ask ? (la, lo) => { P.to = { la, lo, n: '' }; planFind(); } : null, onfail: mapFail(el, svg) }); const c = BMap.cur, k = P.n + ':' + L.length; if (c && c.key === 'plan') { BMap.update({ routes: R, marks: mark, ontap: c.o.ontap }); planSeen(); if (L.length && P.fitted !== k) { P.fitted = k; BMap.fit(); } } }
+
+// the first position arrives while the page is already open: go there once
+function planSeen() { const P = S.plan, h = planHere(), c = mapsOn() && BMap.cur; if (!P || !h || !c || c.key !== 'plan') return; BMap.update({ here: { la: h[0], lo: h[1], acc: 5 } }); if (!P.placed && c.m && !(P.list || []).length) { P.placed = true; BMap.center(h[0], h[1], 14.5); } }
 
 // ---------- following the way while recording ----------
 const planLine = (T) => (T.plan ? [{ segs: [T.plan.pts], color: '#8FA6B8', w: 1.5 }] : []);

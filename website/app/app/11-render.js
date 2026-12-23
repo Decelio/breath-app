@@ -1,7 +1,7 @@
 // moving between screens, drawing the screen, phone pushes, the bell, pull to refresh
 // ---------- navigation & render ----------
 // Everything that can lie on top, topmost first (the reverse of render()): back closes exactly one of them.
-const BACK = [['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
+const BACK = [['plan', () => planClose()], ['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
   ['cv', () => { const c = S.cv, k = ['view', 'menu', 'info', 'muteAsk', 'micAsk', 'att', 'poll'].find((x) => c[x]); if (k) { c[k] = null; render(true); } else if (c.search != null) { c.search = null; render(true); } else Chat.close(); }],
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['postEdit'], ['posting'], ['post', () => A['post-close']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
   ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
@@ -207,7 +207,7 @@ function render(keepScroll) {
   killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' && !(S.screen === 'insights' && (S.hSel || S.insTab === 'mapTab')) ? Tree.fab() : '') : '');
-  if (S.more) html += vMore(); if (S.up) html += vUp(); if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
+  if (S.more) html += vMore(); if (S.up) html += vUp(); if (S.plan) html += vPlan(); if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.view) html += vView(); if (S.crop) html += vCrop();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
@@ -216,7 +216,7 @@ function render(keepScroll) {
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (S.cv) Chat.after();
   if (window.Mention) Mention.after();
-  if (S.screen === 'track' && S.trk) { makeTrackMap(); updateTrack(); }
+  if (S.plan) makePlanMap(); else if (S.screen === 'track' && S.trk) { makeTrackMap(); updateTrack(); }
   if (S.screen === 'summary' && S.sum && (S.sum.a.pts || []).length > 1) makeMap('sMap', S.sum.a);
   if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a); }
   else if (S.screen === 'insights' && S.insTab === 'mapTab') makeMultiMap('allMap');

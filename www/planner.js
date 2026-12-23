@@ -57,12 +57,15 @@
   // ---------- a loop: back where you started, after about so many metres ----------
   /** o: { from, kind, m, history, stop(), step(list), turn } -> up to 2 loops, the least known first */
   async function loop(o) {
-    const S = known(o.history || []), L = []; let r = o.m / 1.28 / (2 * Math.PI), turn = o.turn || 0;
-    for (let i = 0; i < 5 && L.filter((x) => x.ok).length < 2; i++) {
-      const dir = turn + [0, 180, 90, 270, 45][i], c = move(o.from, r, dir), P = [-120, 120].map((a) => move(c, r, dir + 180 + a));
-      try { const q = (await way(o.kind, [o.from, ...P, o.from], false, o.stop))[0], tw = twice(q.pts), off = Math.abs(q.m - o.m) / o.m; if (q.m > 200) L.push({ id: 'loop', pts: q.pts, m: q.m, tw, off, ok: tw < 0.22 && off < 0.22, fresh: fresh(q.pts, S) }); if (off > 0.15) r *= Math.max(0.55, Math.min(1.7, o.m / Math.max(100, q.m))); }
-      catch (e) { if (/stop|net|busy/.test(e.message)) { if (e.message === 'stop' || !L.length) throw e; break; } }
-    }
+    const S = known(o.history || []), L = [], r0 = o.m / 1.28 / (2 * Math.PI); let n = 0;
+    // one direction after the other; each gets a second try with the right size (streets are longer than a circle, or a river cuts them short)
+    for (const d of [0, 180, 90, 270]) { if (n >= 7 || L.filter((x) => x.ok).length > 1) break; let r = r0;
+      for (let k = 0; k < 3 && n < 7; k++) {
+        const dir = (o.turn || 0) + d, c = move(o.from, r, dir), P = [-120, 120].map((a) => move(c, r, dir + 180 + a)); n++;
+        try { const q = (await way(o.kind, [o.from, ...P, o.from], false, o.stop))[0], tw = twice(q.pts), off = Math.abs(q.m - o.m) / o.m, ok = tw < 0.22 && off < 0.2; if (q.m > 200) L.push({ id: 'loop', pts: q.pts, m: q.m, tw, off, ok, fresh: fresh(q.pts, S) });
+          if (ok || tw > 0.45) break; r *= Math.max(0.5, Math.min(2, o.m / Math.max(100, q.m))); }
+        catch (e) { if (/stop|net|busy/.test(e.message)) { if (e.message === 'stop' || !L.length) throw e; n = 99; } break; }
+      } }
     L.sort((a, b) => (b.ok - a.ok) || (a.off + a.tw * 2 - a.fresh * 0.4) - (b.off + b.tw * 2 - b.fresh * 0.4)); if (!L.length) throw new Error('noway');
     return L.filter((x, i) => i === 0 || (x.ok && shared(x.pts, L[0].pts) < 0.7)).slice(0, 2);
   }
@@ -70,7 +73,7 @@
   async function search(q, near, lang) {
     const j = await ask(`${PLC()}/api/?q=${encodeURIComponent(q)}&limit=6${near ? `&lat=${near[0].toFixed(3)}&lon=${near[1].toFixed(3)}` : ''}${/^(en|de|fr|it)$/.test(lang) && lang !== 'it' ? '&lang=' + lang : ''}`);
     const seen = {}; return (j.features || []).map((f) => { const p = f.properties || {}, st = [p.street, p.housenumber].filter(Boolean).join(' '), n = p.name || st || p.city || ''; return { n, sub: [p.name ? st : '', p.district && p.district !== n ? p.district : '', p.city !== n ? p.city : '', p.country].filter(Boolean).join(', '), la: f.geometry.coordinates[1], lo: f.geometry.coordinates[0] }; })
-      .filter((x) => x.n && !seen[x.n + x.sub] && (seen[x.n + x.sub] = 1)).map((x) => Object.assign(x, near ? { m: dist(near, [x.la, x.lo]) } : {}));
+      .filter((x) => x.n && !seen[x.n + x.sub] && (seen[x.n + x.sub] = 1)).map((x) => Object.assign(x, near ? { m: dist(near, [x.la, x.lo]) } : {})).filter((x, i, L) => !near || x.m < 60000 || !L.some((y) => y.m < 60000));   // the station of another city is no help
   }
   // ---------- on the way: how far along, how far off ----------
   function along(P, at) { let best = 1e9, i0 = 0; for (let i = 0; i < P.length; i++) { const d = dist(P[i], at); if (d < best) { best = d; i0 = i; } }
