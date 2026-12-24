@@ -1,6 +1,6 @@
 // the way, planned inside Breath: where to, or a loop; choose one of the ways, follow it on the recording map (planner.js does the finding)
 // 1.0.31: first the normal way (tram, bus, metro, on foot or by bike, like any map), then the same way with a LITTLE more walking. Never a long walk made longer.
-const PLAN_C = { short: '#4A7FA8', more: '#2F8F5B', new: '#C98A1B', loop: '#2F8F5B', loop2: '#C98A1B', tram: '#4A7FA8', tram2: '#7C6BA8', stop: '#2F8F5B', foot: '#2F8F5B' };
+const PLAN_C = { short: '#4A7FA8', more: '#2F8F5B', new: '#C98A1B', loop: '#2F8F5B', loop2: '#C98A1B', tram: '#4A7FA8', tram2: '#7C6BA8', ride: '#7C6BA8', stop: '#2F8F5B', foot: '#2F8F5B' };
 const RIDES = { TRAM: 'tram', BUS: 'bus', COACH: 'bus', SUBWAY: 'metro', METRO: 'metro' }, rideIc = (m) => RIDES[m] || 'train';
 const hhmm = (ts) => new Date(ts).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', hour12: false });
 const planKey = (r, i) => (r.id === 'loop' && i ? 'loop2' : r.id);
@@ -31,7 +31,7 @@ async function planTo(P, o, step) { o.to = [P.to.la, P.to.lo]; o.addM = planAdd(
   let foot = null, err = null; try { foot = (await Planner.plan(Object.assign({ only: true }, o)))[0]; } catch (e) { if (e.message === 'stop' || e.message === 'near') throw e; err = e; }
   const mins = foot ? foot.m / 1000 * pace : 1e9; if (mins <= 25) step([foot]);
   const T = await wait;
-  if (mins <= 25) { const L = (await Planner.plan(o)).slice(0, 2), t0 = T[0]; return t0 && t0.mins < mins - 3 ? L.concat(t0) : L; }   // near enough to walk: walk, a few minutes more if you like
+  if (mins <= 25) { const L = (await Planner.plan(o)).slice(0, 2), t0 = T[0]; return t0 && t0.mins < mins - 3 ? L.concat(Object.assign(t0, { id: 'ride' })) : L; }   // near enough to walk: walk, a few minutes more if you like
   if (!T.length) { if (!foot) throw err; return [foot]; }
   const usual = T[0], L = [usual]; step(L.slice()); let b = null; try { b = await Planner.bitMore(usual, o.to, o.from, { pace, want: planWant(usual), max: 10, stop: o.stop }); } catch (e) { if (e.message === 'stop') throw e; }
   if (b) L.push(b); if (T[1]) L.push(Object.assign(T[1], { id: 'tram2' })); if (mins <= 60) L.push(Object.assign(foot, { id: 'foot' })); return L; }
@@ -42,7 +42,9 @@ const planRow = (x, i, src, ico) => `<button class="saopt" data-a="plan-to" data
 function planResHtml() { const P = S.plan, L = (D.places || []).slice(0, 4); if (P.res === 'wait') return `<p class="mut">${t('planSearch')}</p>`; if (P.res === 'net') return `<p class="mut">${t('planE_net')}</p>`;
   if (Array.isArray(P.res)) return P.res.length ? P.res.map((x, i) => planRow(x, i, 'r', 'pin')).join('') : `<p class="mut">${t('planNone')}</p>`; return L.length ? `<b>${t('planLast')}</b>${L.map((x, i) => planRow(x, i, 'h', 'alarm')).join('')}` : ''; }
 function planRes() { const el = document.getElementById('pRes'); if (el) el.innerHTML = planResHtml(); }
-const legRow = (g) => (g.mode === 'WALK' ? `<i class="lw">${ic('walk', 14)}${num(Math.max(1, Math.round((g.arr - g.dep) / 6e4)))}</i>` : `<i class="lr" style="${g.color ? `background:${g.color};color:${g.ink || '#fff'}` : ''}">${ic(rideIc(g.mode), 14)}<bdi>${esc(g.line)}</bdi></i>`);
+// black or white on the colour of the line, whichever is easier to read (what the companies publish is not always)
+const inkOn = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#1B1B1B' : '#fff'; };
+const legRow = (g) => (g.mode === 'WALK' ? `<i class="lw">${ic('walk', 14)}${num(Math.max(1, Math.round((g.arr - g.dep) / 6e4)))}</i>` : `<i class="lr" style="${g.color ? `background:${g.color};color:${inkOn(g.color)}` : ''}">${ic(rideIc(g.mode), 14)}<bdi>${esc(g.line)}</bdi></i>`);
 function planSteps(r) { return `<ol class="psteps">${r.legs.map((g, i) => { const z = i === r.legs.length - 1, m = Math.max(1, Math.round((g.arr - g.dep) / 6e4));
   return g.mode === 'WALK' ? `<li><span>${ic('walk', 18)}</span><div>${z ? tf('pstEnd', { n: num(m) }) : tf('pstWalk', { n: num(m), s: `<b><bdi>${esc(g.to.n)}</bdi></b>` })}</div></li>`
     : `<li><span>${ic(rideIc(g.mode), 18)}</span><div><b>${hhmm(g.dep)}</b> · ${tf('pstRide', { l: `<b><bdi>${esc(g.line)}</bdi></b>`, h: `<bdi>${esc(g.head)}</bdi>` })}<br>${tf('pstOff', { s: `<b><bdi>${esc(g.to.n)}</bdi></b>`, n: num(g.stops.length + 1), t: hhmm(g.arr) })}</div></li>`; }).join('')}</ol>`; }
