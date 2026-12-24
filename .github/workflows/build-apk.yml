@@ -2,15 +2,22 @@ name: Breath CI
 
 on:
   push:
-    branches-ignore: ['phone/**']
+    branches-ignore: ['phone/**', 'ios/**']
   pull_request:
   workflow_dispatch:
 
 jobs:
   test:
-    name: Tests (static + end-to-end)
+    name: Tests (${{ matrix.part.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # a stuck browser fails fast instead of blocking the build
+    timeout-minutes: 30   # a stuck browser fails fast instead of blocking the build
+    strategy:
+      fail-fast: false
+      matrix:
+        part:   # side by side, so that a release does not wait for one long line of tests
+          - { name: 'screens, 5 languages', run: 'python tests/e2e.py && python tests/e2e_store.py && python tests/e2e_cloud.py' }
+          - { name: 'planner, account, groups, people', run: 'python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py' }
+          - { name: 'social and sharing', run: 'python tests/e2e_social.py' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,17 +25,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Static checks (syntax, translations, buttons, GPS accuracy)
-        run: node tests/static.test.js && node tests/voice.test.js && node tests/routes.test.js && node tests/coach.test.js && node tests/soil.test.js && node tests/planner.test.js && node tests/fusion.test.js && node tests/trend.test.js && node tests/garden.test.js
+        run: for t in static voice routes coach soil planner fusion trend garden; do node tests/$t.test.js || exit 1; done
       - name: Install Playwright
         run: |
           pip install playwright==1.48.0
           python -m playwright install --with-deps chromium
-      - name: End-to-end UI checks (5 languages, 6 themes)
-        run: python tests/e2e.py
-      - name: Cloud-mode UI checks (mocked server, weekly race, rewards)
-        run: python tests/e2e_store.py && python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py && python tests/e2e_cloud.py
-      - name: Social, route sharing and auto-detection checks (privacy, Guardians, live circle, 5 languages)
-        run: python tests/e2e_social.py
+      - name: Checks in the browser
+        run: ${{ matrix.part.run }}
 
   database:
     name: Database rules (Postgres 16)
