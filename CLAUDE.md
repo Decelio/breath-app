@@ -18,6 +18,7 @@ Store assets: `python3 tests/store_shots.py`, texts in `store/listing.md`.
 Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
 
 ## Persian texts
+Before writing Persian for the site or the store, read some good Persian product texts (cafebazaar pages, Snapp, Divar) and write whole sentences as a person would say them to a friend. No slogans of the kind "X, not Y" (he called «فناوری‌ای که پیشنهاد می‌دهد، نه فشار» repulsive, 2026-12-24), no headings without a verb that only make sense in English.
 The owner rejected word-by-word Persian ("ریشه‌ها را نمناک نگه می‌دارد"). Write the thought as a Persian speaker says it: short, active verbs, no calques (اثر تو، حرکت کن، با نیروی خودت), no dashes; words in use: نظر، شناسه، پاداش، نگهبان، راه رفتن/رکاب زدن، روزهای پیاپی.
 
 ## iPhone version (2026-12-23)
