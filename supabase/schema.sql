@@ -2559,7 +2559,8 @@ begin
     oj := case when o.id is not null and can_see_post(o, u) then (select jsonb_build_object('id', o.id, 'author', o.author, 'name', coalesce(display_name, 'Friend'), 'handle', handle, 'kind', o.kind, 'km', o.km, 'seconds', o.seconds,
       'co2_kg', o.co2_kg, 'estimated', o.estimated, 'route', o.route, 'photo', o.photo, 'photos', to_jsonb(o.photos), 'extra', o.extra, 'body', o.body, 'created_at', o.created_at) from profiles where id = o.author) else jsonb_build_object('gone', true) end;
   end if;
-  return (select jsonb_build_object('id', p.id, 'author', p.author, 'name', coalesce(pr.display_name, 'Friend'), 'handle', pr.handle, 'group_id', p.group_id, 'visibility', p.visibility, 'kind', p.kind, 'km', p.km, 'seconds', p.seconds,
+  return (select jsonb_build_object('id', p.id, 'author', case when p.as_page and not in_group(p.group_id, u) and p.author <> u then null else p.author end, 'name', case when p.as_page then (select g.name from groups g where g.id = p.group_id) else coalesce(pr.display_name, 'Friend') end, 'handle', case when p.as_page then null else pr.handle end, 'page', p.as_page, 'page_avatar', case when p.as_page then (select g.avatar from groups g where g.id = p.group_id) end,
+    'can_del', p.author = u or (p.group_id is not null and coalesce(group_role(p.group_id, u), '') in ('owner', 'admin')), 'group_id', p.group_id, 'visibility', p.visibility, 'kind', p.kind, 'km', p.km, 'seconds', p.seconds,
     'co2_kg', p.co2_kg, 'estimated', p.estimated, 'commute', p.commute, 'route', p.route, 'photo', p.photo, 'photos', to_jsonb(p.photos), 'extra', p.extra, 'edited_at', p.edited_at, 'body', p.body, 'created_at', p.created_at, 'orig', oj,
     'cheers', (select count(*) from post_cheers c where c.post_id = p.id), 'cheered', exists (select 1 from post_cheers c where c.post_id = p.id and c.user_id = u),
     'comments', (select count(*) from comments c where c.post_id = p.id and not c.hidden), 'reshares', (select count(*) from posts x where x.reshare_of = p.id and not x.hidden),
@@ -2576,6 +2577,7 @@ declare me uuid := auth.uid(); g uuid := nullif(p->>'group_id', '')::uuid; v tex
 begin
   if me is null then raise exception 'not_signed_in'; end if;
   if g is not null and not in_group(g, me) then raise exception 'not_member'; end if;
+  if coalesce((p->>'as_page')::boolean, false) and (g is null or coalesce(group_role(g, me), '') not in ('owner', 'admin') or not group_is_page(g)) then raise exception 'not_admin'; end if;
   if v not in ('me', 'friends', 'public') then raise exception 'bad_visibility'; end if;
   if v = 'public' and g is null and not page_public(me) then raise exception 'page_not_public'; end if;
   if daily_count('posts', 'author', me) >= 20 then raise exception 'too_many_tries'; end if;
@@ -2599,6 +2601,7 @@ begin
   insert into posts(author, group_id, visibility, trimmed, photo, photos, extra, kind, km, seconds, co2_kg, estimated, commute, route, body)
   values (me, g, v, true, ph, phs, ex, p->>'kind', (p->>'km')::numeric, (p->>'seconds')::int, (p->>'co2_kg')::numeric, coalesce((p->>'estimated')::boolean, false), coalesce((p->>'commute')::boolean, false), r, nullif(trim(p->>'body'), ''))
   returning id into nid;
+  if coalesce((p->>'as_page')::boolean, false) then update posts set as_page = true where posts.id = nid; end if;
   return nid;
 end $$;
 create or replace function public.can_read_post_media(path text) returns boolean language sql stable security definer set search_path = public as $$
@@ -3008,6 +3011,177 @@ begin
   return null;
 end $$;
 
+-- ---------- 1.0.32: a group can have a page, challenge another group, and stand in the ranking ----------
+alter table public.groups add column if not exists is_page boolean not null default false;
+alter table public.groups add column if not exists avatar text check (avatar is null or (length(avatar) < 90000 and avatar like 'data:image/jpeg;base64,%'));
+alter table public.groups add column if not exists city text check (char_length(city) <= 60);
+alter table public.groups add column if not exists country text check (country ~ '^[A-Z]{2}$');
+alter table public.posts add column if not exists as_page boolean not null default false;
+-- where I live, only the city, only if I say so (adults): for the ranking of cities and countries
+alter table public.profiles add column if not exists city text check (char_length(city) <= 60);
+alter table public.profiles add column if not exists country text check (country ~ '^[A-Z]{2}$');
+create index if not exists groups_place on public.groups(country, lower(city)) where is_page;
+create index if not exists profiles_place on public.profiles(country, lower(city)) where country is not null;
+create index if not exists posts_page on public.posts(group_id, created_at desc) where as_page;
+create table if not exists public.group_follows (
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, group_id)
+);
+create index if not exists group_follows_group on public.group_follows(group_id);
+create table if not exists public.group_duels (
+  id uuid primary key default gen_random_uuid(),
+  a uuid not null references public.groups(id) on delete cascade,
+  b uuid not null references public.groups(id) on delete cascade,
+  title text check (char_length(title) <= 60),
+  kind text check (kind in ('walk', 'run', 'hike', 'bike', 'mtb', 'wheel')),
+  days int not null check (days between 1 and 31),
+  status text not null default 'asked' check (status in ('asked', 'on', 'no')),
+  starts_at timestamptz, ends_at timestamptz, na int, nb int,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  check (a <> b)
+);
+create index if not exists group_duels_a on public.group_duels(a, created_at desc);
+create index if not exists group_duels_b on public.group_duels(b, created_at desc);
+alter table public.group_follows enable row level security;
+alter table public.group_duels enable row level security;
+revoke all on public.group_follows, public.group_duels from anon, authenticated;
+
+create or replace function public.group_is_page(g uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from groups x where x.id = g and x.is_page and is_adult(x.owner) and not is_suspended(x.owner));
+$$;
+create or replace function public.can_see_post(p posts, u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select not p.hidden and not blocked_between(p.author, u) and (p.author = u
+    or (p.group_id is null and p.visibility in ('friends', 'public') and are_friends(p.author, u))
+    or (p.group_id is null and p.visibility = 'public' and page_public(p.author))
+    or (p.group_id is not null and in_group(p.group_id, u))
+    or (p.group_id is not null and p.as_page and group_is_page(p.group_id)));
+$$;
+create or replace function public.can_react(p posts, u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select can_see_post(p, u) and not is_suspended(u) and (p.author = u or are_friends(p.author, u) or (p.group_id is not null and in_group(p.group_id, u)) or is_adult(u));
+$$;
+-- km of the members since a moment, each from the day they joined; measured activities only
+create or replace function public.group_km(g uuid, since timestamptz, till timestamptz default null, k text default null) returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce(round(sum(a.km), 1), 0) from group_members m join activities a on a.user_id = m.user_id and a.started_at >= greatest(group_km.since, m.joined_at)
+    and (group_km.till is null or a.started_at < group_km.till) and not a.estimated and (group_km.k is null or a.kind = group_km.k) where m.group_id = g;
+$$;
+create or replace function public.group_page_save(gid uuid, page boolean, about text, city text, country text, avatar text default null) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(group_role(gid, auth.uid()), '') not in ('owner', 'admin') then raise exception 'not_admin'; end if;
+  if page and (not is_adult(auth.uid()) or not is_adult((select owner from groups where id = gid))) then raise exception 'adults_only'; end if;
+  if page and is_suspended(auth.uid()) then raise exception 'suspended'; end if;
+  update groups g set is_page = coalesce(group_page_save.page, false), about = nullif(left(trim(group_page_save.about), 300), ''),
+    city = nullif(left(trim(group_page_save.city), 60), ''), country = case when group_page_save.country ~ '^[A-Z]{2}$' then group_page_save.country end,
+    avatar = case when group_page_save.avatar = '' then null else coalesce(group_page_save.avatar, g.avatar) end where g.id = gid;
+end $$;
+create or replace function public.group_page(gid uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare g groups; me uuid := auth.uid(); n int; r text; w numeric; m numeric; pg boolean;
+begin
+  select * into g from groups where id = gid; if g.id is null then return null; end if;
+  r := group_role(gid, me); pg := group_is_page(gid); if r is null and not pg then return null; end if;
+  select count(*) into n from group_members where group_id = gid; w := group_km(gid, now() - interval '7 days'); m := group_km(gid, now() - interval '30 days');
+  return jsonb_build_object('id', g.id, 'name', g.name, 'about', g.about, 'avatar', g.avatar, 'city', g.city, 'country', g.country, 'page', pg, 'open', g.visibility = 'public', 'role', r, 'members', n,
+    'followers', (select count(*) from group_follows f where f.group_id = gid), 'i_follow', exists (select 1 from group_follows f where f.group_id = gid and f.user_id = me), 'can_follow', pg and r is null and is_adult(me),
+    'week_km', w, 'month_km', m, 'per', round(m / greatest(n, 1), 1), 'co2', round(m * 0.17, 1), 'can_page', coalesce(r in ('owner', 'admin'), false) and is_adult(me));
+end $$;
+create or replace function public.group_page_posts(gid uuid, before timestamptz default null) returns setof jsonb language sql stable security definer set search_path = public as $$
+  select post_json(p, auth.uid()) from posts p where p.group_id = group_page_posts.gid and p.as_page and can_see_post(p, auth.uid()) and (group_page_posts.before is null or p.created_at < group_page_posts.before) order by p.created_at desc limit 30;
+$$;
+create or replace function public.group_follow(gid uuid, on_ boolean) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not group_follow.on_ then delete from group_follows where user_id = auth.uid() and group_id = gid; return; end if;
+  if not group_is_page(gid) then raise exception 'not_public'; end if; if not is_adult(auth.uid()) then raise exception 'adults_only'; end if;
+  insert into group_follows(group_id, user_id) values (gid, auth.uid()) on conflict do nothing;
+end $$;
+create or replace function public.group_find(q text) returns table(id uuid, name text, avatar text, city text, country text, members bigint, role text) language sql stable security definer set search_path = public as $$
+  select g.id, g.name, g.avatar, g.city, g.country, (select count(*) from group_members m where m.group_id = g.id), group_role(g.id, auth.uid()) from groups g
+  where g.is_page and group_is_page(g.id) and is_adult(auth.uid()) and length(trim(q)) >= 2 and (g.name ilike '%' || replace(replace(replace(trim(q), '\', '\\'), '%', '\%'), '_', '\_') || '%' or lower(g.city) = lower(trim(q))) order by 6 desc limit 20;
+$$;
+-- ranking of groups: only pages with at least three people; by km for each member, so a small group has the same chance
+create or replace function public.group_board(days int default 7, ctry text default null, cty text default null, by_total boolean default false)
+returns table(id uuid, name text, avatar text, city text, country text, members int, km numeric, per numeric, mine boolean) language sql stable security definer set search_path = public as $$
+  with g as (select x.id, x.name, x.avatar, x.city, x.country, (select count(*)::int from group_members m where m.group_id = x.id) as n from groups x
+    where x.is_page and group_is_page(x.id) and (ctry is null or x.country = ctry) and (cty is null or lower(x.city) = lower(cty))),
+  s as (select g.*, group_km(g.id, now() - make_interval(days => least(greatest(group_board.days, 1), 31))) as s from g where g.n >= 3)
+  select s.id, s.name, s.avatar, s.city, s.country, s.n, s.s, round(s.s / s.n, 1), in_group(s.id, auth.uid()) from s where s.s > 0
+  order by case when by_total then s.s else s.s / s.n end desc, s.name limit 50;
+$$;
+create or replace function public.set_place(city text, country text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if set_place.country is not null and not is_adult(auth.uid()) then raise exception 'adults_only'; end if;
+  update profiles p set city = nullif(left(trim(set_place.city), 60), ''), country = case when set_place.country ~ '^[A-Z]{2}$' then set_place.country end where p.id = auth.uid();
+end $$;
+-- ranking of cities and countries: sums only, and only places with at least three people
+create or replace function public.place_board(scope text default 'city', days int default 7, ctry text default null)
+returns table(place text, country text, people int, km numeric, per numeric, mine boolean) language sql stable security definer set search_path = public as $$
+  with p as (select x.id, case when scope = 'city' then lower(x.city) else x.country end as k, x.city, x.country from profiles x where x.country is not null and (scope <> 'city' or x.city is not null) and (ctry is null or x.country = ctry) and is_adult(x.id)),
+  s as (select p.k, p.country, min(p.city) as city, count(distinct p.id)::int as n, coalesce(sum(a.km), 0) as km, bool_or(p.id = auth.uid()) as me from p
+    left join activities a on a.user_id = p.id and not a.estimated and a.started_at > now() - make_interval(days => least(greatest(place_board.days, 1), 31)) group by p.k, p.country)
+  select case when scope = 'city' then s.city else s.country end, s.country, s.n, round(s.km, 1), round(s.km / s.n, 1), s.me from s where s.n >= 3 and s.km > 0 order by s.km / s.n desc limit 50;
+$$;
+-- inside the group: who walked how much (members only; who hides from rankings is shown only to themselves)
+create or replace function public.group_rank(gid uuid, days int default 7) returns table(user_id uuid, name text, km numeric, me boolean) language sql stable security definer set search_path = public as $$
+  select m.user_id, coalesce(p.display_name, 'Friend'), coalesce(round(sum(a.km), 1), 0), m.user_id = auth.uid() from group_members m left join profiles p on p.id = m.user_id
+    left join activities a on a.user_id = m.user_id and not a.estimated and a.started_at > now() - make_interval(days => least(greatest(group_rank.days, 1), 31))
+  where m.group_id = gid and in_group(gid, auth.uid()) and not blocked_between(m.user_id, auth.uid()) and (coalesce(p.show_on_board, false) or m.user_id = auth.uid()) group by m.user_id, p.display_name order by 3 desc limit 100;
+$$;
+-- group against group: one asks, an admin of the other says yes, then it starts; the result is km for each member
+create or replace function public.duel_new(mine uuid, other uuid, title text, kind text, days int) returns uuid language plpgsql security definer set search_path = public as $$
+declare nid uuid; r record;
+begin
+  if coalesce(group_role(duel_new.mine, auth.uid()), '') not in ('owner', 'admin') then raise exception 'not_admin'; end if;
+  if duel_new.mine = duel_new.other then raise exception 'same_group'; end if;
+  if not group_is_page(duel_new.mine) or not group_is_page(duel_new.other) then raise exception 'not_public'; end if;
+  if (select count(*) from group_duels d where d.a = duel_new.mine and d.created_at > now() - interval '1 day') >= 5 then raise exception 'too_many_tries'; end if;
+  if exists (select 1 from group_duels d where ((d.a = duel_new.mine and d.b = duel_new.other) or (d.b = duel_new.mine and d.a = duel_new.other)) and (d.status = 'asked' or (d.status = 'on' and d.ends_at > now()))) then raise exception 'already'; end if;
+  insert into group_duels(a, b, title, kind, days, created_by) values (duel_new.mine, duel_new.other, nullif(left(trim(duel_new.title), 60), ''), duel_new.kind, least(31, greatest(1, duel_new.days)), auth.uid()) returning id into nid;
+  for r in select user_id from group_members where group_id = duel_new.other and role in ('owner', 'admin') and not blocked_between(user_id, auth.uid()) loop perform notify(r.user_id, 'challenge', auth.uid(), nid); end loop;
+  return nid;
+end $$;
+create or replace function public.duel_answer(id uuid, yes boolean) returns void language plpgsql security definer set search_path = public as $$
+declare d group_duels;
+begin
+  select * into d from group_duels x where x.id = duel_answer.id for update;
+  if d.id is null or d.status <> 'asked' or coalesce(group_role(d.b, auth.uid()), '') not in ('owner', 'admin') then raise exception 'not_found'; end if;
+  if not yes then update group_duels x set status = 'no' where x.id = d.id; return; end if;
+  update group_duels x set status = 'on', starts_at = now(), ends_at = now() + make_interval(days => d.days),
+    na = (select count(*) from group_members where group_id = d.a), nb = (select count(*) from group_members where group_id = d.b) where x.id = d.id;
+end $$;
+create or replace function public.duel_cancel(id uuid) returns void language sql security definer set search_path = public as $$
+  delete from group_duels d where d.id = duel_cancel.id and d.status = 'asked' and group_role(d.a, auth.uid()) in ('owner', 'admin');
+$$;
+create or replace function public.duels(gid uuid default null) returns setof jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', d.id, 'title', d.title, 'kind', d.kind, 'days', d.days, 'status', d.status, 'starts_at', d.starts_at, 'ends_at', d.ends_at, 'over', d.ends_at < now(),
+    'a', jsonb_build_object('id', ga.id, 'name', ga.name, 'avatar', ga.avatar, 'n', greatest(coalesce(d.na, 1), ma.n), 'km', sa.km, 'per', round(sa.km / greatest(coalesce(d.na, 1), ma.n, 1), 2), 'mine', in_group(ga.id, auth.uid())),
+    'b', jsonb_build_object('id', gb.id, 'name', gb.name, 'avatar', gb.avatar, 'n', greatest(coalesce(d.nb, 1), mb.n), 'km', sb.km, 'per', round(sb.km / greatest(coalesce(d.nb, 1), mb.n, 1), 2), 'mine', in_group(gb.id, auth.uid())),
+    'can_answer', d.status = 'asked' and coalesce(group_role(d.b, auth.uid()), '') in ('owner', 'admin'), 'can_cancel', d.status = 'asked' and coalesce(group_role(d.a, auth.uid()), '') in ('owner', 'admin'))
+  from group_duels d join groups ga on ga.id = d.a join groups gb on gb.id = d.b
+    cross join lateral (select count(*)::int as n from group_members where group_id = d.a) ma cross join lateral (select count(*)::int as n from group_members where group_id = d.b) mb
+    cross join lateral (select case when d.status = 'on' then group_km(d.a, d.starts_at, d.ends_at, d.kind) else 0 end as km) sa cross join lateral (select case when d.status = 'on' then group_km(d.b, d.starts_at, d.ends_at, d.kind) else 0 end as km) sb
+  where d.status <> 'no' and (d.status = 'on' or d.created_at > now() - interval '14 days') and coalesce(d.ends_at, now()) > now() - interval '30 days'
+    and (case when duels.gid is null then in_group(d.a, auth.uid()) or in_group(d.b, auth.uid())
+      else (d.a = duels.gid or d.b = duels.gid) and (in_group(duels.gid, auth.uid()) or (d.status = 'on' and group_is_page(duels.gid))) end)
+  order by (d.status = 'asked') desc, d.ends_at desc nulls first limit 30;
+$$;
+grant execute on function public.group_page_save(uuid, boolean, text, text, text, text), public.group_page(uuid), public.group_page_posts(uuid, timestamptz), public.group_follow(uuid, boolean), public.group_find(text), public.group_board(int, text, text, boolean),
+  public.set_place(text, text), public.place_board(text, int, text), public.group_rank(uuid, int), public.duel_new(uuid, uuid, text, text, int), public.duel_answer(uuid, boolean), public.duel_cancel(uuid), public.duels(uuid) to authenticated;
+-- the feed: also the pages of groups I belong to or follow
+create or replace function public.feed2(grp uuid default null, before timestamptz default null) returns setof jsonb language sql stable security definer set search_path = public as $$
+  with ppl as (select auth.uid() as id union select user_b from friendships where user_a = auth.uid() union select user_a from friendships where user_b = auth.uid() union select followed from follows where follower = auth.uid()),
+  gr as (select group_id as id from group_follows where user_id = auth.uid() union select group_id from group_members where user_id = auth.uid()),
+  pick as (
+    select p.id from ppl cross join lateral (select x.id, x.created_at from posts x where x.author = ppl.id and x.group_id is null and (feed2.before is null or x.created_at < feed2.before) and can_see_post(x, auth.uid()) order by x.created_at desc limit 30) p
+    where feed2.grp is null
+    union all
+    select p.id from gr cross join lateral (select x.id, x.created_at from posts x where x.group_id = gr.id and x.as_page and (feed2.before is null or x.created_at < feed2.before) and can_see_post(x, auth.uid()) order by x.created_at desc limit 30) p
+    where feed2.grp is null
+    union all
+    (select x.id from posts x where feed2.grp is not null and x.group_id = feed2.grp and in_group(feed2.grp, auth.uid()) and (feed2.before is null or x.created_at < feed2.before) and can_see_post(x, auth.uid()) order by x.created_at desc limit 30))
+  select post_json(p, auth.uid()) from posts p where p.id in (select id from pick) order by p.created_at desc limit 30;
+$$;
+
 create or replace function public.delete_my_data() returns void
 language sql security definer set search_path = public as $$
   delete from push_tokens where user_id = auth.uid();
@@ -3031,6 +3205,7 @@ language sql security definer set search_path = public as $$
   delete from blocks where blocker = auth.uid() or blocked = auth.uid();
   delete from redemptions where user_id = auth.uid();
   delete from live_devices where user_id = auth.uid();
+  delete from group_follows where user_id = auth.uid();
   delete from track_parts where user_id = auth.uid();
   delete from daily_steps where user_id = auth.uid();
   delete from cheers where from_user = auth.uid() or to_user = auth.uid();
@@ -3053,7 +3228,7 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
@@ -3072,7 +3247,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.31' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.32' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';
