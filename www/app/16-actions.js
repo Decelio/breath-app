@@ -1,10 +1,12 @@
 // what every button does (table A), clicks and inputs
 // ---------- actions ----------
 const A = {
-  'ob-next': () => { obStore(); if (S.ob < OB.length - 1) { S.ob++; render(); } else obFinish(); },
-  'ob-back': () => { obStore(); S.ob = Math.max(0, S.ob - 1); render(); },
+  'ob-next': async () => { obStore(); if (S.obEdit) { obFinish(); return; }
+    if (OB[S.ob] === 'you' && Cloud.enabled && !D.cloud.email) { const X = accRead(); if (X.busy) return; if ((X.mail || X.pass) && !X.net) { if (!await accSave()) { const m = app.querySelector('[role=alert]'); if (m) m.scrollIntoView({ block: 'center' }); if (!(S.acct || {}).net) return; toast(t('accLater')); return; } } }
+    if (S.ob < OB.length - 1) { S.ob++; render(); } else obFinish(); },
+  'ob-back': () => { obStore(); accRead(); S.ob = Math.max(0, S.ob - 1); render(); },
   'ob-skip': () => { obStore(); if (S.ob === 0) obFinish(); else if (S.ob < OB.length - 1) { S.ob++; render(); } },
-  'ob-set': (el) => { obStore(); D.profile[el.dataset.f] = el.dataset.n ? +el.dataset.v : el.dataset.v; if (el.dataset.f === 'offer' || el.dataset.f === 'want') D.profile[el.dataset.f] = el.dataset.v === 'y' || el.dataset.v === 'true'; save(); render(true); },
+  'ob-set': (el) => { obStore(); if (OB[S.ob] === 'you') accRead(); D.profile[el.dataset.f] = el.dataset.n ? +el.dataset.v : el.dataset.v; if (el.dataset.f === 'offer' || el.dataset.f === 'want') D.profile[el.dataset.f] = el.dataset.v === 'y' || el.dataset.v === 'true'; save(); render(true); },
   lang: (el) => { D.lang = el.dataset.v; save(); render(true); scheduleReminders(false); },
   'perm-loc': async () => { if (!Geo) return; try { const p = await Geo.requestPermissions({ permissions: ['location'] }); S.permLoc = p.location === 'granted'; } catch (e) {} render(); },
   'perm-steps': async () => { const ok = await startSteps(); if (!ok && native) toast(t('steps_' + S.stepsState)); render(true); },
@@ -240,6 +242,12 @@ const A = {
   'cheer-open': (el) => { S.cheerFor = { id: el.dataset.v, name: el.dataset.n }; render(true); },
   'cheer-close': () => { S.cheerFor = null; render(true); },
   'cheer-send': async (el) => { const f = S.cheerFor; S.cheerFor = null; try { await Cloud.cheer(f.id, +el.dataset.v); cheered(); toast(tf('cheerSent', { n: f.name })); haptic('success'); } catch (e) { toast(t(String(e.message).includes('cheer_limit') ? 'cheerLimit' : 'cloudErr')); } render(true); },
+  acct: () => { S.acct = null; go('me'); S.meSub = 'acct'; render(); }, 'acc-no': () => { D.accNo = true; save(); render(true); }, 'acc-mode': (el) => { const X = accRead(); S.acct = { mode: el.dataset.v, mail: X.mail, pass: '' }; render(true); }, 'acc-show': () => { const X = accRead(); X.show = !X.show; render(true); },
+  'acc-save': () => accSave(), 'acc-in': () => accSignIn(), 'login-open': () => { const X = accRead(); S.acct = { mode: 'in', mail: X.mail }; S.login = true; render(true); }, 'login-x': () => { S.login = null; S.acct = { mode: 'new', mail: accRead().mail }; render(true); },
+  'twin-x': () => { S.twin = null; render(true); }, 'twin-stop': () => { S.twin = null; dropTrack(); },
+  'h-old': () => { S.hOld = S.hOld ? 0 : 7; render(true); }, 'h-older': () => { S.hOld += 14; render(true); },
+  nlvl: (el) => { const v = el.dataset.v, SE = D.settings; SE.nlvl = v; if (v === 'calm') { SE.water = false; SE.moveOn = false; SE.autoNotify = false; } save(); render(true); scheduleReminders(false); syncNotify(); },
+  'gd-go': (el) => { S.info = null; if (el.dataset.v === 'g') { S.togTab = 'people'; go('together'); setTimeout(() => A['g-add']({ dataset: { k: 'g' } }), 50); } else { S.togTab = 'people'; go('together'); setTimeout(() => { const b = app.querySelector('[data-a=be-guardian]'); if (b) b.scrollIntoView({ block: 'center' }); }, 120); } },
   'edit-ob': () => { S.obEdit = true; S.ob = 2; go('ob'); },
   voice: () => listen(),
   'vt-go': () => { const v = (document.getElementById('vtIn') || {}).value || ''; S.voiceText = false; render(true); handleVoice(v); },
@@ -344,7 +352,7 @@ const A = {
   'ch-share': (el) => { const c = (Array.isArray(S.chs) ? S.chs : []).concat(Array.isArray(S.gChs) ? S.gChs : []).find((x) => x.id === el.dataset.v) || {}; const card = { t: 'ch', id: el.dataset.v, n: c.title || '', d: Date.parse(c.meet_at || c.ends_at || '') || Date.now(), k: c.kind || '' };
     shareCard(card, () => shareText(cardText(card) + ' 🌿 decelio.com/breath.html')); },
 
-  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; const gone = D.acts.find((x) => x.id === id); ((gone && gone.photos) || []).forEach((k) => Pics.del(k)); D.acts = D.acts.filter((x) => x.id !== id); Pics.del('r' + id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
+  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; const gone = D.acts.find((x) => x.id === id); ((gone && gone.photos) || []).forEach((k) => Pics.del(k)); D.acts = D.acts.filter((x) => x.id !== id); if (Cloud.enabled) Cloud.dropAct(id); Pics.del('r' + id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; MR().bar = -1; render(true); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': async () => { D.profile.offer = true; save();
@@ -405,6 +413,7 @@ function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { cons
   if (g('gfName') !== undefined) F.name = g('gfName'); if (g('gfPhone') !== undefined) F.phone = g('gfPhone'); if (g('gfEmail') !== undefined) F.email = g('gfEmail'); }
 app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'remind-at') { D.settings.remindAt = el.value; save(); scheduleReminders(true); }
+  if (a === 'cal-set') { D.settings.cal = el.value; S.calM = 0; save(); render(true); } if (a === 'goal-sel') { D.profile.goalSteps = +el.value; setTimeout(pushWidget, 0); save(); render(true); } if (a === 'sex-sel') { D.profile.sex = el.value; save(); }
   const hl = { 'hl-wake': 'wakeH', 'hl-sleep': 'sleepH', 'hl-move': 'moveMins', 'hl-water': 'waterEvery' }[a];
   if (hl) { D.settings[hl] = +el.value; save(); scheduleReminders(true); render(true); }
   if (a === 'lang-sel') { D.lang = el.value; save(); render(true); scheduleReminders(false); pushWidget(); }

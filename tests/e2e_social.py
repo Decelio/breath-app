@@ -51,7 +51,7 @@ def png_size(b): return struct.unpack('>II', b[16:24]) if b[:8] == b'\x89PNG\r\n
 
 def onboard(pg, lang, age='25-34', name='Alessandra'):
     pg.click('[data-a=ob-next]'); pg.click(f'[data-a=lang][data-v={lang}]'); pg.click('[data-a=ob-next]'); pg.fill('#obName', name)
-    for s in range(5):
+    for s in range(4):
         if s == 0: pg.click(f'[data-a=ob-set][data-v="{age}"]')
         pg.click('[data-a=ob-next]'); pg.wait_for_timeout(60)
     for _ in range(4): pg.click('[data-a=impact-next]'); pg.wait_for_timeout(60)
@@ -668,7 +668,7 @@ def inviter_check(p):
         route.fulfill(status=200, content_type='application/json', body='[]')
     errs = []; b, pg = new_page(p, errs, h); tag = '[inviter]'
     pg.click('[data-a=ob-next]'); pg.click('[data-a=lang][data-v=fa]'); pg.click('[data-a=ob-next]'); pg.fill('#obName', 'Ana')
-    for s_ in range(5):
+    for s_ in range(4):
         if s_ == 0: pg.click('[data-a=ob-set][data-v="25-34"]')
         if pg.locator('#obInv').count(): check(pg, tag + ' step'); pg.fill('#obInv', '@sara.k')
         pg.click('[data-a=ob-next]'); pg.wait_for_timeout(60)

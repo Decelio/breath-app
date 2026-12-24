@@ -27,8 +27,8 @@
     }
     // a light smoothing, never across a break
     const S = P.map((p, i) => { const l = P[i - 1], r = P[i + 1]; return !l || !r || p[4] || r[4] ? p : [(l[0] + 2 * p[0] + r[0]) / 4, (l[1] + 2 * p[1] + r[1]) / 4, p[2], p[3]]; });
-    const out = [S[0]]; let m = 0; for (let i = 1; i < S.length; i++) { const last = out[out.length - 1], d = dist(last, S[i]); if (S[i][4]) { out.push(S[i]); continue; } if (d < 4 && i < S.length - 1) continue; m += d; out.push(S[i]); }
-    return { same: true, pts: out, m, lag: lag / 1000, both: both / n };
+    const out = [S[0]]; let m = 0, secs = 0; for (let i = 1; i < S.length; i++) { if (!S[i][4]) secs += STEP / 1000; const last = out[out.length - 1], d = dist(last, S[i]); if (S[i][4]) { out.push(S[i]); continue; } if (d < 4 && i < S.length - 1) continue; m += d; out.push(S[i]); }
+    return { same: true, pts: out, m, secs, lag: lag / 1000, both: both / n };
   }
   // small enough to send: 1 fix in 3 seconds is plenty. [lat·1e5, lon·1e5, seconds since the first, accuracy, break]
   function pack(T) { if (!T.length) return null; const o = []; let last = -1e9; T.forEach((p, i) => { if (p[4] || p[2] - last >= 2500 || i === T.length - 1) { o.push([Math.round(p[0] * 1e5), Math.round(p[1] * 1e5), Math.round((p[2] - T[0][2]) / 1000), Math.round(p[3] || 10)].concat(p[4] ? [1] : [])); last = p[2]; } }); return { t0: T[0][2], p: o }; }

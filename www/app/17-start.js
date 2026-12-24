@@ -6,6 +6,7 @@ setInterval(() => {
   if (S.trk && S.trk.state === 'run') { trkTick(); if (!real) S.demoSteps = (S.demoSteps || 0) + 2; }
   if (S.screen === 'track') updateTrack(); else updateMini();
   if (tickN % 5 === 0 && !document.hidden) refreshLive();
+  if (tickN % 300 === 0 && recording()) twinPing(true);
   if (tickN % 45 === 0 && !document.hidden && Cloud.enabled) { const u = unreadN(); loadNotifs().then(() => { if (unreadN() !== u) render(true); }); }
   if (tickN % 300 === 0 && D.settings.health) syncDaily();
   if (S.breathe) { S.bt++; if (S.bt >= 60) { S.breathe = false; D.breaths.push(Date.now()); addPoints(2); save(); checkMissions(); checkBadges(); toast(t('breatheDone')); render(true); return; }
@@ -20,7 +21,7 @@ if (AppP) {
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
 window.BreathApp = { face, loadFaces, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText, cardTag };
-if (!native && (!WEBAPP || location.hostname === 'localhost')) window.BreathTest = { planTick, planOpen, planFind, planHere, postRoute, postSk, doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
+if (!native && (!WEBAPP || location.hostname === 'localhost')) window.BreathTest = { planTick, cloudSync, openTrack, trkStart, trkFinish, monthOf, INFO_T, twinPing, twinJoin, planOpen, planFind, planHere, postRoute, postSk, doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
 document.addEventListener('visibilitychange', () => { if (WEBAPP && recording() && S.trk.state === 'run') { const T = S.trk; if (document.hidden) T.hidAt = Date.now(); else { keepAwake(true); if (T.hidAt && Date.now() - T.hidAt > 15000) { T.brk = true; toast(t('webGap')); } T.hidAt = 0; } } if (!document.hidden) { if (S.trk && RouteP) { if (recording()) catchUp(); else gpsReady(false); } if (S.meSub === 'gps') loadGpsState(); if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
 healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') render(true); });

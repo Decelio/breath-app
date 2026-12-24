@@ -1,6 +1,6 @@
 // settings and everything under it
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools, acct: vAcct })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -16,6 +16,7 @@ function vMe() {
    ${row('reports', 'var(--sun)', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
   </div>
   <div class="card" style="padding:4px 18px">
+   ${Cloud.enabled ? row('acct', 'var(--green)', t('accT'), D.cloud.email ? ic('check', 16) : `<span class="pill c-sun">${t('accNone')}</span>`) : ''}
    ${row('settings', 'var(--sky)', t('settings'))}
    ${row('tools', 'var(--teal)', t('toolsT'))}
    ${row('data', 'var(--mut)', t('yourData'))}
@@ -88,11 +89,24 @@ function vAbout() {
   <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
    <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
 }
+const pickRow = (label, act, L, v, hint) => `<div class="set"><div class="grow"><b>${t(label)}</b>${hint ? `<div class="mut">${t(hint)}</div>` : ''}</div><select class="txt" data-a="${act}" style="width:auto;max-width:52%;min-height:46px" aria-label="${t(label)}">${L.map(([k, n]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+// how much may ring: one choice for everything, and a plain sentence that says what it means today
+const nLevel = () => D.settings.nlvl || 'normal';
+function nCount() { const SE = D.settings; let n = SE.remind ? 1 : 0; if (SE.water) for (let h = SE.wakeH + 1, i = 0; h < SE.sleepH && i < 8; h += SE.waterEvery || 3, i++) n++; return n; }
+function vNotifLevel() { const SE = D.settings, v = nLevel();
+  return `<div class="col" style="padding:14px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('nlT')}</b><div class="seg" role="radiogroup" aria-label="${t('nlT')}">${['calm', 'normal', 'all'].map((k) => `<button role="radio" aria-checked="${v === k}" class="${v === k ? 'on' : ''}" data-a="nlvl" data-v="${k}">${t('nl_' + k)}</button>`).join('')}</div><p style="margin:0;line-height:1.7">${t('nlH_' + v)}</p>
+   <div class="tint" style="line-height:1.7">${ic('bell', 16)} ${SE.moveOn ? tf('nlSumMove', { n: num(nCount()), m: num(SE.moveMins) }) : tf(nCount() ? 'nlSum' : 'nlSum0', { n: num(nCount()) })} ${tf('nlQuiet', { a: hhmm(new Date(2024, 0, 1, SE.sleepH)), b: hhmm(new Date(2024, 0, 1, SE.wakeH)) })}</div></div>`; }
+// the server keeps to it too: reactions of others, quiet hours
+async function syncNotify() { const SE = D.settings, j = { lvl: nLevel(), from: SE.sleepH, to: SE.wakeH, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, k = JSON.stringify(j); if (!Cloud.enabled || !D.cloud.uid || D.cloud.nset === k) return; try { await Cloud.setNotify(j); D.cloud.nset = k; save(); } catch (e) {} }
+
 function vSettings() {
   const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
   return `${subHead(t('settings'))}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
-  <h3>${t('setGeneral')}</h3><div class="card" style="padding:4px 18px">
+  <div class="row" style="gap:6px"><h3>${t('setGeneral')}</h3>${ib('general')}</div><div class="card" style="padding:4px 18px">
    <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   ${D.lang === 'fa' ? pickRow('calT', 'cal-set', [['jalali', t('calJ')], ['greg', t('calG')]], jalali() ? 'jalali' : 'greg') : ''}
+   ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
+   ${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}
    <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
    <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>
   <div class="row" style="gap:6px"><h3>${t('setTracking')}</h3>${ib('tracking')}</div><div class="card" style="padding:4px 18px">
@@ -106,8 +120,9 @@ function vSettings() {
    ${native ? `<button class="btn soft" data-a="gps-page" style="width:100%;margin:10px 0">${ic('aim', 18)}${t('gpsPage')}</button>` : ''}
    ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}
    <div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div></div>
-  <h3>${t('setReminders')}</h3><div class="card" style="padding:4px 18px">
+  <div class="row" style="gap:6px"><h3>${t('setReminders')}</h3>${ib('reminders')}</div><div class="card" style="padding:4px 18px">
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
+   ${SE.notif ? vNotifLevel() : ''}
    <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><div><b>${t('restT')}</b><div class="mut">${resting() ? tf('restUntil', { d: new Date(resting()[1] + 'T12:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) }) : t('restH')}</div></div><select class="txt" data-a="rest-set" style="min-height:44px" aria-label="${t('restT')}"><option value="0">${t('restNo')}</option>${resting() ? `<option value="" selected>${t('restOn')}</option>` : ''}${[1, 3, 7, 14].map((n) => `<option value="${n}">${tf('restDays', { n: num(n) })}</option>`).join('')}</select></div>
    ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
    ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) + sw('mall', SE.mentionAll !== false && !isYoung(), t('atAll'), t(isYoung() ? 'atAllYoung' : 'atAllH')) : ''}

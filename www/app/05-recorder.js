@@ -111,7 +111,7 @@ function feed(f) {   // one position: { la, lo, acc, t, alt }
   if (mo) { const base = Q[T.kind] || 3; T.kf.q = mo.still ? base * 0.15 : base * (0.55 + 0.9 * (mo.motion || 0) + Math.min(1.2, (mo.turning || 0) * 0.8)); }
   const was = T.here;
   T.kf.step(f.la, f.lo, f.acc, t0);
-  const p = { la: T.kf.la, lo: T.kf.lo, t: t0 }; T.here = { la: p.la, lo: p.lo, acc: f.acc };
+  const p = { la: T.kf.la, lo: T.kf.lo, t: t0, a: Math.round(f.acc) }; T.here = { la: p.la, lo: p.lo, acc: f.acc };
   if (T.state === 'auto') { const lp = T.pts[T.pts.length - 1]; if (lp && hav(lp, p) > 12) { T.state = 'run'; T.since = Date.now(); T.brk = true; T.lastMove = Date.now(); markRoute(); speak(t('autoResumed')); } }
   if (T.state !== 'run') { drawHere(); updateTrack(); return; }
   if (f.acc <= 30) { const from = Math.max(T.lastGood, T.since); const w = t0 - from; T.quiet = w > 15000 && w < 45000 && !!was && hav(was, p) < 60;   // sitting still: the phone asks GPS only every 30 s (StillGuard.java); that is no lost signal
@@ -170,9 +170,12 @@ function trkStart() { const T = S.trk; let first = false; if (T.state === 'auto'
     if (T.kf && T.here && T.here.acc <= 30 && (T.gps === 'ok' || T.gps === 'weak') && first) { T.pts.push({ la: T.kf.la, lo: T.kf.lo, t: Date.now() }); T.brk = false; } }   // the route starts right where you stand
   if (first && RouteP && native) { T.line = 1; RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg'), stillT: t('stillT'), stillB: t('stillB'), every: D.settings.saver ? 4000 : 1000 }).catch((e) => { T.err = String((e && e.message) || e); if (S.trk === T) { gpsReady(true).then((ok) => { if (ok) RouteP.start({ kind: T.kind, start: T.start, title: tf('recTitle', { k: t(T.kind) }), text: t('bgMsg') }).catch(() => {}); }); } }); }
   else if (native) markRoute();
+  if (first) twinPing(true);
   if (first && S.screen === 'track') render(true); drawHere(true); updateTrack(); }
 async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.stop(); } catch (e) {} S.motionOn = false; S.motion = null; }
   if (!T) return; if (RouteP) { try { await RouteP.warm({ on: false }); await RouteP.stop(); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
+// recorded by mistake (the other phone does it): nothing is kept
+async function dropTrack() { const T = S.trk; D.planNow = null; planQuiet(); twinPing(false); keepAwake(false); await stopWatch(T); S.trk = null; save(); go('home'); }
 async function trkFinish() {
   const T = S.trk; if (!T) return; if (T.state === 'run') { if (RouteP) await catchUp(); T.acc += Date.now() - T.since; T.state = 'pause'; }
   D.planNow = null; planQuiet(); await stopWatch(T);
@@ -183,7 +186,8 @@ async function trkFinish() {
     pts: simplify(T.pts.map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0])) };
   if (a.pts.length < 2 && !a.sim) a.noMap = GPS_NO[T.gps] || T.gps === 'approx' ? T.gps : 'weak';   // so the page can say why there is no map
   const pts = Math.round(km * PTS_PER_KM[T.kind]);
-  D.acts.push(a); keepRoutes([a]); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a);
+  const track = T.pts.map((p) => [p.la, p.lo, p.t, p.a || 8, p.gap || 0]);
+  D.acts.push(a); keepRoutes([a]); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a); twinDone(a, track, T);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
   S.upN = 0; go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
