@@ -406,6 +406,26 @@ input[type=range]{width:100%;height:40px;accent-color:var(--green-d)}
 .pwait{display:flex;align-items:center;gap:12px;color:var(--mut);font-weight:700;min-height:62px}
 .tplan{position:absolute;z-index:2;inset-inline:14px;top:68px;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border-radius:24px;background:var(--card);color:var(--ink);box-shadow:var(--elev);text-align:start}.tplan b{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.45;padding:6px 0}.tplan>button{width:44px;height:44px;margin-inline-end:-10px;display:grid;place-items:center;background:none;color:var(--mut)}.tplan.off{background:#8A3B16;color:#fff}.tplan.off>button{color:#fff}.tplan span{color:var(--green-d);display:flex}.tplan.off span{color:#fff}
 .drops{display:inline-flex;gap:2px}.drops i{color:var(--line);display:inline-flex}.drops i.on{color:#2F86C9}.drops i.on svg{fill:currentColor}
+/* the garden over time, for a Guardian */
+.wbtn{gap:8px;flex-wrap:wrap}.wbtn>.btn{flex:1 1 auto;min-width:max-content;padding-inline:14px}
+.ggt{width:100%;border-collapse:collapse;font-size:14px}.ggt th,.ggt td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:center;font-weight:500}.ggt thead th{color:var(--mut);font-size:12.5px}.ggt tbody th{text-align:start}.ggt tbody th svg{vertical-align:-3px;margin-inline-end:6px;color:var(--green-d)}.ggt .gup{color:var(--green-d)}
+/* Social like Instagram (his wish, 2026-12-24): white page, people in a row, posts from edge to edge, thin lines instead of cards */
+.scr.ig{background:var(--card)}.ig .row.between>.icon,.ig .row.between .row>.icon{background:none!important}
+.scr.feed{padding-inline:0;gap:0;padding-top:12px}.scr.feed>:not(.rings):not(.pcard){margin-inline:16px}.scr.feed>.stabs{margin:0!important;border-radius:0;background:none;padding:0;border-bottom:1px solid var(--line)}.scr.feed>.stabs button,.tgl>.stabs button{border-radius:0;box-shadow:none;background:none;min-height:46px;color:var(--mut);border-bottom:2px solid transparent}.scr.feed>.stabs .on,.tgl>.stabs .on{color:var(--ink);border-color:var(--ink)}.scr.feed>.card{margin-top:14px}.scr.feed>.btn{margin-top:14px}
+.scr.tgl{background:var(--card)}.tgl .row.between .row>.icon{background:none!important}.tgl>.card.tg-list{margin:0 -16px;border:0;border-radius:0;box-shadow:none;padding-inline:16px!important}.tgl .tg-fab{position:sticky;bottom:6px}
+.tgl>.stabs{margin:0 -16px;border-radius:0;background:none;padding:0;border-bottom:1px solid var(--line)}
+.rings{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:14px 16px 12px;border-bottom:1px solid var(--line)}.rings::-webkit-scrollbar{display:none}.rings button{flex:none;width:72px;display:flex;flex-direction:column;align-items:center;gap:5px}.rings b{font-size:12px;font-weight:500;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg{position:relative;padding:3px;border-radius:50%;border:2px solid var(--line);line-height:0}.rg.on{border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(45deg,#E9B44C,#6FA64A 55%,#1F7A55) border-box}.rg .tg-av,.rg .gav{width:58px;height:58px;font-size:22px;border-radius:50%}.rg.me{border-color:transparent}.rg.me i{position:absolute;bottom:0;inset-inline-end:0;width:24px;height:24px;border-radius:50%;background:var(--green-d);color:#fff;border:2px solid var(--card);display:flex;align-items:center;justify-content:center}
+.ig .pcard{border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--card)}.ig .pcard .fr{padding:0;background:none}.ig .pcard .fr .tg-av{width:36px;height:36px;font-size:15px;border:0}.ig .pcard .ph{padding-block:6px}.ig .pcard .ph .mut{font-size:12.5px}
+.ig .bigav{padding:0;background:none}.ig .bigav .pm{border:0}.ig .btn:not(.icon){border-radius:10px}.ig .cnt b{font-size:18px}
+/* groups and challenges like Telegram */
+.tgrow{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:6px 4px;text-align:start;font-size:16px}.tgrow i{width:32px;height:32px;border-radius:9px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}.tgrow>svg{color:var(--mut)}[dir=rtl] .tgrow>svg{transform:scaleX(-1)}
+.tgi{padding-top:0}.tgi-h{position:relative;margin:0 -16px;padding:18px 16px 4px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}.tgi-h .icon{position:absolute;top:14px;inset-inline-start:12px;background:none;color:var(--ink)}.tgi-h .tg-av{width:96px;height:96px;font-size:40px}.tgi-h h2{font-size:22px;margin-top:6px}.tgi-h p{margin:4px 0 0;line-height:1.6}
+.tgsq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tgsq button{background:var(--card);border-radius:14px;min-height:64px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#23804A;font-size:12.5px;font-weight:600;text-align:center}[data-theme=dark] .tgsq button{color:#6FCB8D}
+.scr.tgw{overflow-y:auto;z-index:auto;gap:12px;color:var(--ink)}:root:not([data-theme=dark]) .tgw>.row h2,:root:not([data-theme=dark]) .tgw>.row .icon{color:#0F1A14}:root:not([data-theme=dark]) .tgw>.row>.icon{background:rgba(255,255,255,.75)!important}.tgw .tg-day{max-width:92%;text-align:center;border-radius:16px;line-height:1.6;font-weight:600;padding:6px 14px}.tgw .tg-day .ibtn{vertical-align:middle}
+.tgm{align-self:flex-start;width:min(94%,460px);display:flex;flex-direction:column;gap:4px}.tgm-b{background:var(--card);color:var(--ink);border-radius:16px 16px 16px 5px;padding:9px 13px 8px;box-shadow:0 1px 1.5px rgba(40,60,40,.16);display:flex;flex-direction:column;gap:6px}[dir=rtl] .tgm-b{border-radius:16px 16px 5px 16px}.tgm-n{font-size:14px;color:color-mix(in srgb,var(--c) 62%,#000)}[data-theme=dark] .tgm-n{color:color-mix(in srgb,var(--c) 75%,#fff)}.tgm-t{font-size:17px}.tgm-l{display:flex;gap:8px;align-items:center;font-size:15px}.tgm-l svg{color:#34A853;flex:none}.tgm-p{display:flex;flex-direction:column;gap:6px;font-size:14px}.tgm-f{align-self:flex-end;color:var(--mut);font-size:12.5px}.tgm-f svg{vertical-align:-2px;color:#34A853}
+.tgk{display:flex;flex-wrap:wrap;gap:4px}.tgk button{flex:1 1 auto;min-width:48px;min-height:44px;padding:0 12px;border-radius:10px;background:rgba(56,92,60,.62);color:#fff;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;justify-content:center;gap:7px}.tgk button:active{background:rgba(56,92,60,.85)}
+.tgnew{display:flex;gap:8px}.tgnew .btn{background:var(--card);color:#1E7E42;box-shadow:0 1px 1.5px rgba(40,60,40,.16);padding-inline:12px}[data-theme=dark] .tgnew .btn{color:#7FD39A}
 </style>
 <div id="app"><div class="scr" style="align-items:center;justify-content:center;background:#163E2C"><img src="breath-logo.webp" alt="Breath" width="200" height="200" style="border-radius:26px"></div></div>
 <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
@@ -423,6 +443,8 @@ input[type=range]{width:100%;height:40px;accent-color:var(--green-d)}
 <script src="routes.js"></script>
 <script src="coach.js"></script>
 <script src="soil.js"></script>
+<script src="garden.js"></script>
+<script src="trend.js"></script>
 <script src="planner.js"></script>
 <script src="fusion.js"></script>
 <script src="app/01-core.js"></script>
@@ -444,6 +466,7 @@ input[type=range]{width:100%;height:40px;accent-color:var(--green-d)}
 <script src="app/14-settings.js"></script>
 <script src="app/15-details.js"></script>
 <script src="app/16-actions.js"></script>
+<script src="app/16b-garden.js"></script>
 <script src="app/17-start.js"></script>
 <script src="chat.js"></script>
 <script src="tree.js"></script>

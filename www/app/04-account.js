@@ -23,7 +23,7 @@ async function cloudSync() {
       shares_circle: !!D.settings.shareGuardian, share_km: D.settings.sees.km !== false, share_last: D.settings.sees.last !== false, searchable: D.settings.searchable !== false, lang: D.lang, vis: profVis(), phone: isYoung() ? '' : (D.profile.phone || ''),
       ...(D.cloud.photoSent !== pk ? { avatar: await smallAvatar(mainPhoto()) } : {}) });
     if (D.cloud.photoSent !== pk) { D.cloud.photoSent = pk; save(); }
-    await Cloud.flush(); await syncReports(); syncGallery(); syncNotify(); twinJoin(); Cloud.flushDels().catch(() => {});
+    await Cloud.flush(); await syncReports(); syncGallery(); syncNotify(); syncGuardFull(); twinJoin(); Cloud.flushDels().catch(() => {});
     const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {});
   } catch (e) { /* stays queued, retried next time */ }
 }

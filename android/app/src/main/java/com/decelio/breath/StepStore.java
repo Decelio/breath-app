@@ -21,6 +21,7 @@ public final class StepStore {
         long t = l.when(value, stamp <= 0 ? 0 : now - (android.os.SystemClock.elapsedRealtimeNanos() - stamp) / 1000000L, now);
         l.record(value, t, bootNo(ctx), android.os.SystemClock.elapsedRealtime());
         l.prune(t);
+        Walked.note(ctx, value, now);
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, l.toJson()).apply();
         return l;
     }

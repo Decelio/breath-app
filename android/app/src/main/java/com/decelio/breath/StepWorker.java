@@ -28,7 +28,8 @@ public class StepWorker extends Worker {
     /** Read the counter once (blocks up to 8 s). Returns -1 if unavailable. */
     static float readOnce(Context ctx) { return read(ctx, new long[1]); }
     /** The same, and when the last step was taken (nanoseconds since the phone started). */
-    static float read(Context ctx, final long[] stamp) {
+    static float read(Context ctx, final long[] stamp) { return read(ctx, stamp, 8); }
+    static float read(Context ctx, final long[] stamp, int seconds) {
         SensorManager sm = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
         if (sm == null) return -1f;
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
@@ -41,7 +42,8 @@ public class StepWorker extends Worker {
         };
         try {
             sm.registerListener(l, s, SensorManager.SENSOR_DELAY_NORMAL);
-            latch.await(8, TimeUnit.SECONDS);
+            // some phones answer first with the number they remember: ask the sensor for what it still holds back, and wait a moment
+            if (latch.await(seconds, TimeUnit.SECONDS) && sm.flush(l)) Thread.sleep(1200);
         } catch (Exception ignored) {
         } finally { sm.unregisterListener(l); }
         return v[0];

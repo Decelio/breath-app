@@ -114,6 +114,7 @@ public class RouteService extends Service {
     }
 
     @Override public void onDestroy() {
+        MoveReminder.active(this, System.currentTimeMillis());
         running = false; if (engine != null) engine.stop(); engine = null;
         try { ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).cancel(STILL_ID); } catch (Exception ignored) { }
         if (wake != null && wake.isHeld()) wake.release();

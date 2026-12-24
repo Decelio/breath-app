@@ -186,7 +186,7 @@ class BreathViewController: CAPBridgeViewController {
 
 @objc(SystemPlugin) class SystemPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "SystemPlugin", jsName = "BreathSystem"
-    let pluginMethods: [CAPPluginMethod] = [M("bars"), M("micState"), M("requestMic"), M("setMoveReminder"), M("setHealthAlarms"), M("clearChat"), M("shareTo"), M("copyImage"), M("saveImage"), M("openWeb"), M("openSettings")]
+    let pluginMethods: [CAPPluginMethod] = [M("bars"), M("micState"), M("requestMic"), M("setMoveReminder"), M("setHealthAlarms"), M("snoozeReminder"), M("clearChat"), M("shareTo"), M("copyImage"), M("saveImage"), M("openWeb"), M("openSettings")]
     @objc func bars(_ call: CAPPluginCall) {
         let dark = call.getBool("dark") ?? false; DispatchQueue.main.async { self.bridge?.statusBarStyle = dark ? .lightContent : .darkContent }; call.resolve()
     }
@@ -201,14 +201,21 @@ class BreathViewController: CAPBridgeViewController {
     @objc func setHealthAlarms(_ call: CAPPluginCall) {
         let items = (call.getArray("items") ?? []).compactMap { $0 as? [String: Any] }, c = UNUserNotificationCenter.current()
         c.getPendingNotificationRequests { L in
-            c.removePendingNotificationRequests(withIdentifiers: L.map { $0.identifier }.filter { $0.hasPrefix("health-") })
+            c.removePendingNotificationRequests(withIdentifiers: L.map { $0.identifier }.filter { $0.hasPrefix("health-") || $0 == "101" || (Int($0).map { (210...217).contains($0) } ?? false) })
             for i in items where i["min"] == nil {
                 guard let id = i["id"] as? Int, let h = i["hour"] as? Int, let m = i["minute"] as? Int else { continue }
                 let n = UNMutableNotificationContent(); n.title = i["title"] as? String ?? "Breath"; n.body = i["body"] as? String ?? ""; n.sound = .default
-                c.add(UNNotificationRequest(identifier: "health-\(id)", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: h, minute: m), repeats: true)))
+                c.add(UNNotificationRequest(identifier: "\(id)", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: h, minute: m), repeats: true)))
             }
             call.resolve()
         }
+    }
+    /// "Ring again in ..." from the page of a tapped reminder: one more, once. The number is 1000 + the id, so the daily one stays.
+    @objc func snoozeReminder(_ call: CAPPluginCall) {
+        guard let id = call.getInt("id"), let mins = call.getInt("mins"), mins > 0 else { call.resolve(); return }
+        let n = UNMutableNotificationContent(); n.title = call.getString("title") ?? "Breath"; n.body = call.getString("body") ?? ""; n.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "\(1000 + id)", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: Double(mins) * 60, repeats: false)))
+        call.resolve()
     }
     /// Only a picture inside Breath's own cache folder.
     private func picture(_ call: CAPPluginCall) -> UIImage? {

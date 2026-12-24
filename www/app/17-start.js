@@ -14,6 +14,8 @@ setInterval(() => {
 }, 1000);
 if (AppP) {
   AppP.addListener('backButton', () => goBack());
+  // iPhone: a tapped reminder opens its page (on Android the alarm itself opens breath://open?care=id); 1000 + id = one that was put off
+  if (IOS && Notif && Notif.addListener) Notif.addListener('localNotificationActionPerformed', (a) => { let i = +((a && a.notification) || {}).id; if (i > 1000 && i < 2000) i -= 1000; if (i === 101 || (i >= 210 && i <= 217)) onLink('breath://open?care=' + i); });
   AppP.addListener('appUrlOpen', (e) => onLink(e && e.url));
   try { AppP.getLaunchUrl().then((r) => { if (r && r.url) onLink(r.url); }).catch(() => {}); } catch (e) {}
   AppP.addListener('resume', () => { syncDaily(); pullAuto(); updateSoil(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });

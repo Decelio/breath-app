@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.33 (2026-12-24)
+- People: following and friendship are one thing now. A friend sees my page; a friend and Guardian also sees my activities. A public page is added at once, a private one is asked. Posts for friends and messages open when both added each other or a request was accepted. Friends no longer see kilometres, days and activities; Guardians do.
+- Guardian: how the garden goes, last 7 days beside the 7 before and last 30 beside the 30 before (active days, days without activity, longest run, kilometres; steps and the goal only after the person switches it on), and a message that fits these weeks, to change and send.
+- Social looks like Instagram: friends and groups in a row (a coloured ring = something new in two days), posts from edge to edge, thin tabs, profile without a frame around the picture and only the main picture until it is tapped. Groups, the page of a group and challenges look like Telegram.
+- Planner: how much more walking comes from the person: grows slowly, gets smaller after a break, learns from what is chosen. Worked out on the phone.
+- Public pages: a list of people and groups under Social, +.
+- Move reminder: asks the step counter whether the person walked in the last interval; snoozed reminders and the daily walk ask too. A tapped reminder opens a page: do it, 15 minutes, an hour, not today, off.
+- A tap beside an open window closes it; written words need a second tap.
+- Server: the result of an ended group challenge is kept; no activities from the future or without time; a city needs three people who walked; blocked people are not in my ranking.
+- Tests: made-up people for half a year (trend), made-up worlds for every ranking and challenge, thousands of random taps on groups, friends and challenges.
+- "A team in Europe".
+
 ## 1.0.32 (2026-12-24)
 - Groups: a public page with picture, text, city and followers; admins post as the group. Group against group for 3 to 30 days, decided by the kilometres per member.
 - Rankings of groups, cities and countries, next to the ranking of people. The city is chosen by hand, never taken from GPS; at least three people are needed.

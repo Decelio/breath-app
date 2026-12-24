@@ -71,7 +71,15 @@ public class SystemPlugin extends Plugin {
     /** Water and daily walk reminders: a list of daily times, and the words on the snooze buttons. */
     @PluginMethod
     public void setHealthAlarms(PluginCall call) {
-        org.json.JSONArray l = call.getArray("items"); HealthAlarm.set(getContext(), l == null ? new org.json.JSONArray() : l, call.getString("m15", "In 15 min"), call.getString("h1", "In 1 hour"), call.getString("no", "Dismiss"));
+        org.json.JSONArray l = call.getArray("items"); HealthAlarm.set(getContext(), l == null ? new org.json.JSONArray() : l, call.getString("m15", "In 15 min"), call.getString("h1", "In 1 hour"), call.getString("no", "Dismiss"), call.getInt("goal", 0));
+        call.resolve();
+    }
+
+    /** From the page a tapped reminder opens: later (mins), or not before `until`. */
+    @PluginMethod
+    public void snoozeReminder(PluginCall call) {
+        int id = call.getInt("id", 0); if (id == 0) { call.reject("id"); return; }
+        double until = call.getDouble("until", 0d); if (until > 0) HealthAlarm.mute(getContext(), id, (long) until); else HealthAlarm.later(getContext(), id, Math.max(1, call.getInt("mins", 15)), null, null);
         call.resolve();
     }
 

@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Static checks (syntax, translations, buttons, GPS accuracy)
-        run: node tests/static.test.js && node tests/voice.test.js && node tests/routes.test.js && node tests/coach.test.js && node tests/soil.test.js && node tests/planner.test.js && node tests/fusion.test.js
+        run: node tests/static.test.js && node tests/voice.test.js && node tests/routes.test.js && node tests/coach.test.js && node tests/soil.test.js && node tests/planner.test.js && node tests/fusion.test.js && node tests/trend.test.js && node tests/garden.test.js
       - name: Install Playwright
         run: |
           pip install playwright==1.48.0
@@ -26,7 +26,7 @@ jobs:
       - name: End-to-end UI checks (5 languages, 6 themes)
         run: python tests/e2e.py
       - name: Cloud-mode UI checks (mocked server, weekly race, rewards)
-        run: python tests/e2e_store.py && python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_cloud.py
+        run: python tests/e2e_store.py && python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py && python tests/e2e_cloud.py
       - name: Social, route sharing and auto-detection checks (privacy, Guardians, live circle, 5 languages)
         run: python tests/e2e_social.py
 
@@ -50,6 +50,10 @@ jobs:
           grep -q "BREATH10" out.txt && grep -q "not_enough_km" out.txt && grep -q "permission denied for table offers" out.txt
       - name: Support-circle safety rules (consent, sharing choices, code guessing, under-18s, cheers)
         run: psql -v ON_ERROR_STOP=1 -f supabase/test/social.sql | tee social.txt && grep -q SOCIAL_RULES_OK social.txt
+      - name: Months of made-up groups, challenges and rankings (server against an independent calculation), then thousands of random taps
+        run: |
+          python3 tests/db_sim.py 40
+          psql -X -f supabase/test/fuzz.sql | tee fuzz.txt && grep -q FUZZ_OK fuzz.txt
       - name: schema.sql can be run again on a server that already has it (the owner re-runs it after every update)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql && psql -At -c "select public.breath_schema()"
 
