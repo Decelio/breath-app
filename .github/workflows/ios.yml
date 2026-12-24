@@ -4,7 +4,8 @@ on:
     branches: ["ios/**"]
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-latest] } }
     timeout-minutes: 60
     permissions:
       contents: write
@@ -23,12 +24,12 @@ jobs:
           mkdir -p /tmp/out/Payload && cp -R /tmp/dev/Build/Products/Release-iphoneos/App.app /tmp/out/Payload/ && cd /tmp/out && zip -qry Breath.ipa Payload && ls -la Breath.ipa
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: iphone, path: "/tmp/out/Breath.ipa\n/tmp/shots" }
+        with: { name: "iphone-${{ matrix.os }}", path: "/tmp/out/Breath.ipa\n/tmp/shots" }
       - name: Keep the pictures on a side branch
         if: always()
         run: |
           mkdir -p /tmp/side && cp /tmp/shots/* /tmp/side/ 2>/dev/null || true; cd /tmp/side && git init -q -b ios-results && git add -A && git -c user.name=ci -c user.email=ci@decelio.com commit -qm "iPhone test pictures" --allow-empty
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-results:ios-results-${{ matrix.os }}
       - name: Publish (test release, never "latest")
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

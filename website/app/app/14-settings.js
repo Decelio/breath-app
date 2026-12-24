@@ -51,7 +51,7 @@ function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col
   <div class="card col"><b>${t('vcCheck')}</b><div class="mut">${t('vcCheckH')}</div><button class="btn soft" data-a="vf-check">${ic('copy', 18)}${t('pd_copy')}</button></div>`; }
 function deviceInfo() {
   const ua = navigator.userAgent || '', and = (ua.match(/Android\s+([\d.]+)/) || [])[1] || '?', mdl = (ua.match(/;\s*([^;)]+)\s+Build\//) || [])[1] || '?';
-  return `Breath ${VERSION} · ${native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
+  return `Breath ${VERSION} · ${IOS ? 'iPhone app' : native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
 }
 function vSupport() {
   return `${subHead(t('support'))}
@@ -118,16 +118,16 @@ function vSettings() {
    <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
    <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>
   <div class="row" style="gap:6px"><h3>${t('setTracking')}</h3>${ib('tracking')}</div><div class="card" style="padding:4px 18px">
-   ${sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}
+   ${IOS ? '' : sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}
    ${SE.auto ? sw('autosave', SE.autoSave, t('autoSave'), t('autoSaveHint')) : ''}
-   ${SE.auto && native ? sw('autogps', !!SE.autoGps, t('autoGps'), SE.autoGps && S.gpsOk === false ? t('autoGpsNeed') : t('autoGpsHint')) : ''}
+   ${SE.auto && native && !IOS ? sw('autogps', !!SE.autoGps, t('autoGps'), SE.autoGps && S.gpsOk === false ? t('autoGpsNeed') : t('autoGpsHint')) : ''}
    ${sw('autopause', SE.autopause, t('autopause'), t('autopauseHint'))}
    ${sw('voiceupd', SE.voiceUpdates, t('voiceUpdates'), t('voiceUpdatesHint'))}
    ${sw('fusion', SE.fusion, t('fusion'), t('fusionHint'))}
    ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
    ${native ? `<button class="btn soft" data-a="gps-page" style="width:100%;margin:10px 0">${ic('aim', 18)}${t('gpsPage')}</button><button class="btn soft" data-a="steps-page" style="width:100%;margin:0 0 10px">${ic('walk', 18)}${t('stT')}</button>` : ''}
    ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}
-   <div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div></div>
+   ${IOS ? '' : `<div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div>`}</div>
   <div class="row" style="gap:6px"><h3>${t('setReminders')}</h3>${ib('reminders')}</div><div class="card" style="padding:4px 18px">
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
    ${SE.notif ? vNotifLevel() : ''}

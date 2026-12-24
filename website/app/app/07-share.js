@@ -188,7 +188,7 @@ async function sendShare(to) {
   const data = native ? await urlData(src) : null, file = 'breath-share.' + ext;
   const text = (a.commute ? tf('shareTextCommute', { km: num(a.km, 1) }) : tf('shareText', { km: num(a.km, 2) })) + ' decelio.com';
   const done = () => { const k = today(); D.shareDays = D.shareDays || {}; if (!D.shareDays[k]) { D.shareDays[k] = 1; addPoints(3); toast(tf('sharedPts', { n: num(3) })); } save(); };
-  if (native && FS && Sys && to && to !== 'more') {   // straight to one app, the gallery or the clipboard
+  if (native && FS && Sys && to && to !== 'more' && !(IOS && (to === 'ig' || to === 'wa'))) {   // straight to one app, the gallery or the clipboard
     try { const w = await FS.writeFile({ path: file, data: data.split(',')[1], directory: 'CACHE' });
       if (to === 'save') { await Sys.saveImage({ uri: w.uri, name: 'Breath-' + today() + '-' + Date.now() % 1e5 + '.' + ext }); toast(t('shSaved')); }
       else if (to === 'copy') { await Sys.copyImage({ uri: w.uri }); toast(t('shCopied')); }

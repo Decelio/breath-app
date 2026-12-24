@@ -26,6 +26,7 @@ document.addEventListener('visibilitychange', () => { if (WEBAPP && recording() 
 render();
 healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') render(true); });
 if (D.settings.stepsOn) startSteps(); else syncDaily();
+if (IOS) { D.settings.auto = false; D.settings.health = false; }   // no recording by itself and no Health yet on the iPhone
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateSoil(); if (D.settings.auto) startAuto(false).then(pullAuto);
 resumeRoute().catch(() => {});
 if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!r.granted; }).catch(() => {}); scheduleReminders(false); }
