@@ -112,6 +112,21 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/bundle/release/*.aab
+      # The owner's rule: a new version must install over the old one. Same signature, higher number, and really installed over the last release; otherwise nothing is published.
+      - name: Same signature and a higher number than the last release
+        if: startsWith(github.ref, 'refs/heads/release/')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          B="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"; N=android/app/build/outputs/apk/debug/app-debug.apk
+          "$B/apksigner" verify --print-certs "$N" | grep -q 0ad06ae7c62f52e4057bd4e4f19ae30dbdfc28c6516bd1d13a99300f4a6e8930
+          V=$(node -p "require('./package.json').version"); L=$(gh release list --limit 20 --exclude-pre-releases --json tagName -q '.[].tagName' | grep -v "^v$V$" | sort -V | tail -1); echo "LAST=${L#v}" >> "$GITHUB_ENV"
+          curl -fsSL -o last.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$L/Breath-${L#v}.apk"
+          c() { "$B/aapt2" dump badging "$1" | grep -o "versionCode='[0-9]*'" | grep -o '[0-9]*'; }; echo "$(c last.apk) -> $(c "$N")"; [ "$(c "$N")" -gt "$(c last.apk)" ]
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install it over the last release on an emulator, data kept
+        if: startsWith(github.ref, 'refs/heads/release/')
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none, script: 'bash tests/phone/update.sh android/app/build/outputs/apk/debug/app-debug.apk $LAST' }
       # A direct .apk link that opens on the phone (artifacts above always download as .zip).
       - name: Publish the APK as a GitHub release (release/* branches)
         if: startsWith(github.ref, 'refs/heads/release/')
