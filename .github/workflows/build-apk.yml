@@ -2,7 +2,7 @@ name: Breath CI
 
 on:
   push:
-    branches-ignore: ['phone/**', 'ios/**']
+    branches-ignore: ['phone/**', 'ios/**', 'update/**']
   pull_request:
   workflow_dispatch:
 
