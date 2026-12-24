@@ -22,10 +22,17 @@ class BreathViewController: CAPBridgeViewController {
         #if DEBUG
         // CI only: a script from the environment, run after the start (tests/phone/ios.sh)
         if let s = ProcessInfo.processInfo.environment["BREATH_TEST"], !s.isEmpty {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.webView?.evaluateJavaScript(s) { r, e in NSLog("BREATHTEST %@ %@", String(describing: r), String(describing: e)) } }
+            runTest(s, 90)
         }
         #endif
     }
+    #if DEBUG
+    private func runTest(_ s: String, _ left: Int) {   // waits until the app has loaded
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.webView?.evaluateJavaScript("!!window.BreathDebug") { r, _ in
+            if (r as? Bool) != true { if left > 0 { self.runTest(s, left - 1) } else { NSLog("BREATHTEST never loaded") }; return }
+            self.webView?.evaluateJavaScript(s) { r, e in NSLog("BREATHTEST %@ %@", String(describing: r), String(describing: e)) } } }
+    }
+    #endif
 }
 
 @objc(StepCounterPlugin) class StepCounterPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -59,6 +66,8 @@ class BreathViewController: CAPBridgeViewController {
 
     /// Today and the six days before, from the iPhone's own memory: also steps taken while Breath was closed or not yet installed.
     @objc func getDaily(_ call: CAPPluginCall) {
+        // asked at every start of the app: must not bring up Apple's permission window by itself (that happens in start(), when the person turns steps on)
+        if CMPedometer.authorizationStatus() != .authorized { call.resolve(["today": 0, "key": dayKey(Date()), "days": [String: Int](), "available": CMPedometer.isStepCountingAvailable()]); return }
         let now = Date(), cal = Calendar.current, g = DispatchGroup(), lock = NSLock(); var days: [String: Int] = [:]
         for i in 0..<7 {
             guard let d = cal.date(byAdding: .day, value: -i, to: cal.startOfDay(for: now)), let e = cal.date(byAdding: .day, value: 1, to: d) else { continue }
