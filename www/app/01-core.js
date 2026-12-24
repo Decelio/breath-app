@@ -3,7 +3,8 @@ const VERSION = (window.BREATH_CONFIG || {}).version || '1.0.9';
 const app = document.getElementById('app');
 const Cap = window.Capacitor;
 const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
-const plug = (n) => { if (!native) return null; try { return Cap.Plugins[n] || Cap.registerPlugin(n); } catch (e) { return null; } };
+const IOS = native && Cap.getPlatform && Cap.getPlatform() === 'ios';   // the installed iPhone app (ios-src/): some of Android's parts do not exist there
+const plug = (n) => { if (!native || (IOS && !Cap.isPluginAvailable(n))) return null; try { return Cap.Plugins[n] || Cap.registerPlugin(n); } catch (e) { return null; } };
 // The iPhone version (decelio.com/app, config.webApp): the same app from the Home Screen, with the browser's own GPS. No background work, no step sensor.
 const WEBAPP = !native && !!(window.BREATH_CONFIG || {}).webApp, real = native || WEBAPP;
 const webErr = (e) => (e && e.code === 1 ? 'denied' : 'weak');

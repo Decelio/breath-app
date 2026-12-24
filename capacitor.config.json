@@ -7,5 +7,18 @@
     "adjustMarginsForEdgeToEdge": "force",
     "useLegacyBridge": true
   },
-  "appendUserAgent": "BreathApp/1.0.32 (+https://decelio.com)"
+  "appendUserAgent": "BreathApp/1.0.32 (+https://decelio.com)",
+  "ios": {
+    "contentInset": "never",
+    "includePlugins": [
+      "@capacitor-community/text-to-speech",
+      "@capacitor/app",
+      "@capacitor/app-launcher",
+      "@capacitor/filesystem",
+      "@capacitor/geolocation",
+      "@capacitor/haptics",
+      "@capacitor/local-notifications",
+      "@capacitor/share"
+    ]
+  }
 }

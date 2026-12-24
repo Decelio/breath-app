@@ -1,0 +1,36 @@
+name: Breath for iPhone
+on:
+  push:
+    branches: ["ios/**"]
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm i --no-save @capacitor/ios@7.6.11
+      - run: npx cap add ios && ruby ios-src/setup.rb && npx cap sync ios
+      - name: Build for the simulator and look at it
+        run: bash tests/phone/ios.sh
+      - name: Build for the phone (unsigned)
+        run: |
+          set -o pipefail
+          cd ios/App && xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath /tmp/dev CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          mkdir -p /tmp/out/Payload && cp -R /tmp/dev/Build/Products/Release-iphoneos/App.app /tmp/out/Payload/ && cd /tmp/out && zip -qry Breath.ipa Payload && ls -la Breath.ipa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: "/tmp/out/Breath.ipa\n/tmp/shots" }
+      - name: Keep the pictures on a side branch
+        if: always()
+        run: |
+          mkdir -p /tmp/side && cp /tmp/shots/* /tmp/side/ 2>/dev/null || true; cd /tmp/side && git init -q -b ios-results && git add -A && git -c user.name=ci -c user.email=ci@decelio.com commit -qm "iPhone test pictures" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-results
+      - name: Publish (test release, never "latest")
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view iphone >/dev/null 2>&1 || gh release create iphone --prerelease --latest=false --title "Breath for iPhone (test)" --notes "Unsigned test build. Install with Sideloadly or AltStore and your own free Apple ID; it lasts 7 days and is then renewed the same way."
+          gh release upload iphone /tmp/out/Breath.ipa --clobber
