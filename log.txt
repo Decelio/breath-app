@@ -1,0 +1,8 @@
+getpwuid_r did not find a match for uid 501
+Filtering the log data using "composedMessage CONTAINS "BREATHTEST" OR composedMessage CONTAINS "[error]""
+Timestamp                       Thread     Type        Activity             PID    TTL  
+2026-12-24 11:40:58.664679+0000 0xbcc1     Default     0x0                  14594  0    App: (Foundation) BREATHTEST Optional(home CapacitorHttp,Console,WebView,CapacitorCookies,AppLauncher,Share,Geolocation,TextToSpeech,Filesystem,App,Haptics,LocalNotifications,StepCounter,BreathRoute,Motion,BreathCalendar,BreathSystem) nil
+2026-12-24 11:43:36.437845+0000 0xd4e2     Default     0x0                  17058  0    App: (Foundation) BREATHTEST Optional(track) nil
+2026-12-24 11:47:47.299391+0000 0x11dd3    Default     0x0                  24429  0    App: (Foundation) BREATHTEST Optional({"m":null,"n":null,"st":null,"gps":null}) nil
+2026-12-24 11:50:54.507420+0000 0x130ab    Default     0x0                  26274  0    App: (Foundation) BREATHTEST Optional(me) nil
+Child process terminated with signal 15: Terminated
