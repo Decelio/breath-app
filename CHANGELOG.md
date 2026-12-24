@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.32 (2026-12-24)
+- Groups: a public page with picture, text, city and followers; admins post as the group. Group against group for 3 to 30 days, decided by the kilometres per member.
+- Rankings of groups, cities and countries, next to the ranking of people. The city is chosen by hand, never taken from GPS; at least three people are needed.
+- History: choosing several days or activities shows a bar chart at the top (km, time, steps, activities); days with only steps can be chosen too.
+- Steps: after a pause in the background, old steps could be written to the wrong time or day; this was seen most with two copies of Breath on one phone. Fixed. Long gaps are spread by the usual rhythm of a day. Settings > Step check shows what the counter said and copies a report.
+- Map: stops, shops, sights, schools, house numbers; walking parts dotted; stop names on a planned way.
+- Guide rewritten: every section, with buttons to it, and what is new. From now on it changes with every version (a test checks it).
+- Site: fuller first page, own pages for Offerio and TravelBest.
+
 ## 1.0.31 (2026-12-24)
 - Planner: tram, bus, metro and train first, with times and stops; then the same way with a few minutes more on foot (one stop earlier or later). Long walks are no longer made longer. A notification before your stop.
 - Account: e-mail and password (optional); sign in on a new phone and activities, points, friends and groups come back.

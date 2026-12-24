@@ -26,7 +26,7 @@ jobs:
       - name: End-to-end UI checks (5 languages, 6 themes)
         run: python tests/e2e.py
       - name: Cloud-mode UI checks (mocked server, weekly race, rewards)
-        run: python tests/e2e_store.py && python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_cloud.py
+        run: python tests/e2e_store.py && python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_cloud.py
       - name: Social, route sharing and auto-detection checks (privacy, Guardians, live circle, 5 languages)
         run: python tests/e2e_social.py
 

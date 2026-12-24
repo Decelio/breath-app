@@ -29,6 +29,7 @@ const A = {
   'map-me': () => { if (window.BMap) BMap.recenter(); },
   'map-big': () => { S.mapBig = !S.mapBig; render(true); },
   'gps-fix': (el) => gpsFix(el.dataset.v),
+  'steps-page': async () => { go('me'); S.meSub = 'steps'; S.stepDiag = null; render(); await loadStepDiag(); }, 'steps-copy': async () => { try { await navigator.clipboard.writeText(stepReport()); toast(t('copied')); } catch (e) { shareText(stepReport()); } },
   'gps-page': () => { S.detail = null; S.sum = S.screen === 'summary' ? S.sum : null; go('me'); S.meSub = 'gps'; render(); loadGpsState(); },
   'gps-test': () => gpsTestGo(), 'gps-copy': async () => { try { await navigator.clipboard.writeText(gpsReport()); toast(t('copied')); } catch (e) { shareText(gpsReport()); } },
   'mapcard-x': () => { D.mapCardOff = today(); save(); render(true); },
@@ -62,7 +63,7 @@ const A = {
   'report-cat': (el) => { const n = document.getElementById('rNote'); if (n) S.report.note = n.value; S.report.cat = el.dataset.v; render(true); },
   'report-send': () => sendReport(),
   more: (el) => { S.more = el.dataset.v; render(true); }, 'up-open': () => { S.up = true; render(true); }, 'up-x': () => { S.up = null; render(true); }, 'up-other': () => { S.upN = (S.upN || 0) + 1; render(true); }, 'more-x': () => { S.more = null; render(true); },
-  ins: (el) => { S.more = null; S.insTab = el.dataset.v; render(); if (S.insTab === 'ranks' && Cloud.enabled) loadBoard(); },
+  ins: (el) => { S.more = null; S.insTab = el.dataset.v; render(); if (S.insTab === 'ranks' && Cloud.enabled) loadRk(); },
   range: (el) => { S.range = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   'rank-kind': (el) => { S.rankKind = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   'hist-kind': (el) => { S.histKind = el.dataset.v; render(true); },
@@ -118,7 +119,7 @@ const A = {
   'ppl-block': async (el) => { try { await Cloud.block(el.dataset.v); toast(t('blocked')); } catch (e) { toast(t('cloudErr')); } S.person = null; S.found = (S.found || []).filter((x) => x.user_id !== el.dataset.v); refreshPeople(); },
   'tog-tab': (el) => { S.more = null; S.togTab = el.dataset.v; render(true); if (S.togTab === 'feed') loadFeed(); if (S.togTab === 'chats') { Chat.loadChats(); if (!Array.isArray(S.friends)) loadPeople(); } if (S.togTab === 'groups') loadGroups(); if (S.togTab === 'challenges') loadChallenges(); },
   'post-menu': (el) => { S.postMenu = S.postMenu === el.dataset.v ? null : el.dataset.v; render(true); },
-  'post-del': async (el) => { const p = findPost(el.dataset.v), ph = p && p.photo; try { await Cloud.postDelete(el.dataset.v); if (ph) Cloud.postMediaDelete(ph).catch(() => {}); toast(t('postDeleted')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; if (Array.isArray(S.profPosts)) S.profPosts = S.profPosts.filter((x) => x.id !== el.dataset.v); render(true); loadFeed(); if (S.group) loadGroupTab(); },
+  'post-del': async (el) => { const p = findPost(el.dataset.v), ph = p && p.photo; try { await Cloud.postDelete(el.dataset.v); if (ph) Cloud.postMediaDelete(ph).catch(() => {}); toast(t('postDeleted')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; if (Array.isArray(S.profPosts)) S.profPosts = S.profPosts.filter((x) => x.id !== el.dataset.v); render(true); loadFeed(); if (S.group) loadGroupTab(); if (S.gp) gpOpen(S.gp.id); },
   'post-vis': async (el) => { const v = el.dataset.w; try { await Cloud.postVisibility(el.dataset.v, v); eachPost(el.dataset.v, (x) => { x.visibility = v; }); toast(t('vis_' + v)); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; render(true); },
   'post-report': (el) => { S.postMenu = null; S.rep = { target: 'post', id: el.dataset.v }; render(true); },
   'prof-report': (el) => { S.rep = { target: 'profile', id: el.dataset.v }; render(true); },
@@ -172,12 +173,12 @@ const A = {
   'post-new': async (el) => { const own = S.share && S.share.tpl === 'photo' && !isYoung() ? S.share.photo : null; if (S.share) { S.share = null; shareSeq++; } const P = S.posting = { id: el.dataset.v, grp: el.grp || S.group || '', body: '', vis: D.settings.postVis || 'friends', photos: own ? [own] : [], noMap: false }; render(true);
     const a = findAct(P.id); if (a && !isYoung()) { const L = await actPhotos(a); if (S.posting === P && L.length) { const b = L.map((x) => x.big).filter((u) => u !== own); P.photos = P.photos.concat(b).slice(0, 6); keepBody(); render(true); } } await postingReady(); },
   'posting-close': () => { S.posting = null; render(true); },
-  'post-send': async () => { const P = S.posting, a = P.ro ? null : findAct(P.id); keepBody(); if (!a && !P.ro && !P.photos.length && !P.body.trim()) { toast(t('postEmpty')); return; } const sel = document.getElementById('postTo'); P.grp = (sel && sel.value) || ''; P.busy = true; render(true);
+  'post-send': async () => { const P = S.posting, a = P.ro ? null : findAct(P.id); keepBody(); if (!a && !P.ro && !P.photos.length && !P.body.trim()) { toast(t('postEmpty')); return; } const sel = document.getElementById('postTo'); { const v = ((sel && sel.value) || (P.page ? P.grp + '|page' : '')).split('|'); P.grp = v[0]; P.page = v[1] === 'page'; } P.busy = true; render(true);
     try { const photos = []; if (P.photos.length) P.ar = await ratioOf(P.photos[0]); for (const u of P.photos) photos.push(await Cloud.uploadPost(await (await fetch(u)).blob()));
-      const base = { group_id: P.grp || null, visibility: P.grp ? 'friends' : P.vis, body: P.body.trim() };
+      const base = { group_id: P.grp || null, visibility: P.grp ? 'friends' : P.vis, body: P.body.trim(), ...(P.page ? { as_page: true } : {}) };
       await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })), ...(postSk(a) ? { sk: postSk(a) } : {}) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
       if (!P.grp && !P.ro) { D.settings.postVis = P.vis; save(); }
-      S.posting = null; S.detail = null; S.day = null; S.post = null; S.person = null; S.feedEnd = false; toast(t(P.ro ? 'resharedT' : 'posted')); haptic('success'); go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
+      S.posting = null; S.detail = null; S.day = null; S.post = null; S.person = null; S.feedEnd = false; toast(t(P.ro ? 'resharedT' : 'posted')); haptic('success'); if (P.page) { if (S.gp) gpOpen(P.grp); else render(true); loadFeed(); return; } go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
     catch (e) { P.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('suspended') ? 'suspendedT' : m.includes('page_not_public') ? 'visNeedPage' : 'cloudErr')); render(true); } },
   'ginv-yes': async (el) => { try { await Cloud.groupAnswer(el.dataset.v, true); toast(t('reqAccepted')); } catch (e) { toast(t('cloudErr')); } loadGroups(); },
   'ginv-no': async (el) => { try { await Cloud.groupAnswer(el.dataset.v, false); } catch (e) {} loadGroups(); },
@@ -242,6 +243,22 @@ const A = {
   'cheer-open': (el) => { S.cheerFor = { id: el.dataset.v, name: el.dataset.n }; render(true); },
   'cheer-close': () => { S.cheerFor = null; render(true); },
   'cheer-send': async (el) => { const f = S.cheerFor; S.cheerFor = null; try { await Cloud.cheer(f.id, +el.dataset.v); cheered(); toast(tf('cheerSent', { n: f.name })); haptic('success'); } catch (e) { toast(t(String(e.message).includes('cheer_limit') ? 'cheerLimit' : 'cloudErr')); } render(true); },
+  'gp-open': (el) => { S.group = null; S.gRank = null; chatPoll(false); gpOpen(el.dataset.v); }, 'gp-x': () => { S.gp = null; render(true); },
+  'gp-edit': () => { const d = S.gp.d; S.gpEdit = { page: d.page || true, about: d.about || '', city: d.city || '', country: d.country || '', avatar: d.avatar || '' }; render(true); }, 'gpe-x': () => { S.gpEdit = null; render(true); }, 'gpe-page': () => { keepGp(); S.gpEdit.page = !S.gpEdit.page; render(true); }, 'gpe-photo': () => { keepGp(); pickPhoto('gp'); },
+  'gpe-save': async () => { keepGp(); const E = S.gpEdit; E.busy = true; render(true); try { await Cloud.groupPageSave({ gid: S.gp.id, page: !!E.page, about: E.about || null, city: E.city || null, country: E.country || null, avatar: E.avatar || null }); S.gpEdit = null; toast(t('saved')); loadGroups(); gpOpen(S.gp.id); } catch (e) { E.busy = false; gErr(e); render(true); } },
+  'gp-follow': async () => { const d = S.gp.d, on = !d.i_follow; try { await Cloud.groupFollow(d.id, on); d.i_follow = on; d.followers = Math.max(0, +d.followers + (on ? 1 : -1)); haptic('light'); loadFeed(); } catch (e) { gErr(e); } render(true); },
+  'gp-join': async () => { try { await Cloud.groupJoin(S.gp.id); toast(t('joinedCh')); loadGroups(); gpOpen(S.gp.id); } catch (e) { gErr(e); } },
+  'gp-post': async () => { S.posting = { id: '', grp: S.gp.id, page: true, body: '', vis: 'friends', photos: [] }; render(true); await postingReady(); },
+  'gp-share': async () => { const d = S.gp.d; let link = 'https://decelio.com/breath.html'; if (d.role) { try { link = groupLinkUrl(await Cloud.groupLink(d.id)); } catch (e) {} } shareText(tf('gpShare', { n: d.name, k: num(+d.month_km, 0) }) + '\n' + link); },
+  'city-go': () => cityGo(), 'city-set': (el) => { keepGp(); const E = cityHost(), c = E.found[+el.dataset.v]; E.city = c.city; E.country = c.country; E.found = null; render(true); }, 'city-x': () => { keepGp(); const E = cityHost(); E.city = E.country = ''; render(true); },
+  'place-open': () => { S.placeAsk = Object.assign({}, D.place || {}); render(true); }, 'place-x': () => { S.placeAsk = null; render(true); },
+  'place-save': async () => { const E = S.placeAsk; try { await Cloud.setPlace(E.city, E.country); D.place = { city: E.city, country: E.country }; save(); S.placeAsk = null; toast(t('saved')); loadRk(); } catch (e) { gErr(e); } render(true); }, 'place-off': async () => { try { await Cloud.setPlace(null, null); D.place = null; save(); S.placeAsk = null; RK().area = 'world'; loadRk(); } catch (e) { gErr(e); } render(true); },
+  'duel-new': async () => { if (!Array.isArray(S.groups)) await loadGroups(); const m = (S.groups || []).filter((g) => g.role !== 'member'); if (!m.length) { toast(t('gpNotAdmin')); return; } S.duel = { mine: S.gp && S.gp.d && S.gp.d.role ? S.gp.id : m[0].id, kind: '', days: 7, q: '' }; render(true); }, 'duel-x': () => { S.duel = null; render(true); }, 'duel-un': () => { keepGp(); S.duel.other = null; render(true); },
+  'duel-set': (el) => { keepGp(); const f = el.dataset.f; S.duel[f] = f === 'days' ? +el.dataset.v : el.dataset.v; render(true); }, 'duel-find': async () => { keepGp(); const E = S.duel; if ((E.q || '').trim().length < 2) return; try { E.found = ((await Cloud.groupFind(E.q.trim())) || []).filter((g) => g.id !== E.mine); } catch (e) { gErr(e); } render(true); }, 'duel-pick': (el) => { keepGp(); S.duel.other = S.duel.found[+el.dataset.v]; render(true); },
+  'duel-send': async () => { keepGp(); const E = S.duel; E.busy = true; render(true); try { await Cloud.duelNew({ mine: E.mine, other: E.other.id, title: (E.title || '').trim() || null, kind: E.kind || null, days: E.days }); S.duel = null; toast(t('duSent')); haptic('success'); loadDuels(); if (S.gp) gpOpen(S.gp.id); } catch (e) { E.busy = false; gErr(e); } render(true); },
+  'duel-yes': (el) => duelDo(() => Cloud.duelAnswer(el.dataset.v, true), 'duStarted'), 'duel-no': (el) => duelDo(() => Cloud.duelAnswer(el.dataset.v, false)), 'duel-cancel': (el) => duelDo(() => Cloud.duelCancel(el.dataset.v)),
+  'rk-tab': (el) => { RK().tab = el.dataset.v; RK().L = null; render(true); loadRk(); }, 'rk-range': (el) => { S.range = el.dataset.v; loadRk(); }, 'rk-total': (el) => { RK().total = el.dataset.v === '1'; loadRk(); }, 'rk-area': (el) => { RK().area = el.dataset.v; loadRk(); }, 'rk-open': (el) => { RK().tab = el.dataset.v; S.insTab = 'ranks'; go('insights'); },
+  'g-tog': (el) => { S.gOpen = S.gOpen === el.dataset.v ? '' : el.dataset.v; render(true); },
   acct: () => { S.acct = null; go('me'); S.meSub = 'acct'; render(); }, 'acc-no': () => { D.accNo = true; save(); render(true); }, 'acc-mode': (el) => { const X = accRead(); S.acct = { mode: el.dataset.v, mail: X.mail, pass: '' }; render(true); }, 'acc-show': () => { const X = accRead(); X.show = !X.show; render(true); },
   'acc-save': () => accSave(), 'acc-in': () => accSignIn(), 'login-open': () => { const X = accRead(); S.acct = { mode: 'in', mail: X.mail }; S.login = true; render(true); }, 'login-x': () => { S.login = null; S.acct = { mode: 'new', mail: accRead().mail }; render(true); },
   'twin-x': () => { S.twin = null; render(true); }, 'twin-stop': () => { S.twin = null; dropTrack(); },
@@ -335,9 +352,10 @@ const A = {
   'share-day': (el) => { const k = el.dataset.v, L = D.acts.filter((a) => dk(a.ts) === k); if (!L.length) { const c = dayCard(k); if (Cloud.enabled && D.cloud.uid) shareCard(c, () => shareOutSummary(c)); else shareOutSummary(c); return; }
     openSa(combineActs(L, L.length > 1 ? new Date(k + 'T12:00:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : '').id); },
   'share-week': () => { const L = rangeActs('week'); if (!L.length) { toast(t('histNone')); return; } openSa(combineActs(L, t('cardWeekTitle')).id); },
-  'h-sel': () => { S.hSel = S.hSel ? null : {}; render(true); },
+  'h-met': (el) => { S.hMet = el.dataset.v; render(true); }, 'h-bar': (el) => { S.hBar = S.hBar === el.dataset.v ? '' : el.dataset.v; render(true); },
+  'h-sel': () => { S.hSel = S.hSel ? null : {}; S.hDay = {}; S.hBar = ''; render(true); },
   'h-tog': (el) => { const v = el.dataset.v; if (S.hSel[v]) delete S.hSel[v]; else S.hSel[v] = 1; render(true); },
-  'h-day': (el) => { const L = D.acts.filter((a) => dk(a.ts) === el.dataset.v && (S.histKind === 'all' || a.kind === S.histKind)), on = L.every((a) => S.hSel[a.id]); L.forEach((a) => { if (on) delete S.hSel[a.id]; else S.hSel[a.id] = 1; }); render(true); },
+  'h-day': (el) => { const L = D.acts.filter((a) => dk(a.ts) === el.dataset.v && (S.histKind === 'all' || a.kind === S.histKind)), on = L.length ? L.every((a) => S.hSel[a.id]) : !!(S.hDay || {})[el.dataset.v]; S.hDay = S.hDay || {}; if (on) delete S.hDay[el.dataset.v]; else S.hDay[el.dataset.v] = 1; L.forEach((a) => { if (on) delete S.hSel[a.id]; else S.hSel[a.id] = 1; }); render(true); },
   'h-map': () => { if (!Object.keys(S.hSel).length) return; Object.assign(MR(), { ids: S.hSel, r: 'sel', bar: -1, mode: '' }); S.hSel = null; S.insTab = 'mapTab'; render(); },
   'mr-r': (el) => { const m = MR(), v = el.dataset.v; if (v === 'own' && !m.from) { m.from = daysAgo(30); m.to = today(); } m.r = v; m.bar = -1; render(true); },
   'mr-mode': (el) => { MR().mode = el.dataset.v; render(true); }, 'mr-met': (el) => { MR().met = el.dataset.v; render(true); }, 'mr-bar': (el) => { const m = MR(), v = +el.dataset.v; m.bar = m.bar === v ? -1 : v; render(true); },
@@ -408,11 +426,12 @@ app.addEventListener('click', (e) => { const a = e.target.closest('a[href^="http
   const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
   if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); cloudSync(); return; }
   const f = A[el.dataset.a]; if (f) f(el); });
-app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.id === 'gfQ') A['gf-search'](); if (e.key === 'Enter' && e.target.id === 'pplQ') A['ppl-search'](); if (e.key === 'Enter' && e.target.id === 'chatIn') A['chat-send'](); if (e.key === 'Enter' && e.target.id === 'cmtIn') A['cmt-send'](); if (e.key === 'Enter' && e.target.id === 'gQ') A['g-search'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
+app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.id === 'gfQ') A['gf-search'](); if (e.key === 'Enter' && e.target.id === 'pplQ') A['ppl-search'](); if (e.key === 'Enter' && e.target.id === 'chatIn') A['chat-send'](); if (e.key === 'Enter' && e.target.id === 'cmtIn') A['cmt-send'](); if (e.key === 'Enter' && e.target.id === 'gQ') A['g-search'](); if (e.key === 'Enter' && e.target.id === 'cityQ') cityGo(); if (e.key === 'Enter' && e.target.id === 'duQ') A['duel-find'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });
 function gfStore() { const F = S.gForm; if (!F) return; const g = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
   if (g('gfName') !== undefined) F.name = g('gfName'); if (g('gfPhone') !== undefined) F.phone = g('gfPhone'); if (g('gfEmail') !== undefined) F.email = g('gfEmail'); }
 app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'remind-at') { D.settings.remindAt = el.value; save(); scheduleReminders(true); }
+  if (a === 'duel-mine') { keepGp(); S.duel.mine = el.value; }
   if (a === 'cal-set') { D.settings.cal = el.value; S.calM = 0; save(); render(true); } if (a === 'goal-sel') { D.profile.goalSteps = +el.value; setTimeout(pushWidget, 0); save(); render(true); } if (a === 'sex-sel') { D.profile.sex = el.value; save(); }
   const hl = { 'hl-wake': 'wakeH', 'hl-sleep': 'sleepH', 'hl-move': 'moveMins', 'hl-water': 'waterEvery' }[a];
   if (hl) { D.settings[hl] = +el.value; save(); scheduleReminders(true); render(true); }
