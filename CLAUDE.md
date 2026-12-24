@@ -2,6 +2,7 @@
 Owner: Hadi (Decelio, decelio.com, Turin). Answers in Persian or English, wants outlines approved before big builds.
 
 ## Product philosophy (agreed 2026-12-16)
+0. **The goal behind it all (his words, 2026-12-24)**: "one stop earlier" is only the way in. Step by step people get used to longer green ways (long walks, bike) instead of vehicles that pollute, until a way they never believed they could walk is an ordinary daily habit. To keep the heritage of nature. Every text and feature serves this road; one stop is never presented as the goal.
 1. **Earth first**: replace short trips with walking/cycling — e.g. walk part of the commute ("get off two stops early", "walk to the next tram stop"). Goal: less pollution; indirectly supports cities and public transport.
 2. **Personal rewards**: discounts, free coffee, health-insurance cashback for staying active.
 3. **Data value, privacy-safe**: only aggregated, anonymised mobility insights (opt-in) for cities/businesses; never sell personal or Health Connect data (Play + GDPR rules).
