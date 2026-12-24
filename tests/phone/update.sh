@@ -11,6 +11,7 @@ for V in "$@"; do
   adb push "$NEW" /data/local/tmp/new.apk >/dev/null   # the way the phone does it: the package installer, no -r tricks from the computer
   r=$(adb shell pm install -i com.android.packageinstaller /data/local/tmp/new.apk 2>&1 | tail -1); n=$(adb shell dumpsys package $P | grep -m1 versionName | tr -d ' \r'); k=$(adb shell cat /data/data/$P/files/mark.txt 2>/dev/null | tr -d '\r')
   if [[ "$r" == Success* && "$k" == keep ]]; then say "OK   over $V -> $n, data kept"; else say "FAIL over $V: $r ($n, data: $k)"; bad=1; fi
+  adb logcat -c; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 20; if adb shell pidof $P >/dev/null && ! adb logcat -d | grep -q "Process: $P"; then say "OK   it starts after the update"; else say "FAIL it does not start after the update"; adb logcat -d | grep -E "AndroidRuntime|Killing" | tail -30; bad=1; fi
   [ -n "${U:-}" ] && adb shell pm remove-user "$U" >/dev/null 2>&1; U=
 done
 exit $bad
