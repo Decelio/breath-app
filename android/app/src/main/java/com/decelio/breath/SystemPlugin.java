@@ -79,7 +79,7 @@ public class SystemPlugin extends Plugin {
     @PluginMethod
     public void snoozeReminder(PluginCall call) {
         int id = call.getInt("id", 0); if (id == 0) { call.reject("id"); return; }
-        double until = call.getDouble("until", 0d); if (until > 0) HealthAlarm.mute(getContext(), id, (long) until); else HealthAlarm.later(getContext(), id, Math.max(1, call.getInt("mins", 15)), null, null);
+        double until = call.getData().optDouble("until", 0d);   // milliseconds arrive as a long, which getDouble() does not read if (until > 0) HealthAlarm.mute(getContext(), id, (long) until); else HealthAlarm.later(getContext(), id, Math.max(1, call.getInt("mins", 15)), null, null);
         call.resolve();
     }
 

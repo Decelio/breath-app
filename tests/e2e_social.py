@@ -421,7 +421,7 @@ def cloud_flow(p, lang):
     pg.evaluate("window.BreathTest.onLink('https://decelio.com/join.html?t=p&h=sara.r&l=en')"); pg.wait_for_timeout(1500)
     if pg.evaluate('window.BreathTest.S.person') != 'p-sara': fail(f'{tag} a page link did not open the page')
     pg.click('[data-a=pg-follow]'); pg.wait_for_timeout(400); check(pg, tag + ' public page')
-    if len(state.get('pf', [])) < 2: fail(f'{tag} follow not sent')
+    if {'uid': 'p-sara', 'on_': True} not in state.get('pf', []): fail(f'{tag} follow not sent')
     pg.evaluate("window.BreathTest.D.acts = window.BreathTest.D.acts.filter((a) => a.id !== 'pub1')"); state['posted'].clear()
     pg.click('[data-a=ppl-close]'); pg.wait_for_timeout(300)
     # --- "+" : a week in one post, then only words
