@@ -25,6 +25,9 @@ The owner rejected word-by-word Persian ("ریشه‌ها را نمناک نگه
 ## iPhone version (2026-12-23)
 decelio.com/app/index.html = www/ + config.webApp, built by `node website/make-app.js` into website/app (never edit there), tested by `python3 tests/e2e_iphone.py`, published with the site. In app.js: WEBAPP / real (= native or WEBAPP), webGeo, keepAwake, webSteps. Limits: records only while open, no day-long steps, no push yet (possible later with Web Push), voice hidden. Never tried on a real iPhone yet. After every app release: rebuild and publish it too. "Decelio Group" is not a registered company: write only "Decelio".
 
+## iPhone app, installed (2026-12-24)
+ios-src/BreathPlugins.swift (same plugin names and answers as the Java ones) + ios-src/setup.rb (fills the fresh `npx cap add ios` project; ios/ is never committed) + .github/workflows/ios.yml: push a branch `ios/<n>` = simulator test (tests/phone/ios.sh, pictures on branch ios-results-<runner>) and unsigned Breath.ipa in the prerelease `iphone`. Installed with Sideloadly/AltStore and a free Apple ID, lasts 7 days. `IOS` in 01-core.js; plug() returns null for what iPhone lacks. Not there: auto-detection, Health, push, voice commands, widget, snooze buttons, the quiet-day morning message. GitHub's macOS runners are often busy: macos-15-intel worked.
+
 ## Agreed with the owner: never change these without asking him first
 (On 2026-12-23 the 1.0.23 redesign silently undid the first one; he was rightly angry. Before any redesign, compare with this list and CHANGELOG.)
 - Bottom bar: Home · History · ● · Social · Settings (خانه · سوابق · ● · اجتماعی · تنظیمات), gear icon for Settings. NOT "Me/من", NOT "Friends/دوستان". Page titles "My activity history" / "Social".
@@ -37,6 +40,7 @@ decelio.com/app/index.html = www/ + config.webApp, built by `node website/make-a
 - Planner: first the normal way like any map (tram, bus, metro), then the same with a LITTLE more walking (4 to 8 minutes, at most 10). Never lengthen a long walk.
 - Site: says what the visitor can use it for, what he gets and what it changes (2026-12-24: "what does a user care that I used a Kalman filter?"). No technical terms in the visible text; at most one closed "For the curious". Not exercise advice either.
 - **Every change also changes its guide** (his rule of 2026-12-24, forever): the "i" text of the section, vGuide (GUIDE in 14-settings), the "what's new" text gNew, the assistant (tree.js) and, if it shows there, the site. config.js `guide` must equal `version` (static test).
+- **Every report has a part "not done, and why"** (2026-12-24): go through ALL his messages since the last report, name everything that is not finished and the reason. Never leave him to ask.
 - When he has to paste or change something, write the direct link of the exact page next to it.
 - Two copies of the app (Dual) are not to be merged by force: he wants the defect found.
 - A new name, a moved or a removed feature = say it in the outline and wait for his yes.
