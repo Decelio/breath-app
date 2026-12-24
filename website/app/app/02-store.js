@@ -32,7 +32,7 @@ async function restoreBackup(text) {
     if (Array.isArray(a.pts)) o.pts = a.pts.filter((p) => Array.isArray(p) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180).map((p) => [+p[0], +p[1], okNum(p[2]) ? p[2] : 0]); return o; }).filter((a) => a.id != null);
   D.acts = D.acts.concat(add).sort((x, y) => x.ts - y.ts);
   const day = /^\d{4}-\d{2}-\d{2}$/; for (const [k, v] of Object.entries(b.stepHist || {})) if (day.test(k) && okNum(v) && v < 200000 && k !== today()) D.stepHist[k] = Math.max(D.stepHist[k] || 0, Math.round(v));
-  for (const m of ['goalDays', 'shielded']) for (const k of Object.keys(b[m] || {})) if (day.test(k)) D[m][k] = D[m][k] || 1;
+  for (const m of ['goalDays', 'shielded', 'wet']) for (const k of Object.keys(b[m] || {})) if (day.test(k)) D[m][k] = D[m][k] || 1;
   for (const [k, v] of Object.entries(b.badges || {})) if (/^\w{1,20}$/.test(k) && !D.badges[k]) D.badges[k] = okNum(v) ? v : 1;
   if (okNum(b.points)) D.points = Math.max(D.points, Math.round(b.points)); if (!D.profile.name && b.profile && b.profile.name) D.profile.name = String(b.profile.name).slice(0, 24);
   save(); await keepRoutes(D.acts); return add.length;

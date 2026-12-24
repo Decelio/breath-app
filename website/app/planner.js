@@ -110,10 +110,13 @@
     const seen = {}; return (j.features || []).map((f) => { const p = f.properties || {}, st = [p.street, p.housenumber].filter(Boolean).join(' '), n = p.name || st || p.city || ''; return { n, sub: [p.name ? st : '', p.district && p.district !== n ? p.district : '', p.city !== n ? p.city : '', p.country].filter(Boolean).join(', '), la: f.geometry.coordinates[1], lo: f.geometry.coordinates[0] }; })
       .filter((x) => x.n && !seen[x.n + x.sub] && (seen[x.n + x.sub] = 1)).map((x) => Object.assign(x, near ? { m: dist(near, [x.la, x.lo]) } : {})).filter((x, i, L) => !near || x.m < 60000 || !L.some((y) => y.m < 60000));   // the station of another city is no help
   }
+  /** Cities only, in their own language and with their country, for the ranking of places */
+  async function cities(q) { const j = await ask(`${PLC()}/api/?q=${encodeURIComponent(q)}&limit=8&layer=city`), seen = {};
+    return (j.features || []).map((f) => f.properties || {}).filter((p) => p.name && /^[A-Za-z]{2}$/.test(p.countrycode || '')).map((p) => ({ city: String(p.name).slice(0, 60), state: p.state || '', country: p.countrycode.toUpperCase() })).filter((c) => { const k = c.city + c.state + c.country; return !seen[k] && (seen[k] = 1); }).slice(0, 6); }
   // ---------- on the way: how far along, how far off ----------
   function along(P, at) { let best = 1e9, i0 = 0; for (let i = 0; i < P.length; i++) { const d = dist(P[i], at); if (d < best) { best = d; i0 = i; } }
     let seg = best; for (const i of [i0 - 1, i0]) if (i >= 0 && i + 1 < P.length) { const a = P[i], b = P[i + 1], L = dist(a, b); if (L < 1) continue; const k = Math.cos(a[0] * R), ax = (b[1] - a[1]) * k, ay = b[0] - a[0], t = Math.max(0, Math.min(1, ((at[1] - a[1]) * k * ax + (at[0] - a[0]) * ay) / (ax * ax + ay * ay))); seg = Math.min(seg, dist([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], at)); }
     return { off: seg, left: len(P.slice(i0)), i: i0 }; }
-  const Planner = { transit, bitMore, poly, trip, plan, loop, search, along, dist, len, peel, twice, fresh, known, shared, move, bear, gap: null, clear: () => mem.clear() };
+  const Planner = { transit, bitMore, poly, trip, plan, loop, search, cities, along, dist, len, peel, twice, fresh, known, shared, move, bear, gap: null, clear: () => mem.clear() };
   window.Planner = Planner;
 })();

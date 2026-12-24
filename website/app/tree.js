@@ -105,11 +105,12 @@ window.Tree = (() => {
     if (k === 'points') return tf('ta_points', { n: num(s.points), lv: num(s.level) });
     if (k === 'co2') return tf('ta_co2', { co2: num(s.totalCo2, 1) });
     if (k === 'who') return tf('ta_who', { l: t('lv' + s.level) });
-    const I = { earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges' }[k];
+    const I = { soil: 'soil', earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges' }[k];
     if (I) return t('info_' + I);
-    return ['tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'free', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
+    return ['rest', 'tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'free', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
   // words that point to one answer, in all five languages (checked in this order)
   const KNOW = [
+    ['rest', ['ill', 'sick', 'travel', 'مریض', 'بیمار', 'سفر', 'حالم', 'malat', 'viaggio', 'krank', 'reise', 'ziek', 'op reis']], ['soil', ['missed', 'miss a day', 'streak lost', 'قطره', 'صفر شد', 'یک روز نر', 'جا ماند', 'persa', 'verpasst', 'gemist']],
     ['notif', ['notif', 'اعلان', 'نوتیف', 'benachricht', 'melding']], ['privacy', ['who can see', 'privacy', 'private', 'حریم', 'چه کسی', 'کی میبین', 'کی می بین', 'chi vede', 'wer sieht', 'privat', 'wie ziet', 'zichtbaar']],
     ['data', ['delete', 'my data', 'حذف', 'پاک کن', 'داده', 'cancell', 'miei dati', 'lösch', 'daten', 'verwijder', 'gegevens']], ['safety', ['safe', 'kids', 'child', 'امن', 'کودک', 'بچه', 'sicur', 'bambin', 'sicher', 'kinder', 'veilig', 'kinderen']],
     ['guardian', ['guardian', 'نگهبان', 'guardian', 'bewaker', 'begleiter']], ['invite', ['invite', 'دعوت', 'invit', 'einlad', 'uitnodig']], ['groups', ['group', 'گروه', 'grupp', 'groep']], ['challenge', ['challenge', 'چالش', 'sfid', 'herausforder', 'uitdaging']],
@@ -117,6 +118,7 @@ window.Tree = (() => {
     ['mutual', ['mutual', 'همیاری', 'mutualis', 'gegenseit', 'wederker']], ['rewards', ['reward', 'coffee', 'discount', 'پاداش', 'جایزه', 'قهوه', 'تخفیف', 'premi', 'scont', 'belohn', 'rabatt', 'beloning', 'korting']], ['ranks', ['rank', 'رتبه', 'classific', 'rangliste', 'ranglijst']],
     ['earth', ['earth score', 'امتیاز زمین', 'earth', 'punteggio terra', 'erd', 'aarde']], ['voice', ['voice', 'صوتی', 'صدا', 'vocal', 'sprach', 'spraak']], ['water', ['water', 'drink', 'آب', 'acqua', 'wasser', 'trink']], ['battery', ['battery', 'باتری', 'batteri', 'akku', 'batterij']],
     ['auto', ['automatic', 'by itself', 'خودکار', 'خودش', 'automatic', 'automatisch', 'da solo', 'vanzelf']], ['free', ['free', 'cost', 'pay', 'رایگان', 'پول', 'هزینه', 'gratis', 'cost', 'kosten', 'kostenlos']],
+    ['plan', ['find a route', 'find the way', 'way to', 'tram', 'bus ', 'metro', 'مسیریاب', 'مسیر پیدا', 'تراموا', 'اتوبوس', 'مترو', 'راه تا', 'percorso', 'strada', 'weg nach', 'straßenbahn', 'route naar']], ['account', ['e-mail', 'email', 'password', 'log in', 'sign in', 'new phone', 'ایمیل', 'رمز', 'گوشی جدید', 'گوشی تازه', 'حساب', 'nuovo telefono', 'accedi', 'passwort', 'neues handy', 'anmeld', 'wachtwoord', 'nieuwe telefoon', 'inlog']], ['city', ['city', 'country', 'شهرها', 'کشور', 'رتبه شهر',  'città', 'paese', 'städte', 'länder', 'steden', 'landen']],
     ['who', ['who are you', 'your name', 'تو کی', 'کی هستی', 'اسمت', 'chi sei', 'wer bist', 'wie ben']], ['thanks', ['thank', 'ممنون', 'مرسی', 'تشکر', 'grazie', 'danke', 'dank', 'bedankt']], ['hi', ['hello', 'hi ', 'hey', 'سلام', 'درود', 'ciao', 'hallo', 'hoi']]
   ];
   function answerLocal(raw) {

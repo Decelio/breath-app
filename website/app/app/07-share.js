@@ -179,7 +179,7 @@ const onePic = document.createElement('input'); onePic.type = 'file'; onePic.acc
 function pickPhoto(k) { pickFor = k; onePic.click(); }
 onePic.addEventListener('change', async () => { const f = onePic.files && onePic.files[0]; onePic.value = ''; if (!f) return;
   const u = await compress(f, pickFor === 'share' ? 2000 : 1600, 0.86); if (!u) { toast(t('mediaErr')); return; }
-  if (pickFor === 'share' && S.share) { S.share.photo = u; S.share.tpl = 'photo'; shRedo(['photo']); } else if (pickFor === 'act' && S.actPh) { await addActPhoto(S.actPh, u); } else if (pickFor === 'post' && S.posting) { keepBody(); S.posting.photos = S.posting.photos.concat(u).slice(0, 6); render(true); } });
+  if (pickFor === 'share' && S.share) { S.share.photo = u; S.share.tpl = 'photo'; shRedo(['photo']); } else if (pickFor === 'act' && S.actPh) { await addActPhoto(S.actPh, u); } else if (pickFor === 'gp' && S.gpEdit) { const c = await cropAsk(u, 1, null, true); if (c && S.gpEdit) S.gpEdit.avatar = await smallAvatar(c); render(true); } else if (pickFor === 'post' && S.posting) { keepBody(); S.posting.photos = S.posting.photos.concat(u).slice(0, 6); render(true); } });
 function keepBody() { const b = document.getElementById('postBody'); if (b && S.posting) S.posting.body = b.value; }
 function saveShareOpts() { const s = S.share; D.settings.share = { v: 21, tpl: s.tpl, fmt: s.fmt, st: s.st, map: s.map, col: s.col === 'multi' ? (D.settings.share || {}).col || 'orange' : s.col, gift: s.gift }; save(); }
 async function sendShare(to) {

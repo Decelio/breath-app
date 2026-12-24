@@ -1,4 +1,4 @@
-// invite links, Guardians, streak shields
+// invite links, Guardians
 // ---------- invite links ----------
 // t = 's': "support me" (whoever taps joins my circle as a supporter); t = 'g': "I'll be your Guardian".
 function joinLink(kind) { return JOIN_URL + '?c=' + encodeURIComponent(D.cloud.code || '') + '&t=' + kind + '&l=' + D.lang; }
@@ -76,13 +76,7 @@ multiIn.addEventListener('change', async () => { const files = [...(multiIn.file
 const scaleTo = (u, z, q) => new Promise((ok) => { const i = new Image(); i.onload = () => { const k = Math.min(1, z / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', q)); }; i.onerror = () => ok(u); i.src = u; });
 oneIn.addEventListener('change', async () => { const f = oneIn.files && oneIn.files[0]; oneIn.value = ''; if (!f || !S.gForm) return; S.gForm.photo = await compress(f, 240, 0.78); render(true); });
 
-// ---------- streak shields & adaptive goal ----------
-function updateShields() {
-  const y = daysAgo(1), y2 = daysAgo(2);
-  if (!restDay(y) && !activeDay(y) && activeDay(y2) && D.shields > 0 && !D.shielded[y]) { D.shielded[y] = 1; D.shields--; S.shieldMsg = true; }
-  const sk = streak(); if (sk > 0 && sk % 7 === 0 && D.shieldAt !== today() && activeDay(today())) { D.shieldAt = today(); if (D.shields < 2) { D.shields++; toast(t('shieldEarned')); } }
-  save();
-}
+// ---------- adaptive goal ----------
 function goalAdvice() {
   if (!native) return null; const days = [1, 2, 3, 4, 5, 6, 7].map((i) => D.stepHist[daysAgo(i)]).filter((v) => v != null); if (days.length < 5) return null;
   const avg = sum(days, (v) => v) / days.length, wk = daysAgo(0).slice(0, 8) + Math.floor(new Date().getDate() / 7);
