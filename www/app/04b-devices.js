@@ -21,7 +21,7 @@ const vLogin = () => sheet('login-x', `<h3>${t('accInT')}</h3>${accIn(Object.ass
 async function accSave(quiet) { const X = accRead(), first = !D.cloud.email && X.mode !== 'pass', mail = first ? X.mail : '';
   X.err = ''; X.ok = false; X.exists = false; if (first && !okMail(mail || '')) X.err = t('accMailBad'); else if ((X.pass || '').length < 8) X.err = t('accWeak'); if (X.err) { render(true); return false; }
   X.busy = true; if (!quiet) render(true); try { await Cloud.setLogin(mail, X.pass); X.pass = ''; X.ok = true; if (first) toast(t('accDone')); else X.mode = 'pass'; X.busy = false; render(true); cloudSync(); return true; }
-  catch (e) { X.err = accErr(e); X.exists = ACC_ERR[e.code] === 'accExists'; X.net = !!e.network; X.busy = false; render(true); return false; } }
+  catch (e) { X.err = accErr(e); X.exists = ACC_ERR[e.code] === 'accExists'; X.net = !['accMailBad', 'accWeak', 'accExists'].includes(ACC_ERR[e.code]); X.busy = false; render(true); return false; } }
 async function accSignIn() { const X = accRead(); X.err = okMail(X.mail || '') ? (X.pass ? '' : t('accBad')) : t('accMailBad'); if (X.err) { render(true); return; } X.busy = true; render(true);
   try { await Cloud.signIn(X.mail, X.pass); const n = restoreMine(await Cloud.mine()), fresh = !D.profile.onboarded; D.profile.onboarded = true; D.profile.inviterDone = true; S.acct = null; S.login = null; S.friends = S.reqs = S.feedList = S.groups = S.chs = S.myPage = S.circle = null; save();
     if (fresh) { startAuto(true); go('home'); } else render(); toast(tf('accBack', { n: num(n) })); confetti(); scheduleReminders(false); await cloudSync(); setupPush(true); loadPeople(); checkServer(); }
