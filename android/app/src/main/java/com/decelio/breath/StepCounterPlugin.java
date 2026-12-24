@@ -82,13 +82,18 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
         getBridge().execute(() -> {
             JSObject r = new JSObject();
             try {
-                float v = lastValue >= 0 ? lastValue : StepWorker.readOnce(getContext());
-                StepLog l = v >= 0 ? StepStore.record(getContext(), v, System.currentTimeMillis()) : StepStore.load(getContext());
+                // Always ask the sensor itself. Before 1.0.32 the value the open app remembered was written down with the time of NOW: after a night in the
+                // background yesterday's evening was moved to today, more often in the app that Android lets sleep (the Dual copy). Two copies, two histories.
+                long[] stamp = new long[1]; float v = StepWorker.read(getContext(), stamp);
+                StepLog l = v >= 0 ? StepStore.record(getContext(), v, stamp[0], System.currentTimeMillis()) : StepStore.load(getContext());
                 long now = System.currentTimeMillis();
                 r.put("today", l.today(now));
                 r.put("key", StepLog.dayKey(now, java.util.TimeZone.getDefault()));
                 r.put("days", new JSObject(l.days.toString()));
                 r.put("available", stepSensor != null);
+                r.put("seen", new JSObject(l.seen.toString())); r.put("rejected", l.rejected); r.put("last", l.lastTime); r.put("raw", l.lastValue); r.put("boot", l.boot);
+                r.put("first", getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).firstInstallTime);
+                android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE); r.put("free", pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
             } catch (Exception e) { r.put("today", 0); r.put("days", new JSObject()); }
             call.resolve(r);
         });
@@ -118,7 +123,7 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
     public void onSensorChanged(SensorEvent event) {
         lastValue = event.values[0];
         long now = System.currentTimeMillis();
-        StepLog l = StepStore.record(getContext(), lastValue, now);
+        StepLog l = StepStore.record(getContext(), lastValue, event.timestamp, now);
         JSObject d = new JSObject();
         d.put("steps", lastValue);
         d.put("today", l.today(now));

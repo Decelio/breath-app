@@ -51,6 +51,7 @@ public class StepLog {
     /** Record a counter reading taken at time t; bootNo = restart number, upMs = time since the restart. */
     public void record(float value, long t, int bootNo, long upMs) {
         if (value < 0 || Float.isNaN(value)) return;
+        note(lastTime, t);
         if (version < 2) { repair(value, t, upMs); version = 2; }
         if (lastValue < 0) { base(value, t, bootNo); return; }             // first reading ever: start from here
         if (t < lastTime) t = lastTime;
@@ -89,10 +90,36 @@ public class StepLog {
         } catch (Exception ignored) { }
     }
 
-    /** Add steps evenly over [from, to], splitting at midnights. */
+    // ---- 1.0.32: when were the steps taken? ----
+    /** The moment a reading belongs to: the sensor's own time stamp (the last step), unless that would make the steps impossible. */
+    long when(float value, long stamp, long now) {
+        if (stamp <= 0 || stamp > now || now - stamp > 3 * 86400000L) return now;
+        long t = Math.max(stamp, lastTime);
+        return lastValue >= 0 && value > lastValue && value - lastValue > most(t - lastTime) ? now : t;
+    }
+    // How probable a step is in each hour: used only when the phone let Breath sleep for more than three hours. Before, eight hours of sleep got as many steps as eight hours of the day.
+    private static final double[] HOUR = { .03, .02, .02, .02, .02, .05, .3, .8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, .8, .6, .35, .12 };
+    private double weight(long from, long to) {
+        double w = 0; Calendar c = Calendar.getInstance(tz);
+        for (long x = from; x < to;) { c.setTimeInMillis(x); long left = 3600000L - (c.get(Calendar.MINUTE) * 60000L + c.get(Calendar.SECOND) * 1000L + c.get(Calendar.MILLISECOND)), end = Math.min(to, x + left); w += HOUR[c.get(Calendar.HOUR_OF_DAY)] * (end - x); x = end; }
+        return w;
+    }
+    // For the "step check" page: how often each day was read and the longest silence before a reading (minutes)
+    public JSONObject seen = new JSONObject();
+    private void note(long last, long t) {
+        try { String k = dayKey(t, tz); JSONObject o = seen.optJSONObject(k); if (o == null) { o = new JSONObject(); seen.put(k, o); }
+            o.put("n", o.optInt("n", 0) + 1); if (last > 0) o.put("g", Math.max(o.optLong("g", 0L), Math.max(0, t - last) / 60000L)); } catch (Exception ignored) { }
+    }
+
+    /** Add steps over [from, to], splitting at midnights: evenly for short times, by the hours people walk for long ones. */
     void spread(float steps, long from, long to) {
         try {
             if (to - from <= 0) { add(dayKey(to, tz), steps); return; }
+            if (to - from > 3 * 3600000L) {
+                double all = weight(from, to), rest = steps;
+                for (long cur = from; cur < to;) { long end = Math.min(nextMidnight(cur, tz), to); double part = end == to ? rest : all > 0 ? steps * weight(cur, end) / all : 0; add(dayKey(cur, tz), part); rest -= part; cur = end; }
+                return;
+            }
             long span = to - from, cur = from;
             double left = steps;
             while (cur < to) {
@@ -118,16 +145,17 @@ public class StepLog {
         java.util.List<String> old = new java.util.ArrayList<>();
         while (it.hasNext()) { String k = it.next(); if (k.compareTo(cutKey) < 0) old.add(k); }
         for (String k : old) days.remove(k);
+        String near = dayKey(now - 14L * 86400000L, tz); old.clear(); it = seen.keys(); while (it.hasNext()) { String k = it.next(); if (k.compareTo(near) < 0) old.add(k); } for (String k : old) seen.remove(k);
     }
 
     public String toJson() {
-        try { JSONObject o = new JSONObject(); o.put("lv", lastValue); o.put("lt", lastTime); o.put("d", days); o.put("b", boot); o.put("ver", version); o.put("rej", rejected); return o.toString(); }
+        try { JSONObject o = new JSONObject(); o.put("lv", lastValue); o.put("lt", lastTime); o.put("d", days); o.put("b", boot); o.put("ver", version); o.put("rej", rejected); o.put("s", seen); return o.toString(); }
         catch (Exception e) { return "{}"; }
     }
 
     public static StepLog fromJson(String s, TimeZone tz) {
         StepLog l = new StepLog(tz);
-        try { JSONObject o = new JSONObject(s); l.lastValue = (float) o.optDouble("lv", -1); l.lastTime = o.optLong("lt", 0); JSONObject d = o.optJSONObject("d"); if (d != null) l.days = d; l.boot = o.optInt("b", -1); l.version = o.optInt("ver", d == null ? 2 : 1); l.rejected = o.optInt("rej", 0); }
+        try { JSONObject o = new JSONObject(s); l.lastValue = (float) o.optDouble("lv", -1); l.lastTime = o.optLong("lt", 0); JSONObject d = o.optJSONObject("d"); if (d != null) l.days = d; l.boot = o.optInt("b", -1); l.version = o.optInt("ver", d == null ? 2 : 1); l.rejected = o.optInt("rej", 0); JSONObject s2 = o.optJSONObject("s"); if (s2 != null) l.seen = s2; }
         catch (Exception ignored) { }
         return l;
     }

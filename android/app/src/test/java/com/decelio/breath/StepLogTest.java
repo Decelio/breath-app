@@ -1,6 +1,7 @@
 package com.decelio.breath;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Calendar;
 import java.util.TimeZone;
@@ -96,4 +97,22 @@ public class StepLogTest {
         assertEquals(100, l.today(at(16, 8, 0))); assertEquals(4200, l.today(at(15, 12, 0)));
         StepLog r = StepLog.fromJson(l.toJson(), TZ); assertEquals(2, r.version); assertEquals(4, r.boot);
     }
+
+    // ---- two copies of Breath on one phone (Dual app), 24 December 2026 ----
+    @Test public void twoCopiesAgree() {        // one is read every 15 minutes, the other sleeps from 17:00 to 9:00; both see the same counter
+        StepLog a = new StepLog(TZ), b = new StepLog(TZ); long up = 5 * 86400000L; float v = 20000; long lastStep = at(15, 12, 0);
+        for (int m = 0; m <= 26 * 60; m += 15) { long t = at(15, 8, 0) + m * 60000L; int h = (8 + m / 60) % 24; boolean walks = h >= 8 && h < 22; if (walks) { v += 60; lastStep = t; }
+            a.record(v, a.when(v, lastStep, t), 4, up); if (m <= 9 * 60 || m >= 25 * 60) b.record(v, b.when(v, lastStep, t), 4, up); }
+        int a1 = a.today(at(15, 23, 0)), b1 = b.today(at(15, 23, 0)), a2 = a.today(at(16, 23, 0)), b2 = b.today(at(16, 23, 0));
+        assertEquals(a1 + a2, b1 + b2, 2); assertEquals("the same day in both copies: " + a1 + " and " + b1, a1, b1, a1 * 0.09);
+    }
+    @Test public void theTimeOfTheLastStepCounts() {   // walked until 21:30, opened in the morning before getting up: all of it was yesterday
+        StepLog l = new StepLog(TZ); l.record(1000, at(15, 18, 0), 4, 9000000L); l.record(4000, l.when(4000, at(15, 21, 30), at(16, 7, 0)), 4, 9000000L);
+        assertEquals(3000, l.today(at(15, 23, 0))); assertEquals(0, l.today(at(16, 8, 0)));
+    }
+    @Test public void aWrongTimeStampIsNotBelieved() {
+        StepLog l = new StepLog(TZ); l.record(1000, at(16, 7, 0), 4, 9000000L); long now = at(16, 9, 0);
+        assertEquals(now, l.when(4000, at(16, 7, 1), now)); assertEquals(now, l.when(4000, at(16, 9, 30), now)); assertEquals(now, l.when(4000, 0, now)); assertEquals(at(16, 8, 50), l.when(4000, at(16, 8, 50), now));
+    }
+    @Test public void sleepIsNoWalk() { StepLog l = new StepLog(TZ); l.record(0, at(15, 20, 0)); l.record(4000, at(16, 10, 0)); assertTrue(l.today(at(15, 23, 0)) > 1100); assertEquals(4000, l.today(at(15, 23, 0)) + l.today(at(16, 11, 0)), 1); assertEquals(2, l.seen.optJSONObject("2026-12-15").optInt("n", 0) + l.seen.optJSONObject("2026-12-16").optInt("n", 0)); }
 }

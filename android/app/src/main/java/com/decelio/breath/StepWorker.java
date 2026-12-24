@@ -26,7 +26,9 @@ public class StepWorker extends Worker {
     }
 
     /** Read the counter once (blocks up to 8 s). Returns -1 if unavailable. */
-    static float readOnce(Context ctx) {
+    static float readOnce(Context ctx) { return read(ctx, new long[1]); }
+    /** The same, and when the last step was taken (nanoseconds since the phone started). */
+    static float read(Context ctx, final long[] stamp) {
         SensorManager sm = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
         if (sm == null) return -1f;
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
@@ -34,7 +36,7 @@ public class StepWorker extends Worker {
         final float[] v = { -1f };
         final CountDownLatch latch = new CountDownLatch(1);
         SensorEventListener l = new SensorEventListener() {
-            @Override public void onSensorChanged(SensorEvent e) { v[0] = e.values[0]; latch.countDown(); }
+            @Override public void onSensorChanged(SensorEvent e) { v[0] = e.values[0]; stamp[0] = e.timestamp; latch.countDown(); }
             @Override public void onAccuracyChanged(Sensor sensor, int a) { }
         };
         try {
@@ -48,8 +50,8 @@ public class StepWorker extends Worker {
     @NonNull @Override
     public Result doWork() {
         try {
-            float v = readOnce(getApplicationContext());
-            if (v >= 0) StepStore.record(getApplicationContext(), v, System.currentTimeMillis());
+            long[] stamp = new long[1]; float v = read(getApplicationContext(), stamp);
+            if (v >= 0) StepStore.record(getApplicationContext(), v, stamp[0], System.currentTimeMillis());
             MoveReminder.check(getApplicationContext(), v, System.currentTimeMillis());
             StepsWidget.update(getApplicationContext(), true);
         } catch (SecurityException ignored) { }
