@@ -1,7 +1,7 @@
 # Breath on Google Play: listing pack (1.0.8)
 
 Package: `com.decelio.breath` · Developer: Decelio · Website: https://decelio.com · Privacy: https://decelio.com/privacy.html · Contact: contact@decelio.com
-Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (no user-generated free text is public; cheers are preset messages)
+Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (answer the rating questions anew before publishing: adults can post texts and photos, chat and comment)
 
 Files: `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/<lang>-1-home.png … -4-me.png` (1080×2160, 4 per language).
 
@@ -19,7 +19,7 @@ Breath turns every walk, run and ride into a small win for you and for the plane
 • Track walks, runs, hikes and rides with an accurate GPS route, pace and elevation, also with the screen off.
 • Weekly step race: add friends with a short code and see who walks most this week.
 • Guardians: let a parent, partner or friend gently follow your progress and send you a cheer. You choose exactly what they see.
-• Partner rewards: local cafés and shops can give you real discounts for the kilometres you move.
+• Virtual coffee: every 5 km on foot fills a cup in Breath. No café takes part yet.
 • Report a broken bench, a dark path or litter in your city with one photo.
 • Five languages: English, فارسی, Italiano, Deutsch, Nederlands. Six colour themes, including dark mode.
 
@@ -58,7 +58,7 @@ Breath trasforma ogni camminata, corsa e giro in bici in una piccola vittoria pe
 • Registra camminate, corse, escursioni e giri in bici con percorso GPS preciso, ritmo e dislivello, anche a schermo spento.
 • Gara di passi settimanale: aggiungi amici con un codice breve e scopri chi cammina di più.
 • Guardiani: lascia che un genitore, il partner o un amico segua i tuoi progressi e ti mandi un incoraggiamento. Scegli tu cosa vedono.
-• Premi dei partner: bar e negozi locali possono darti sconti veri per i chilometri percorsi.
+• Caffè virtuale: ogni 5 km a piedi si riempie una tazzina in Breath. Per ora nessun bar partecipa.
 • Segnala una panchina rotta, un percorso buio o rifiuti in città con una foto.
 • Cinque lingue e sei temi di colore, compresa la modalità scura.
 
@@ -78,7 +78,7 @@ Breath macht jeden Spaziergang, Lauf und jede Radtour zu einem kleinen Gewinn f�
 • Zeichne Spaziergänge, Läufe, Wanderungen und Radtouren mit genauer GPS-Route, Tempo und Höhenmetern auf, auch bei ausgeschaltetem Bildschirm.
 • Wöchentliches Schritte-Rennen: Füge Freunde mit einem kurzen Code hinzu und sieh, wer diese Woche am meisten geht.
 • Guardians: Lass Eltern, Partner oder Freunde deine Fortschritte begleiten und dich anfeuern. Du entscheidest, was sie sehen.
-• Partner-Prämien: Lokale Cafés und Läden geben dir echte Rabatte für deine Kilometer.
+• Virtueller Kaffee: Alle 5 km zu Fuß füllt sich in Breath eine Tasse. Noch macht kein Café mit.
 • Melde eine kaputte Bank, einen dunklen Weg oder Müll in deiner Stadt mit einem Foto.
 • Fünf Sprachen und sechs Farbthemen, inklusive Dunkelmodus.
 
@@ -98,7 +98,7 @@ Breath maakt van elke wandeling, hardlooprondje en fietsrit een kleine overwinni
 • Leg wandelingen, hardloopsessies, hikes en fietsritten vast met een nauwkeurige GPS-route, tempo en hoogtemeters, ook met het scherm uit.
 • Wekelijkse stappenrace: voeg vrienden toe met een korte code en zie wie deze week het meest loopt.
 • Guardians: laat een ouder, partner of vriend je voortgang volgen en je aanmoedigen. Jij kiest wat ze zien.
-• Partnerbeloningen: lokale cafés en winkels geven je echte kortingen voor je kilometers.
+• Virtuele koffie: elke 5 km lopen vult een kop in Breath. Er doet nog geen café mee.
 • Meld een kapotte bank, een donker pad of zwerfafval in je stad met één foto.
 • Vijf talen en zes kleurthema's, inclusief donkere modus.
 

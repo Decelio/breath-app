@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.34 (2026-12-24)
+- Virtual coffee: 5 km on foot or 12.5 km by bike fill one cup, no daily limit, what is left over stays. One as a welcome after saving an e-mail, three for the inviter when a new person moves 5 km in one day or 15 km in the first 7 days (by bike 12.5 or 37.5). Counted by the server from recorded activities only. A code (QR) for one cup, five minutes, says plainly that no cafe takes part yet.
+- Reminders for water and moving use the words of the installed version. Until now an alarm kept the words of the day it was planned, so a copy of Breath that had not been opened since the update still spoke of a thirsty sapling.
+- Privacy: no backup of the app into the Google account; accounts in the cloud without any sign of life for 12 months are deleted every night, as the privacy page says; age of consent for the Netherlands.
+- The APK is a release build now (cannot be debugged) with the same signature. The hand-over to a private key is ready and waits for the two secrets of the repository.
+- Texts: no promise of discounts or insurance money any more, eight glasses without a watered sapling, no "team in Europe".
+
 ## 1.0.33 (2026-12-24)
 - People: following and friendship are one thing now. A friend sees my page; a friend and Guardian also sees my activities. A public page is added at once, a private one is asked. Posts for friends and messages open when both added each other or a request was accepted. Friends no longer see kilometres, days and activities; Guardians do.
 - Guardian: how the garden goes, last 7 days beside the 7 before and last 30 beside the 30 before (active days, days without activity, longest run, kilometres; steps and the goal only after the person switches it on), and a message that fits these weeks, to change and send.

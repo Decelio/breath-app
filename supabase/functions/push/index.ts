@@ -7,6 +7,7 @@
 
 const TEXTS: Record<string, Record<string, string>> = {
  "en": {
+  "coffee": "{name} got moving: 3 coffees for you ☕",
   "mention": "{name} mentioned you. See where.",
   "mention_g": "{name} mentioned you in a group",
   "friend": "{name} wants to be your friend",
@@ -31,6 +32,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} replied to your comment"
  },
  "fa": {
+  "coffee": "{name} راه افتاد و ۳ قهوه به تو رسید ☕",
   "mention": "{name} تو را منشن کرد. ببین چه نوشته",
   "mention_g": "{name} در یک گروه تو را منشن کرد",
   "friend": "{name} می‌خواهد دوستت باشد",
@@ -55,6 +57,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} به نظرت پاسخ داد"
  },
  "it": {
+  "coffee": "{name} si è messo in cammino: 3 caffè per te ☕",
   "mention": "{name} ti ha menzionato. Guarda dove.",
   "mention_g": "{name} ti ha menzionato in un gruppo",
   "friend": "{name} vuole essere tuo amico",
@@ -79,6 +82,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} ha risposto al tuo commento"
  },
  "de": {
+  "coffee": "{name} ist losgegangen: 3 Kaffees für dich ☕",
   "mention": "{name} hat dich erwähnt. Sieh nach, wo.",
   "mention_g": "{name} hat dich in einer Gruppe erwähnt",
   "friend": "{name} möchte dein Freund sein",
@@ -103,6 +107,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} hat auf deinen Kommentar geantwortet"
  },
  "nl": {
+  "coffee": "{name} is gaan bewegen: 3 koffie voor jou ☕",
   "mention": "{name} noemde je. Kijk waar.",
   "mention_g": "{name} noemde je in een groep",
   "friend": "{name} wil je vriend zijn",
