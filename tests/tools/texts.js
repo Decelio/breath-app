@@ -1,0 +1,2 @@
+const fs=require('fs'),vm=require('vm');global.window={};global.navigator={language:'en'};for(const f of ['i18n.js','i18n-it.js','i18n-de.js','i18n-nl.js'])vm.runInThisContext(fs.readFileSync('/home/claude/breath-app/www/'+f,'utf8'));
+const I=window.I18N,a=process.argv[2];const re=new RegExp(a,'i');for(const k of Object.keys(I.en)){if(re.test(process.argv[3]==='v'?I.en[k]:k))console.log(k+'\n  '+(process.argv[4]||'en,fa').split(',').map(l=>I[l][k]).join('\n  '))}
