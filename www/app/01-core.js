@@ -107,6 +107,11 @@ function confetti() { const c = document.createElement('div'); c.className = 'co
 
 // One icon set for the whole app: Tabler Icons (MIT licence, tabler.io/icons), outline, 24 px grid.
 const ICON = {
+  tram: '<path d="M7 6h10a2 2 0 0 1 2 2v7a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v-7a2 2 0 0 1 2 -2z"/><path d="M5 12h14"/><path d="M12 6v-3"/><path d="M9 3h6"/><path d="M9 18l-2 3"/><path d="M15 18l2 3"/><path d="M9 15h.01"/><path d="M15 15h.01"/>',
+  bus: '<path d="M6 4h12a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"/><path d="M4 12h16"/><path d="M7 18v2"/><path d="M17 18v2"/><path d="M8 15h.01"/><path d="M16 15h.01"/>',
+  metro: '<circle cx="12" cy="12" r="9"/><path d="M8 16v-8l4 5l4 -5v8"/>',
+  train: '<path d="M8 4h8a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3z"/><path d="M5 11h14"/><path d="M12 4v7"/><path d="M8 18l-2 3"/><path d="M16 18l2 3"/><path d="M9 15h.01"/><path d="M15 15h.01"/>',
+  mail: '<path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"/><path d="M3 7l9 6l9 -6"/>',
   aim: '<path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/>',
   expand: '<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>',
   crop: '<path d="M8 5v10a1 1 0 0 0 1 1h10"/><path d="M5 8h10a1 1 0 0 1 1 1v10"/>',

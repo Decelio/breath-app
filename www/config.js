@@ -13,5 +13,7 @@ window.BREATH_CONFIG = {
   // Finding ways and places (planner.js). Shared, free servers: fine for tests and a small number of people, one question a second, no commercial use.
   // Before many people come: an own OSRM server or openrouteservice, then only change these two lines.
   routing: 'https://routing.openstreetmap.de',
-  places: 'https://photon.komoot.io'
+  places: 'https://photon.komoot.io',
+  // Timetables of trams, buses, metro and trains. Transitous: only while Breath is open source, free and small; later an own MOTIS server.
+  transit: 'https://api.transitous.org'
 };

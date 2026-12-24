@@ -175,7 +175,7 @@ async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.s
   if (!T) return; if (RouteP) { try { await RouteP.warm({ on: false }); await RouteP.stop(); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
 async function trkFinish() {
   const T = S.trk; if (!T) return; if (T.state === 'run') { if (RouteP) await catchUp(); T.acc += Date.now() - T.since; T.state = 'pause'; }
-  D.planNow = null; await stopWatch(T);
+  D.planNow = null; planQuiet(); await stopWatch(T);
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
@@ -198,7 +198,7 @@ function simplify(P, max) { max = max || 700; if (P.length < 3) return P; let to
     out = P.filter((q, i) => keep[i]); tol *= 1.6; } while (out.length > max); return out; }
 const recording = () => !!(S.trk && S.trk.start && S.trk.state !== 'idle');
 // While recording, closing the tracker only minimises it: the walk goes on and a live bar stays on top of every screen (1.0.18)
-function trkClose() { if (recording()) { go('home'); return; } keepAwake(false); D.planNow = null; stopWatch(S.trk); S.trk = null; go('home'); }
+function trkClose() { if (recording()) { go('home'); return; } keepAwake(false); D.planNow = null; planQuiet(); stopWatch(S.trk); S.trk = null; go('home'); }
 function vMini() { if (!recording() || S.screen === 'track' || S.screen === 'ob') return ''; const T = S.trk, K = KINDS[T.kind], run = T.state === 'run';
   return `<div class="mini c-${K.c}" role="region" aria-label="${t('trkBack')}"><button class="mini-open" data-a="trk-open"><span class="mini-dot${run ? ' on' : ''}"></span>${ic(K.ic, 18)}<b id="miniT">${clock(trkSecs())}</b><span id="miniK">${num(trkMeters() / 1000, 2)} ${t('km')}</span></button>
    <button class="mini-btn" data-a="trk-go" aria-label="${t(run ? 'pause' : 'resume')}">${ic(run ? 'pause' : 'play', 18)}</button></div>`; }
