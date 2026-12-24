@@ -8,7 +8,14 @@ const PAL = {
 };
 const NAME = ['coalesce', ['get', 'name:latin'], ['get', 'name_en'], ['get', 'name']];
 const W = (a) => ['interpolate', ['exponential', 1.45], ['zoom'], ...a];
-function vecStyle(look, d3) {
+// Places as on a city map (1.0.32): stops, shops, cafés, pharmacies, schools, sights and house numbers. Only on the map on the screen, not on pictures for sharing.
+const POIS = [['tr', ['bus', 'railway', 'ferry_terminal', 'aerialway'], '#3E78B2', 14.6], ['he', ['hospital', 'pharmacy', 'doctors', 'dentist'], '#C4493D', 15.4], ['ed', ['school', 'college', 'library', 'town_hall', 'post', 'kindergarten'], '#8A6A3B', 15.4],
+  ['si', ['attraction', 'museum', 'monument', 'castle', 'theatre', 'art_gallery', 'place_of_worship', 'stadium', 'zoo', 'cinema'], '#7D5BA6', 15], ['fo', ['restaurant', 'cafe', 'fast_food', 'bar', 'beer', 'ice_cream', 'bakery'], '#C77A2B', 16.2], ['sh', ['grocery', 'shop', 'supermarket', 'clothing_store', 'bicycle', 'bank', 'fuel', 'lodging'], '#4C7F8F', 16.2]];
+function placeLayers(c, dark) { const cls = (L) => ['match', ['get', 'class'], L, true, false];
+  return POIS.flatMap(([id, L, col, z]) => [{ id: 'q' + id, type: 'circle', source: 'o', 'source-layer': 'poi', minzoom: z, filter: ['all', cls(L), ['<', ['coalesce', ['get', 'rank'], 99], id === 'tr' ? 400 : 60]], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], z, 2.6, 18, 5.5], 'circle-color': col, 'circle-stroke-color': dark ? '#13201A' : '#fff', 'circle-stroke-width': 1.4 } },
+    { id: 'l' + id, type: 'symbol', source: 'o', 'source-layer': 'poi', minzoom: z + 0.5, filter: ['all', cls(L), ['<', ['coalesce', ['get', 'rank'], 99], id === 'tr' ? 400 : 60]], layout: { 'text-field': NAME, 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-max-width': 8, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.75, 'text-justify': 'auto', 'text-padding': 4, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] }, paint: { 'text-color': dark ? c.txt : col, 'text-halo-color': c.halo, 'text-halo-width': 1.4 } }])
+    .concat({ id: 'hn', type: 'symbol', source: 'o', 'source-layer': 'housenumber', minzoom: 17, layout: { 'text-field': ['to-string', ['get', 'housenumber']], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-padding': 3 }, paint: { 'text-color': c.txt, 'text-opacity': 0.75, 'text-halo-color': c.halo, 'text-halo-width': 1 } }); }
+function vecStyle(look, d3, places) {
   const c = PAL[look] || PAL.std, tr = (id, cls, color, width, o) => Object.assign({ id, type: 'line', source: 'o', 'source-layer': 'transportation', filter: ['all', ['match', ['get', 'class'], cls, true, false], ['!=', ['get', 'brunnel'], 'tunnel']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': W(width) } }, o || {});
   const MAIN = ['motorway', 'trunk', 'primary'], MID = ['secondary', 'tertiary'], SMALL = ['minor', 'service', 'track', 'busway'], PATH = ['path', 'pedestrian'];
   const fill = (id, layer, cls, color, op) => ({ id, type: 'fill', source: 'o', 'source-layer': layer, ...(cls ? { filter: ['match', ['get', 'class'], cls, true, false] } : {}), paint: { 'fill-color': color, 'fill-opacity': op == null ? 1 : op, 'fill-antialias': true } });
@@ -29,12 +36,12 @@ function vecStyle(look, d3) {
       lbl('rn', 'transportation_name', ['match', ['get', 'class'], MAIN.concat(MID, SMALL, PATH), true, false], W([13, 10, 18, 14]), { minzoom: 14.2, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-rotation-alignment': 'map' } }),
       lbl('wn', 'water_name', null, 12, { paint: { 'text-color': c.wtxt } }, 'Noto Sans Italic'), lbl('wl', 'waterway', null, 12, { minzoom: 13, layout: { 'symbol-placement': 'line', 'symbol-spacing': 400 }, paint: { 'text-color': c.wtxt } }, 'Noto Sans Italic'),
       lbl('pn', 'poi', ['all', ['match', ['get', 'class'], ['park', 'garden'], true, false], ['<', ['get', 'rank'], 12]], 11.5, { minzoom: 14, paint: { 'text-color': look === 'dark' ? '#7FB08E' : '#4F8A4C' } }, 'Noto Sans Italic'),
-      lbl('p1', 'place', ['match', ['get', 'class'], ['suburb', 'quarter', 'neighbourhood', 'village', 'hamlet'], true, false], 12.5, { minzoom: 11, layout: { 'text-transform': 'uppercase', 'text-letter-spacing': 0.06 } }), lbl('p2', 'place', ['match', ['get', 'class'], ['city', 'town'], true, false], W([6, 12, 14, 20]), null, 'Noto Sans Bold')] };
+      lbl('p1', 'place', ['match', ['get', 'class'], ['suburb', 'quarter', 'neighbourhood', 'village', 'hamlet'], true, false], 12.5, { minzoom: 11, layout: { 'text-transform': 'uppercase', 'text-letter-spacing': 0.06 } }), lbl('p2', 'place', ['match', ['get', 'class'], ['city', 'town'], true, false], W([6, 12, 14, 20]), null, 'Noto Sans Bold')].concat(places ? placeLayers(c, look === 'dark') : []) };
 }
 const rasStyle = (url, max, att) => ({ version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { r: { type: 'raster', tiles: url, tileSize: 256, maxzoom: max, attribution: att } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#EFEDE4' } }, { id: 'r', type: 'raster', source: 'r' }] });
 const TOPO = () => rasStyle(['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`), 17, '© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)');
 const OSM = () => rasStyle(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], 19, '© OpenStreetMap contributors');
-const styleOf = (look, d3) => look === 'topo' ? TOPO() : vecStyle(look, d3);
+const styleOf = (look, d3, places) => look === 'topo' ? TOPO() : vecStyle(look, d3, places);
 const CREDIT = { topo: '© OpenStreetMap, SRTM · OpenTopoMap', std: 'OpenFreeMap · © OpenStreetMap' };
 const LOOKS = ['std', 'light', 'dark', 'topo'];
 
@@ -53,7 +60,7 @@ const ptsOf = (routes) => routes.flatMap((r) => r.segs.flat());
 function bounds(pts) { let a = 90, b = -90, c = 180, d = -180; for (const p of pts) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); } return [[c, a], [d, b]]; }
 // one coloured line per run of the same colour, so a long route stays light
 function lines(routes, colorOf) { const f = []; for (const r of routes) for (const s of r.segs) { if (s.length < 2) continue;
-  if (r.color) { f.push(LN(s.map((p) => [p[1], p[0]]), { c: r.color, w: r.w || 1, o: f.length })); continue; }
+  if (r.color) { f.push(LN(s.map((p) => [p[1], p[0]]), { c: r.color, w: r.w || 1, o: f.length, ...(r.d ? { d: 1 } : {}) })); continue; }
   let cur = [[s[0][1], s[0][0]]], col = null; for (let i = 1; i < s.length; i++) { const c = colorOf(s[i][2] || 1.4); if (col && c !== col) { f.push(LN(cur, { c: col })); cur = [cur[cur.length - 1]]; } col = c; cur.push([s[i][1], s[i][0]]); } f.push(LN(cur, { c: col })); }
   return f; }
 function overlay(m, look) {
@@ -63,8 +70,10 @@ function overlay(m, look) {
   add({ id: 'x-acc', type: 'fill', source: 'acc', paint: { 'fill-color': '#2F8F5B', 'fill-opacity': 0.13 } });
   add({ id: 'x-cas', type: 'line', source: 'rt', layout: J, paint: { 'line-color': dark ? 'rgba(0,0,0,.6)' : '#fff', 'line-width': W([8, ['+', 2.5, by(2.5)], 13, ['+', 4.5, by(5)], 17, ['+', 6, by(9)]]) } });
   add({ id: 'x-rt', type: 'line', source: 'rt', layout: J, paint: { 'line-color': ['get', 'c'], 'line-width': lw } });
+  add({ id: 'x-walk', type: 'line', source: 'rt', filter: ['has', 'd'], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': W([8, 1.4, 13, 2.2, 17, 4]), 'line-dasharray': [0.1, 2.4] } });
   add({ id: 'x-dots', type: 'circle', source: 'dots', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
   add({ id: 'x-km', type: 'symbol', source: 'dots', filter: ['has', 'n'], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': 10.5, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
+  add({ id: 'x-lab', type: 'symbol', source: 'dots', filter: ['has', 'l'], layout: { 'text-field': ['get', 'l'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-max-width': 9, 'text-variable-anchor': ['left', 'right', 'bottom', 'top'], 'text-radial-offset': 0.9, 'text-justify': 'auto' }, paint: { 'text-color': dark ? '#fff' : '#1F2E26', 'text-halo-color': dark ? '#13201A' : '#fff', 'text-halo-width': 2 } });
   add({ id: 'x-here0', type: 'circle', source: 'here', paint: { 'circle-radius': 17, 'circle-color': '#2F8F5B', 'circle-opacity': 0.22 } });
   add({ id: 'x-here', type: 'circle', source: 'here', paint: { 'circle-radius': 8.5, 'circle-color': '#1F9D5B', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3.5 } });
 }
@@ -85,7 +94,7 @@ async function show(el, o) {
   let G; try { G = await load(); } catch (e) { if (cur === c) { drop(); o.onfail && o.onfail('lib'); } return null; }
   if (cur !== c) return null;
   const P = ptsOf(o.routes || []), st = o.here ? [o.here.lo, o.here.la] : o.center ? [o.center[1], o.center[0]] : P.length ? [P[P.length - 1][1], P[P.length - 1][0]] : [7.6869, 45.0703];
-  try { c.m = new G.Map({ container: box, style: styleOf(o.look, o.d3), center: st, zoom: o.here || P.length ? 16 : o.center ? 15 : 11, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false, maxZoom: 19, fadeDuration: 150 }); }
+  try { c.m = new G.Map({ container: box, style: styleOf(o.look, o.d3, true), center: st, zoom: o.here || P.length ? 16 : o.center ? 15 : 11, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false, maxZoom: 19, fadeDuration: 150 }); }
   catch (e) { drop(); o.onfail && o.onfail('gl'); return null; }
   const m = c.m; try { m.touchZoomRotate.disableRotation(); } catch (e) {}
   m.on('style.load', () => { if (cur !== c) return; overlay(m, o.look); data(c); });
@@ -105,7 +114,7 @@ function data(c) { const m = c.m, o = c.o; if (!m || !m.getSource || !m.getSourc
   m.getSource('rt').setData(FC(lines(o.routes || [], o.colorOf)));
   const h = o.here; m.getSource('here').setData(FC(h ? [PT(h.la, h.lo)] : [])); m.getSource('acc').setData(FC(h && h.acc > 12 ? [ring(h.la, h.lo, Math.min(h.acc, 400))] : []));
   const d = []; if (o.ends) for (const r of o.routes || []) if (r.segs.length) { const s = r.segs[0], e = r.segs[r.segs.length - 1]; d.push(PT(s[0][0], s[0][1], { r: 7, c: '#2FA35B' })); if (e.length > 1) d.push(PT(e[e.length - 1][0], e[e.length - 1][1], { r: 7, c: '#23352B' })); }
-  for (const k of o.marks || []) d.push(PT(k[0], k[1], { r: 10, c: '#B5532F' }));
+  for (const k of o.marks || []) d.push(PT(k[0], k[1], Object.assign({ r: 10, c: '#B5532F' }, k[2] || {})));
   for (const k of o.km || []) d.push(PT(k[0], k[1], { r: 9, c: '#23352B', n: String(k[2]) }));
   m.getSource('dots').setData(FC(d)); }
 function update(o) { if (!cur) return; Object.assign(cur.o, o); data(cur); if (o.here && cur.follow && cur.o.live && cur.m && !cur.idle) cur.m.easeTo({ center: [o.here.lo, o.here.la], duration: cur.placed ? 900 : 0, ...(cur.placed ? {} : { zoom: 16.5 }) }), cur.placed = true; }

@@ -1,6 +1,6 @@
 // settings and everything under it
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools, acct: vAcct })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -66,14 +66,15 @@ function vSupport() {
   <div class="card col"><b>${t('contactUs')}</b><a class="btn soft" href="mailto:contact@decelio.com">contact@decelio.com</a></div>`;
 }
 // "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
-function vGuide() { D.guideSeen = true; save();
-  const moods = ['calm', 'wave', 'walk', 'happy', 'cheer', 'wow', 'calm', 'cheer'];
+// The guide belongs to the version: config.guide must be raised with every release (static test), together with gNew and the sections that changed.
+const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'gift', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
+const GUIDE_GO = { gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g8: ['invite', '', 'inviteTitle'] };
+function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
   return `${subHead(t('guide'))}
-  <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 120, level(), true)}<h2 style="font-size:24px">${t('imp2T')}</h2><p style="margin:0">${t('g_intro')}</p></div>
-  ${[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<div class="card col ${['c-green', 'c-teal', 'c-sky', 'c-purple', 'c-pink', 'c-sun', 'c-green', 'c-pink'][i - 1]}" style="gap:8px">
-    <div class="row" style="gap:12px;align-items:center">${Nafi(moods[i - 1], 56, level())}<h3 class="grow">${t('g' + i + 'T')}</h3></div><p style="margin:0;line-height:1.55">${t('g' + i + 'P')}</p>
-    ${i === 8 ? `<button class="btn" data-a="invite">${ic('share', 18)}${t('inviteTitle')}</button>` : ''}</div>`).join('')}
-  <a class="btn soft" href="${WEB()}">🌿 ${t('moreOnWeb')}</a>`;
+  <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
+  <div class="card col c-sun" style="gap:8px"><h3>${ic('sparkle', 20)} ${tf('gNewT', { v: window.BREATH_CONFIG.guide })}</h3><ul class="gnew">${t('gNew').split('|').map((x) => `<li>${x}</li>`).join('')}</ul></div>
+  <div class="card" style="padding:4px 16px">${GUIDE.map(([k, i, art]) => `<div class="gi"><button data-a="g-tog" data-v="${k}" aria-expanded="${o === k}"><span class="icon" style="width:40px;height:40px">${ic(i, 20)}</span><b class="grow">${t(k + 'T').replace(/^[۰-۹\d]+ · /, '')}</b><span style="display:inline-flex;${o === k ? 'transform:scaleY(-1)' : ''}">${ic('down', 18)}</span></button>${o === k ? `<div class="col" style="gap:10px;padding:0 0 16px"><div class="ipic" aria-hidden="true">${Scene.art(art)}</div><p style="margin:0;line-height:1.75">${t(k + 'P')}</p>${GUIDE_GO[k] ? `<button class="btn soft" data-a="${GUIDE_GO[k][0]}" data-v="${GUIDE_GO[k][1]}">${t(GUIDE_GO[k][2])}</button>` : ''}</div>` : ''}</div>`).join('')}</div>
+  <p class="mut" style="margin:0;text-align:center">${t('gMore')}</p><a class="btn soft" href="${WEB()}">🌿 ${t('moreOnWeb')}</a>`;
 }
 function vAbout() {
   const yr = new Date().getFullYear();
@@ -89,6 +90,13 @@ function vAbout() {
   <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
    <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
 }
+// Where do my steps come from, how often were they read, how long did Android let Breath sleep? The same page in two copies of the app (Dual) shows at once why they differ.
+async function loadStepDiag() { if (Steps && Steps.getDaily) { try { S.stepDiag = await Steps.getDaily(); } catch (e) { S.stepDiag = {}; } } else S.stepDiag = {}; S.stepHc = await healthDays(); if (S.meSub === 'steps') render(true); }
+const stepRows = () => { const X = S.stepDiag || {}, N = X.days || {}, H = S.stepHc || null, G = X.seen || {}; return [...Array(8)].map((_, i) => { const k = daysAgo(i), g = G[k] || {}; return { k, own: Math.round(N[k] || 0), hc: H ? Math.round(H[k] || 0) : null, shown: i ? D.stepHist[k] || 0 : stepsToday(), n: g.n || 0, gap: g.g || 0 }; }); };
+function stepReport() { const X = S.stepDiag || {}, iso = (v) => (v ? new Date(v).toISOString().slice(0, 16) : '-'); return ['Breath ' + VERSION + ' step check', 'installed ' + iso(X.first) + ' | last step ' + iso(X.last) + ' | counter ' + Math.round(X.raw || 0) + ' | restarts ' + X.boot + ' | refused ' + (X.rejected || 0), 'battery free: ' + (X.free ? 'yes' : 'no') + ' | Health Connect: ' + (D.settings.health ? 'on' : 'off') + ' | auto: ' + (D.settings.auto ? 'on' : 'off') + ' gps ' + (D.settings.autoGps ? 'on' : 'off')].concat(stepRows().map((r) => `${r.k}: shown ${r.shown} | own ${r.own} | HC ${r.hc == null ? '-' : r.hc} | readings ${r.n} | longest sleep ${r.gap} min | activities ${D.acts.filter((a) => dk(a.ts) === r.k).map((a) => a.kind + ' ' + a.km.toFixed(1) + (a.est ? ' est' : a.auto ? ' auto' : '')).join(', ') || 0}`)).join('\n'); }
+function vStepCheck() { const X = S.stepDiag; if (!X) return `${subHead(t('stT'), 'stepcheck')}<div class="skel" style="height:120px"></div>`; const R2 = stepRows(), sl = R2.some((r) => r.gap > 180), dn = (k) => new Date(k + 'T12:00').toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${subHead(t('stT'), 'stepcheck')}<div class="card col" style="gap:0;padding:6px 16px">${R2.map((r) => `<div class="row" style="padding:11px 0;border-bottom:1.5px solid var(--line);gap:10px"><b style="width:86px;flex:none">${dn(r.k)}</b><div class="grow"><b>${num(r.shown)} ${t('steps')}</b><div class="mut" style="font-size:13px">${r.n ? tf('stRow', { n: num(r.n), g: r.gap >= 90 ? tf('hlHours', { n: num(Math.round(r.gap / 60)) }) : num(r.gap) + ' ' + t('uMin') }) : t('stNone')}${r.hc != null ? ' · HC ' + num(r.hc) : ''}</div></div>${r.gap > 180 ? `<span class="pill c-sun">${t('stSlept')}</span>` : ''}</div>`).join('')}</div>
+  ${sl && !X.free && native ? `<div class="card col c-sun"><b>${t('stSleepT')}</b><p style="margin:0;line-height:1.7">${t('stSleepH')}</p><button class="btn" data-a="open-app-settings">${t('openSettings')}</button></div>` : ''}<div class="card col c-sky"><b>${t('stTwoT')}</b><p style="margin:0;line-height:1.7">${t('stTwoH')}</p><button class="btn soft" data-a="steps-copy">${ic('copy', 18)}${t('stCopy')}</button></div>`; }
 const pickRow = (label, act, L, v, hint) => `<div class="set"><div class="grow"><b>${t(label)}</b>${hint ? `<div class="mut">${t(hint)}</div>` : ''}</div><select class="txt" data-a="${act}" style="width:auto;max-width:52%;min-height:46px" aria-label="${t(label)}">${L.map(([k, n]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
 // how much may ring: one choice for everything, and a plain sentence that says what it means today
 const nLevel = () => D.settings.nlvl || 'normal';
@@ -117,7 +125,7 @@ function vSettings() {
    ${sw('voiceupd', SE.voiceUpdates, t('voiceUpdates'), t('voiceUpdatesHint'))}
    ${sw('fusion', SE.fusion, t('fusion'), t('fusionHint'))}
    ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
-   ${native ? `<button class="btn soft" data-a="gps-page" style="width:100%;margin:10px 0">${ic('aim', 18)}${t('gpsPage')}</button>` : ''}
+   ${native ? `<button class="btn soft" data-a="gps-page" style="width:100%;margin:10px 0">${ic('aim', 18)}${t('gpsPage')}</button><button class="btn soft" data-a="steps-page" style="width:100%;margin:0 0 10px">${ic('walk', 18)}${t('stT')}</button>` : ''}
    ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}
    <div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div></div>
   <div class="row" style="gap:6px"><h3>${t('setReminders')}</h3>${ib('reminders')}</div><div class="card" style="padding:4px 18px">

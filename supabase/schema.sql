@@ -929,6 +929,7 @@ begin
   return id;
 end $$;
 
+drop function if exists public.my_groups();
 create or replace function public.my_groups()
 returns table(id uuid, name text, about text, visibility text, role text, members bigint, last_message timestamptz)
 language sql security definer set search_path = public stable as $$
@@ -3049,6 +3050,13 @@ alter table public.group_follows enable row level security;
 alter table public.group_duels enable row level security;
 revoke all on public.group_follows, public.group_duels from anon, authenticated;
 
+drop function if exists public.my_groups();
+create function public.my_groups() returns table(id uuid, name text, about text, visibility text, role text, members bigint, last_message timestamptz, is_page boolean, avatar text, city text, country text)
+language sql security definer set search_path = public stable as $$
+  select g.id, g.name, g.about, g.visibility, m.role, (select count(*) from group_members x where x.group_id = g.id), (select max(created_at) from group_messages gm where gm.group_id = g.id), g.is_page, g.avatar, g.city, g.country
+  from groups g join group_members m on m.group_id = g.id and m.user_id = auth.uid() order by g.name;
+$$;
+grant execute on function public.my_groups() to authenticated;
 create or replace function public.group_is_page(g uuid) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from groups x where x.id = g and x.is_page and is_adult(x.owner) and not is_suspended(x.owner));
 $$;
