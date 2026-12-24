@@ -1,5 +1,5 @@
 # Virtual coffee (قهوهٔ مجازی): definitions
-Status: PROPOSED 2026-12-24, nothing is built. His words: no support yet to win cafes around Polito; for now only the definitions; instead of points call it "virtual coffee"; the app gives a QR; later we build another app that scans it and one coffee goes off; telling bars "give somebody a coffee from me" is a story of its own (later).
+Status: main rules agreed 2026-12-24 (see 1, 1b), nothing is built. His words: no support yet to win cafes around Polito; for now only the definitions; instead of points call it "virtual coffee"; the app gives a QR; later we build another app that scans it and one coffee goes off; telling bars "give somebody a coffee from me" is a story of its own (later).
 
 ## Words
 | Word | Meaning |
@@ -11,7 +11,11 @@ Status: PROPOSED 2026-12-24, nothing is built. His words: no support yet to win 
 
 ## Rules (defaults to be confirmed)
 1. 50 points = 1 coffee: 5 km on foot (his decision, 2026-12-24: 20 km is out of reach). By bike that is 12.5 km with today's kind_points (walk 10, bike 4 a km); not confirmed by him yet. No daily limit (his decision, 2026-12-24): 10 km = 2 coffees, 15 km = 3, and so on; what is left over (2 km of 7) stays in the next cup.
-1b. His proposal of 2026-12-24 (18:07): 1 free coffee at the first install; 3 coffees for the person whose code a new user came with. Advice given, his yes still needed: the 3 only after the new person has walked a first 5 km and been active on 3 days (accounts are anonymous, so installs alone can be made up without end); one welcome cup per account.
+1b. Gifts (agreed 2026-12-24, 18:19):
+   - Welcome: 1 coffee, once per account, after an e-mail is saved.
+   - Invitation: 3 coffees for the person whose code was used, once per new person, when the new person has walked 5 km in one day OR 15 km in the first 7 days (his rule: not the install counts, but that somebody moves and sees that the way leads somewhere). After the first week only "5 km in one day" is left; it has no end date (default, not discussed). Only measured walks.
+   - Open: does cycling count for the invitation at the same rate (12.5 km in a day / 37.5 km in the week)?
+   - Privacy: a plain friend never sees activities, so the inviter sees the kilometres of the new person only as their Guardian; otherwise just "not yet" / "done".
 2. Only measured activities count, and only the server counts them. Missions, breathing, sharing and estimated walks keep growing the sapling but fill no cup: the phone alone could be tricked.
 3. Counting starts on the day of the release. An activity deleted later takes its part back, never below zero.
 4. The sapling, its level and the rankings stay as they are. On the screens where "points" is a reward, the cup is shown instead.

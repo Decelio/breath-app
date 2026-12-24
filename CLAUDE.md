@@ -54,7 +54,7 @@ ios-src/BreathPlugins.swift (same plugin names and answers as the Java ones) + i
 
 ## Start here in a new chat (written 2026-12-24, 17:20)
 Everything is on branch `release/1.0.33` (main is ancient). Released: APK 1.0.33, site 1.0.33 (branch `site`), unsigned Breath.ipa 1.0.33 (prerelease `iphone`).
-- **First task of the new chat**: the virtual coffee, docs/virtual-coffee.md (definitions written 2026-12-24, his yes to the rules is still needed). The pilot with cafes near Polito is OFF: he has no support for it now.
+- **First task of the new chat**: the virtual coffee, docs/virtual-coffee.md (main rules agreed 2026-12-24: 5 km = 1, no daily limit, welcome and invitation gifts; nothing built, outline of the next version needs his yes). The pilot with cafes near Polito is OFF: he has no support for it now.
 - **Done by him**: 1.0.33 installed; he says schema 1.0.33 is run.
 - **Waiting for him**: (optional) redeploy `push` for the new wording; an open-source licence (AGPL proposed, Transitous asks for one); the company address for privacy.html; the "Step check" reports of both Dual copies; a screenshot of the map faults he sees; whether he pays for an Apple developer account (99 USD a year, TestFlight link for friends).
 - **Background**: he works alone and full time on it; first users through Politecnico di Torino; target market the Netherlands, no company registered yet; business plan first, partners later; Decelio stands for mutualism (Earth first, then health). Offerio (shopping and deals) and TravelBest (local places) are concepts only.
