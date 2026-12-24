@@ -84,7 +84,7 @@ const tf = (k, o) => t(k).replace(/\{(\w+)\}/g, (m, x) => (o[x] !== undefined ? 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOCALE = { en: 'en-GB', fa: 'fa-IR', it: 'it-IT', de: 'de-DE', nl: 'nl-NL' };
 const LANGS = [['en', 'English'], ['fa', 'فارسی'], ['it', 'Italiano'], ['de', 'Deutsch'], ['nl', 'Nederlands']];
-const LOC = () => LOCALE[D.lang] || 'en-GB';
+const LOC = () => (D.lang === 'fa' && D.settings.cal === 'greg' ? 'fa-IR-u-ca-gregory' : LOCALE[D.lang] || 'en-GB');
 const WEB = (h) => 'https://decelio.com/breath.html?lang=' + (D.lang || 'en') + (h ? '#' + h : ''); // more about Breath on the website, in the app's language
 const num = (n, d) => { d = d || 0; try { return new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(Number(n || 0)); }
   catch (e) { return Number(n || 0).toFixed(d); } };
@@ -107,6 +107,13 @@ function confetti() { const c = document.createElement('div'); c.className = 'co
 
 // One icon set for the whole app: Tabler Icons (MIT licence, tabler.io/icons), outline, 24 px grid.
 const ICON = {
+  help: '<circle cx="12" cy="12" r="9"/><path d="M12 16v.01"/><path d="M12 13a2 2 0 0 0 .9 -3.8a2 2 0 0 0 -2.9 1.1"/>',
+  phones: '<path d="M5 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z"/><path d="M16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-3"/><path d="M8 17v.01"/>',
+  tram: '<path d="M7 6h10a2 2 0 0 1 2 2v7a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v-7a2 2 0 0 1 2 -2z"/><path d="M5 12h14"/><path d="M12 6v-3"/><path d="M9 3h6"/><path d="M9 18l-2 3"/><path d="M15 18l2 3"/><path d="M9 15h.01"/><path d="M15 15h.01"/>',
+  bus: '<path d="M6 4h12a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"/><path d="M4 12h16"/><path d="M7 18v2"/><path d="M17 18v2"/><path d="M8 15h.01"/><path d="M16 15h.01"/>',
+  metro: '<circle cx="12" cy="12" r="9"/><path d="M8 16v-8l4 5l4 -5v8"/>',
+  train: '<path d="M8 4h8a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3z"/><path d="M5 11h14"/><path d="M12 4v7"/><path d="M8 18l-2 3"/><path d="M16 18l2 3"/><path d="M9 15h.01"/><path d="M15 15h.01"/>',
+  mail: '<path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"/><path d="M3 7l9 6l9 -6"/>',
   aim: '<path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/>',
   expand: '<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>',
   crop: '<path d="M8 5v10a1 1 0 0 0 1 1h10"/><path d="M5 8h10a1 1 0 0 1 1 1v10"/>',
@@ -197,6 +204,10 @@ const ICON = {
 // Small "i" button next to a section title; opens a gentle explanation (texts: info_<key>).
 const INFO_T = { steps: 'stepsForEarthToday', earth: 'earthScore', missions: 'missions', moving: 'startMoving', tiers: 'impactBanner', week: 'thisWeek', breathe: 'breatheTitle', report: 'reportTitle', recent: 'recent',
   ranks: 'ranks', patterns: 'patterns', map: 'mapTab', race: 'weekRace', rewards: 'rewards', guardians: 'myGuardians', keep: 'keepOnTrack', support: 'iSupport', live: 'liveCircle', month: 'monthChallenge',
+  sapling: 'inSapT', history: 'scrHistory', planner: 'planTo', feed: 'scrSocial', chats: 'tog_chats', reminders: 'setReminders', account: 'accT', general: 'setGeneral',
   badges: 'badges', friends: 'friends', groups: 'myGroups', challenges: 'chTitle', tracking: 'setTracking', privacy: 'setPrivacy', share: 'shareTitle' };
+// where each thing is changed, and a small picture
+const INFO_C = { sapling: 'chgGen', week: 'chgGen', history: 'chgTrack', moving: 'chgTrack', planner: 'chgPlan', patterns: 'chgTrack', map: 'chgPriv', ranks: 'chgPriv', feed: 'chgPost', chats: 'chgRem', friends: 'chgPriv', groups: 'chgRem', challenges: 'chgRem', guardians: 'chgPeople', support: 'chgPeople', live: 'chgPeople', keep: 'chgHere', race: 'chgPriv', report: 'chgHere', breathe: 'chgRem', tracking: 'chgHere', privacy: 'chgHere', reminders: 'chgHere', account: 'chgHere', general: 'chgHere' };
+const INFO_A = { week: 'done', history: 'done', moving: 'stop', planner: 'stop', map: 'stop', race: 'bike', month: 'bike', challenges: 'bike', friends: 'heart', guardians: 'heart', support: 'heart', live: 'heart', groups: 'heart', feed: 'heart', breathe: 'air', report: 'fix' };
 const ib = (k) => `<button class="ibtn" data-a="info" data-v="${k}" aria-label="${t('moreInfo')}: ${esc(t(INFO_T[k]))}">i</button>`;
 const ic = (n, s) => `<svg aria-hidden="true"${n === 'back' && D.lang === 'fa' ? ' style="transform:scaleX(-1)"' : ''} width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;

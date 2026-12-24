@@ -147,7 +147,7 @@ footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px}footer 
   <div class="ctas"><a class="btn btn-main" href="https://github.com/Decelio/breath-app/releases/latest/download/Breath.apk" data-t="t11">⬇ Download for Android</a><a class="btn btn-ghost" href="app/index.html" data-t="tip">iPhone version</a><a class="btn btn-ghost" href="#tech" data-t="t12">See the technology</a></div>
   <div class="stats"><div><b data-t="t13">1 stop</b><span data-t="t14">earlier, a few minutes on foot</span></div><div><b data-t="t15">0 €</b><span data-t="t16">free, no ads</span></div><div><b>EU</b><span data-t="t17">privacy by design</span></div></div>
  </div>
- <img class="phone reveal" data-shot="home" src="img/app-home.webp" alt="Breath home screen: today's steps, CO₂ saved and Earth Score" width="320" height="646">
+ <img class="phone reveal" data-shot="plan" src="img/app-plan.webp" alt="Breath plans a trip in Turin: the normal way by tram and metro, and the same way getting off one stop earlier" width="320" height="646">
 </div>
 </section>
 
@@ -301,7 +301,7 @@ function setLang(l) {
   document.querySelectorAll('[data-t]').forEach((e) => { if (d[e.dataset.t]) e.textContent = d[e.dataset.t]; });
   document.querySelectorAll('[data-th]').forEach((e) => { if (d[e.dataset.th]) e.innerHTML = d[e.dataset.th]; });
   document.querySelectorAll('[data-tp]').forEach((e) => { if (d[e.dataset.tp]) e.placeholder = d[e.dataset.tp]; });
-  document.querySelectorAll('img[data-shot]').forEach((e) => { e.src = 'img/app-' + e.dataset.shot + (l === 'fa' ? '-fa' : '') + '.webp'; });
+  document.querySelectorAll('img[data-shot]').forEach((e) => { e.src = 'img/app-' + e.dataset.shot + (l === 'fa' || (l !== 'en' && e.dataset.shot === 'plan') ? '-' + l : '') + '.webp'; });
   document.title = d.title; document.getElementById('lang').value = l; window.__msg = d;
   try { localStorage.setItem('breath.site.lang', l); } catch (e) {}
 }

@@ -19,7 +19,7 @@ window.Cloud = (() => {
     catch (e) { const err = new Error('network'); err.network = true; throw err; }
     finally { if (timer) clearTimeout(timer); }
     let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
-    if (!r.ok) { const m = (data && (data.message || data.msg || data.error_description)) || ('HTTP ' + r.status); const err = new Error(m); err.status = r.status; throw err; }
+    if (!r.ok) { const m = (data && (data.message || data.msg || data.error_description)) || ('HTTP ' + r.status); const err = new Error(m); err.status = r.status; err.code = (data && (data.error_code || data.code)) || ''; throw err; }
     return data;
   }
 
@@ -53,6 +53,24 @@ window.Cloud = (() => {
     D.cloud.allowNew = false; save();
   }
 
+  // ---------- sign in with e-mail and password (1.0.31): the same account on a new phone ----------
+  // The account stays the one it was; e-mail and password are added to it. In Supabase, Authentication > Email, "Confirm email" must be off until own mail (SMTP) is set up.
+  async function setLogin(email, password) { await session();
+    const u = await call('/auth/v1/user', { method: 'PUT', body: email ? { email, password } : { password } });
+    if (email && String(u.email || '').toLowerCase() !== email.toLowerCase()) { D.cloud.mailWait = email; save(); const e = new Error('confirm'); e.code = 'confirm'; throw e; }   // the server first wants a click in a mail
+    if (u.email) { D.cloud.email = u.email; delete D.cloud.mailWait; save(); } return u.email; }
+  async function signIn(email, password) {
+    const s = await call('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password } });
+    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (s.user && s.user.email) || email }); keep(s); return D.cloud.uid; }
+  // what the server knows about me: profile, activities (numbers, no routes) and steps
+  async function mine() { await session(); const me = 'eq.' + D.cloud.uid, acts = [];
+    const p = await call('/rest/v1/profiles?select=display_name,age_band,goal_steps,avatar,invite_code,handle,lang&id=' + me);
+    for (let i = 0; i < 6; i++) { const x = await call(`/rest/v1/activities?select=client_id,kind,km,seconds,co2_kg,elevation_gain_m,started_at,estimated&user_id=${me}&order=started_at.desc&limit=500&offset=${i * 500}`); acts.push(...(x || [])); if (!x || x.length < 500) break; }
+    const steps = await call('/rest/v1/daily_steps?select=day,steps&user_id=' + me + '&order=day.desc&limit=400'); return { profile: (p && p[0]) || null, acts, steps: steps || [] }; }
+  // this phone, for "recording on two phones": a random name that says nothing about the person
+  const device = () => { if (!D.cloud.dev) { D.cloud.dev = 'd-' + uuid().slice(0, 18); save(); } return D.cloud.dev; };
+  const deviceName = () => { const m = /Android [\d.]+; ([^;)]+?)(?: Build|\)|;)/.exec(navigator.userAgent); return (m && m[1].length > 1 ? m[1] : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'Phone').slice(0, 40); };
+
   async function syncProfile(p) {
     await session();
     const basic = { id: D.cloud.uid, display_name: p.display_name, age_band: p.age_band || null, goal_steps: p.goal_steps,
@@ -83,10 +101,11 @@ window.Cloud = (() => {
   async function flush() {
     if (!enabled || !D.cloud.queue.length) return;
     await session();
-    const batch = D.cloud.queue.slice(0, 50);
+    const batch = D.cloud.queue.slice(0, 50); if (!serverOld && !D.cloud.noDev) batch.forEach((a) => { if (!a.device) a.device = device(); });
     try {
       await call('/rest/v1/activities?on_conflict=user_id,client_id', { method: 'POST', prefer: 'return=minimal,resolution=ignore-duplicates', body: batch });
     } catch (e) {
+      if (e.status === 400 && /device/.test(String(e.message))) { D.cloud.noDev = true; batch.forEach((a) => { delete a.device; }); save(); return flush(); }   // a server before 1.0.31
       if (!String(e.message).includes('speed_not_plausible')) throw e;
       // One implausible activity must not block the rest: send one by one, drop the rejected ones.
       for (const a of batch) {
@@ -96,6 +115,10 @@ window.Cloud = (() => {
     }
     D.cloud.queue = D.cloud.queue.slice(batch.length); save();
   }
+
+  // an activity deleted here is deleted there too (otherwise it would come back on the next phone)
+  function dropAct(id) { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); if (D.cloud.uid) D.cloud.dels = (D.cloud.dels || []).concat(String(id)).slice(-200); save(); flushDels().catch(() => {}); }
+  async function flushDels() { if (!enabled || !(D.cloud.dels || []).length) return; await session(); for (const id of D.cloud.dels.slice()) { await call(`/rest/v1/activities?user_id=eq.${D.cloud.uid}&client_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', prefer: 'return=minimal' }); D.cloud.dels = D.cloud.dels.filter((x) => x !== id); save(); } }
 
   function queue(a) {
     D.cloud.queue.push({ client_id: String(a.id), estimated: !!a.est, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), elevation_gain_m: a.gain || 0, started_at: new Date(a.ts).toISOString() });
@@ -141,7 +164,13 @@ window.Cloud = (() => {
   async function reportStatus() { await session(); return call('/rest/v1/reports?select=id,status&order=created_at.desc&limit=50'); }
 
   return {
-    enabled, init, syncProfile, flush, queue, report, reportStatus,
+    enabled, init, dropAct, flushDels, setLogin, signIn, mine, device,
+    ping: (kind, live) => rpc('rec_ping', { dev: device(), nm: deviceName(), k: kind, live }),
+    trackPut: (id, st, en, d) => rpc('track_put', { cid: String(id), dev: device(), st: new Date(st).toISOString(), en: new Date(en).toISOString(), d }),
+    trackTwin: async (st, en) => ((await rpc('track_twin', { dev: device(), st: new Date(st).toISOString(), en: new Date(en).toISOString() })) || [])[0] || null,
+    patchAct: async (id, row) => { await session(); return call(`/rest/v1/activities?user_id=eq.${D.cloud.uid}&client_id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', prefer: 'return=minimal', body: row }); },
+    setNotify: (j) => rpc('set_notify', { j }),
+    syncProfile, flush, queue, report, reportStatus,
     // Which schema.sql the server runs ('' = older than 1.0.11, null = could not ask). Compared with the app version.
     serverVersion: async () => { try { return await call('/rest/v1/rpc/breath_schema', { method: 'POST', body: {}, auth: false }); } catch (e) { return e.status === 404 ? '' : null; } },
     serverOld: () => serverOld,
@@ -264,7 +293,7 @@ window.Cloud = (() => {
     cheers: () => rpc('my_cheers'),
     deleteMe: () => rpc('delete_my_data'),
     // Last 7 days of steps, so the weekly friend challenge uses the same numbers as the phone.
-    pushSteps: async (days) => { await session(); const rows = Object.entries(days).map(([day, steps]) => ({ day, steps: Math.max(0, Math.min(100000, Math.round(steps))) }));
+    pushSteps: async (days) => { await session(); try { return await rpc('steps_put', { dev: device(), days }); } catch (e) { if (e.status !== 404) throw e; } const rows = Object.entries(days).map(([day, steps]) => ({ day, steps: Math.max(0, Math.min(100000, Math.round(steps))) }));
       if (rows.length) await call('/rest/v1/daily_steps?on_conflict=user_id,day', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: rows }); },
     week: () => rpc('circle_week'),
     offers: async () => { await session(); return call('/rest/v1/offers?select=id,partner,title,details,lang,city,min_km_30d,url,ends_at&order=min_km_30d.asc&limit=30'); },
