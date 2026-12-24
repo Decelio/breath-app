@@ -15,6 +15,6 @@ run "(() => { BreathDebug.openTrack('walk'); setTimeout(() => BreathDebug.trkSta
 xcrun simctl location $ID start --speed=1.6 --interval=1 45.0623,7.6942 45.0640,7.6925 45.0655,7.6905 45.0670,7.6885; sleep 50; shot 03-walk
 xcrun simctl launch $ID com.apple.mobilesafari >/dev/null; sleep 40; shot 04-other-app
 xcrun simctl launch $ID $B >/dev/null; sleep 8; shot 05-back
-xcrun simctl terminate $ID $B; sleep 2; SIMCTL_CHILD_BREATH_TEST="JSON.stringify({ m: BreathDebug.S.trk && BreathDebug.S.trk.m, n: BreathDebug.S.trk && BreathDebug.S.trk.pts.length, st: BreathDebug.S.trk && BreathDebug.S.trk.state, gps: BreathDebug.S.trk && BreathDebug.S.trk.gps })" xcrun simctl launch $ID $B >/dev/null; sleep 45; shot 06-after-close
+xcrun simctl terminate $ID $B; sleep 2; SIMCTL_CHILD_BREATH_TEST="setTimeout(() => { const T = BreathDebug.S.trk || {}, P = T.pts || [], G = P.slice(1).map((p, i) => (p.t || 0) - (P[i].t || 0)); console.error('BREATHTEST ' + JSON.stringify({ metres: T.m, points: P.length, state: T.state, gps: T.gps, longestPauseSec: Math.round(Math.max(0, ...G) / 1000), sec: Math.round((Date.now() - T.start) / 1000) })); }, 15000)" xcrun simctl launch $ID $B >/dev/null; sleep 45; shot 06-after-close
 run "(() => { BreathDebug.go('me'); return 'me' })()"; sleep 40; shot 07-settings
 kill $P 2>/dev/null || true; cut -c1-600 /tmp/shots/log.txt | tail -20
