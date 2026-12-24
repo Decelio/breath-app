@@ -5,6 +5,7 @@ function joinLink(kind) { return JOIN_URL + '?c=' + encodeURIComponent(D.cloud.c
 function onLink(url) {
   // a tapped chat notification: breath://open?chat=dm:<id>|g:<id>&name=…
   if (/^breath:\/\/open/.test(String(url))) { let q; try { q = new URL(String(url).replace(/^breath:\/\//, 'https://breath/')).searchParams; } catch (e) { return; }
+    if (q.get('care') && D.profile.onboarded) { S.bell = false; S.later = +q.get('care') || null; render(true); return; }   // a tapped reminder: later, not today, or off
     const chat = q.get('chat') || '', id = chat.slice(chat.indexOf(':') + 1), name = q.get('name') || '';
     if (!D.profile.onboarded || !/^[0-9a-f-]{36}$/.test(id)) return;
     S.bell = false; go('together'); S.togTab = 'chats';

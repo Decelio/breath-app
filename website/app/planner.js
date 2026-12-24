@@ -78,7 +78,7 @@
   /** The same trip with a little more walking. o: { pace (min per km), want, max (extra minutes), stop() }. First idea: get off earlier. Second: get on one stop later. null when nothing sensible is there. */
   async function bitMore(r, to, from, o) {
     const T = r.legs.map((g, i) => (g.mode === 'WALK' ? -1 : i)).filter((i) => i >= 0), z = T[T.length - 1], g = r.legs[z], tail = r.legs.slice(z + 1).reduce((s, x) => s + x.m, 0), min = (m) => m / 1000 * o.pace, pick = (L) => L.filter((x) => x.add >= 3 && x.add <= o.max + 1).sort((a, b) => Math.abs(a.add - o.want) - Math.abs(b.add - o.want))[0];
-    const off = pick(g.stops.map((s, k) => ({ s, k, n: g.stops.length - k, add: min(dist([s.la, s.lo], to) * 1.28 - tail) })).filter((x) => x.n <= 4 && dist([x.s.la, x.s.lo], [g.from.la, g.from.lo]) > 250));
+    const off = pick(g.stops.map((s, k) => ({ s, k, n: g.stops.length - k, add: min(dist([s.la, s.lo], to) * 1.28 - tail) })).filter((x) => x.n <= (o.stops || 4) && dist([x.s.la, x.s.lo], [g.from.la, g.from.lo]) > 250));
     if (off) { const w = (await way('walk', [[off.s.la, off.s.lo], to], false, o.stop))[0], add = min(w.m - tail);
       if (add >= 2.5 && add <= o.max + 2) { const cut = near(g.pts, off.s), legs = r.legs.slice(0, z).concat(Object.assign({}, g, { to: off.s, arr: off.s.t, stops: g.stops.slice(0, off.k), pts: g.pts.slice(0, cut + 1).concat([[off.s.la, off.s.lo]]) }), { mode: 'WALK', from: off.s, to: { n: '', la: to[0], lo: to[1] }, pts: w.pts, m: w.m, dep: off.s.t, arr: off.s.t + min(w.m) * 6e4 });
         return Object.assign(sums({ id: 'stop', legs }), { how: 'off', stopN: off.n, stop: off.s.n, line: g.line, add: Math.max(1, Math.round(add)), later: Math.round((legs[legs.length - 1].arr - r.arr) / 6e4) }); } }
