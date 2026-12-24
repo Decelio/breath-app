@@ -13,6 +13,7 @@ function vMe() {
    ${row('photos', 'var(--green)', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
    ${row('badges', 'var(--purple)', t('badges'), num(nb) + '/' + num(BADGES.length))}
    <button class="lrow" data-a="impact"><i class="dot" style="background:var(--pink)"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
+   <button class="lrow" data-a="coffee"><i class="dot" style="background:var(--sun-d)"></i>${t('cofT')}<span class="chev">${S.coffee && S.coffee.cups ? num(S.coffee.cups) : ''}${ic('chev', 18)}</span></button>
    ${row('reports', 'var(--sun)', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
   </div>
   <div class="card" style="padding:4px 18px">
@@ -67,8 +68,8 @@ function vSupport() {
 }
 // "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
 // The guide belongs to the version: config.guide must be raised with every release (static test), together with gNew and the sections that changed.
-const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'gift', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
-const GUIDE_GO = { gSoil: ['life', '', 'lifeB'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g8: ['invite', '', 'inviteTitle'] };
+const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
+const GUIDE_GO = { gSoil: ['life', '', 'lifeB'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
   return `${subHead(t('guide'))}
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
@@ -86,7 +87,7 @@ function vAbout() {
   <div class="card col"><b>${t('copyright')}</b><p class="mut" style="margin:0">© ${yr} Decelio. ${t('rightsReserved')}</p>
    <p class="mut" style="margin:0">${t('trademarkNote')}</p></div>
   <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
-   <div class="mut">• MapLibre GL JS (BSD-3-Clause)<br>• OpenFreeMap, © OpenMapTiles<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
+   <div class="mut">• MapLibre GL JS (BSD-3-Clause)<br>• OpenFreeMap, © OpenMapTiles<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• QR Code Generator, Kazuhiko Arase (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
   <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
    <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
 }

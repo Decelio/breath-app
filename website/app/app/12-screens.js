@@ -370,7 +370,7 @@ function vWeekRace() {
 function vRewards() {
   const k = km30(), L = D.lang;
   const list = (S.offers || []).filter((o) => !o.lang || o.lang === L);
-  if (!Cloud.enabled || !list.length) return `<div class="card col c-purple"><div class="row"><div class="icon" style="background:var(--purple);color:#fff">${ic('gift')}</div><div class="grow"><div class="row" style="gap:6px"><h3>${t('rewards')}</h3>${ib('rewards')}</div><div class="mut">${t('rewardsSoon')}</div></div></div><a class="btn soft" href="mailto:contact@decelio.com?subject=Breath%20partner">${t('becomePartner')}</a></div>`;
+  if (!Cloud.enabled || !list.length) return vCoffeeCard();
   return `<div class="card col c-purple"><div class="row" style="gap:6px"><h3>${t('rewards')}</h3>${ib('rewards')}</div><div class="mut">${tf('rewardsKm', { k: num(k, 1) })}</div>
    ${list.map((o) => { const need = +o.min_km_30d, ok = k >= need, code = (D.codes || {})[o.id];
      return `<div class="tint col" style="gap:6px"><div class="row between" style="flex-wrap:wrap;gap:6px"><b>${esc(o.title)}</b><span class="pill" style="white-space:nowrap">${esc(o.partner)}</span></div>${o.details ? `<div class="mut">${esc(o.details)}</div>` : ''}${o.city ? `<div class="mut">${ic('pin', 14)} ${esc(o.city)}</div>` : ''}
