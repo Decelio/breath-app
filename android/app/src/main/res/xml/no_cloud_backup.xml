@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Routes stay on the phone (privacy page): nothing goes to the Google account. Moving directly to a new phone by cable or Wi-Fi stays possible. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" /><exclude domain="file" /><exclude domain="database" /><exclude domain="sharedpref" /><exclude domain="external" />
+    </cloud-backup>
+</data-extraction-rules>

@@ -2162,7 +2162,7 @@ create index if not exists posts_reshare on public.posts(reshare_of);
 alter table public.content_reports add column if not exists resolved_at timestamptz;
 alter table public.notifications drop constraint if exists notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
-  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g'));
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g', 'coffee'));
 
 create or replace function public.is_adult(u uuid) returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select age_band in ('18-24', '25-34', '35-49', '50+') from profiles where id = u), false);
@@ -2484,7 +2484,7 @@ do $$ declare t text; begin
 end $$;
 alter table public.notifications drop constraint if exists notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
-  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g'));
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g', 'coffee'));
 
 -- totals on a profile now include walks Breath detected by itself (the app marks them with "about"); points and rankings still don't
 create or replace function public.profile_view(uid uuid)
@@ -3444,6 +3444,136 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.duels(uuid), public.pages_find(text), public.person_follow(uuid, boolean) to authenticated;
 
+-- =====================================================================
+-- 1.0.34: virtual coffee (docs/virtual-coffee.md)
+--  * 50 points of measured activities = 1 cup (5 km on foot, 12.5 km by bike); no daily limit, what is left over stays in the next cup
+--  * welcome: 1 cup, once per account, after an e-mail is saved
+--  * invitation: 3 cups for the inviter when the new person moves 5 km on foot in one day or 15 km in the first 7 days (bike: same points)
+--  * a cup is a thank-you inside the app: no money, no cafe takes part yet. Only these functions write; the phone alone cannot.
+-- =====================================================================
+create or replace function public.coffee_start() returns timestamptz language sql immutable as $$ select timestamptz '2026-12-24 00:00+01' $$;
+create table if not exists public.coffee_moves (
+  id bigserial primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  n int not null check (n <> 0),
+  why text not null check (why in ('welcome', 'invite', 'used')),
+  ref uuid,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists coffee_welcome_once on public.coffee_moves(user_id) where why = 'welcome';
+create unique index if not exists coffee_invite_once on public.coffee_moves(ref) where why = 'invite';
+create index if not exists coffee_moves_user on public.coffee_moves(user_id);
+create table if not exists public.coffee_invites (
+  new_user uuid primary key references auth.users(id) on delete cascade,
+  inviter uuid not null references auth.users(id) on delete cascade,
+  started_at timestamptz not null default now(),
+  done_at timestamptz
+);
+create index if not exists coffee_invites_by on public.coffee_invites(inviter);
+create table if not exists public.coffee_codes (
+  hash text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  until timestamptz not null
+);
+create index if not exists coffee_codes_user on public.coffee_codes(user_id);
+do $$ declare t text; begin
+  foreach t in array array['coffee_moves', 'coffee_invites', 'coffee_codes'] loop
+    execute 'alter table public.' || t || ' enable row level security'; execute 'revoke all on public.' || t || ' from anon, authenticated';
+  end loop;
+end $$;
+-- when an account began: "new" for the invitation. Everybody who is here before 1.0.34 is not new.
+alter table public.profiles add column if not exists born timestamptz;
+update public.profiles set born = coalesce(updated_at, now()) - interval '1 year' where born is null;
+alter table public.profiles alter column born set default now();
+create or replace function public.profiles_born() returns trigger language plpgsql as $$
+begin if tg_op = 'INSERT' then new.born := now(); else new.born := old.born; end if; return new; end $$;
+drop trigger if exists profiles_born on public.profiles;
+create trigger profiles_born before insert or update of born on public.profiles for each row execute function public.profiles_born();
+
+create or replace function public.coffee_points(u uuid) returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce(sum(a.km * kind_points(a.kind)), 0) from activities a where a.user_id = u and not a.estimated and a.started_at >= coffee_start();
+$$;
+create or replace function public.coffee_cups(u uuid) returns int language sql stable security definer set search_path = public as $$
+  select greatest(0, floor(coffee_points(u) / 50)::int + coalesce((select sum(m.n) from coffee_moves m where m.user_id = u), 0)::int);
+$$;
+-- did the new person really move? best day and first week, in points
+create or replace function public.coffee_way(u uuid, since timestamptz) returns table(day numeric, week numeric) language sql stable security definer set search_path = public as $$
+  with a as (select (x.started_at at time zone 'Europe/Rome')::date as d, x.started_at, x.km * kind_points(x.kind) as p from activities x where x.user_id = u and not x.estimated and x.started_at >= since)
+  select coalesce((select max(s) from (select sum(p) as s from a group by d) q), 0), coalesce((select sum(p) from a where started_at < since + interval '7 days'), 0);
+$$;
+create or replace function public.coffee_check() returns trigger language plpgsql security definer set search_path = public as $$
+declare i coffee_invites; w record;
+begin
+  select * into i from coffee_invites where new_user = new.user_id and done_at is null for update;
+  if i.new_user is null then return null; end if;
+  select * into w from coffee_way(i.new_user, i.started_at);
+  if w.day >= 50 or w.week >= 150 then
+    update coffee_invites set done_at = now() where new_user = i.new_user;
+    insert into coffee_moves(user_id, n, why, ref) values (i.inviter, 3, 'invite', i.new_user) on conflict do nothing;
+    perform notify(i.inviter, 'coffee', i.new_user, null);
+  end if;
+  return null;
+end $$;
+drop trigger if exists coffee_check on public.activities;
+create trigger coffee_check after insert or update of km, kind, estimated on public.activities for each row execute function public.coffee_check();
+
+-- the person whose code was used: friend, first Guardian and, if I am new, the inviter for the three cups
+create or replace function public.accept_inviter(code text) returns text language plpgsql security definer set search_path = public as $$
+declare t profiles; v text := trim(both '@ ' from coalesce(code, '')); n int; b timestamptz;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  delete from join_attempts where user_id = auth.uid() and at < now() - interval '1 day';
+  select count(*) into n from join_attempts where user_id = auth.uid() and at > now() - interval '1 hour';
+  if n >= 10 then raise exception 'too_many_tries'; end if;
+  insert into join_attempts(user_id) values (auth.uid());
+  select * into t from profiles where invite_code = upper(regexp_replace(v, '\s', '', 'g')) or handle = lower(v) limit 1;
+  if t.id is null then raise exception 'not_found'; end if;
+  if t.id = auth.uid() then raise exception 'own_code'; end if;
+  if blocked_between(t.id, auth.uid()) then raise exception 'not_found'; end if;
+  if is_minor(auth.uid()) and not exists (select 1 from circle_links where member = auth.uid() and supporter = t.id)
+     and (select count(*) from circle_links where member = auth.uid()) >= 3 then raise exception 'circle_full'; end if;
+  insert into friendships(user_a, user_b) values (least(t.id, auth.uid()), greatest(t.id, auth.uid())) on conflict do nothing;
+  insert into circle_links(supporter, member) values (t.id, auth.uid()) on conflict do nothing;
+  select p.born into b from profiles p where p.id = auth.uid();
+  if b > now() - interval '7 days' and not exists (select 1 from coffee_invites x where x.new_user = t.id and x.inviter = auth.uid()) then   -- two new people cannot invite each other
+    insert into coffee_invites(new_user, inviter, started_at) values (auth.uid(), t.id, b) on conflict do nothing;
+  end if;
+  perform notify(t.id, 'accepted', auth.uid(), null);
+  return coalesce(t.display_name, 'Friend');
+end $$;
+
+-- my cup: {cups, pts (0 to 50 in the cup that fills now), got, used, mail, welcome, invites: [{name, done, day, week}]}; the way of a new person only for the Guardian
+create or replace function public.coffee_mine() returns jsonb language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p numeric; m boolean := false;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  select coalesce(u.email, '') <> '' into m from auth.users u where u.id = me;
+  if m then insert into coffee_moves(user_id, n, why) values (me, 1, 'welcome') on conflict do nothing; end if;
+  p := coffee_points(me);
+  return jsonb_build_object('cups', coffee_cups(me), 'pts', round(p - floor(p / 50) * 50, 1), 'walked', floor(p / 50)::int, 'mail', coalesce(m, false),
+    'welcome', exists (select 1 from coffee_moves where user_id = me and why = 'welcome'),
+    'gifts', (select coalesce(sum(n), 0) from coffee_moves where user_id = me and why = 'invite'),
+    'used', (select coalesce(-sum(n), 0) from coffee_moves where user_id = me and why = 'used'),
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('name', coalesce(q.display_name, 'Friend'), 'done', q.done_at is not null,
+        'day', case when q.g and q.done_at is null then round(q.day) end, 'week', case when q.g and q.done_at is null and q.started_at > now() - interval '7 days' then round(q.week) end) order by q.started_at desc), '[]'::jsonb)
+      from (select f.display_name, i.done_at, i.started_at, w.day, w.week, exists (select 1 from circle_links c join profiles o on o.id = c.member where c.member = i.new_user and c.supporter = me and o.stats_vis = 'friends') as g
+            from coffee_invites i join profiles f on f.id = i.new_user cross join lateral coffee_way(i.new_user, i.started_at) w
+            where i.inviter = me and not blocked_between(me, i.new_user) order by i.started_at desc limit 20) q));
+end $$;
+
+-- one code for one cup, five minutes. Only its hash is kept; nothing about the person is in it. The scanning app for cafes comes later, so nothing takes a cup off yet.
+create or replace function public.coffee_code() returns jsonb language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c text; e timestamptz := now() + interval '5 minutes';
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  if coffee_cups(me) < 1 then raise exception 'no_cup'; end if;
+  c := 'BREATH1:' || upper(replace(gen_random_uuid()::text, '-', ''));
+  delete from coffee_codes where user_id = me or until < now();
+  insert into coffee_codes(hash, user_id, until) values (encode(sha256(convert_to(c, 'utf8')), 'hex'), me, e);
+  return jsonb_build_object('code', c, 'until', e);
+end $$;
+grant execute on function public.coffee_mine(), public.coffee_code() to authenticated;
+
 create or replace function public.delete_my_data() returns void
 language sql security definer set search_path = public as $$
   delete from push_tokens where user_id = auth.uid();
@@ -3466,6 +3596,9 @@ language sql security definer set search_path = public as $$
   delete from friendships where auth.uid() in (user_a, user_b);
   delete from blocks where blocker = auth.uid() or blocked = auth.uid();
   delete from redemptions where user_id = auth.uid();
+  delete from coffee_moves where user_id = auth.uid();
+  delete from coffee_invites where auth.uid() in (new_user, inviter);
+  delete from coffee_codes where user_id = auth.uid();
   delete from live_devices where user_id = auth.uid();
   delete from group_follows where user_id = auth.uid();
   delete from track_parts where user_id = auth.uid();
@@ -3485,12 +3618,31 @@ $$;
 grant execute on function public.may_cheer(uuid) to authenticated;
 alter policy "cheers: send to circle" on public.cheers with check (from_user = auth.uid() and may_cheer(to_user));
 
+-- Privacy page: cloud data goes 12 months after the last sign of life (the app saves the profile whenever it is open). The same steps as "Delete all", one person after another.
+create or replace function public.purge_inactive() returns int language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; old timestamptz := now() - interval '12 months';
+begin
+  for r in select p.id from profiles p where p.updated_at < old and not exists (select 1 from activities a where a.user_id = p.id and a.started_at > old)
+             and not exists (select 1 from daily_steps d where d.user_id = p.id and d.day > old::date) and not exists (select 1 from dm_messages m where m.sender = p.id and m.created_at > old) limit 200 loop
+    perform set_config('request.jwt.claim.sub', r.id::text, true), set_config('request.jwt.claims', jsonb_build_object('sub', r.id)::text, true), set_config('request.uid', r.id::text, true);
+    continue when auth.uid() is distinct from r.id;
+    begin perform set_config('storage.allow_delete_query', 'true', true); delete from storage.objects where owner = r.id; exception when others then null; end;
+    perform delete_my_data(); n := n + 1;
+  end loop;
+  perform set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true), set_config('request.uid', '', true);
+  return n;
+end $$;
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('breath-inactive', '17 3 * * *', 'select public.purge_inactive()');
+exception when others then raise notice 'pg_cron is not there: purge_inactive() has to be started by hand'; end $$;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
@@ -3509,7 +3661,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.33' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.34' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

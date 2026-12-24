@@ -2,7 +2,7 @@ name: Breath CI
 
 on:
   push:
-    branches-ignore: ['phone/**', 'ios/**', 'update/**']
+    branches-ignore: ['phone/**', 'ios/**', 'update/**', 'sign/**']
   pull_request:
   workflow_dispatch:
 
@@ -91,7 +91,12 @@ jobs:
         run: |
           chmod +x gradlew
           # Maven sometimes answers "too many requests": wait and try again
-          for i in 1 2 3 4; do ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon && exit 0; echo "try $i failed"; sleep $((i * 60)); done; exit 1
+          for i in 1 2 3 4; do ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon && exit 0; echo "try $i failed"; sleep $((i * 60)); done; exit 1
+      # The private key (secrets BREATH_KEYSTORE_BASE64 and BREATH_KEY_PASSWORD, alias breath-upload) takes over from the public one; without the secrets the APK keeps the old signature.
+      - name: Private signature (only when the signing secrets are set)
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk plain.apk
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > k.jks; bash tests/phone/sign.sh plain.apk Breath-new.apk "$PWD/k.jks" breath-upload; rm k.jks; else echo '::warning::no signing secrets: this APK still has the public signature'; cp plain.apk Breath-new.apk; fi
       - name: Signed release bundle (only when the signing secrets are set)
         if: ${{ env.KS != '' }}
         working-directory: android
@@ -110,15 +115,15 @@ jobs:
         with:
           name: Breath-APK
           path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
+            Breath-new.apk
             android/app/build/outputs/bundle/release/*.aab
       # The owner's rule: a new version must install over the old one. Same signature, higher number, and really installed over the last release; otherwise nothing is published.
       - name: Same signature and a higher number than the last release
         if: startsWith(github.ref, 'refs/heads/release/')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          B="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"; N=android/app/build/outputs/apk/debug/app-debug.apk
-          "$B/apksigner" verify --print-certs "$N" | grep -q 0ad06ae7c62f52e4057bd4e4f19ae30dbdfc28c6516bd1d13a99300f4a6e8930
+          B="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"; N=Breath-new.apk
+          "$B/apksigner" verify --print-certs --min-sdk-version 26 "$N" | grep -q 0ad06ae7c62f52e4057bd4e4f19ae30dbdfc28c6516bd1d13a99300f4a6e8930
           V=$(node -p "require('./package.json').version"); L=$(gh release list --limit 20 --exclude-pre-releases --json tagName -q '.[].tagName' | grep -v "^v$V$" | sort -V | tail -1); echo "LAST=${L#v}" >> "$GITHUB_ENV"
           curl -fsSL -o last.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$L/Breath-${L#v}.apk"
           c() { "$B/aapt2" dump badging "$1" | grep -o "versionCode='[0-9]*'" | grep -o '[0-9]*'; }; echo "$(c last.apk) -> $(c "$N")"; [ "$(c "$N")" -gt "$(c last.apk)" ]
@@ -126,14 +131,14 @@ jobs:
       - name: Install it over the last release on an emulator, data kept
         if: startsWith(github.ref, 'refs/heads/release/')
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none, script: 'bash tests/phone/update.sh android/app/build/outputs/apk/debug/app-debug.apk $LAST' }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none, script: 'bash tests/phone/update.sh Breath-new.apk $LAST' }
       # A direct .apk link that opens on the phone (artifacts above always download as .zip).
       - name: Publish the APK as a GitHub release (release/* branches)
         if: startsWith(github.ref, 'refs/heads/release/')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V=$(node -p "require('./package.json').version")
-          cp android/app/build/outputs/apk/debug/app-debug.apk "Breath-$V.apk"
+          cp Breath-new.apk "Breath-$V.apk"
           cp "Breath-$V.apk" Breath.apk   # fixed name: .../releases/latest/download/Breath.apk always gives the newest version (used in invite texts)
           NOTES="Test build for Android 8.0+. On the phone, tap Breath-$V.apk below to download and install it. Changes: see CHANGELOG.md."
           gh release create "v$V" "Breath-$V.apk" Breath.apk --target "$GITHUB_SHA" --title "Breath $V" --notes "$NOTES" --latest \

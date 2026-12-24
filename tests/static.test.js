@@ -45,6 +45,8 @@ for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['r
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', 'www', f), 'utf8');
   const keys = (s) => new Set([...s.matchAll(/^\s+'([a-z0-9-]+)':\s*(async\s*)?\(/gm)].map((m) => m[1])), A = keys(app);
   for (const f of ['chat.js', 'tree.js', 'mention.js']) for (const k of keys(R(f))) ok(!A.has(k), `action "${k}" in ${f} replaces the one in www/app`); }
+// the reminders of the phone carry the words of this version
+{ const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'docs/make-care.js'), 'check']); ok(r.status === 0, 'www/care.json is old: run node docs/make-care.js'); }
 // one version everywhere: the release tag comes from package.json, the phone shows config.js, Android uses build.gradle, the server reports schema.sql
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8');
   const v = JSON.parse(R('package.json')).version, cv = R('www/config.js').match(/version:\s*'([^']+)'/)[1], cs = R('www/config.js').match(/schema:\s*'([^']+)'/)[1],

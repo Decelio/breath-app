@@ -31,14 +31,14 @@ public class HealthAlarm extends BroadcastReceiver {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
     /** items: [{id, hour, minute, title, body}]; replaces the old list. A pending snooze stays unless its reminder is gone. */
-    static void set(Context c, JSONArray items, String m15, String h1, String no, int goal) {
+    static void set(Context c, JSONArray items, String m15, String h1, String no, int goal, String lang) {
         JSONArray old = list(c);
         for (int i = 0; i < old.length(); i++) {
             int id = old.optJSONObject(i).optInt("id"); boolean stays = false;
             for (int j = 0; j < items.length(); j++) if (items.optJSONObject(j).optInt("id") == id) stays = true;
             cancel(c, id); if (!stays) { cancel(c, id + AGAIN); NotificationManagerCompat.from(c).cancel(id); }
         }
-        prefs(c).edit().putString("list", items.toString()).putString("m15", m15).putString("h1", h1).putString("no", no).putInt("goal", goal).apply();
+        prefs(c).edit().putString("list", items.toString()).putString("m15", m15).putString("h1", h1).putString("no", no).putInt("goal", goal).putString("lang", lang).apply();
         planAll(c);
     }
 
@@ -80,7 +80,8 @@ public class HealthAlarm extends BroadcastReceiver {
     }
 
     /** One look for every health reminder, with its three buttons. */
-    static void show(Context c, int id, String title, String body) {
+    static void show(Context c, int id, String title0, String body0) {
+        final String[] w = CareText.now(c, id, title0, body0); final String title = w[0], body = w[1];   // the words of the installed version, never the ones of an old plan
         SharedPreferences sp = prefs(c); HealthChannel.ensure(c);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, "breath_health").setSmallIcon(R.drawable.ic_stat_breath).setColor(0xFF2F7A4B).setContentTitle(title).setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body)).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_DEFAULT);

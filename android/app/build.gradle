@@ -7,8 +7,8 @@ android {
         applicationId "com.decelio.breath"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 37
-        versionName "1.0.33"
+        versionCode 38
+        versionName "1.0.34"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +22,8 @@ android {
     if (ksFile.exists()) ks.load(new FileInputStream(ksFile))
     if (System.getenv('BREATH_KEYSTORE')) { ks.storeFile = System.getenv('BREATH_KEYSTORE'); ks.storePassword = System.getenv('BREATH_KEY_PASSWORD'); ks.keyAlias = 'breath-upload'; ks.keyPassword = System.getenv('BREATH_KEY_PASSWORD') }
     signingConfigs {
-        // Test builds (the APK on GitHub) are always signed with this fixed debug key, so a new version installs
-        // over the old one and keeps the phone's data. Debug keys are not secret; Play builds use the release key.
+        // The first public key of Breath: every APK up to 1.0.33 carries it, so a new version has to show it too, otherwise it does not install over them.
+        // It lies in the open. As soon as the private key is in the secrets of the repository, tests/phone/sign.sh hands over to it (Android 9 and newer).
         debug {
             storeFile file('breath-debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android'
         }
@@ -34,7 +34,7 @@ android {
     buildTypes {
         debug { signingConfig signingConfigs.debug }
         release {
-            if (ks.storeFile) signingConfig signingConfigs.release
+            signingConfig ks.storeFile ? signingConfigs.release : signingConfigs.debug   // the APK of the test releases: not debuggable, same signature as before
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
