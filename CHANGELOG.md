@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.31 (2026-12-24)
+- Planner: tram, bus, metro and train first, with times and stops; then the same way with a few minutes more on foot (one stop earlier or later). Long walks are no longer made longer. A notification before your stop.
+- Account: e-mail and password (optional); sign in on a new phone and activities, points, friends and groups come back.
+- Two phones with one account: a notice when both record, one joined route, counted once; steps are not added up.
+- History: Persian calendar in Persian (Settings can change it), "Previous days" under today, choosing across days.
+- An "i" in every section: what it is, how to use it, how to change it; the story of the sapling in pictures.
+- First questions: name, age, e-mail. A page explains what a Guardian (a gardener) is and where to find one.
+- Reminders: Quiet, Normal or Everything, with a sentence that says how often Breath rings; quiet hours; at most five reactions a day.
+- An activity deleted on the phone is deleted on the server too.
+- Site: the technology of Breath.
+
 ## 1.0.30 (2026-12-24)
 No server work beyond 1.0.29.
 New

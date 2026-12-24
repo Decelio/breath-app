@@ -47,5 +47,5 @@ for lang in ['en', 'fa', 'it', 'de', 'nl']:
         for x in pg.evaluate(CHECK_JS): PROBLEMS.append(f'[{lang}] after redeem: {x}')
         if lang == 'it': pg.locator('text=Gara').first.scroll_into_view_if_needed(); pg.screenshot(path='/tmp/cloud_it.png', full_page=False)
         PROBLEMS.extend(f'[{lang}] {e}' for e in errs); b.close()
-if not any('daily_steps' in c for c in CALLS): PROBLEMS.append('steps were never pushed to daily_steps')
+if not any('daily_steps' in c or 'steps_put' in c for c in CALLS): PROBLEMS.append('steps were never pushed to daily_steps')
 print('\n'.join(PROBLEMS)); print(f'{len(PROBLEMS)} problem(s)' if PROBLEMS else 'cloud e2e checks passed')
