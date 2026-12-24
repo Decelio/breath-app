@@ -703,7 +703,7 @@ def tree_check(p):
         # first steps card on Home, and the guide marks one of them done
         if pg.locator('[data-a=st-hide]').count() != 1: fail(f'{tag} no "first steps" card for a new person')
         pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=guide]'); pg.wait_for_timeout(300); check(pg, tag + ' guide')
-        if pg.locator('.scr .card h3').count() < 8: fail(f'{tag} the guide is incomplete')
+        if pg.locator('.scr [data-a=g-tog]').count() < 12: fail(f'{tag} the guide is incomplete')
         if not pg.evaluate("window.BreathTest.D.guideSeen"): fail(f'{tag} reading the guide was not noted')
         pg.click('[data-a=me-back]')
         pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300)

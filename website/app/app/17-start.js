@@ -16,7 +16,7 @@ if (AppP) {
   AppP.addListener('backButton', () => goBack());
   AppP.addListener('appUrlOpen', (e) => onLink(e && e.url));
   try { AppP.getLaunchUrl().then((r) => { if (r && r.url) onLink(r.url); }).catch(() => {}); } catch (e) {}
-  AppP.addListener('resume', () => { syncDaily(); pullAuto(); updateShields(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
+  AppP.addListener('resume', () => { syncDaily(); pullAuto(); updateSoil(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
@@ -26,7 +26,7 @@ document.addEventListener('visibilitychange', () => { if (WEBAPP && recording() 
 render();
 healthAvailable().then((v) => { S.hcAvail = v; if (v && S.screen === 'home') render(true); });
 if (D.settings.stepsOn) startSteps(); else syncDaily();
-if (D.profile.onboarded) { checkMissions(); checkBadges(); updateShields(); if (D.settings.auto) startAuto(false).then(pullAuto);
+if (D.profile.onboarded) { checkMissions(); checkBadges(); updateSoil(); if (D.settings.auto) startAuto(false).then(pullAuto);
 resumeRoute().catch(() => {});
 if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!r.granted; }).catch(() => {}); scheduleReminders(false); }
 // ask for notifications right at the first start (once), before onboarding — like other messengers

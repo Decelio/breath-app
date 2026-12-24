@@ -270,7 +270,8 @@ const A = {
   'vt-go': () => { const v = (document.getElementById('vtIn') || {}).value || ''; S.voiceText = false; render(true); handleVoice(v); },
   'vt-ex': (el) => { S.voiceText = false; render(true); handleVoice(el.dataset.v); },
   'vt-close': () => { S.voiceText = false; render(true); },
-  'shield-ok': () => { S.shieldMsg = false; render(true); },
+  life: () => { S.why = null; S.life = 1; render(true); }, 'life-x': () => { S.life = null; render(true); }, 'dry-ok': () => { D.dryOk = daysAgo(1); save(); render(true); },
+  'life-set': (el) => { const v = +el.dataset.v; setRest(v, dryRun()); D.dryOk = daysAgo(1); updateSoil(); S.life = null; toast(t(v ? 'restHome' : 'lifeDone')); render(true); },
   'in-save': (el) => { const f = D.inbox.find((x) => x.id === el.dataset.v); if (!f) return; D.inbox = D.inbox.filter((x) => x !== f); saveDetected(f); checkMissions(); checkBadges(); toast(t('detectedSaved')); haptic('success'); render(true); },
   'in-drop': (el) => { D.inbox = D.inbox.filter((x) => x.id !== el.dataset.v); save(); render(true); },
   'in-all': () => { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); save(); toast(t('detectedSaved')); render(true); },
@@ -439,6 +440,7 @@ app.addEventListener('change', (e) => { const el = e.target, a = el.dataset.a;
   if (a === 'ck-day') { D.settings.checkin.day = +el.value; save(); scheduleReminders(true); }
   if (a === 'ck-time') { D.settings.checkin.time = el.value; save(); scheduleReminders(true); }
   if (a === 'quiet') { D.settings.quiet = +el.value; save(); scheduleReminders(true); }
+  if (a === 'soil-min') { D.settings.soilMin = +el.value; updateSoil(); scheduleReminders(false); render(true); }
   if (a === 'rest-set') { setRest(+el.value); render(true); }
   if (a === 'hide-m') { D.settings.hideM = +el.value; save(); }
   if (el.dataset.mr && el.value) { const m = MR(); m[el.dataset.mr] = el.value; m.bar = -1; render(true); } });

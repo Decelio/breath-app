@@ -190,7 +190,7 @@ async function trkFinish() {
   D.acts.push(a); keepRoutes([a]); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a); twinDone(a, track, T);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
-  S.upN = 0; go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateShields(); scheduleReminders(false);
+  S.upN = 0; go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateSoil(); scheduleReminders(false);
 }
 // Fewer points, same shape (Douglas-Peucker): 3 m tolerance, coarser only when a route is still very long.
 function simplify(P, max) { max = max || 700; if (P.length < 3) return P; let tol = 3, out = P;

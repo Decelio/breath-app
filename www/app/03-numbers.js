@@ -26,11 +26,29 @@ function refreshLive() {
   });
 }
 function dayKm(key) { return sum(D.acts.filter((a) => dk(a.ts) === key), (a) => a.km); }
-function activeDay(key) { return D.acts.some((a) => dk(a.ts) === key) || !!D.goalDays[key] || !!D.shielded[key]; }
+// A day on which the sapling was looked after: enough steps, ten minutes or a kilometre of activity, or the goal. Once noted in D.wet it stays, also if the daily minimum changes later.
+const soilMin = () => D.settings.soilMin || 1000, enoughAct = (a) => (a.secs || 0) >= 600 || (a.km || 0) >= 1 || a.ts < (D.soilFrom || 0);
+// after a rest of three days or more, half is enough for three days
+const soilNeed = (k) => (D.rests || []).some(([a, b]) => { const g = Math.round((new Date(k + 'T12:00') - new Date(b + 'T12:00')) / 864e5), l = Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5) + 1; return l >= 3 && g >= 1 && g <= 3; }) ? soilMin() / 2 : soilMin();
+const daySteps = (k) => k === today() ? stepsToday() : D.stepHist[k] || 0;
+function activeDay(key) { return !!(D.wet || {})[key] || !!D.goalDays[key] || !!D.shielded[key] || daySteps(key) >= soilNeed(key) || D.acts.some((a) => enoughAct(a) && dk(a.ts) === key); }
 // Rest: ill, travelling, exams. D.rests = [[first day, last day], …]; those days neither count nor break the run of days, and all reminders are silent.
 const restDay = (k) => (D.rests || []).some(([a, b]) => k >= a && k <= b), resting = () => { const k = today(); return (D.rests || []).find(([a, b]) => k >= a && k <= b) || null; };
-function setRest(n) { const k = today(); D.rests = (D.rests || []).map(([a, b]) => (b >= k ? [a, daysAgo(1)] : [a, b])).filter(([a, b]) => a <= b).slice(-30); if (n) { const e = new Date(); e.setDate(e.getDate() + n - 1); D.rests.push([k, dk(e.getTime())]); } save(); scheduleReminders(false); }
-function streak() { let n = 0; for (let i = activeDay(today()) ? 0 : 1; ; i++) { const k = daysAgo(i); if (activeDay(k)) n++; else if (!restDay(k)) break; } return n; }
+// back = that many days before today rest too ("I was ill yesterday"); n = 0 ends the rest
+function setRest(n, back) { const k = today(); D.rests = (D.rests || []).map(([a, b]) => (b >= k ? [a, daysAgo(1)] : [a, b])).filter(([a, b]) => a <= b).slice(-30); if (back) D.rests.push([daysAgo(back), daysAgo(1)]); if (n) { const e = new Date(); e.setDate(e.getDate() + n - 1); D.rests.push([k, dk(e.getTime())]); } save(); scheduleReminders(false); }
+// quiet days right before today (at most seven): the ones a person can still call "rest"
+function dryRun() { let n = 0; while (n < 7 && !activeDay(daysAgo(n + 1)) && !restDay(daysAgo(n + 1))) n++; return n; }
+function soil() {   // the days in a row and the water (soil.js)
+  const ok = new Set([...Object.keys(D.wet || {}), ...Object.keys(D.goalDays), ...Object.keys(D.shielded || {})]); for (const a of D.acts) if (enoughAct(a)) ok.add(dk(a.ts)); for (const k of Object.keys(D.stepHist)) if (k !== today() && D.stepHist[k] >= soilNeed(k)) ok.add(k);
+  const now = today(); if (activeDay(now)) ok.add(now); else ok.delete(now); let first = now; for (const k of ok) if (k < first) first = k;
+  const L = []; for (let i = 0; i < 1500; i++) { const k = daysAgo(i); if (k < first) break; if (i || ok.has(k)) L.push(ok.has(k) ? 'ok' : restDay(k) ? 'rest' : 'dry'); }
+  return Soil.run(L.reverse()); }
+const streak = () => soil().n;
+// the last week is noted, and a new drop is told once
+function updateSoil() {
+  if (!D.soilFrom) D.soilFrom = Date.now(); if (!D.wet) D.wet = {};
+  for (let i = 0; i < 8; i++) { const k = daysAgo(i); if (!D.wet[k] && activeDay(k)) D.wet[k] = 1; }
+  const w = soil().w; if (D.drops != null && w > D.drops) toast(t('soilDrop')); D.drops = w; save(); }
 function level() { let l = 0; LEVELS.forEach((v, i) => { if (D.points >= v) l = i; }); return l; }
 function earth() {
   const wk = actsSince(7), km = sum(wk, (a) => a.km), co2 = km * CO2_PER_KM;
@@ -160,6 +178,8 @@ async function scheduleReminders(ask) {
     if (!D.settings.notif) { await own([]); return true; }
     const rs = resting(); if (rs) { await own([]); const at = new Date(rs[1] + 'T10:00:00'); at.setDate(at.getDate() + 1); await Notif.schedule({ notifications: [{ id: 304, title: t('restBackT'), body: t('restBackB'), schedule: { at } }] }).catch(() => {}); return true; }
     if (D.settings.remind) { const [h, m] = D.settings.remindAt.split(':').map(Number); const n = new Date(), p = upPlan(n.getHours() * 60 + n.getMinutes() >= h * 60 + m ? 1 : 0), over = p.done >= p.goal; health.push({ id: 101, title: over || !D.acts.length ? t('nMoveTitle') : upTitle(p), body: over || !D.acts.length ? t('nMoveBody') : p.why === 'rest' ? t('nMoveBody') : upWay(p), hour: h, minute: m }); }
+    // the morning after a quiet day: checked on the phone itself (HealthAlarm.java: yesterday under `min`, the day before not), so only on the first one, never every morning
+    const so = soil(); if (native && S.stepsState === 'on' && so.n && nLevel() !== 'calm') { const d = Math.floor(Date.now() / 864e5) % 3, ok = [...Array(8)].map((_, i) => daysAgo(i)).filter((k) => activeDay(k) || restDay(k)); health.push({ id: 102, title: t('soilN' + d), body: t(so.w > 0 || so.n > Soil.BACK ? 'soilNb' : 'soilNb0'), hour: Math.min(12, D.settings.wakeH + 2), minute: 10, min: soilMin(), ok }); }
     if (D.settings.water) { const ev = D.settings.waterEvery || 3; for (let h = D.settings.wakeH + 1, i = 0; h < D.settings.sleepH && i < 8; h += ev, i++) health.push({ id: 210 + i, title: t('nWaterTitle'), body: t('nWaterBody'), hour: h, minute: 0 }); }
     await own(health);
     const ck = D.settings.checkin; if (ck.on) { const [h, m] = ck.time.split(':').map(Number); list.push({ id: 302, title: t('nCheckTitle'), body: D.guardians[0] ? tf('nCheckBody', { n: D.guardians[0].name }) : t('nCheckBody0'), schedule: { on: { weekday: ck.day + 1, hour: h, minute: m } } }); }

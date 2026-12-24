@@ -67,8 +67,8 @@ function vSupport() {
 }
 // "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
 // The guide belongs to the version: config.guide must be raised with every release (static test), together with gNew and the sections that changed.
-const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'gift', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
-const GUIDE_GO = { gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g8: ['invite', '', 'inviteTitle'] };
+const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'gift', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
+const GUIDE_GO = { gSoil: ['life', '', 'lifeB'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
   return `${subHead(t('guide'))}
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
@@ -132,6 +132,7 @@ function vSettings() {
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
    ${SE.notif ? vNotifLevel() : ''}
    <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><div><b>${t('restT')}</b><div class="mut">${resting() ? tf('restUntil', { d: new Date(resting()[1] + 'T12:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) }) : t('restH')}</div></div><select class="txt" data-a="rest-set" style="min-height:44px" aria-label="${t('restT')}"><option value="0">${t('restNo')}</option>${resting() ? `<option value="" selected>${t('restOn')}</option>` : ''}${[1, 3, 7, 14].map((n) => `<option value="${n}">${tf('restDays', { n: num(n) })}</option>`).join('')}</select></div>
+   <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row"><div class="grow"><b>${t('soilMinT')}</b><div class="mut">${t('soilMinH')}</div></div>${ib('soil')}</div><select class="txt" data-a="soil-min" style="min-height:44px" aria-label="${t('soilMinT')}">${[300, 500, 1000, 2000, 3000].map((n) => `<option value="${n}" ${soilMin() === n ? 'selected' : ''}>${tf('soilMinN', { n: num(n) })}</option>`).join('')}</select></div>
    ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
    ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) + sw('mall', SE.mentionAll !== false && !isYoung(), t('atAll'), t(isYoung() ? 'atAllYoung' : 'atAllH')) : ''}
    ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}

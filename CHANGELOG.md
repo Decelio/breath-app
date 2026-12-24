@@ -5,6 +5,7 @@
 - Rankings of groups, cities and countries, next to the ranking of people. The city is chosen by hand, never taken from GPS; at least three people are needed.
 - History: choosing several days or activities shows a bar chart at the top (km, time, steps, activities); days with only steps can be chosen too.
 - Steps: after a pause in the background, old steps could be written to the wrong time or day; this was seen most with two copies of Breath on one phone. Fixed. Long gaps are spread by the usual rhythm of a day. Settings > Step check shows what the counter said and copies a report.
+- Days in a row: the water in the soil. A quiet day (under 1000 steps, the person can choose) drinks one saved drop and the number stays; without water it goes three days back, never straight to zero. A friendly word the next morning, once. "I could not walk" makes the last days, or the coming ones, a rest; no reason is asked or stored. It replaces the shields.
 - Map: stops, shops, sights, schools, house numbers; walking parts dotted; stop names on a planned way.
 - Guide rewritten: every section, with buttons to it, and what is new. From now on it changes with every version (a test checks it).
 - Site: fuller first page, own pages for Offerio and TravelBest.

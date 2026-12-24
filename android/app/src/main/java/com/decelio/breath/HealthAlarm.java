@@ -56,6 +56,23 @@ public class HealthAlarm extends BroadcastReceiver {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 
+    /** The morning after a quiet day (item with "min"): it speaks only if yesterday had too few steps and the day before did not, so never two mornings in a row. "ok" = days the app already counts (an activity, a rest). */
+    private static boolean quiet(Context c, int id, long now) {
+        JSONArray l = list(c);
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject o = l.optJSONObject(i); if (o == null || o.optInt("id") != id || o.optInt("min") <= 0) continue;
+            JSONArray ok = o.optJSONArray("ok"); JSONObject days = StepStore.load(c).days; TimeZone tz = TimeZone.getDefault();
+            return !firstDry(days, ok, o.optInt("min"), StepLog.dayKey(before(now, 1, tz), tz), StepLog.dayKey(before(now, 2, tz), tz));
+        }
+        return false;
+    }
+    static long before(long now, int days, TimeZone tz) { Calendar c = Calendar.getInstance(tz); c.setTimeInMillis(now); c.add(Calendar.DAY_OF_MONTH, -days); return c.getTimeInMillis(); }
+    static boolean firstDry(JSONObject days, JSONArray ok, int min, String yesterday, String earlier) { return !good(days, ok, min, yesterday) && good(days, ok, min, earlier); }
+    private static boolean good(JSONObject days, JSONArray ok, int min, String k) {
+        for (int i = 0; ok != null && i < ok.length(); i++) if (k.equals(ok.optString(i))) return true;
+        return days != null && days.optDouble(k, 0) >= min;
+    }
+
     static void cancel(Context c, int code) {
         AlarmManager am = c.getSystemService(AlarmManager.class); PendingIntent p = PendingIntent.getBroadcast(c, code, intent(c, FIRE, 0), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (am != null && p != null) { am.cancel(p); p.cancel(); }
@@ -90,6 +107,7 @@ public class HealthAlarm extends BroadcastReceiver {
             long since = in.getLongExtra("since", 0);
             if (since == 0) { JSONArray l = list(c); for (int i = 0; i < l.length(); i++) { JSONObject o = l.optJSONObject(i); if (o != null && o.optInt("id") == id) plan(c, o); } }
             else if (id == MoveReminder.NOTIF_ID && MoveReminder.movedSince(c, since)) return;   // already walked: nothing to say
+            if (since == 0 && quiet(c, id, now)) return;
             show(c, id, title, body);
         }
     }

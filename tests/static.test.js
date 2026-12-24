@@ -19,7 +19,7 @@ for (const m of app.matchAll(/\bt[f]?\('([A-Za-z0-9_\-]+)'[,)]/g)) ok(m[1] in I.
 // 3. every literal data-a has a handler
 const handlers = new Set([...app.slice(app.indexOf('const A = {')).matchAll(/(?:^|[,{])\s*'?([a-z][\w-]*)'?\s*:\s*(?:async\s*)?\(/gm)].map((m) => m[1]));
 const dynamic = /^(sees-|lang$)/;
-for (const m of app.matchAll(/data-a="([a-z][\w-]*)"/g)) ok(handlers.has(m[1]) || new RegExp("'" + m[1] + "': ").test(fs.readFileSync(path.join(W, 'tree.js'), 'utf8')) || dynamic.test(m[1]) || ['lang-sel', 'remind-at', 'ck-day', 'ck-time', 'quiet', 'hide-m', 'hl-wake', 'hl-sleep', 'hl-move', 'hl-water', 'rest-set', 'duel-mine'].includes(m[1]), 'no handler for data-a=' + m[1]);
+for (const m of app.matchAll(/data-a="([a-z][\w-]*)"/g)) ok(handlers.has(m[1]) || new RegExp("'" + m[1] + "': ").test(fs.readFileSync(path.join(W, 'tree.js'), 'utf8')) || dynamic.test(m[1]) || ['lang-sel', 'remind-at', 'ck-day', 'ck-time', 'quiet', 'hide-m', 'hl-wake', 'hl-sleep', 'hl-move', 'hl-water', 'rest-set', 'soil-min', 'duel-mine'].includes(m[1]), 'no handler for data-a=' + m[1]);
 // 4. GPS filter accuracy on simulated noisy tracks (must stay within 5%)
 function hav(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.la - a.la) * r, dLo = (b.lo - a.lo) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
 const kfSrc = app.slice(app.indexOf('function Kalman(q)'), app.indexOf('function stride()')); const Kalman = new Function(kfSrc + '; return Kalman;')();

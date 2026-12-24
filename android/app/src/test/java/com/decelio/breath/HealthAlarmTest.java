@@ -1,6 +1,8 @@
 package com.decelio.breath;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Calendar;
 import java.util.TimeZone;
@@ -10,6 +12,14 @@ public class HealthAlarmTest {
     static final TimeZone TZ = TimeZone.getTimeZone("Europe/Rome");
     static long at(int month, int d, int h, int m) { Calendar c = Calendar.getInstance(TZ); c.clear(); c.set(2027, month, d, h, m); return c.getTimeInMillis(); }
 
+    @Test public void speaksOnlyAfterTheFirstQuietDay() throws Exception {
+        org.json.JSONObject d = new org.json.JSONObject().put("2027-01-03", 5200d).put("2027-01-04", 640d); org.json.JSONArray none = new org.json.JSONArray();
+        assertTrue(HealthAlarm.firstDry(d, none, 1000, "2027-01-04", "2027-01-03"));
+        assertFalse(HealthAlarm.firstDry(d, none, 500, "2027-01-04", "2027-01-03"));
+        assertFalse(HealthAlarm.firstDry(d, none, 1000, "2027-01-05", "2027-01-04"));
+        assertFalse(HealthAlarm.firstDry(d, new org.json.JSONArray().put("2027-01-04"), 1000, "2027-01-04", "2027-01-03"));
+    }
+    @Test public void yesterdayOverTheClockChange() { assertEquals(at(2, 27, 10, 10), HealthAlarm.before(at(2, 28, 10, 10), 1, TZ)); }
     @Test public void laterToday() { assertEquals(at(0, 5, 11, 0), HealthAlarm.next(at(0, 5, 9, 30), 11, 0, TZ)); }
     @Test public void tomorrowWhenPassed() { assertEquals(at(0, 6, 11, 0), HealthAlarm.next(at(0, 5, 11, 0), 11, 0, TZ)); }
     @Test public void sameClockTimeAfterTheClockChange() { assertEquals(at(2, 28, 11, 0), HealthAlarm.next(at(2, 27, 12, 0), 11, 0, TZ)); }
