@@ -193,7 +193,10 @@ window.Cloud = (() => {
     postsOf: (uid, before) => rpc('page_posts', { uid, before: before || null }).catch((e) => { if (e.status === 404) return rpc('posts_of', { uid, before: before || null }); throw e; }),
     page: (uid) => rpc('page_view', { uid }),
     pageSave: (pub, bio) => rpc('page_save', { pub: !!pub, bio: bio || '' }),
-    follow: (uid, on_) => rpc('follow_set', { uid, on_ }),
+    // one button (1.0.33); an older server still has two things behind it: following a public page and friend requests
+    personFollow: async (uid, on_) => { try { return await rpc('person_follow', { uid, on_ }); } catch (e) { if (e.status !== 404) throw e; }
+      if (!on_) { await rpc('follow_set', { uid, on_: false }).catch(() => {}); await rpc('unfriend', { other: uid }); return 'none'; }
+      try { await rpc('follow_set', { uid, on_: true }); return 'follow'; } catch (e) { if (!/not_public|adults_only/.test(String(e.message))) throw e; } const r = await rpc('send_request', { to_user: uid, kind: 'friend' }); return r === 'sent' ? 'sent' : 'friend'; },
     followList: (which) => rpc('my_follow_list', { which }),
     followerRemove: (uid) => rpc('follower_remove', { uid }),
     postGet: (id) => rpc('post_get', { id }),
@@ -207,7 +210,7 @@ window.Cloud = (() => {
     postMediaDelete: async (path) => { await session(); await fetch(base + '/storage/v1/object/post-media/' + path, { method: 'DELETE', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } }); },
     notifs: () => rpc('my_notifications'),
     notifsRead: () => rpc('notifications_read'),
-    nudge: (who) => rpc('nudge', { who }),
+    nudge: (who) => rpc('nudge', { who }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
     dmSend: (who, body) => rpc('dm_send', { who, body }),
     dmThread: (who, after) => rpc('dm_thread', { who, after: after || null }),
     dmList: () => rpc('dm_list'),
@@ -264,7 +267,7 @@ window.Cloud = (() => {
     setInsights: (on_) => rpc('set_insights', { on_ }),
     commentDelete: (id) => rpc('comment_delete', { id }),
     reportContent: (target, target_id, reason) => rpc('report_content', { target, target_id, reason: reason || null }),
-    groupPage: (gid) => rpc('group_page', { gid }), groupPagePosts: (gid) => rpc('group_page_posts', { gid }), groupPageSave: (o) => rpc('group_page_save', o), groupFollow: (gid, on) => rpc('group_follow', { gid, on_: on }), groupFind: (q) => rpc('group_find', { q }),
+    groupPage: (gid) => rpc('group_page', { gid }), groupPagePosts: (gid) => rpc('group_page_posts', { gid }), groupPageSave: (o) => rpc('group_page_save', o), groupFollow: (gid, on) => rpc('group_follow', { gid, on_: on }), groupFind: (q) => rpc('group_find', { q }), pagesFind: (q) => rpc('pages_find', { q: q || '' }),
     groupBoard: (days, ctry, cty, by_total) => rpc('group_board', { days, ctry: ctry || null, cty: cty || null, by_total: !!by_total }), placeBoard: (scope, days, ctry) => rpc('place_board', { scope, days, ctry: ctry || null }), setPlace: (city, country) => rpc('set_place', { city: city || null, country: country || null }), groupRank: (gid) => rpc('group_rank', { gid, days: 7 }),
     duels: (gid) => rpc('duels', { gid: gid || null }), duelNew: (o) => rpc('duel_new', o), duelAnswer: (id, yes) => rpc('duel_answer', { id, yes }), duelCancel: (id) => rpc('duel_cancel', { id }),
     groupCreate: (name, about, visibility) => rpc('group_create', { name, about: about || null, visibility }),
