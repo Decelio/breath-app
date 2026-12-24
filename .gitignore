@@ -4,3 +4,4 @@ android/keystore.properties
 *.jks
 
 ios/
+__pycache__/

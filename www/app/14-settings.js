@@ -12,7 +12,8 @@ function vMe() {
    ${Cloud.enabled ? `<button class="lrow" data-a="my-page"><i class="dot" style="background:var(--green-d)"></i>${t('myPage')}<span class="chev">${S.myPage ? t(S.myPage.public ? 'pageIsPub' : 'pageIsPriv') : ''}${ic('chev', 18)}</span></button>` : ''}
    ${row('photos', 'var(--green)', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
    ${row('badges', 'var(--purple)', t('badges'), num(nb) + '/' + num(BADGES.length))}
-   <button class="lrow" data-a="coffee"><i class="dot" style="background:var(--pink)"></i>${t('rewards')}<span class="chev">${S.coffee && S.coffee.cups ? num(S.coffee.cups) : ''}${ic('chev', 18)}</span></button>
+   <button class="lrow" data-a="impact"><i class="dot" style="background:var(--pink)"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
+   <button class="lrow" data-a="coffee"><i class="dot" style="background:var(--sun-d)"></i>${t('cofT')}<span class="chev">${S.coffee && S.coffee.cups ? num(S.coffee.cups) : ''}${ic('chev', 18)}</span></button>
    ${row('reports', 'var(--sun)', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
   </div>
   <div class="card" style="padding:4px 18px">

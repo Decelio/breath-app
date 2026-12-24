@@ -16,7 +16,7 @@ jobs:
       matrix:
         part:   # side by side, so that a release does not wait for one long line of tests
           - { name: 'screens, 5 languages', run: 'python tests/e2e.py && python tests/e2e_store.py && python tests/e2e_cloud.py' }
-          - { name: 'planner, account, groups, people', run: 'python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py' }
+          - { name: 'planner, account, groups, people', run: 'python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py && python tests/e2e_coffee.py' }
           - { name: 'social and sharing', run: 'python tests/e2e_social.py' }
     steps:
       - uses: actions/checkout@v4
