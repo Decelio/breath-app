@@ -10,7 +10,8 @@ Status: PROPOSED 2026-12-24, nothing is built. His words: no support yet to win 
 | Bar app | A second, later app for the person behind the counter: scans, and one cup goes off |
 
 ## Rules (defaults to be confirmed)
-1. 200 points = 1 coffee: about 20 km on foot or 50 km by bike (kind_points: walk 10, bike 4 a km). At most one full cup a day.
+1. 50 points = 1 coffee: 5 km on foot (his decision, 2026-12-24: 20 km is out of reach). By bike that is 12.5 km with today's kind_points (walk 10, bike 4 a km); not confirmed by him yet. No daily limit (his decision, 2026-12-24): 10 km = 2 coffees, 15 km = 3, and so on; what is left over (2 km of 7) stays in the next cup.
+1b. His proposal of 2026-12-24 (18:07): 1 free coffee at the first install; 3 coffees for the person whose code a new user came with. Advice given, his yes still needed: the 3 only after the new person has walked a first 5 km and been active on 3 days (accounts are anonymous, so installs alone can be made up without end); one welcome cup per account.
 2. Only measured activities count, and only the server counts them. Missions, breathing, sharing and estimated walks keep growing the sapling but fill no cup: the phone alone could be tricked.
 3. Counting starts on the day of the release. An activity deleted later takes its part back, never below zero.
 4. The sapling, its level and the rankings stay as they are. On the screens where "points" is a reward, the cup is shown instead.
