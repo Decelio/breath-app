@@ -21,7 +21,7 @@ public class WalkedTest {
     @Test public void aBikeRideCounts() { assertFalse(MoveReminder.sat(0, T0 + 50 * MIN, T0 + 60 * MIN, 60 * MIN)); }
     @Test public void silentWhenNobodyWasLooking() { String t = Walked.add("", T0, 100); assertEquals(-1, Walked.since(t, 100, T0 - MIN)); assertFalse(MoveReminder.sat(-1, 0, T0, 60 * MIN)); }
     @Test public void restartAndClock() { String t = Walked.add("", T0, 9000); assertEquals((T0 + MIN) + ",12.0", Walked.add(t, T0 + MIN, 12)); assertEquals((T0 - 5 * MIN) + ",9000.0", Walked.add(t, T0 - 5 * MIN, 9000)); }
-    @Test public void brokenTextIsHarmless() { assertEquals(T0 + ",5.0", Walked.add("abc;1,;,3;x,y", T0, 5)); assertEquals(-1, Walked.since(null, 5, T0)); }
+    @Test public void brokenTextIsHarmless() { assertEquals(T0 + ",5.0", Walked.add("abc;1,;,3;x,y", T0, 5)); assertEquals(-1, Walked.since((String) null, 5, T0)); }
     @Test public void dailyWalk() {
         assertEquals(HealthAlarm.SAY, HealthAlarm.walk(20, 2000, 6000, false, false)); assertEquals(HealthAlarm.LATER, HealthAlarm.walk(900, 2000, 6000, false, false)); assertEquals(HealthAlarm.DROP, HealthAlarm.walk(900, 2000, 6000, false, true));
         assertEquals(HealthAlarm.DROP, HealthAlarm.walk(0, 6100, 6000, false, false)); assertEquals(HealthAlarm.LATER, HealthAlarm.walk(-1, 0, 6000, true, false)); assertEquals(HealthAlarm.SAY, HealthAlarm.walk(-1, 0, 0, false, false));

@@ -6,6 +6,7 @@
 - Social looks like Instagram: friends and groups in a row (a coloured ring = something new in two days), posts from edge to edge, thin tabs, profile without a frame around the picture and only the main picture until it is tapped. Groups, the page of a group and challenges look like Telegram.
 - Planner: how much more walking comes from the person: grows slowly, gets smaller after a break, learns from what is chosen. Worked out on the phone.
 - Public pages: a list of people and groups under Social, +.
+- Notifications say plainly what they are ("Water reminder"); no thirsty or waiting sapling any more.
 - Move reminder: asks the step counter whether the person walked in the last interval; snoozed reminders and the daily walk ask too. A tapped reminder opens a page: do it, 15 minutes, an hour, not today, off.
 - A tap beside an open window closes it; written words need a second tap.
 - Server: the result of an ended group challenge is kept; no activities from the future or without time; a city needs three people who walked; blocked people are not in my ranking.

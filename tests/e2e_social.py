@@ -289,6 +289,7 @@ def cloud_flow(p, lang):
             u2 = json.loads(body_in)['uid']; me = u2 == UID; body = {'user_id': u2, 'name': 'Alessandra' if me else {'p-ana': 'Ana', 'p-sara': 'Sara Rossi'}.get(u2, 'Kid'), 'handle': 'me.a' if me else 'ana.k', 'public': state['page']['pub'] if me else u2 in ('p-ana', 'p-sara'), 'bio': state['page']['bio'] if me else 'Walks', 'avatar': None,
                 'followers': 3, 'following': 2, 'i_follow': state['follow'], 'can_follow': u2 in ('p-ana', 'p-sara'), 'posts': 1, 'km': 2.4, 'co2': 0.4, 'mine': me, 'adult': me, 'moderator': me, 'suspended_until': None}
         elif path.endswith('/rpc/page_save'): a = json.loads(body_in); state['page'] = {'pub': a['pub'], 'bio': a['bio']}; body = None
+        elif path.endswith('/rpc/person_follow'): state.setdefault('pf', []).append(json.loads(body_in)); body = 'sent' if json.loads(body_in)['on_'] else 'none'
         elif path.endswith('/rpc/follow_set'): state['follow'] = json.loads(body_in)['on_']; body = None
         elif path.endswith('/rpc/my_follow_list'): body = [{'user_id': 'p-ana', 'name': 'Ana', 'handle': 'ana.k'}]
         elif path.endswith('/rpc/mod_queue'): body = [] if state['mod'] else [{'target': 'comment', 'target_id': 'c9', 'author': 'p-bad', 'name': 'Bad', 'handle': 'bad.b', 'body': 'Buy followers now', 'photo': None, 'reports': 3, 'reasons': ['spam'], 'hidden': True, 'before': 1}]
@@ -328,7 +329,7 @@ def cloud_flow(p, lang):
         elif path.endswith('/rpc/profile_view'):
             uid = json.loads(body_in)['uid']
             body = [] if uid not in ('p-ana', 'p-kid') else [{'user_id': uid, 'name': 'Ana' if uid == 'p-ana' else 'Kid', 'handle': 'ana.k', 'avatar': AV, 'phone': '+39 333 1234567' if uid == 'p-ana' else None, 'friend': True,
-                     'guards_me': uid == 'p-ana', 'i_guard': uid == 'p-kid', 'linked': True, 'week_km': 14.2, 'total_km': 321.5, 'total_pts': 4100, 'total_co2': 55.3, 'activities': 88, 'active_days_30': 19, 'since': None}]
+                     'guards_me': uid == 'p-ana', 'i_guard': uid == 'p-kid' or bool(state.get('gana')), 'linked': True, 'week_km': 14.2, 'total_km': 321.5, 'total_pts': 4100, 'total_co2': 55.3, 'activities': 88, 'active_days_30': 19, 'since': None}]
         elif path.endswith('/rpc/friend_activities'):
             now = _dt.datetime.now(_dt.timezone.utc)
             body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'fa1', 'kind': 'walk', 'km': 3.2, 'seconds': 2400, 'co2_kg': 0.55, 'estimated': False, 'started_at': (now - _dt.timedelta(hours=2)).isoformat()},
@@ -420,7 +421,7 @@ def cloud_flow(p, lang):
     pg.evaluate("window.BreathTest.onLink('https://decelio.com/join.html?t=p&h=sara.r&l=en')"); pg.wait_for_timeout(1500)
     if pg.evaluate('window.BreathTest.S.person') != 'p-sara': fail(f'{tag} a page link did not open the page')
     pg.click('[data-a=pg-follow]'); pg.wait_for_timeout(400); check(pg, tag + ' public page')
-    if state['follow'] is not True: fail(f'{tag} follow not sent')
+    if len(state.get('pf', [])) < 2: fail(f'{tag} follow not sent')
     pg.evaluate("window.BreathTest.D.acts = window.BreathTest.D.acts.filter((a) => a.id !== 'pub1')"); state['posted'].clear()
     pg.click('[data-a=ppl-close]'); pg.wait_for_timeout(300)
     # --- "+" : a week in one post, then only words
@@ -528,10 +529,10 @@ def cloud_flow(p, lang):
     if 'ana.k' not in pg.inner_text('body') or 'luca.b' not in pg.inner_text('body'): fail(f'{tag} friends or incoming requests not shown')
     pg.fill('#pplQ', 'sara'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
     if 'sara.r' not in pg.inner_text('body'): fail(f'{tag} search result not shown')
-    pg.click('[data-a=ppl-open][data-v=p-sara]'); check(pg, tag + ' person sheet'); pg.click('[data-a=ppl-req-guardme]'); pg.wait_for_timeout(500)
+    pg.click('[data-a=ppl-open][data-v=p-sara]'); check(pg, tag + ' person sheet'); pg.click('[data-a=pg-guard]'); pg.wait_for_timeout(700)
     if not any(x == {'to_user': 'p-sara', 'kind': 'guard_me'} for x in state['sent']): fail(f'{tag} "ask to be my Guardian" not sent: {state["sent"]}')
-    pg.click('.ov [data-a=pg-follow]'); pg.wait_for_timeout(500); pg.click('[data-a=ppl-close]')
-    if not any(x == {'to_user': 'p-sara', 'kind': 'friend'} for x in state['sent']): fail(f'{tag} friend request not sent')
+    pg.click('[data-a=ppl-close]')
+    if {'uid': 'p-sara', 'on_': True} not in state.get('pf', []): fail(f'{tag} "friend and Guardian" did not add a friend: {state.get("pf")}')
     pg.click('[data-a=req-yes][data-v=r1]'); pg.wait_for_timeout(900)
     if state['answered'] != [{'id': 'r1', 'accept': True}]: fail(f'{tag} accepting the request failed: {state["answered"]}')
     if 'luca.b' not in pg.inner_text('body'): fail(f'{tag} accepted friend not listed')
@@ -547,8 +548,9 @@ def cloud_flow(p, lang):
     if pg.locator('.pgr [data-a=post-open][data-v=po9]').count() != 1: fail(f'{tag} their posts not shown on the profile')
     pg.click('.pgr [data-a=post-open][data-v=po9]'); pg.wait_for_timeout(400)
     if 'Got off two stops early' not in pg.inner_text('body'): fail(f'{tag} a post did not open from the grid')
-    pg.click('[data-a=post-close]'); pg.click('[data-a=p-tab][data-v=act]'); pg.wait_for_timeout(200); check(pg, tag + ' friend activity tab'); txt = pg.inner_text('body')
-    if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'pPts') not in txt or pg.locator('[data-a=nudge]').count(): fail(f'{tag} stats missing, or nudge shown to someone I do not guard')
+    pg.click('[data-a=post-close]'); (pg.locator('[data-a=p-tab]').count() and fail(f'{tag} a friend who does not guard sees activities'))
+    state['gana'] = True; pg.click('[data-a=ppl-close]'); pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.wait_for_timeout(700); pg.click('[data-a=p-tab][data-v=act]'); pg.wait_for_timeout(200); check(pg, tag + ' friend activity tab'); txt = pg.inner_text('body')
+    if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'pPts') not in txt or not pg.locator('[data-a=nudge]').count(): fail(f'{tag} stats or nudge missing for a Guardian')
     # 1.0.17: full profile — photo opens large, recent days and activities
     if pg.locator('[data-a=p-day]').count() != 14: fail(f'{tag} 14 recent days missing on the profile')
     if pg.locator('.ov .k-bike').count() < 1: fail(f'{tag} friend activities missing')

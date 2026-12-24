@@ -22,6 +22,8 @@ Signing key is NOT in the repo (owner keeps Breath-upload-key.zip).
 Before writing Persian for the site or the store, read some good Persian product texts (cafebazaar pages, Snapp, Divar) and write whole sentences as a person would say them to a friend. No slogans of the kind "X, not Y" (he called «فناوری‌ای که پیشنهاد می‌دهد، نه فشار» repulsive, 2026-12-24), no headings without a verb that only make sense in English.
 The owner rejected word-by-word Persian ("ریشه‌ها را نمناک نگه می‌دارد"). Write the thought as a Persian speaker says it: short, active verbs, no calques (اثر تو، حرکت کن، با نیروی خودت), no dashes; words in use: نظر، شناسه، پاداش، نگهبان، راه رفتن/رکاب زدن، روزهای پیاپی.
 
+**Notifications (2026-12-24)**: he called «یک لیوان آب بخور. نهال هم تشنه بود!» toxic. The title says plainly what it is ("Water reminder"), the body one useful sentence. No sapling that is thirsty, waits or misses somebody, no guilt, no jokes.
+
 ## iPhone version (2026-12-23)
 decelio.com/app/index.html = www/ + config.webApp, built by `node website/make-app.js` into website/app (never edit there), tested by `python3 tests/e2e_iphone.py`, published with the site. In app.js: WEBAPP / real (= native or WEBAPP), webGeo, keepAwake, webSteps. Limits: records only while open, no day-long steps, no push yet (possible later with Web Push), voice hidden. Never tried on a real iPhone yet. After every app release: rebuild and publish it too. "Decelio Group" is not a registered company: write only "Decelio".
 
