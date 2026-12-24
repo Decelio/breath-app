@@ -651,6 +651,25 @@ select t.ok((push_status()->>'my_phones')::int = 0 and (push_status()->>'configu
 select t.ok(push_test() ? 'my_log', 'push test answers with the status');
 select t.fails($$select * from push_log$$, 'permission denied');
 select t.fails($$select push_send(auth.uid(), 'test', null, null)$$, 'permission denied');
+-- 1.0.31: two phones of one person, and how much may ring
+select t.as_user('00000000-0000-0000-0000-0000000000f5');
+select t.ok((select count(*) from rec_ping('phone-one', 'A54', 'walk', true)) = 0, 'one phone sees no other'); select t.ok((select name from rec_ping('phone-two', 'S23', 'walk', true)) = 'A54', 'the second phone hears of the first');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from rec_ping('phone-six', 'X', 'walk', true)) = 0, 'phones of other people are invisible');
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); select t.ok((select count(*) from rec_ping('phone-one', 'A54', 'walk', false)) = 1, 'stopping leaves the other'); select t.ok((select count(*) from rec_ping('phone-two', 'S23', 'walk', true)) = 0, 'a stopped phone is gone');
+select track_put('w1', 'phone-one', now() - interval '40 minutes', now() - interval '10 minutes', '{"t0":1,"p":[]}'); select t.ok((select client_id from track_twin('phone-two', now() - interval '38 minutes', now())) = 'w1', 'the twin is found'); select t.ok((select count(*) from track_twin('phone-one', now() - interval '38 minutes', now())) = 0, 'my own phone is no twin');
+select t.as_user('00000000-0000-0000-0000-0000000000f6'); select t.ok((select count(*) from track_twin('phone-two', now() - interval '38 minutes', now())) = 0, 'the track of someone else is invisible'); select t.fails($$select * from track_parts$$, 'permission denied'); select t.fails($$select * from live_devices$$, 'permission denied');
+select t.as_user('00000000-0000-0000-0000-0000000000f5'); delete from activities where user_id = auth.uid();
+insert into activities(client_id, device, kind, km, seconds, started_at) values ('w1', 'phone-one', 'walk', 2, 1800, now() - interval '40 minutes');
+insert into activities(client_id, device, kind, km, seconds, started_at) values ('w2', 'phone-two', 'walk', 2.1, 1700, now() - interval '39 minutes') on conflict (user_id, client_id) do nothing;
+select t.ok((select string_agg(client_id, ',') from activities where user_id = auth.uid()) = 'w1', 'the same walk counts once');
+insert into activities(client_id, device, kind, km, seconds, started_at) values ('w3', 'phone-two', 'walk', 2.4, 2100, now() - interval '42 minutes'); select t.ok((select string_agg(client_id, ',') from activities where user_id = auth.uid()) = 'w3', 'the longer one stays');
+insert into activities(client_id, device, kind, km, seconds, started_at) values ('w4', 'phone-one', 'walk', 1, 700, now() - interval '3 hours'); insert into activities(client_id, device, kind, km, seconds, started_at) values ('w5', 'phone-two', 'walk', 1, 700, now() - interval '5 minutes'); select t.ok((select count(*) from activities where user_id = auth.uid()) = 3, 'other walks stay');
+select t.fails($$update activities set km = 90 where client_id = 'w3'$$, 'speed_not_plausible');
+select steps_put('phone-one', jsonb_build_object(current_date::text, 4000)); select steps_put('phone-two', jsonb_build_object(current_date::text, 3500)); select t.ok((select steps from daily_steps where user_id = auth.uid() and day = current_date) = 4000, 'steps are not added up'); select steps_put('phone-one', jsonb_build_object(current_date::text, 3000)); select t.ok((select steps from daily_steps where user_id = auth.uid() and day = current_date) = 3500, 'a corrected number counts');
+select set_notify('{"lvl":"calm","from":0,"to":0,"tz":"Europe/Rome"}'); reset role; select t.ok(push_ok('00000000-0000-0000-0000-0000000000f5', 'post_cheer') = 'calm' and push_ok('00000000-0000-0000-0000-0000000000f5', 'dm') is null and push_ok('00000000-0000-0000-0000-0000000000f5', 'friend') is null, 'calm: only what someone says to me');
+set role authenticated; select set_notify(jsonb_build_object('lvl', 'all', 'from', extract(hour from now() at time zone 'Europe/Rome')::int, 'to', (extract(hour from now() at time zone 'Europe/Rome')::int + 1) % 24, 'tz', 'Europe/Rome')); reset role; select t.ok(push_ok('00000000-0000-0000-0000-0000000000f5', 'group') = 'quiet hours' and push_ok('00000000-0000-0000-0000-0000000000f5', 'dm') is null, 'quiet hours');
+set role authenticated; select set_notify('{"from":0,"to":0,"tz":"nowhere"}'); reset role; insert into push_log(user_id, type, info) select '00000000-0000-0000-0000-0000000000f5', 'comment', 'queued #1' from generate_series(1, 5); select t.ok(push_ok('00000000-0000-0000-0000-0000000000f5', 'comment') = 'five today' and push_ok('00000000-0000-0000-0000-0000000000f5', 'mention') is null, 'five reactions a day');
+set role authenticated; select t.fails($$select push_ok(auth.uid(), 'dm')$$, 'permission denied');
 reset role;
 select 'SOCIAL_RULES_OK' as result;
 -- 1.0.29: without an account only the version number may be asked, and nobody can ask who is friends with whom or who blocked whom

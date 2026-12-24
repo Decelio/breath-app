@@ -1580,9 +1580,11 @@ $$;
 drop function if exists public.push_send(uuid, text, uuid, uuid, text);
 create or replace function public.push_send(u uuid, typ text, actor uuid, ref uuid, preview text default null, title text default null) returns void
 language plpgsql security definer set search_path = public as $$
-declare c push_config; rid bigint;
+declare c push_config; rid bigint; why text;
 begin
   if u is null or not exists (select 1 from push_tokens where user_id = u) then return; end if;
+  why := push_ok(u, typ);   -- the person decides how much may ring (1.0.31); the bell inside the app always has everything
+  if why is not null then insert into push_log(user_id, type, info) values (u, typ, 'held: ' || why); return; end if;
   select * into c from push_config where id = 1;
   if c.url is null then insert into push_log(user_id, type, info) values (u, typ, 'push_config is empty'); return; end if;
   if not has_pg_net() then insert into push_log(user_id, type, info) values (u, typ, 'pg_net is not enabled'); return; end if;
@@ -2881,6 +2883,131 @@ begin
 end $$;
 
 -- deleting my data also clears the push log, and a group I made goes on to its next admin
+-- ---------- 1.0.31: one person, two phones ----------
+-- Which phones of mine are recording right now (a few letters about each; only I can see it)
+create table if not exists public.live_devices (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  device text not null check (length(device) between 6 and 40),
+  name text not null default '' check (length(name) <= 40),
+  kind text not null default '' check (length(kind) <= 10),
+  started_at timestamptz not null default now(),
+  seen_at timestamptz not null default now(),
+  primary key (user_id, device)
+);
+alter table public.live_devices enable row level security;
+revoke all on public.live_devices from anon, authenticated;
+create or replace function public.rec_ping(dev text, nm text, k text, live boolean) returns table(device text, name text, kind text, since timestamptz)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if live then
+    insert into live_devices as l (user_id, device, name, kind) values (auth.uid(), dev, left(coalesce(nm, ''), 40), left(coalesce(k, ''), 10))
+      on conflict (user_id, device) do update set seen_at = now(), name = excluded.name, kind = excluded.kind, started_at = case when l.seen_at < now() - interval '30 minutes' then now() else l.started_at end;
+  else delete from live_devices l where l.user_id = auth.uid() and l.device = dev; end if;
+  delete from live_devices l where l.user_id = auth.uid() and l.seen_at < now() - interval '1 day';
+  return query select l.device, l.name, l.kind, l.started_at from live_devices l where l.user_id = auth.uid() and l.device <> dev and l.seen_at > now() - interval '30 minutes';
+end $$;
+grant execute on function public.rec_ping(text, text, text, boolean) to authenticated;
+
+-- The same walk from two phones: each sends its track, each joins the two (www/fusion.js). Kept two days, seen by nobody else.
+create table if not exists public.track_parts (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  client_id text not null check (length(client_id) between 1 and 40),
+  device text not null check (length(device) between 6 and 40),
+  started_at timestamptz not null,
+  ended_at timestamptz not null,
+  data jsonb not null check (pg_column_size(data) < 400000),
+  at timestamptz not null default now(),
+  primary key (user_id, client_id)
+);
+alter table public.track_parts enable row level security;
+revoke all on public.track_parts from anon, authenticated;
+create or replace function public.track_put(cid text, dev text, st timestamptz, en timestamptz, d jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  delete from track_parts where at < now() - interval '2 days';
+  if (select count(*) from track_parts where user_id = auth.uid()) > 40 then raise exception 'too_many'; end if;
+  insert into track_parts(user_id, client_id, device, started_at, ended_at, data) values (auth.uid(), cid, dev, st, en, d)
+    on conflict (user_id, client_id) do update set data = excluded.data, started_at = excluded.started_at, ended_at = excluded.ended_at;
+end $$;
+create or replace function public.track_twin(dev text, st timestamptz, en timestamptz) returns table(client_id text, device text, data jsonb)
+language sql stable security definer set search_path = public as $$
+  select t.client_id, t.device, t.data from track_parts t where t.user_id = auth.uid() and t.device <> dev and t.started_at < en and t.ended_at > st and t.at > now() - interval '2 days'
+  order by least(t.ended_at, en) - greatest(t.started_at, st) desc limit 1;
+$$;
+grant execute on function public.track_put(text, text, timestamptz, timestamptz, jsonb), public.track_twin(text, timestamptz, timestamptz) to authenticated;
+
+-- The same time counts once: of two activities that overlap by more than half and come from two phones, only the longer one stays.
+alter table public.activities add column if not exists device text;
+create or replace function public.activities_once() returns trigger language plpgsql security definer set search_path = public as $$
+declare o record; e timestamptz := new.started_at + make_interval(secs => new.seconds);
+begin
+  if new.device is null or new.seconds < 60 or new.user_id is distinct from auth.uid() then return new; end if;
+  for o in select id, seconds from activities a where a.user_id = new.user_id and a.device is not null and a.device <> new.device
+             and a.started_at < e and a.started_at > new.started_at - interval '1 day' and a.started_at + make_interval(secs => a.seconds) > new.started_at
+             and extract(epoch from least(e, a.started_at + make_interval(secs => a.seconds)) - greatest(new.started_at, a.started_at)) > 0.5 * least(new.seconds, a.seconds) loop
+    if o.seconds >= new.seconds then return null; end if;
+    delete from activities where id = o.id;
+  end loop;
+  return new;
+end $$;
+drop trigger if exists activities_once on public.activities;
+create trigger activities_once before insert on public.activities for each row execute function public.activities_once();
+-- the speed check holds for corrections too
+drop trigger if exists activities_guard on public.activities;
+create trigger activities_guard before insert or update of km, seconds, kind on public.activities for each row execute function public.activities_guard();
+
+-- Steps: every phone reports its own number; the day is the highest of them, never the sum.
+alter table public.daily_steps add column if not exists devs jsonb not null default '{}'::jsonb;
+create or replace function public.steps_put(dev text, days jsonb) returns table(day date, steps int)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare r record; n int;
+begin
+  if auth.uid() is null or length(dev) not between 6 and 40 or jsonb_typeof(days) <> 'object' then raise exception 'bad_request'; end if;
+  for r in select key::date as d, value::numeric as v from jsonb_each_text(days) limit 10 loop
+    continue when r.d < current_date - 8 or r.d > current_date + 1;
+    n := least(100000, greatest(0, round(r.v)))::int;
+    insert into daily_steps as x (user_id, day, steps, devs) values (auth.uid(), r.d, n, jsonb_build_object(dev, n))
+      on conflict (user_id, day) do update set devs = x.devs || excluded.devs, updated_at = now(),
+        steps = (select max(least(100000, z.value::int)) from jsonb_each_text(x.devs || excluded.devs) z);
+  end loop;
+  return query select s.day, s.steps from daily_steps s where s.user_id = auth.uid() and s.day > current_date - 8;
+end $$;
+grant execute on function public.steps_put(text, jsonb) to authenticated;
+
+-- "Delete my account": the sign-in with the e-mail goes too. If the project does not allow it, the data is gone all the same.
+create or replace function public.forget_login() returns void language plpgsql security definer set search_path = public as $$
+begin delete from auth.users where id = auth.uid(); exception when others then null; end $$;
+grant execute on function public.forget_login() to authenticated;
+
+-- ---------- 1.0.31: how much may ring ----------
+-- lvl: calm = only what someone says to me; normal = also reactions, five a day at most; all = everything. Quiet hours: nothing rings but direct messages.
+alter table public.profiles add column if not exists notify jsonb not null default '{}'::jsonb check (pg_column_size(notify) < 500);
+create or replace function public.set_notify(j jsonb) returns void language plpgsql security definer set search_path = public as $$
+begin
+  update profiles set notify = jsonb_build_object('lvl', case when j->>'lvl' in ('calm', 'normal', 'all') then j->>'lvl' else 'normal' end,
+    'from', least(23, greatest(0, coalesce((j->>'from')::int, 22))), 'to', least(23, greatest(0, coalesce((j->>'to')::int, 8))),
+    'tz', case when exists (select 1 from pg_timezone_names z where z.name = j->>'tz') then j->>'tz' else 'UTC' end) where id = auth.uid();
+end $$;
+grant execute on function public.set_notify(jsonb) to authenticated;
+create or replace function public.push_ok(u uuid, typ text) returns text language plpgsql stable security definer set search_path = public as $$
+declare n jsonb; lvl text; h int; a int; b int; z text;
+begin
+  select p.notify into n from profiles p where p.id = u; if n is null or typ = 'test' then return null; end if;
+  lvl := coalesce(n->>'lvl', 'normal'); z := coalesce(n->>'tz', 'UTC');
+  if n ? 'from' and typ not in ('dm', 'nudge') then a := (n->>'from')::int; b := (n->>'to')::int; h := extract(hour from now() at time zone z)::int;
+    if (a > b and (h >= a or h < b)) or (a < b and h >= a and h < b) then return 'quiet hours'; end if; end if;
+  if typ not in ('post_cheer', 'cheer', 'comment', 'comment_reply', 'follow', 'reshare', 'accepted', 'nudge_water', 'nudge_sit') or lvl = 'all' then return null; end if;
+  if lvl = 'calm' then return 'calm'; end if;
+  if typ in ('post_cheer', 'follow') and exists (select 1 from push_log l where l.user_id = u and l.type = typ and l.info like 'queued%' and l.at > now() - interval '3 hours') then return 'one of this kind in three hours'; end if;
+  if (select count(*) from push_log l where l.user_id = u and l.info like 'queued%' and l.at > now() - interval '24 hours'
+      and l.type in ('post_cheer', 'cheer', 'comment', 'comment_reply', 'follow', 'reshare', 'accepted', 'nudge_water', 'nudge_sit')) >= 5 then return 'five today'; end if;
+  return null;
+end $$;
+
 create or replace function public.delete_my_data() returns void
 language sql security definer set search_path = public as $$
   delete from push_tokens where user_id = auth.uid();
@@ -2903,12 +3030,15 @@ language sql security definer set search_path = public as $$
   delete from friendships where auth.uid() in (user_a, user_b);
   delete from blocks where blocker = auth.uid() or blocked = auth.uid();
   delete from redemptions where user_id = auth.uid();
+  delete from live_devices where user_id = auth.uid();
+  delete from track_parts where user_id = auth.uid();
   delete from daily_steps where user_id = auth.uid();
   delete from cheers where from_user = auth.uid() or to_user = auth.uid();
   delete from circle_links where supporter = auth.uid() or member = auth.uid();
   delete from activities where user_id = auth.uid();
   delete from reports where user_id = auth.uid();
   delete from profiles where id = auth.uid();
+  select public.forget_login();
 $$;
 
 -- cheering: the same rule as before, asked only about myself
@@ -2923,7 +3053,7 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
@@ -2942,7 +3072,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.29' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.31' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';
