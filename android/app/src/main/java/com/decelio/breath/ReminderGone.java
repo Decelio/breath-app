@@ -28,7 +28,7 @@ public class ReminderGone extends Worker {
     static int need(int id) { return id == MoveReminder.NOTIF_ID ? MoveReminder.MIN_STEPS : id == HealthAlarm.WALK ? 300 : 0; }
     static boolean answered(int id, int steps, boolean recording) { return need(id) > 0 && (recording || steps >= need(id)); }
     /** Minutes until the next look; 0 = stop looking. */
-    static int wait(long shownFor) { return shownFor >= LIMIT ? 0 : shownFor < 30 * 60000L ? 3 : 10; }
+    static int pause(long shownFor) { return shownFor >= LIMIT ? 0 : shownFor < 30 * 60000L ? 3 : 10; }
 
     static void shown(Context c, int id, long now) { if (need(id) == 0) return; prefs(c).edit().putLong("" + id, now).apply(); look(c, 3); }
     static void look(Context c, int minutes) {
@@ -52,7 +52,7 @@ public class ReminderGone extends Worker {
         float v = -1; long[] stamp = new long[1]; try { v = StepWorker.read(c, stamp); } catch (SecurityException ignored) { }
         long now = System.currentTimeMillis(), first = now; if (v >= 0) StepStore.record(c, v, stamp[0], now); check(c, v, now);
         for (Object t : prefs(c).getAll().values()) if (t instanceof Long) first = Math.min(first, (Long) t);
-        int next = waiting(c) ? wait(now - first) : 0;
+        int next = waiting(c) ? pause(now - first) : 0;
         // REPLACE from inside the job would cancel the job itself: put the next look behind it
         if (next > 0) WorkManager.getInstance(c).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, new OneTimeWorkRequest.Builder(ReminderGone.class).setInitialDelay(next, TimeUnit.MINUTES).build());
         return Result.success();

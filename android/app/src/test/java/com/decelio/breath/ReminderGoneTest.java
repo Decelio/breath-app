@@ -19,5 +19,5 @@ public class ReminderGoneTest {
         assertFalse(ReminderGone.answered(HealthAlarm.WALK, 100, false)); assertTrue(ReminderGone.answered(HealthAlarm.WALK, 300, false));
         for (int id = 210; id <= 217; id++) assertFalse(ReminderGone.answered(id, 9000, true));   // walking is no glass of water
     }
-    @Test public void itStopsLooking() { assertEquals(3, ReminderGone.wait(0)); assertEquals(10, ReminderGone.wait(45 * MIN)); assertEquals(0, ReminderGone.wait(120 * MIN)); }
+    @Test public void itStopsLooking() { assertEquals(3, ReminderGone.pause(0)); assertEquals(10, ReminderGone.pause(45 * MIN)); assertEquals(0, ReminderGone.pause(120 * MIN)); }
 }
