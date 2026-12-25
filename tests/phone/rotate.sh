@@ -9,7 +9,7 @@ fresh() { adb uninstall $P >/dev/null 2>&1; sleep 5; say "     old version: $(ad
 want() { local r; r=$(put "$2"); if [[ "$r" == Success* ]] && kept; then say "OK   $1"; else say "FAIL $1: $r"; adb shell ls -la /data/data/$P/files 2>&1 | head -8 | tee -a rotate.txt; adb shell dumpsys package $P | grep -E "firstInstall|lastUpdate|versionName" | tee -a rotate.txt; bad=1; fi; }
 runs() { adb logcat -c; adb shell am start -W -n $P/.MainActivity >/dev/null; for i in 1 2 3 4 5 6; do sleep 5; adb shell pidof $P >/dev/null && [ $i -ge 3 ] && break; done; adb exec-out screencap -p > "run-$((++shots)).png"
   if adb shell pidof $P >/dev/null && ! adb logcat -d | grep -q "FATAL EXCEPTION.*\|Process: $P"; then say "OK   it runs $1"; else say "FAIL it does not run $1"; adb logcat -d | grep -E "AndroidRuntime|FATAL|ActivityManager.*breath|lowmemory|am_kill|Killing" | tail -30 | tee -a rotate.txt; bad=1; fi; }; shots=0
-fresh; want "$1 -> new, same signature" plain.apk; runs "after the update"; want "new -> private signature" private.apk; want "private -> the next private one" later.apk
+if [ "${2:-}" != real ]; then fresh; want "$1 -> new, same signature" plain.apk; runs "after the update"; want "new -> private signature" private.apk; want "private -> the next private one" later.apk; fi   # "real" = only the way of the real key: the last release, then the private signature
 fresh; want "$1 -> private signature at once" private.apk
 runs "with the private signature"
 r=$(put false.apk); if [[ "$r" == Success* ]]; then say "FAIL an APK with only the public key was accepted"; bad=1; else say "OK   an APK with only the public key is refused: $r"; fi

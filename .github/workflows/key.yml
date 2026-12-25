@@ -1,0 +1,45 @@
+# Does the real private key in the secrets open, and does a version signed with it install over the last release with the data kept? Branches sign/key**. Nothing is published, no signed file is stored.
+name: Private key check
+on: { push: { branches: ['sign/key**'] } }
+permissions: { contents: read }
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    env: { KS: '${{ secrets.BREATH_KEYSTORE_BASE64 }}', BREATH_KEY_PASSWORD: '${{ secrets.BREATH_KEY_PASSWORD }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open the key
+        run: |
+          [ -n "$KS" ] || { echo "FAIL the key secret is empty"; exit 1; }; [ -n "$BREATH_KEY_PASSWORD" ] || { echo "FAIL the password secret is empty"; exit 1; }
+          echo "$KS" | base64 -d > k.jks 2>/dev/null || { echo "FAIL the key secret is not base64"; exit 1; }
+          case "$(head -c 4 k.jks | xxd -p)" in feedfeed|308*) echo "OK   it is a key file";; *) echo "FAIL it is not a key file"; exit 1;; esac
+          keytool -list -keystore k.jks -storepass:env BREATH_KEY_PASSWORD > l.txt 2>&1 || { echo "FAIL the password does not open the key file: $(head -1 l.txt)"; exit 1; }; echo "OK   the password opens it"
+          keytool -list -v -keystore k.jks -storepass:env BREATH_KEY_PASSWORD -alias breath-upload > v.txt 2>&1 || { echo "FAIL no key called breath-upload"; exit 1; }
+          grep -E "SHA256:|Valid from|Signature algorithm|Public Key" v.txt; grep -q "0A:D0:6A:E7:C6:2F:52:E4" v.txt && { echo "FAIL this is the public key"; exit 1; }
+          keytool -certreq -keystore k.jks -storepass:env BREATH_KEY_PASSWORD -keypass:env BREATH_KEY_PASSWORD -alias breath-upload > /dev/null 2>&1 || { echo "FAIL the key itself has another password"; exit 1; }; echo "OK   the key can sign"
+      - if: always()
+        run: rm -f k.jks
+  install:
+    needs: key
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { api: [28, 34] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: android-actions/setup-android@v3
+        with: { packages: platform-tools }
+      - run: npm ci || npm install
+      - run: npx cap sync android
+      - run: |
+          cd android; chmod +x gradlew; sed -i -E 's/versionCode [0-9]+/versionCode 9001/' app/build.gradle; for i in 1 2 3; do ./gradlew assembleRelease --no-daemon && break; sleep $((i * 60)); done
+          cp app/build/outputs/apk/release/app-release.apk ../false0.apk; sed -i 's/versionCode 9001/versionCode 9002/' app/build.gradle; ./gradlew assembleRelease --no-daemon; cp app/build/outputs/apk/release/app-release.apk ../false.apk
+      - name: Sign with the real key
+        env: { KS: '${{ secrets.BREATH_KEYSTORE_BASE64 }}', BREATH_KEY_PASSWORD: '${{ secrets.BREATH_KEY_PASSWORD }}' }
+        run: echo "$KS" | base64 -d > k.jks; bash tests/phone/sign.sh false0.apk private.apk "$PWD/k.jks" breath-upload; rm -f k.jks
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: '${{ matrix.api }}', target: google_apis, arch: x86_64, profile: pixel_6, emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none, script: 'bash tests/phone/rotate.sh 1.0.34 real' }

@@ -1,6 +1,6 @@
 # Can Breath hand over from its public key to a private one without anybody uninstalling? Runs on branches sign/** with a key made only for this run. Nothing is published.
 name: Signature hand-over
-on: { push: { branches: ['sign/**'] } }
+on: { push: { branches: ['sign/**', '!sign/key**'] } }
 jobs:
   rotate:
     runs-on: ubuntu-latest
