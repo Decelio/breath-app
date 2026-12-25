@@ -40,4 +40,10 @@ adb(`shell am broadcast -n ${R} -a ${P}FIRE --ei id 211 --es title "Water2" --es
 if (t2) { adb(`shell input tap ${(+t2[1] + +t2[3]) / 2} ${(+t2[2] + +t2[4]) / 2}`); await wait(6000); await state(); shot('r4-page'); check('its page is open', (await js("return B.S.later")) === 211, await js("return B.S.later")); check('with four choices', (await js("return document.querySelectorAll('[data-a=later-go]').length")) === 4);
   const n2 = alarms(); await js("document.querySelector('[data-a=later-go][data-v=\"15\"]').click()"); await wait(1500); check('"in 15 minutes" plans one more', alarms() > n2, n2 + ' -> ' + alarms());
   await js("B.S.later=210;B.S.x=1;await window.Capacitor.Plugins.BreathSystem.snoozeReminder({id:210,until:Date.now()+36e5})"); adb('shell cmd statusbar collapse'); adb(`shell am broadcast -n ${R} -a ${P}FIRE --ei id 210 --es title "Water" --es body "Glass"`); await wait(2500); check('"not today" is kept', !/pkg=com.decelio.breath[^\n]*id=210/.test(notes())); }
+// 1.0.37: "you have been sitting" goes away by itself once somebody walks; the water reminder stays
+await js("await window.Capacitor.Plugins.BreathSystem.snoozeReminder({id:210,until:0});await window.Capacitor.Plugins.BreathSystem.snoozeReminder({id:4242,until:0})"); adb('shell input keyevent 3'); await wait(1000);
+const has = (i) => new RegExp('pkg=com.decelio.breath[^\\n]*id=' + i + ' ').test(notes()), fire = (i) => adb(`shell am broadcast -n ${R} -a ${P}FIRE --ei id ${i} --es title "T${i}" --es body "B"`);
+fire(4242); fire(212); await wait(9000); check('both reminders are on the screen', has(4242) && has(212), has(4242) + ' ' + has(212)); shot('r5-both');
+check('a job looks after it', /ReminderGone|androidx.work/.test(adb('shell dumpsys jobscheduler com.decelio.breath')));
+adb(`shell am start -W -n ${PKG}/.MainActivity`); await wait(4000); await state(); await js("B.openTrack('walk');await B.trkStart()"); await wait(6000); check('walking takes the sitting reminder away', !has(4242)); check('and leaves the water reminder', has(212)); shot('r6-gone'); await js("await B.trkFinish()");
 finish(); await wait(600000);

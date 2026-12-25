@@ -55,7 +55,7 @@ public class AutoDetectReceiver extends BroadcastReceiver {
                 o.put("k", k); o.put("e", enter ? 1 : 0); o.put("t", t);
                 arr.put(o);
                 // automatic route recording: start when a walk/run/ride begins, stop when it ends
-                if (k.equals("walk") || k.equals("run") || k.equals("bike")) { if (enter) AutoTrackService.begin(ctx, k); else AutoTrackService.end(ctx, k); }
+                if (k.equals("walk") || k.equals("run") || k.equals("bike")) { if (enter) { AutoTrackService.begin(ctx, k); if (ReminderGone.waiting(ctx)) ReminderGone.look(ctx, 1); } else AutoTrackService.end(ctx, k); }
                 if (!enter && (k.equals("walk") || k.equals("run") || k.equals("bike"))) {
                     long start = -1;
                     for (int i = arr.length() - 2; i >= 0; i--) {

@@ -89,7 +89,7 @@ public class HealthAlarm extends BroadcastReceiver {
         b.setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         b.addAction(0, sp.getString("m15", "In 15 min"), snooze(c, id, 15, title, body)).addAction(0, sp.getString("h1", "In 1 hour"), snooze(c, id, 60, title, body))
             .addAction(0, sp.getString("no", "Dismiss"), PendingIntent.getBroadcast(c, id, intent(c, CLOSE, id), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        try { if (NotificationManagerCompat.from(c).areNotificationsEnabled()) NotificationManagerCompat.from(c).notify(id, b.build()); } catch (SecurityException ignored) { }
+        try { if (NotificationManagerCompat.from(c).areNotificationsEnabled()) { NotificationManagerCompat.from(c).notify(id, b.build()); ReminderGone.shown(c, id, System.currentTimeMillis()); } } catch (SecurityException ignored) { }
     }
 
     private static PendingIntent snooze(Context c, int id, int mins, String title, String body) {

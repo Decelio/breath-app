@@ -74,7 +74,7 @@ public class RouteService extends Service {
             if (!engine.start(Math.max(1000, prefs(this).getLong("every", 1000)))) { lastError = "permission"; stopSelf(); return START_NOT_STICKY; }
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null) { wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "breath:route"); wake.acquire(); }
-            running = true; lastError = "";
+            running = true; lastError = ""; ReminderGone.check(this, -1, System.currentTimeMillis());
         } else { still.moved(0); engine.pace(normal()); }   // paused or resumed by hand: listen closely again
         return START_STICKY;
     }

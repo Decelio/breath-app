@@ -114,6 +114,7 @@ function feed(f) {   // one position: { la, lo, acc, t, alt }
   const p = { la: T.kf.la, lo: T.kf.lo, t: t0, a: Math.round(f.acc) }; T.here = { la: p.la, lo: p.lo, acc: f.acc };
   if (T.state === 'auto') { const lp = T.pts[T.pts.length - 1]; if (lp && hav(lp, p) > 12) { T.state = 'run'; T.since = Date.now(); T.brk = true; T.lastMove = Date.now(); markRoute(); speak(t('autoResumed')); } }
   if (T.state !== 'run') { drawHere(); updateTrack(); return; }
+  (T.raw || (T.raw = [])).push({ la: f.la, lo: f.lo, t: t0, acc: f.acc, v: f.v, still: !!(mo && mo.still), gap: T.brk });   // for finalPath()
   if (f.acc <= 30) { const from = Math.max(T.lastGood, T.since); const w = t0 - from; T.quiet = w > 15000 && w < 45000 && !!was && hav(was, p) < 60;   // sitting still: the phone asks GPS only every 30 s (StillGuard.java); that is no lost signal
     if (w > 15000 && !T.quiet) T.gapMs += w; T.lastGood = Math.max(T.lastGood, t0); }
   if (f.alt != null) { if (T.alt == null) T.alt = f.alt; else if (f.alt - T.alt > 4) { T.gain += f.alt - T.alt; T.alt = f.alt; } else if (T.alt - f.alt > 4) T.alt = f.alt; }
@@ -176,10 +177,17 @@ async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.s
   if (!T) return; if (RouteP) { try { await RouteP.warm({ on: false }); await RouteP.stop(); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
 // recorded by mistake (the other phone does it): nothing is kept
 async function dropTrack() { const T = S.trk; D.planNow = null; planQuiet(); twinPing(false); keepAwake(false); await stopWatch(T); S.trk = null; trkPics(null); save(); go('home'); }
+// At the end the whole route is worked out once more, now that it is known what came after every moment (path.js). Only when the answer is close to the one
+// seen while walking: a ride in a car in between, or a distance taken from steps, stays as it was.
+function finalPath(T) {
+  if (!real || T.gps === 'sim' || !window.Path || T.src === 'steps' || T.skipped > 0 || !T.raw || T.m < 100) return;
+  let r = null; try { r = Path.smooth(T.raw, T.kind); } catch (e) {} if (!r || r.pts.length < 5 || Math.abs(r.m - T.m) > Math.max(60, T.m * 0.2)) return;
+  T.live = T.m; T.m = r.m; T.pts = r.pts.map((p) => ({ la: p[0], lo: p[1], t: p[2], v: p[3], a: 6, gap: p[4] || 0 }));
+}
 async function trkFinish() {
   const T = S.trk; if (!T) return; if (T.state === 'run') { if (RouteP) await catchUp(); T.acc += Date.now() - T.since; T.state = 'pause'; }
   D.planNow = null; planQuiet(); await stopWatch(T);
-  const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
+  trkMeters(); finalPath(T); const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; trkPics(null); toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
   const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: 0, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
