@@ -13,7 +13,7 @@ p.merge!('CFBundleDisplayName' => 'Breath', 'UIBackgroundModes' => ['location'],
   'NSLocationAlwaysAndWhenInUseUsageDescription' => 'Breath keeps drawing a walk you started when the screen is off.', 'NSLocationTemporaryUsageDescriptionDictionary' => { 'Route' => 'The exact position is needed to draw your route and measure its length.' },
   'NSCameraUsageDescription' => 'To take a photo for your page, a post or a chat.', 'NSPhotoLibraryUsageDescription' => 'To choose photos for your page, a post or a chat.', 'NSPhotoLibraryAddUsageDescription' => 'To save the pictures you make of your walks.',
   'NSMicrophoneUsageDescription' => 'To record a voice message in a chat.', 'NSCalendarsUsageDescription' => 'To add a walk with friends to your calendar.', 'NSCalendarsWriteOnlyAccessUsageDescription' => 'To add a walk with friends to your calendar.',
-  'CFBundleLocalizations' => %w[en fa it de nl], 'UISupportedInterfaceOrientations' => ['UIInterfaceOrientationPortrait'], 'CFBundleURLTypes' => [{ 'CFBundleURLName' => 'com.decelio.breath', 'CFBundleURLSchemes' => ['breath'] }])
+  'CFBundleLocalizations' => %w[en fa], 'UISupportedInterfaceOrientations' => ['UIInterfaceOrientationPortrait'], 'CFBundleURLTypes' => [{ 'CFBundleURLName' => 'com.decelio.breath', 'CFBundleURLSchemes' => ['breath'] }])
 Xcodeproj::Plist.write_to_path(p, pl)
 ic = Dir["#{app}/Assets.xcassets/AppIcon.appiconset/*.png"].first; system('sips', '-s', 'format', 'jpeg', '-z', '1024', '1024', 'assets/icon-only.png', '--out', '/tmp/i.jpg') && system('sips', '-s', 'format', 'png', '/tmp/i.jpg', '--out', ic)   # through JPEG: an app icon may not have a transparent layer
 Dir["#{app}/Assets.xcassets/Splash.imageset/*.png"].each { |s| FileUtils.cp('assets/splash.png', s) }

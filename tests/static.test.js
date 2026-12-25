@@ -3,14 +3,14 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const W = path.join(__dirname, '..', 'www');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
 global.window = {}; global.navigator = { language: 'en' };
-for (const f of ['i18n.js', 'i18n-it.js', 'i18n-de.js', 'i18n-nl.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
+for (const f of ['i18n.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
 const PARTS = fs.readdirSync(path.join(W, 'app')).filter((f) => f.endsWith('.js')).sort(), app = PARTS.map((f) => fs.readFileSync(path.join(W, 'app', f), 'utf8')).join('\n');   // www/app/01-… in the order of index.html
 const I = window.I18N;
 { const ix = fs.readFileSync(path.join(W, 'index.html'), 'utf8'), L = [...ix.matchAll(/<script src="app\/([^"]+)"/g)].map((m) => m[1]); ok(L.join() === PARTS.join(), 'index.html must load every file of www/app in order'); }
 for (const f of [...PARTS.map((x) => 'app/' + x), 'cloud.js', 'sapling.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'scene.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
 // 1. every language has every key, with the same {placeholders}
 const ph = (v) => (String(v).match(/\{\w+\}/g) || []).sort().join();
-for (const L of ['fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en)) {
+for (const L of ['fa']) for (const k of Object.keys(I.en)) {
   if (/^th_(happy|calm|dark)$/.test(k) && !(k in I[L])) continue;
   ok(k in I[L], `missing ${L}.${k}`); if (k in I[L]) ok(ph(I.en[k]) === ph(I[L][k]), `placeholders ${L}.${k}`);
 }
@@ -37,7 +37,7 @@ for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['r
 // the push function's texts must match the bell's n_* texts in every language
 { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'supabase/functions/push/index.ts'), 'utf8');
   const T = JSON.parse(src.slice(src.indexOf('= {', src.indexOf('const TEXTS')) + 2, src.indexOf('};', src.indexOf('const TEXTS')) + 1));
-  for (const L of ['en', 'fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en).filter((x) => x.startsWith('n_'))) ok(T[L] && T[L][k.slice(2)] === I[L][k], `push text ${L}.${k} differs from the app`); }
+  for (const L of ['en', 'fa']) for (const k of Object.keys(I.en).filter((x) => x.startsWith('n_'))) ok(T[L] && T[L][k.slice(2)] === I[L][k], `push text ${L}.${k} differs from the app`); }
 // the Cloudflare worker must carry the current join page and App Links file
 { const fs = require('fs'), P = require('path'), R = (f) => fs.readFileSync(P.join(__dirname, '..', f), 'utf8'), w = R('website/cloudflare-worker.js');
   ok(w.includes(JSON.stringify(R('website/join.html'))) && w.includes(JSON.stringify(R('website/.well-known/assetlinks.json'))), 'website/cloudflare-worker.js is out of date: run node website/make-worker.js'); }

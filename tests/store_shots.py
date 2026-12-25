@@ -8,7 +8,7 @@ def go(pg, sel, wait=400):
     if loc.count(): loc.first.click(); pg.wait_for_timeout(wait)
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa']:
         pg = b.new_page(viewport={'width': 360, 'height': 720}, device_scale_factor=3)
         pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'',supabaseAnonKey:''}),writable:true})},get(){return undefined}});")
         pg.goto((ROOT / 'www' / 'index.html').as_uri()); pg.wait_for_timeout(400)

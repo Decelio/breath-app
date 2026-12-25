@@ -49,7 +49,7 @@ const KEY = 'breath.v1';
 // ---------- data ----------
 function defaults() {
   return {
-    lang: (['fa', 'it', 'de', 'nl'].find((l) => (navigator.language || '').startsWith(l))) || 'en',
+    lang: (navigator.language || '').startsWith('fa') ? 'fa' : 'en',
     profile: { name: '', sex: '', age: '', goalSteps: 6000, focus: '', offer: null, want: null, onboarded: false },
     settings: { health: false, notif: true, autoNotify: false, fusion: true, auto: true, autoSave: true, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, moveOn: false, moveMins: 60, waterEvery: 3, wakeH: 8, sleepH: 22, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'nature', theme19: true, playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
     acts: [], stepHist: {}, guardians: [], supported: [], photos: [], avatar: 0, inbox: [], autoSeen: 0, shielded: {}, wet: {}, goalHint: '', checkins: [], steps: { date: '', base: 0, last: 0, today: 0 },
@@ -80,11 +80,12 @@ const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, i
 let map = null, mapLayer = null, toastTimer = null;
 
 // ---------- helpers ----------
+if (!I18N[D.lang]) D.lang = 'en';   // a phone that had Italian, German or Dutch until 1.0.34
 const t = (k) => (I18N[D.lang] && I18N[D.lang][k] !== undefined ? I18N[D.lang][k] : (I18N.en[k] !== undefined ? I18N.en[k] : k));
 const tf = (k, o) => t(k).replace(/\{(\w+)\}/g, (m, x) => (o[x] !== undefined ? o[x] : m));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOCALE = { en: 'en-GB', fa: 'fa-IR', it: 'it-IT', de: 'de-DE', nl: 'nl-NL' };
-const LANGS = [['en', 'English'], ['fa', 'فارسی'], ['it', 'Italiano'], ['de', 'Deutsch'], ['nl', 'Nederlands']];
+const LANGS = [['en', 'English'], ['fa', 'فارسی']];   // it, de, nl: later/README.md
 const LOC = () => (D.lang === 'fa' && D.settings.cal === 'greg' ? 'fa-IR-u-ca-gregory' : LOCALE[D.lang] || 'en-GB');
 const WEB = (h) => 'https://decelio.com/breath.html?lang=' + (D.lang || 'en') + (h ? '#' + h : ''); // more about Breath on the website, in the app's language
 const num = (n, d) => { d = d || 0; try { return new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(Number(n || 0)); }

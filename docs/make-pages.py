@@ -1,7 +1,7 @@
 # Builds website/offerio.html and website/travelbest.html from website/index.html (its styles, header and script) and the texts below.
 # Run: python3 docs/make-pages.py   Languages in every list: en, fa, it, de, nl. Everything here is a plan: say so, invent no numbers, names of shops or users.
 import re, json, pathlib
-R = pathlib.Path(__file__).resolve().parent.parent / 'website'; L = ['en', 'fa', 'it', 'de', 'nl']
+R = pathlib.Path(__file__).resolve().parent.parent / 'website'; L = ['en', 'fa']   # it, de and nl are asleep since 1.0.35 (later/README.md); their texts below stay
 src = (R / 'index.html').read_text(encoding='utf8'); IT = json.loads(re.search(r'const T = (\{[\s\S]*?\});?\n', src).group(1))
 css = src[src.index('<style>') + 7:src.index('</style>')]; script = src[src.index('function setLang'):src.index('</script>', src.index('function setLang'))]
 I = lambda d: f'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'

@@ -100,8 +100,8 @@ def run(lang, theme, full):
             click('[data-a=me-sub][data-v=data]'); click('[data-a=delete]'); check('delete confirm')
         for e in sorted(set(errs)): PROBLEMS.append(f'{tag} {e}')
         b.close()
-combos = [('en', 'rainbow', True), ('fa', 'rainbow', True), ('it', 'blossom', True), ('de', 'dark', True), ('nl', 'ocean', True),
-          ('en', 'fresh', False), ('en', 'lavender', False), ('fa', 'dark', False)]
+combos = [('en', 'rainbow', True), ('fa', 'rainbow', True), ('en', 'blossom', True), ('fa', 'dark', True), ('en', 'ocean', True),
+          ('en', 'fresh', False), ('en', 'lavender', False), ('fa', 'lavender', False)]
 if len(sys.argv) > 1: combos = [c for c in combos if c[0] == sys.argv[1]]
 for c in combos: run(*c)
 for x in PROBLEMS: print(x)

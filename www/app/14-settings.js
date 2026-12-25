@@ -112,7 +112,7 @@ function vSettings() {
   const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
   return `${subHead(t('settings'))}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
   <div class="row" style="gap:6px"><h3>${t('setGeneral')}</h3>${ib('general')}</div><div class="card" style="padding:4px 18px">
-   <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${c.toUpperCase()} · ${n}</option>`).join('')}</select></div>
    ${D.lang === 'fa' ? pickRow('calT', 'cal-set', [['jalali', t('calJ')], ['greg', t('calG')]], jalali() ? 'jalali' : 'greg') : ''}
    ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
    ${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}

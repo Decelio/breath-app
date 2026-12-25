@@ -37,7 +37,7 @@ class Server:
         elif f == 'post_new': out = 'p9'
         route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(out))
 with sync_playwright() as p:
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa']:
         errs = []; SV = Server(); tag = f'[{lang}]'; b, pg = new_page(p, errs, SV); onboard(pg, lang); J = pg.evaluate; pg.context.route(re.compile('photon'), SV); shot = lambda n: pg.screenshot(path=f'{OUT}/grp-{lang}-{n}.png') if OUT else None; w = lambda ms=350: pg.wait_for_timeout(ms); Tx = lambda k: J("(k) => window.I18N[window.BreathTest.D.lang][k]", k); J("Planner.gap = 0; BreathTest.D.settings.ttOff = true")
         # my group has no page yet: make one, with a city from the list
         J("BreathTest.S.screen = 'together'; BreathTest.S.togTab = 'groups'; BreathTest.render()"); J("BreathTest.loadGroups()"); w(); check(pg, tag + ' groups'); J("BreathTest.gpOpen('g1')"); w(); check(pg, tag + ' no page yet'); pg.click('[data-a=gp-edit]'); w(150); check(pg, tag + ' edit page')

@@ -31,7 +31,7 @@ def cloud(route):
     elif 'breath_schema' in u: body = '9.9.9'
     route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
 with sync_playwright() as p:
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa']:
         errs = []; b, pg = new_page(p, errs, cloud); onboard(pg, lang); tag = f'[{lang}]'; J = pg.evaluate; pg.context.route(re.compile('routing.openstreetmap.de|photon.komoot.io|api.transitous.org'), cloud); shot = lambda n: pg.screenshot(path=f'{OUT}/plan-{lang}-{n}.png') if OUT else None
         J("Planner.gap = 0"); state.update(down=False, asked=[]); Tx = lambda k: J("(k) => window.I18N[window.BreathTest.D.lang][k]", k)
         J("BreathTest.S.up = true; BreathTest.render()"); check(pg, tag + ' up sheet'); pg.click('.ov [data-a=plan-open]'); pg.wait_for_timeout(300); check(pg, tag + ' where to')

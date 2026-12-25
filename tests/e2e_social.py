@@ -29,7 +29,7 @@ def back_checks(p):
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
     # every suggested question gets an answer from the phone itself, in every language
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa']:
         pg.evaluate("(l) => { const T = window.BreathTest; T.D.lang = l; T.S.screen = 'home'; T.render(); }", lang)
         for scr in ['home', 'insights', 'together', 'me']:
             pg.evaluate("(s) => { const T = window.BreathTest; T.S.screen = s; T.S.meSub = null; T.render(); }", scr); pg.locator('[data-a=tt-open]').first.click()
@@ -772,10 +772,10 @@ def session_checks(p):
 with sync_playwright() as p:
     session_checks(p); old_server_check(p); inviter_check(p); tree_check(p); pull_check(p)
     unit_checks(p); back_checks(p)
-    for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
+    for lang in ['en', 'fa']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')
     for lang in ['en', 'fa']: photos_flow(p, lang)
-    for lang in ['en', 'fa', 'de']: guardians_flow(p, lang)
+    for lang in ['en', 'fa']: guardians_flow(p, lang)
     for lang in ['en', 'fa', 'it']: cloud_flow(p, lang)
 for x in PROBLEMS: print(x)
 print(f'{len(PROBLEMS)} problem(s)' if PROBLEMS else 'social e2e checks passed')

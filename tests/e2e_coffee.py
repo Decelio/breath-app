@@ -17,7 +17,7 @@ class Server:
         elif 'notifications' in u or f == 'my_notifications' or f == 'notifs': out = [{'id': 'n1', 'type': 'coffee', 'actor': 'u7', 'actor_name': 'Mina', 'ref': None, 'read': False, 'created_at': '2026-12-24T10:00:00Z'}]
         route.fulfill(status=200, content_type='application/json', headers=H, body=json.dumps(out))
 with sync_playwright() as p:
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa']:
         errs = []; SV = Server(); tag = f'[{lang}]'; b, pg = new_page(p, errs, SV); onboard(pg, lang); J = pg.evaluate; w = lambda ms=350: pg.wait_for_timeout(ms); shot = lambda n: pg.screenshot(path=f'{OUT}/co-{lang}-{n}.png') if OUT else None
         Tx = lambda k, /, **v: J("([l, k, v]) => { let s = window.I18N[l][k]; for (const q in v) s = s.replace('{' + q + '}', v[q]); return s; }", [lang, k, v]); N = lambda s: s if lang != 'fa' else s.translate(str.maketrans('0123456789.', '۰۱۲۳۴۵۶۷۸۹٫')); txt = lambda: pg.inner_text('.ov')
         J("document.querySelector('[data-a=nav][data-v=me]').click()"); w(); pg.click('.lrow[data-a=coffee]'); w(500); shot(1); check(pg, tag + ' cup')

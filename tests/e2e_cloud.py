@@ -22,7 +22,7 @@ def handler(route):
     elif '/rest/v1/profiles' in u: body = [{'invite_code': 'ABCD2345'}]
     elif '/rpc/' in u: body = []
     route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
-for lang in ['en', 'fa', 'it', 'de', 'nl']:
+for lang in ['en', 'fa']:
     with sync_playwright() as p:
         b = p.chromium.launch(); pg = b.new_page(viewport={'width': 360, 'height': 740}); errs = []
         pg.on('pageerror', lambda e: errs.append('JS error: ' + str(e)))

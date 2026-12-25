@@ -46,7 +46,7 @@ with sync_playwright() as p:
     K("BreathTest.S.detail = null; BreathTest.S.screen = 'me'; BreathTest.S.meSub = 'settings'; BreathTest.render()"); q.select_option('[data-a=rest-set]', '3'); q.wait_for_timeout(300); ok(K("BreathTest.D.rests.length") == 1, 'rest days cannot be set')
     K("BreathTest.S.meSub = null; BreathTest.S.screen = 'home'; BreathTest.render()"); check(q, 'home while resting'); q.click('[data-a=rest-off]'); q.wait_for_timeout(200); ok(q.locator('[data-a=rest-off]').count() == 0, 'rest cannot be ended')
     # 3b. a quiet day: the water in the soil, the card on Home, "I could not walk"
-    for lg in ('fa', 'en', 'it', 'de', 'nl'):
+    for lg in ('fa', 'en'):
         K("""(lg) => { const D = BreathTest.D, S = BreathTest.S, day = 864e5, now = Date.now(); D.lang = lg; D.rests = []; D.wet = {}; D.goalDays = {}; D.shielded = {}; D.dryOk = ''; D.soilFrom = 1; D.acts = []; S.demoSteps = -3240; const k = (i) => { const d = new Date(now); d.setDate(d.getDate() - i); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
           D.stepHist = {}; for (let i = 2; i < 12; i++) D.stepHist[k(i)] = 4000; D.stepHist[k(1)] = 620; S.meSub = null; S.screen = 'home'; BreathTest.render(); }""", lg); q.wait_for_timeout(250)
         check(q, lg + ' quiet day'); ok(K("BreathApp.streak()") == 10, f'{lg} a quiet day changed the days: {K("BreathApp.streak()")}'); ok(q.locator('.dry .drops i.on').count() == 2, lg + ' water is wrong'); q.wait_for_timeout(900); q.locator('.dry').screenshot(path=f'/tmp/dry-{lg}.png')

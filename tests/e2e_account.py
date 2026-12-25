@@ -40,7 +40,7 @@ class Server:   # one account database for all phones of a test
 WALK = """([km0, dx, sigma, phone]) => { const T = BreathTest.S.trk, t0 = Date.now() - 600000; T.start = t0; T.acc = 600000; T.state = 'pause'; T.gps = 'ok'; T.m = 780 + phone * 40; T.pts = [];
   for (let i = 0; i < 300; i++) { const w = Math.sin(i * 1.7 + phone * 2) * sigma; T.pts.push({ la: 45.06 + i * 2.6 / 111320 + w / 111320, lo: 7.68 + dx / 78000 + Math.cos(i * 2.3 + phone) * sigma / 78000, t: t0 + i * 2000, a: phone ? 14 : 6, v: 1.3 }); } }"""
 with sync_playwright() as p:
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa']:
         errs = []; SV = Server(); tag = f'[{lang}]'; b, pg = new_page(p, errs, SV); J = pg.evaluate; shot = lambda q, n: q.screenshot(path=f'{OUT}/acc-{lang}-{n}.png') if OUT else None; Tx = lambda k: J("(k) => window.I18N[window.BreathTest.D.lang][k]", k)
         # the first questions: name, age, e-mail
         pg.click('[data-a=ob-next]'); pg.click(f'[data-a=lang][data-v={lang}]'); pg.click('[data-a=ob-next]'); pg.fill('#obName', 'Hadi'); pg.fill('#acMail', 'hadi@example'); pg.fill('#acPass', 'secret-99'); pg.click('[data-a=ob-set][data-v="25-34"]'); check(pg, tag + ' about you'); shot(pg, 1)
