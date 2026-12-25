@@ -123,14 +123,14 @@ function vGarden() {
     return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Nafi.day(Math.max(st, Math.round(dayKm(k) * 1300)))}<span>${nm}</span></button>`; }).join('')}</div></div>`;
 }
 function vHome() {
-  const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), k = Scene.when(h, D.settings.theme === 'dark');
+  const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), sk = skinHome(Scene.when(h, isDark())), k = sk.k;
   const mood = pct >= 1 ? 'cheer' : pct >= 0.5 ? 'walk' : h < 9 && h > 4 ? 'sleepy' : 'wave', chip = (v, live, val, l, i) => `<button data-a="why" data-v="${v}">${ic(i, 19)}<b data-live="${live}">${val}</b><span>${l}</span></button>`;
   return `<div class="scr home">
-  <div class="hh ${k}">${Scene.scene(k)}
+  <div class="hh ${k}">${sk.sc}
    <div class="row between hd"><div><small>${t(h >= 5 && h < 12 ? 'helloM' : h >= 12 && h < 18 ? 'helloA' : 'helloE')}</small><h2 dir="auto">${P.name ? esc(P.name) : t('friendCap')}</h2></div><div class="row" style="gap:8px">${ib('sapling').replace('ibtn', 'ibtn hinfo')}${bellBtn()}</div></div>
    <button class="hn" data-a="why" data-v="steps"><b data-live="stepsToday">${num(st)}</b><span data-live="stepsLeft">${stepsLeft()}</span></button>
    ${native && S.stepsState !== 'on' ? `<button class="btn sm" data-a="perm-steps">${ic('walk', 16)}${t('turnOnSteps')}</button>` : ''}
-   <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? '#1F7A4B' : '#fff'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><button class="tree" data-m="${mood}" data-a="tt-open" aria-label="${t('ttAsk')}">${Nafi(mood, 196, level(), playful())}</button></div>
+   <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? skinNow() ? 'var(--green-d)' : '#1F7A4B' : '#fff'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><button class="tree${sk.fig ? ' sk' : ''}" data-m="${mood}" data-a="tt-open" aria-label="${t('ttAsk')}">${sk.fig || Nafi(mood, 196, level(), playful())}</button></div>
   </div>
   <div class="hs"><div class="hchips">${chip('km', 'stepsKm', num(st * 0.00075, 1) + ' ' + t('km'), t('today') + (real ? '' : ' · ' + t('demoTag')), 'route')}${co2Chip()}${chip('streak', 'streak', num(streak()), t('streakDays'), 'drop')}</div>
   ${dailyIdea() || vIdea()}${vTrips()}${D.acts.length ? `<button class="msall" data-a="more" data-v="ms">${missionsToday().map((m) => `<i class="${m.done ? 'on' : ''}">${m.done ? ic('check', 12) : ''}</i>`).join('')}<span>${t('msAll')}</span>${ic('chev', 15)}</button>` : ''}${homeNotice()}${vGarden()}</div></div>`;

@@ -200,10 +200,10 @@ async function loadPeople() {
 async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30, S.rankKind === 'total' ? null : S.rankKind); } catch (e) { S.board = 'error'; } if (S.screen === 'insights') render(true); }
 
 let barSig = '';
-function paintBars() { if (!Sys || !Sys.bars) return; const cs = getComputedStyle(document.documentElement), hx = (n, f) => { const v = cs.getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : f; }, dk2 = D.settings.theme === 'dark';
+function paintBars() { if (!Sys || !Sys.bars) return; const cs = getComputedStyle(document.documentElement), hx = (n, f) => { const v = cs.getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : f; }, dk2 = isDark();
   const c = S.view || S.crop ? '#000000' : S.share ? '#101A15' : S.screen === 'track' && !S.cv ? hx('--card', dk2 ? '#1A231E' : '#FFFFFF') : hx('--bg', dk2 ? '#0E1512' : '#F6F1E6'), d = dk2 || c === '#000000' || c === '#101A15'; if (barSig === c + d) return; barSig = c + d; Sys.bars({ color: c, dark: d }).catch(() => {}); }
 function render(keepScroll) {
-  const root = document.documentElement; root.lang = D.lang; root.dir = D.lang === 'fa' ? 'rtl' : 'ltr'; root.dataset.theme = D.settings.theme;
+  const root = document.documentElement; root.lang = D.lang; root.dir = D.lang === 'fa' ? 'rtl' : 'ltr'; dressRoot(root);
   app.classList.toggle('playful', playful());
   const sc = app.querySelector('.scr'), top = keepScroll && sc ? sc.scrollTop : 0;
   killMap();
@@ -216,7 +216,7 @@ function render(keepScroll) {
   app.innerHTML = html; paintToast(); refreshLive(); fillMedia();
   if (keep) { const n = document.getElementById(keep.id); if (n) { n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
-  if (window.NafiLive) { const h = S.screen === 'home' && app.querySelector('.hr .tree'); if (h) NafiLive.mount(h, h.dataset.m, level()); }
+  if (window.NafiLive) { const h = S.screen === 'home' && app.querySelector('.hr .tree:not(.sk)'); if (h) NafiLive.mount(h, h.dataset.m, level()); }
   if (S.cv) Chat.after();
   if (window.Mention) Mention.after();
   if (S.plan) makePlanMap(); else if (S.screen === 'track' && S.trk) { makeTrackMap(); updateTrack(); }

@@ -396,7 +396,8 @@ const A = {
     if (Cloud.enabled) { try { await cloudSync(); } catch (e) {} if (D.cloud.code) { shareText(tf('beGuardianLink', { link: joinLink('g') })); return; } }
     shareText(tf('beGuardianText', { url: DOWNLOAD_URL })); },
   'ch-join': () => { const n = new Date(), ym = n.getFullYear() + '-' + n.getMonth(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
-  theme: (el) => { D.settings.theme = el.dataset.v; save(); render(true); },
+  skin: (el) => pickSkin(el.dataset.v),
+  theme: (el) => { D.settings.theme = el.dataset.v; D.settings.skin = ''; S.skinTry = null; save(); render(true); },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
   remind: async () => { D.settings.remind = !D.settings.remind; save(); const ok = await scheduleReminders(true); if (D.settings.remind && !ok && native) toast(t('notifDenied')); render(true); },
   'mall': async () => { if (isYoung()) { toast(t('atAllYoung')); return; } const on = D.settings.mentionAll === false; D.settings.mentionAll = on; save(); render(true); try { await Cloud.setMentionAll(on); } catch (e) { D.settings.mentionAll = !on; save(); render(true); toast(t('cloudErr')); } },
