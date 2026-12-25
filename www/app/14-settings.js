@@ -69,7 +69,7 @@ function vSupport() {
 }
 // "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
 // The guide belongs to the version: config.guide must be raised with every release (static test), together with gNew and the sections that changed.
-const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gCar', 'car', 'bike'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
+const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gCar', 'car', 'bike'], ['gHist', 'cal', 'done'], ['gHealth', 'pulse', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
 const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gSoil: ['life', '', 'lifeB'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
   return `${subHead(t('guide'))}

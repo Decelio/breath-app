@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Static checks (syntax, translations, buttons, GPS accuracy)
-        run: for t in static voice routes coach soil planner fusion trend garden path; do node tests/$t.test.js || exit 1; done
+        run: for t in static voice routes coach soil planner fusion trend garden path health; do node tests/$t.test.js || exit 1; done
       - name: Install Playwright
         run: |
           pip install playwright==1.48.0
