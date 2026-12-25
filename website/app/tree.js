@@ -105,11 +105,12 @@ window.Tree = (() => {
     if (k === 'points') return tf('ta_points', { n: num(s.points), lv: num(s.level) });
     if (k === 'co2') return tf('ta_co2', { co2: num(s.totalCo2, 1) });
     if (k === 'who') return tf('ta_who', { l: t('lv' + s.level) });
-    const I = { soil: 'soil', earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges' }[k];
-    if (I) return t('info_' + I);
+    const I = { soil: 'soil', earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges', daily: 'daily', trips: 'trips' }[k];
+    if (I) return t('info_' + I); if (k === 'forgot') return t('gAccP');
     return ['rest', 'tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'free', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
   // words that point to one answer, in all five languages (checked in this order)
   const KNOW = [
+    ['forgot', ['forgot', 'password', 'رمزم', 'رمز عبور', 'فراموش']], ['daily', ['everyday way', 'commute', 'way to work', 'راه هر روز', 'محل کار', 'دانشگاه']], ['trips', ['instead of the car', 'instead of a car', 'به جای ماشین', 'سفر بدون ماشین']],
     ['rest', ['ill', 'sick', 'travel', 'مریض', 'بیمار', 'سفر', 'حالم', 'malat', 'viaggio', 'krank', 'reise', 'ziek', 'op reis']], ['soil', ['missed', 'miss a day', 'streak lost', 'قطره', 'صفر شد', 'یک روز نر', 'جا ماند', 'persa', 'verpasst', 'gemist']],
     ['notif', ['notif', 'اعلان', 'نوتیف', 'benachricht', 'melding']], ['privacy', ['who can see', 'privacy', 'private', 'حریم', 'چه کسی', 'کی میبین', 'کی می بین', 'chi vede', 'wer sieht', 'privat', 'wie ziet', 'zichtbaar']],
     ['data', ['delete', 'my data', 'حذف', 'پاک کن', 'داده', 'cancell', 'miei dati', 'lösch', 'daten', 'verwijder', 'gegevens']], ['safety', ['safe', 'kids', 'child', 'امن', 'کودک', 'بچه', 'sicur', 'bambin', 'sicher', 'kinder', 'veilig', 'kinderen']],

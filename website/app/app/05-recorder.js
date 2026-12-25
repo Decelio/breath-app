@@ -182,9 +182,11 @@ async function trkFinish() {
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
-  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: km * CO2_PER_KM, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
+  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: 0, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
     pts: simplify(T.pts.map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0])) };
   if (a.pts.length < 2 && !a.sim) a.noMap = GPS_NO[T.gps] || T.gps === 'approx' ? T.gps : 'weak';   // so the page can say why there is no map
+  // the everyday way: marked as such, with the answer of last time (it can be changed on the next page)
+  if (T.plan && T.plan.daily) { a.commute = true; a.dw = T.plan.daily; if (D.daily && D.daily.car) a.car = D.daily.car; } a.co2 = carCo2(a);
   const pts = Math.round(km * PTS_PER_KM[T.kind]);
   const track = T.pts.map((p) => [p.la, p.lo, p.t, p.a || 8, p.gap || 0]);
   D.acts.push(a); keepRoutes([a]); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a); twinDone(a, track, T);

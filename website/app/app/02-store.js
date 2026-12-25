@@ -22,13 +22,13 @@ async function shareFile(name, text, type) {
   const f = new File([text], name, { type }); if (WEBAPP && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) { /* closed */ } return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-function backupText() { const c = JSON.parse(JSON.stringify(D)); delete c.cloud; c.reports.forEach((r) => { delete r.photo; delete r.thumb; }); c.acts.forEach((a, i) => { const p = D.acts[i].pts; if (p && p.length) a.pts = p; delete a.rt; delete a.photos; }); return JSON.stringify({ breath: 1, version: VERSION, saved: new Date().toISOString(), data: c }); }
+function backupText() { const c = JSON.parse(JSON.stringify(D)); delete c.cloud; delete c.daily; delete c.stat; delete c.stDel; c.reports.forEach((r) => { delete r.photo; delete r.thumb; }); c.acts.forEach((a, i) => { const p = D.acts[i].pts; if (p && p.length) a.pts = p; delete a.rt; delete a.photos; }); return JSON.stringify({ breath: 1, version: VERSION, saved: new Date().toISOString(), data: c }); }
 // Adds what is missing and never takes anything away: safe to use on a phone that already has walks.
 async function restoreBackup(text) {
   const j = JSON.parse(text), b = j && j.breath === 1 ? j.data : j; if (!b || !Array.isArray(b.acts)) throw new Error('not_breath');
   const has = new Set(D.acts.map((a) => String(a.id))), okNum = (v) => typeof v === 'number' && isFinite(v) && v >= 0;
-  const add = b.acts.filter((a) => a && a.id != null && !has.has(String(a.id)) && KIND_IDS.includes(a.kind) && okNum(a.km) && okNum(a.secs) && okNum(a.ts)).map((a) => { const o = {}; for (const k of ['id', 'kind', 'km', 'secs', 'ts', 'end', 'co2', 'steps', 'gain']) if (okNum(a[k]) || (k === 'id' && /^[\w-]{1,60}$/.test(a.id)) || k === 'kind') o[k] = a[k];
-    for (const k of ['est', 'gps', 'auto', 'commute', 'sim', 'half']) if (a[k]) o[k] = true; if (a.title) o.title = String(a.title).slice(0, 40); if (o.co2 == null) o.co2 = o.km * CO2_PER_KM;
+  const add = b.acts.filter((a) => a && a.id != null && !has.has(String(a.id)) && KIND_IDS.includes(a.kind) && okNum(a.km) && okNum(a.secs) && okNum(a.ts)).map((a) => { const o = {}; for (const k of ['id', 'kind', 'km', 'secs', 'ts', 'end', 'steps', 'gain']) if (okNum(a[k]) || (k === 'id' && /^[\w-]{1,60}$/.test(a.id)) || k === 'kind') o[k] = a[k];
+    for (const k of ['est', 'gps', 'auto', 'commute', 'sim', 'half']) if (a[k]) o[k] = true; if (a.title) o.title = String(a.title).slice(0, 40); if (['car', 'pt', 'none', 'no'].includes(a.car)) o.car = a.car; o.co2 = carCo2(o);
     if (Array.isArray(a.pts)) o.pts = a.pts.filter((p) => Array.isArray(p) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180).map((p) => [+p[0], +p[1], okNum(p[2]) ? p[2] : 0]); return o; }).filter((a) => a.id != null);
   D.acts = D.acts.concat(add).sort((x, y) => x.ts - y.ts);
   const day = /^\d{4}-\d{2}-\d{2}$/; for (const [k, v] of Object.entries(b.stepHist || {})) if (day.test(k) && okNum(v) && v < 200000 && k !== today()) D.stepHist[k] = Math.max(D.stepHist[k] || 0, Math.round(v));

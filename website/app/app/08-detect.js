@@ -103,7 +103,7 @@ async function pullAuto() {
 }
 function saveDetected(f) {
   const km = autoKm(f);
-  const a = { id: f.id, kind: f.kind, km, secs: f.secs, co2: km * CO2_PER_KM, ts: f.ts, end: f.ts + f.secs * 1000, auto: true, est: !f.hcSteps && !f.gps, gps: !!f.gps, commute: !!f.commute, gain: 0,
+  const a = { id: f.id, kind: f.kind, km, secs: f.secs, co2: 0, ts: f.ts, end: f.ts + f.secs * 1000, auto: true, est: !f.hcSteps && !f.gps, gps: !!f.gps, commute: !!f.commute, gain: 0,
     steps: f.kind === 'bike' ? 0 : (f.hcSteps || Math.round(km * 1000 / (STRIDE[f.kind] || 0.76))), pts: simplify(f.pts || []) };
   D.acts.push(a); keepRoutes([a]); addPoints(Math.round(km * PTS_PER_KM[f.kind])); if (Cloud.enabled) Cloud.queue(a); save();
 }

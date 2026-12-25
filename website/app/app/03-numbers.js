@@ -11,7 +11,7 @@ function liveVals() {
   const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
   return {
     stepsToday: num(st), stepsLeft: stepsLeft(), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
-    stepsG: num(Math.round(stepsToday() * 0.00075 * CO2_PER_KM * 1000)) + ' ' + t('uG'), stepsCo2: '\u2248 ' + num(st * 0.00075 * CO2_PER_KM * 1000) + ' g CO\u2082 ' + t('savedShort'),
+    dayCo2: co2Txt(sum(D.acts.filter((a) => dk(a.ts) === today()), (a) => a.co2 || 0)),
     actSteps: num(T ? trkSteps() : 0), streak: num(streak()), points: num(D.points),
     score: num(E.score), weekKm: num(E.km, 1), totalKm: num(sum(D.acts, (a) => a.km), 1),
     totalCo2: num(sum(D.acts, (a) => a.co2), 1), acts: num(D.acts.length)
@@ -51,7 +51,7 @@ function updateSoil() {
   const w = soil().w; if (D.drops != null && w > D.drops) toast(t('soilDrop')); D.drops = w; save(); }
 function level() { let l = 0; LEVELS.forEach((v, i) => { if (D.points >= v) l = i; }); return l; }
 function earth() {
-  const wk = actsSince(7), km = sum(wk, (a) => a.km), co2 = km * CO2_PER_KM;
+  const wk = actsSince(7), km = sum(wk, (a) => a.km), co2 = sum(wk, (a) => a.co2 || 0);
   let days = 0; for (let i = 0; i < 7; i++) if (activeDay(daysAgo(i))) days++;
   const circle = (S.circle || []).length, cheers = D.cheersSent.filter((x) => x > Date.now() - 7 * 864e5).length,
     reps = D.reports.filter((r) => r.ts > Date.now() - 7 * 864e5).length;
