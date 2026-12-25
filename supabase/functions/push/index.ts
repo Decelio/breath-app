@@ -55,7 +55,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "nudge_water": "{name} می‌گوید: یک لیوان آب بخور 💧",
   "nudge_sit": "{name} می‌گوید: بلند شو و کمی کش‌وقوس برو 🌿",
   "comment_reply": "{name} به نظرت پاسخ داد"
- },
+ }
 };
 
 const env = (k: string) => Deno.env.get(k) ?? '';

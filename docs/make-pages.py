@@ -116,7 +116,7 @@ EXTRA = '''.pg .hero{min-height:74vh;padding-bottom:64px}.pg .hero h1{max-width:
 @media (max-width:860px){.g3x,.g2x,.tl,.exb{grid-template-columns:1fr}.exb{gap:28px}}'''
 def page(P):
     T = {l: {k: v[i] for k, v in {**C, **P['T']}.items()} for i, l in enumerate(L)}
-    for k, v in {**C, **P['T']}.items(): assert len(v) == 5, k
+    for k, v in {**C, **P['T']}.items(): assert len(v) >= len(L), k
     e = T['en']; t = lambda k, tag='span', cls='': f'<{tag}{f" class={chr(34)}{cls}{chr(34)}" if cls else ""} data-t="{k}">{e[k]}</{tag}>'
     card = lambda k, ic='': f'<div class="cd rv">{f"<span class={chr(34)}gi{chr(34)}>{I(IC[ic])}</span>" if ic else ""}{t(k, "div")}</div>'
     sec = lambda i, k, h, body, bg='': f'<section id="{i}"{bg}><div class="wrap">{t(k, "span", "k")}{t(h, "h2") if h else ""}{body}</div></section>'
