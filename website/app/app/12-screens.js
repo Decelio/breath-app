@@ -43,7 +43,7 @@ function vMutual() { const m = rangeActs('month'), km = sum(m, (a) => a.km), co2
   ${isYoung() || !Cloud.enabled ? '' : `<div class="card" style="padding:4px 18px"><div class="set"><div class="grow"><b>${t('insOpt')}</b><div class="mut">${t('insOptH')}</div></div>${sw2('ins-opt', !!D.settings.insights, t('insOpt'))}</div></div>`}`; }
 const stBtn = (v, l, k, id) => `<button class="st" data-a="why" data-v="${k}"><b class="big"${id ? ` id="${id}"` : ''}>${v}</b><span class="mut">${l}</span></button>`;
 // tap a number: what it means and where it comes from
-const WHY = { km: ['distance', 'map', 'insights'], time: ['time', 'clock'], pace: ['avgPace', 'run'], co2: ['co2Saved', 'leaf', 'mutual'], gain: ['elevation', 'mountain'], steps: ['shareSteps', 'walk'], points: ['greenPoints', 'trophy', 'impact'], streak: ['streakT', 'drop', 'soil'], days: ['pDays', 'cal'], acts: ['pActs', 'list', 'insights'], sit: ['sitT', 'chair', 'care'] };
+const WHY = { km: ['distance', 'map', 'insights'], time: ['time', 'clock'], pace: ['avgPace', 'run'], co2: ['co2Saved', 'leaf', 'mutual'], gain: ['elevation', 'mountain'], steps: ['shareSteps', 'walk'], points: ['greenPoints', 'trophy', 'impact'], streak: ['streakT', 'drop', 'soil'], days: ['pDays', 'cal'], acts: ['pActs', 'list', 'insights'], sit: ['sitT', 'chair', 'care'], kcal: ['hlKcal', 'flame', 'health'] };
 function vWhy() { const k = S.why, W = WHY[k] || WHY.km; return sheet('why-x', `<div class="row" style="gap:12px"><div class="icon">${ic(W[1], 22)}</div><h3 class="grow">${t(W[0])}</h3></div><p style="margin:0;font-size:16px;line-height:1.7">${t('why_' + k)}</p>${k === 'streak' ? vSoil() : ''}${W[2] === 'soil' ? '' : W[2] ? `<button class="btn" data-a="why-go" data-v="${W[2]}">${t('why_go_' + W[2])}</button>` : ''}`); }
 function vStarter() {
   if (D.starterHidden) return '';
@@ -123,15 +123,16 @@ function vGarden() {
     return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Nafi.day(Math.max(st, Math.round(dayKm(k) * 1300)))}<span>${nm}</span></button>`; }).join('')}</div></div>`;
 }
 function vHome() {
-  const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), k = Scene.when(h, D.settings.theme === 'dark');
+  const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), sk = skinHome(Scene.when(h, isDark())), k = sk.k;
   const mood = pct >= 1 ? 'cheer' : pct >= 0.5 ? 'walk' : h < 9 && h > 4 ? 'sleepy' : 'wave', chip = (v, live, val, l, i) => `<button data-a="why" data-v="${v}">${ic(i, 19)}<b data-live="${live}">${val}</b><span>${l}</span></button>`;
+  const head = `<div class="row between hd"><div><small>${t(h >= 5 && h < 12 ? 'helloM' : h >= 12 && h < 18 ? 'helloA' : 'helloE')}</small><h2 dir="auto">${P.name ? esc(P.name) : t('friendCap')}</h2></div><div class="row" style="gap:8px">${ib('sapling').replace('ibtn', 'ibtn hinfo')}${bellBtn()}</div></div>`, perm = `${native && S.stepsState !== 'on' ? `<button class="btn sm" data-a="perm-steps">${ic('walk', 16)}${t('turnOnSteps')}</button>` : ''}`;
   return `<div class="scr home">
-  <div class="hh ${k}">${Scene.scene(k)}
-   <div class="row between hd"><div><small>${t(h >= 5 && h < 12 ? 'helloM' : h >= 12 && h < 18 ? 'helloA' : 'helloE')}</small><h2 dir="auto">${P.name ? esc(P.name) : t('friendCap')}</h2></div><div class="row" style="gap:8px">${ib('sapling').replace('ibtn', 'ibtn hinfo')}${bellBtn()}</div></div>
+  ${sk.photo ? vPhotoTop(sk.photo, { head, perm, st, pct, mood }) : `<div class="hh ${k}">${sk.sc}
+   ${head}
    <button class="hn" data-a="why" data-v="steps"><b data-live="stepsToday">${num(st)}</b><span data-live="stepsLeft">${stepsLeft()}</span></button>
-   ${native && S.stepsState !== 'on' ? `<button class="btn sm" data-a="perm-steps">${ic('walk', 16)}${t('turnOnSteps')}</button>` : ''}
-   <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? '#1F7A4B' : '#fff'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><button class="tree" data-m="${mood}" data-a="tt-open" aria-label="${t('ttAsk')}">${Nafi(mood, 196, level(), playful())}</button></div>
-  </div>
+   ${perm}
+   <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? skinNow() ? 'var(--green-d)' : '#1F7A4B' : '#fff'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><button class="tree" data-m="${mood}" data-a="tt-open" aria-label="${t('ttAsk')}">${Nafi(mood, 196, level(), playful())}</button></div>
+  </div>`}
   <div class="hs"><div class="hchips">${chip('km', 'stepsKm', num(st * 0.00075, 1) + ' ' + t('km'), t('today') + (real ? '' : ' · ' + t('demoTag')), 'route')}${co2Chip()}${chip('streak', 'streak', num(streak()), t('streakDays'), 'drop')}</div>
   ${dailyIdea() || vIdea()}${vTrips()}${D.acts.length ? `<button class="msall" data-a="more" data-v="ms">${missionsToday().map((m) => `<i class="${m.done ? 'on' : ''}">${m.done ? ic('check', 12) : ''}</i>`).join('')}<span>${t('msAll')}</span>${ic('chev', 15)}</button>` : ''}${homeNotice()}${vGarden()}</div></div>`;
 }
@@ -141,7 +142,7 @@ function vTools() { const row = (a, i, l, h) => `<button class="saopt" data-a="$
   return `${subHead(t('toolsT'))}${vCare()}${row('breathe', 'wind', t('breatheTitle'), t('breatheSub'))}${row('report', 'wrench', t('reportTitle'), t('reportSub'))}${WEBAPP || IOS ? '' : `<button class="saopt" data-a="me-sub" data-v="voice"><span>${ic('mic', 22)}</span><div class="grow"><b>${t('voiceCommands')}</b></div>${ic('chev', 18)}</button>`}${row('mut-open', 'hand', t('mutT'), t('mutTease'))}`; }
 // "More": what is needed less often, one tap away
 function vMore() { if (S.more === 'ms') return sheet('more-x', `<h3>${t('msAll')}</h3>` + missionsToday().map((m) => `<button class="row" data-a="m-go" data-v="${m.id}" style="width:100%;text-align:start;min-height:48px"><div class="icon" style="width:36px;height:36px;${m.done ? 'background:var(--green);color:#fff' : ''}">${ic(m.done ? 'check' : 'target', 18)}</div><div class="grow" style="font-weight:700;${m.done ? 'color:var(--green-d)' : ''}">${t('m_' + m.id)}</div>${m.done ? `<span class="pill c-green" style="font-size:12px">${ic('check', 12)}${t('doneTag')}</span>` : `<span class="mut">+${num(5)}</span>`}</button>`).join(''));
-  const m = S.more, L = m === 'ins' ? [['ranks', 'trophy'], ['patterns', 'chart'], ['mapTab', 'map']] : [['people', 'users'], ['pages', 'globe'], ['groups', 'chat'], ['challenges', 'trophy']], rq = pendingReqs();
+  const m = S.more, L = m === 'ins' ? [['health', 'pulse'], ['ranks', 'trophy'], ['patterns', 'chart'], ['mapTab', 'map']] : [['people', 'users'], ['pages', 'globe'], ['groups', 'chat'], ['challenges', 'trophy']], rq = pendingReqs();
   return sheet('more-x', L.map(([k, i]) => `<button class="saopt" data-a="${m === 'ins' ? 'ins' : 'tog-tab'}" data-v="${k}"><span>${ic(i, 22)}</span><div class="grow"><b>${t(m === 'ins' ? k : 'tog_' + k)}</b><div class="mut">${t('more_' + k)}</div></div>${k === 'people' && rq ? `<b class="badge" style="position:static">${num(rq)}</b>` : ''}${ic('chev', 18)}</button>`).join('')); }
 const pendingReqs = () => (Array.isArray(S.reqs) ? S.reqs.filter((r) => r.incoming).length : 0) + (Array.isArray(S.gInvites) ? S.gInvites.length : 0);
 const moreHead = (a, home, title, inf) => `<div class="row" style="gap:10px"><button class="icon" data-a="${a}" data-v="${home}" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 class="grow" style="font-size:24px">${title}</h2>${inf ? ib(inf) : ''}${a === 'tog-tab' ? bellBtn() : ''}</div>`;
@@ -185,7 +186,7 @@ function vSummary() {
   <div class="row"><button class="btn grow c-green" data-a="share-act">${ic('share', 20)}${t('share')}</button><button class="btn line grow c-green" data-a="nav" data-v="home">${t('done')}</button></div></div>`;
 }
 
-function vInsights() { const k = S.insTab, V = { history: vHistory, ranks: vRanks, patterns: vPatterns, mapTab: vMapTab }[k] || vHistory;
+function vInsights() { const k = S.insTab, V = { history: vHistory, ranks: vRanks, patterns: vPatterns, mapTab: vMapTab, health: vHealth }[k] || vHistory;
   return `<div class="scr s-purple c-purple">${k === 'history' ? `<div class="row between"><div class="row" style="gap:6px"><h2>${t('scrHistory')}</h2>${ib('history')}</div><button class="btn sm soft" data-a="more" data-v="ins">${t('moreT')}${ic('down', 16)}</button></div>` : moreHead('ins', 'history', t(k), k === 'mapTab' ? 'map' : k)}
   ${V()}</div>`;
 }
