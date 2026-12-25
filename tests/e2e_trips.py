@@ -1,0 +1,78 @@
+# 1.0.35: honest CO2, trips instead of the car, the everyday way, forgot password, who stays, the moving sapling, trees of the week. Run: python3 tests/e2e_trips.py [folder for pictures]
+import json, pathlib, re, sys
+from playwright.sync_api import sync_playwright
+OUTDIR = sys.argv[1] if len(sys.argv) > 1 else ''
+SRC = pathlib.Path(__file__).with_name('e2e_plan.py').read_text(encoding='utf8').split('with sync_playwright() as p:')[0]
+sys.argv = sys.argv[:1]; exec(SRC); OUT = OUTDIR
+plan_cloud = cloud
+class Srv:
+    def __init__(s): s.log = []; s.pw = 'old-pass-1'; s.old = False; s.stat = {}; s.busy = False
+    def __call__(s, route):
+        r = route.request; u = r.url; st = 200; out = None
+        try: b = r.post_data_json
+        except Exception: b = None
+        s.log.append((r.method, u.split('.co')[-1], b)); ses = {'access_token': 'rec', 'refresh_token': 'r9', 'expires_in': 3600, 'user': {'id': 'u9', 'email': 'hadi@example.com'}}
+        if '/auth/v1/recover' in u: (st, out) = (429, {'error_code': 'over_email_send_rate_limit', 'msg': 'x'}) if s.busy else (200, {})
+        elif '/auth/v1/verify' in u: (st, out) = (200, ses) if b == {'type': 'recovery', 'email': 'hadi@example.com', 'token': '12345678'} else (403, {'error_code': 'otp_expired', 'msg': 'no'})
+        elif '/auth/v1/user' in u and r.method == 'PUT':
+            if b['password'] == 'weakweak': st, out = 422, {'error_code': 'weak_password', 'msg': 'w'}
+            else: s.pw = b['password']; s.auth = r.headers.get('authorization'); out = ses['user']
+        elif '/activities' in u and r.method == 'PATCH' and s.old: st, out = 400, {'message': "Could not find the 'car' column"}
+        elif '/activities?select' in u: (st, out) = (400, {'message': 'column activities.car does not exist'}) if s.old and ',car' in u else (200, [{'client_id': 'srv1', 'kind': 'walk', 'km': 2, 'seconds': 1500, 'co2_kg': .34, 'started_at': '2026-11-02T08:00:00Z', 'estimated': False, **({} if s.old else {'car': True})}])
+        elif 'stat_ping' in u: s.stat[(b['sid'], b['wk'])] = b
+        elif 'stat_stop' in u: s.stat = {k: v for k, v in s.stat.items() if k[0] != b['sid']}
+        elif 'stat_report' in u: out = [{'guard': g, 'wk': w, 'people': 12, 'opened': 9 if g else 5, 'active': 6, 'trips': 1.5} for w in (0, 1) for g in (True, False)]
+        else: return plan_cloud(route)
+        route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(out))
+with sync_playwright() as p:
+    for lang in ['en', 'fa']:
+        errs = []; SV = Srv(); b, pg = new_page(p, errs, SV); onboard(pg, lang); tag = f'[{lang}]'; J = pg.evaluate; w = pg.wait_for_timeout; Tx = lambda k: J("(k) => window.I18N[window.BreathTest.D.lang][k]", k); R = lambda: J("BreathTest.render()")
+        pg.context.route(re.compile('routing.openstreetmap.de|photon.komoot.io|api.transitous.org'), plan_cloud); J("Planner.gap = 0"); state.update(down=False, asked=[]); shot = lambda n: pg.screenshot(path=f'{OUT}/trips-{lang}-{n}.png') if OUT else None
+        # ---- the question after a trip ----
+        J("() => { const D = BreathTest.D; D.accNo = D.starterHidden = true; D.profile.age = '25-34'; D.cloud.uid = 'me'; D.cloud.token = 't'; D.cloud.exp = Date.now() + 9e6; for (const [i, km] of [[1, 2], [2, 1], [3, .1]]) D.acts.push({ id: 't' + i, kind: i === 2 ? 'bike' : 'walk', km, secs: km * 720 + 30, co2: 0, ts: Date.now() - i * 60000, pts: [], steps: 900 }); BreathTest.S.screen = 'home'; BreathTest.save(); BreathTest.render(); }"); w(300)
+        ok(pg.locator('.trn').inner_text() in '0۰', f'{tag} trips before an answer: {pg.locator(".trn").inner_text()}'); check(pg, tag + ' home'); shot(1)
+        pg.click('[data-a=tr-ask]'); w(80); check(pg, tag + ' question'); shot(2); ok(pg.locator('.ov .carq button').count() == 3, f'{tag} three answers'); pg.click('.ov [data-a=car-set][data-v=car]'); w(200)
+        ok(abs(J("BreathTest.D.acts.find((a) => a.id === 't1').co2") - .34) < 1e-9, f'{tag} a car trip saves 0.34'); ok(J("BreathTest.S.trAsk") is True, f'{tag} the next open trip is not asked'); pg.click('.ov [data-a=car-set][data-v=pt]'); w(300)
+        ok(J("BreathTest.D.acts.find((a) => a.id === 't2').co2") == 0 and pg.locator('.ov').count() == 0, f'{tag} a tram trip saves nothing, and the sheet closes (0.1 km is not asked)'); ok(pg.locator('.trn').inner_text() in '1۱', f'{tag} one trip instead of the car')
+        P = [x for x in SV.log if x[0] == 'PATCH' and '/activities' in x[1]]; ok([x[2] for x in P] == [{'car': True}, {'car': False}], f'{tag} the server hears yes and no only: {P}'); ok(J("Object.keys(BreathTest.D.cloud.cars).length") == 0, f'{tag} answers stay in the queue')
+        SV.old = True; J("BreathTest.S.detail = 't1'"); R(); w(100); check(pg, tag + ' activity'); pg.click('.ov [data-a=car-set][data-v=none]'); w(300); ok(J("BreathTest.D.cloud.cars.t1") is False, f'{tag} an old server loses the answer'); ok(J("BreathTest.D.acts.find((a) => a.id === 't1').co2") == 0, f'{tag} changing the answer'); SV.old = False
+        J("Cloud.flushCars()"); w(300); ok(J("Object.keys(BreathTest.D.cloud.cars).length") == 0, f'{tag} the answer is not sent later'); J("BreathTest.S.detail = null"); R()
+        # ---- the everyday way ----
+        J("BreathTest.D.planOk = 1"); pg.click('[data-a=daily-open]'); w(80); check(pg, tag + ' everyday: consent'); ok(pg.locator('#dQ').count() == 0, f'{tag} searches before a yes'); pg.click('[data-a=daily-ok]'); w(80); check(pg, tag + ' everyday: home'); n0 = len(state['asked'])
+        pg.fill('#dQ', 'valentino'); w(1100); ok(pg.locator('#dRes [data-a=daily-pick]').count() == 2, f'{tag} places for home'); pg.locator('#dRes [data-a=daily-pick]').first.click(); w(120); ok(pg.input_value('#dQ') == '', f'{tag} the field keeps the last search'); pg.fill('#dQ', 'valentino'); w(1100); pg.locator('#dRes [data-a=daily-pick]').nth(1).click(); w(150)
+        ok(J("!!(BreathTest.D.daily.home && BreathTest.D.daily.work)"), f'{tag} both addresses saved'); check(pg, tag + ' everyday: done'); shot(3); ok(pg.locator('.ddays button.on').count() == 5, f'{tag} five days'); pg.click('.ddays button >> nth=0'); w(60); ok(pg.locator('.ddays button.on').count() in (4, 6), f'{tag} days change'); pg.click('.ddays button >> nth=0')
+        home = J("BreathTest.D.daily.home"); sent = json.dumps([x[2] for x in SV.log]); ok(str(home['la']) not in sent and home['n'] not in sent, f'{tag} the address went to our server'); ok('"daily"' not in J("BreathTest.backupText()"), f'{tag} the address is in the backup')
+        for h, day, want in [(8, 2, 'work'), (17, 2, 'home'), (8, 0, ''), (2, 2, ''), (23, 2, '')]:
+            got = J("""([h, d]) => { const O = Date, x = new O(2026, 10, 1 + d, h, 10); window.Date = class extends O { constructor(...a) { super(...(a.length ? a : [x.getTime()])); } static now() { return x.getTime(); } }; try { return BreathTest.dailyDir(); } finally { window.Date = O; } }""", [h, day]); ok(got == want, f'{tag} at {h} on day {day}: {got!r}, not {want!r}')
+        J("() => { const D = BreathTest.D; D.daily.days = [0, 1, 2, 3, 4, 5, 6]; D.daily.car = 'car'; BreathTest.S.trk = null; }"); pg.locator('.ov [data-a=daily-go]').click(); pg.wait_for_selector('[data-a=plan-go]', timeout=9000); check(pg, tag + ' everyday way'); shot(4); pg.click('[data-a=plan-go]'); w(400); ok(J("BreathTest.S.trk.plan.daily") in ('work', 'home'), f'{tag} the trip does not know it is the everyday way')
+        J("() => { const T = BreathTest.S.trk; T.start = Date.now() - 9e5; T.acc = 9e5; T.since = Date.now(); T.m = 1000; T.last = null; BreathTest.trkFinish(); }"); w(500); a = J("(({ commute, car, co2, dw, km }) => ({ commute, car, co2, dw, km }))(BreathTest.S.sum.a)"); ok(a['commute'] and a['car'] == 'car' and a['dw'] and a['co2'] > 0, f'{tag} the everyday trip: {a}'); check(pg, tag + ' summary'); shot(5)
+        pg.click('.scr [data-a=car-set][data-v=pt]'); w(100); ok(J("BreathTest.D.daily.car") == 'pt' and J("BreathTest.S.sum.a.co2") == 0, f'{tag} the answer of the everyday way is not remembered')
+        J("() => { BreathTest.S.screen = 'home'; BreathTest.S.sum = null; BreathTest.S.daily = { w: '', q: '', res: null }; BreathTest.render(); }"); pg.click('[data-a=daily-del]'); w(100); ok(J("BreathTest.D.daily") is None, f'{tag} addresses are not removed')
+        # ---- who stays ----
+        ok(not SV.stat and not J("BreathTest.D.stat"), f'{tag} numbers without a yes'); J("() => { BreathTest.S.meSub = 'data'; BreathTest.S.screen = 'me'; BreathTest.render(); }"); check(pg, tag + ' your data'); pg.click('[data-a=stat-sw]'); w(500); L = list(SV.stat.values()); ok(len(L) == 1 and L[0]['wk'] == 0 and L[0]['opened'] == 1 and set(L[0]) == {'sid', 'start', 'wk', 'opened', 'days', 'trips', 'guard'}, f'{tag} what is sent: {L}')
+        n = len([x for x in SV.log if 'stat_ping' in x[1]]); J("BreathTest.statPing()"); w(200); ok(len([x for x in SV.log if 'stat_ping' in x[1]]) == n, f'{tag} the same numbers are sent twice'); pg.click('[data-a=stat-sw]'); w(400); ok(not SV.stat and J("BreathTest.D.stat") is None, f'{tag} switching off does not delete'); J("BreathTest.statPing()"); w(100); ok(not SV.stat, f'{tag} sends after off')
+        J("() => { BreathTest.D.profile.age = '13-17'; BreathTest.render(); }"); ok(pg.locator('[data-a=stat-sw]').count() == 0, f'{tag} under 18 is asked'); J("BreathTest.D.profile.age = '25-34'"); J("() => { const e = document.createElement('button'); e.dataset.a = 'me-sub'; e.dataset.v = 'stat'; document.querySelector('.scr').appendChild(e); e.click(); }"); w(300); check(pg, tag + ' who stays'); shot(6); ok(pg.locator('.srt').count() == 2, f'{tag} two tables')
+        # ---- the sapling and the trees of the week ----
+        J("() => { BreathTest.S.meSub = null; BreathTest.S.screen = 'home'; BreathTest.render(); }"); w(700); if_gl = J("!!document.createElement('canvas').getContext('webgl')"); ok(not if_gl or pg.locator('.tree.live canvas').count() == 1, f'{tag} the sapling does not move')
+        if if_gl: R(); w(200); ok(pg.locator('.tree.live canvas').count() == 1, f'{tag} the sapling stops after a refresh')
+        T = J("[0, 1999, 2000, 4000, 5999, 6000, 8000, 14000, 30000].map((s) => { const o = Nafi.dayOf(s); return [o.h, o.n]; })"); ok(all(x[0] <= y[0] and x[1] <= y[1] for x, y in zip(T, T[1:])) and T[1][0] < T[2][0] < T[3][0] < T[5][0] and T[4][1] == 0 and T[5][1] == 1 and T[7] == T[8] == [0.95, 12], f'{tag} trees by steps: {T}')
+        ok(J("(Nafi.day(14500).match(/class=\"f[lr]\"/g) || []).length") == 12, f'{tag} a full tree'); x = J("(() => { const s = Nafi.day(14500), p = s.indexOf('#nf-img'); return [s.indexOf('class=\"fl\"') < p, s.lastIndexOf('class=\"fl\"') < p, s.indexOf('class=\"fr\"') > p]; })()"); ok(x == [True, True, True], f'{tag} blossoms behind the leaves, fruit hangs in front: {x}')
+        # ---- my page as a puzzle: 3 in a row, two fingers or the buttons, kept ----
+        J("() => { const S = BreathTest.S; S.screen = 'together'; S.person = 'me'; S.page = { user_id: 'me', name: 'H', handle: 'h', mine: true, public: true, posts: 7, friends: 1, photos: [] }; S.prof = { user_id: 'me', none: true }; S.profActs = []; S.profPosts = [...Array(7)].map((_, i) => ({ id: 'q' + i, author: 'me', mine: true, name: 'H', kind: 'walk', km: 1 + i, seconds: 900, co2_kg: 0, visibility: 'friends', cheers: 0, comments: 0, can_react: true, created_at: new Date().toISOString(), route: null, body: '' })); BreathTest.render(); }"); w(100)
+        cols = lambda: J("(() => { const g = document.querySelector('.ov .pgr'); return g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 1; })()"); ok(cols() == 3, f'{tag} the puzzle has {cols()} columns'); check(pg, tag + ' puzzle')
+        for want in (2, 1): pg.click('[data-a=pg-zoom][data-v="1"]'); w(350); ok(cols() == want, f'{tag} larger: {cols()}, not {want}'); check(pg, f'{tag} puzzle {want}')
+        ok(pg.locator('.ov .pcard').count() == 7, f'{tag} one below the other'); PINCH = "(k) => { const g = document.querySelector('[data-pz]'), T = (d) => [0, 1].map((i) => new Touch({ identifier: i, target: g, clientX: 180 + (i ? d : -d), clientY: 300 })), F = (n, t) => g.dispatchEvent(new TouchEvent(n, { touches: t, changedTouches: t, bubbles: true, cancelable: true })); F('touchstart', T(100)); F('touchmove', T(100 * k)); F('touchend', []); }"
+        for want in (2, 3, 4, 4): J(PINCH, .5); w(350); ok(cols() == want, f'{tag} two fingers together: {cols()}, not {want}')
+        check(pg, tag + ' puzzle 4'); J(PINCH, 1.6); w(350); ok(cols() == 3 and J("JSON.parse(localStorage.getItem('breath.v1')).settings.gridN") == 3, f'{tag} two fingers apart, and remembered'); J("BreathTest.S.person = null; BreathTest.S.screen = 'home'; BreathTest.render()")
+        # ---- forgot the password (a new phone) ----
+        J("() => { BreathTest.D.lang = '%s'; BreathTest.S.acct = { mode: 'in' }; BreathTest.S.login = true; BreathTest.render(); }" % lang); pg.click('.ov [data-a=acc-mode][data-v=forg]'); w(60); check(pg, tag + ' forgot'); pg.fill('#acMail', 'x'); pg.click('[data-a=acc-mail]'); w(60); ok(pg.locator('.ov [role=alert]').inner_text() == Tx('accMailBad'), f'{tag} a wrong e-mail')
+        pg.fill('#acMail', 'hadi@example.com'); SV.busy = True; pg.click('[data-a=acc-mail]'); w(200); ok(pg.locator('.ov [role=alert]').inner_text() == Tx('accMany'), f'{tag} too many mails'); SV.busy = False; pg.click('[data-a=acc-mail]'); w(200); check(pg, tag + ' code'); shot(7)
+        pg.fill('#acCode', '00000000'); pg.fill('#acPass', 'new-pass-22'); pg.click('[data-a=acc-code]'); w(200); ok(pg.locator('.ov [role=alert]').inner_text() == Tx('accCodeBad'), f'{tag} a wrong code'); ok(J("BreathTest.D.cloud.uid") == 'me', f'{tag} the account changed before the password')
+        pg.fill('#acCode', '۱۲۳۴ ۵۶۷۸'); pg.fill('#acPass', 'weakweak'); pg.click('[data-a=acc-code]'); w(300); ok(pg.locator('.ov [role=alert]').inner_text() == Tx('accWeak') and J("BreathTest.D.cloud.uid") == 'me', f'{tag} a weak password'); nv = len([x for x in SV.log if '/verify' in x[1]])
+        pg.fill('#acPass', 'new-pass-22'); pg.click('[data-a=acc-code]'); w(900); ok(SV.pw == 'new-pass-22' and SV.auth == 'Bearer rec', f'{tag} the new password'); ok(len([x for x in SV.log if '/verify' in x[1]]) == nv, f'{tag} a used code is sent again'); ok(J("BreathTest.D.cloud.uid") == 'u9' and J("BreathTest.D.cloud.email") == 'hadi@example.com' and pg.locator('.ov').count() == 0, f'{tag} not signed in afterwards')
+        ok(J("(BreathTest.D.acts.find((a) => a.id === 'srv1') || {}).car") == 'car', f'{tag} activities of the account did not come'); ok('new-pass-22' not in J("JSON.stringify(localStorage)"), f'{tag} the password is stored')
+        PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if not re.search('ERR_FAILED|status of 4', e)); b.close()
+    # an app that was used until 1.0.34 in Italian: English now, and the old CO2 starts again
+    b = p.chromium.launch(); c = b.new_context(); pg = c.new_page(); pg.goto(ROOT.as_uri()); pg.evaluate("() => { const D = BreathTest.D; delete D.co2v; D.lang = 'it'; D.profile.onboarded = true; D.acts = [{ id: 'o', kind: 'walk', km: 3, secs: 2000, co2: .51, ts: 1.79e12 }]; localStorage.setItem('breath.v1', JSON.stringify(D)); }"); pg.reload(); pg.wait_for_timeout(300)
+    ok(pg.evaluate("[BreathTest.D.lang, BreathTest.D.acts[0].co2, BreathTest.D.acts[0].km]") == ['en', 0, 3], 'from 1.0.34: ' + str(pg.evaluate("[BreathTest.D.lang, BreathTest.D.acts[0].co2]"))); b.close()
+print('\n'.join(PROBLEMS) or 'trips checks passed'); sys.exit(1 if PROBLEMS else 0)

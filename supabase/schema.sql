@@ -3622,6 +3622,7 @@ alter policy "cheers: send to circle" on public.cheers with check (from_user = a
 create or replace function public.purge_inactive() returns int language plpgsql security definer set search_path = public as $$
 declare r record; n int := 0; old timestamptz := now() - interval '12 months';
 begin
+  delete from stat_weeks where seen < current_date - 365;
   for r in select p.id from profiles p where p.updated_at < old and not exists (select 1 from activities a where a.user_id = p.id and a.started_at > old)
              and not exists (select 1 from daily_steps d where d.user_id = p.id and d.day > old::date) and not exists (select 1 from dm_messages m where m.sender = p.id and m.created_at > old) limit 200 loop
     perform set_config('request.jwt.claim.sub', r.id::text, true), set_config('request.jwt.claims', jsonb_build_object('sub', r.id)::text, true), set_config('request.uid', r.id::text, true);
@@ -3636,6 +3637,69 @@ do $$ begin
   create extension if not exists pg_cron;
   perform cron.schedule('breath-inactive', '17 3 * * *', 'select public.purge_inactive()');
 exception when others then raise notice 'pg_cron is not there: purge_inactive() has to be started by hand'; end $$;
+
+-- ---------- 1.0.35: honest CO2. Only a way that somebody would have driven counts as saved; everything else is 0 until the person has answered ----------
+alter table public.activities add column if not exists car boolean;   -- null = not asked yet, true = "I would have driven", false = by tram, bus or not at all
+create or replace function public.activities_guard() returns trigger language plpgsql as $$
+declare kmh numeric;
+begin
+  if new.started_at > now() + interval '10 minutes' then new.started_at := now(); end if;   -- the clock of that phone is wrong
+  if new.seconds < 1 and new.km > 0.05 then raise exception 'speed_not_plausible'; end if;
+  if new.seconds > 0 then
+    kmh := new.km / (new.seconds / 3600.0);
+    if (new.kind = 'walk' and kmh > 12) or (new.kind = 'run' and kmh > 25) or (new.kind = 'hike' and kmh > 10)
+       or (new.kind = 'bike' and kmh > 45) or (new.kind = 'mtb' and kmh > 40) or (new.kind = 'wheel' and kmh > 20) then
+      raise exception 'speed_not_plausible';
+    end if;
+  end if;
+  new.co2_kg := case when new.car then round(new.km * 0.17, 3) else 0 end;
+  return new;
+end $$;
+drop trigger if exists activities_guard on public.activities;
+update public.activities set co2_kg = 0 where car is not true and co2_kg is distinct from 0;   -- while the trigger is away: an old row must not fail its speed check here
+update public.posts set co2_kg = 0 where co2_kg > 0 and created_at < timestamptz '2026-12-26 00:00+01';
+create trigger activities_guard before insert or update of km, seconds, kind, started_at, car, co2_kg on public.activities for each row execute function public.activities_guard();
+create or replace function public.group_page(gid uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare g groups; me uuid := auth.uid(); n int; r text; w numeric; m numeric; c numeric; pg boolean;
+begin
+  select * into g from groups where id = gid; if g.id is null then return null; end if;
+  r := group_role(gid, me); pg := group_is_page(gid); if r is null and not pg then return null; end if;
+  select count(*) into n from group_members where group_id = gid; w := group_km(gid, now() - interval '7 days'); m := group_km(gid, now() - interval '30 days');
+  select coalesce(sum(a.co2_kg), 0) into c from group_members x join activities a on a.user_id = x.user_id and a.started_at >= greatest(now() - interval '30 days', x.joined_at) and not a.estimated where x.group_id = gid;
+  return jsonb_build_object('id', g.id, 'name', g.name, 'about', g.about, 'avatar', g.avatar, 'city', g.city, 'country', g.country, 'page', pg, 'open', g.visibility = 'public', 'role', r, 'members', n,
+    'followers', (select count(*) from group_follows f where f.group_id = gid), 'i_follow', exists (select 1 from group_follows f where f.group_id = gid and f.user_id = me), 'can_follow', pg and r is null and is_adult(me),
+    'week_km', w, 'month_km', m, 'per', round(m / greatest(n, 1), 1), 'co2', round(c, 1), 'can_page', coalesce(r in ('owner', 'admin'), false) and is_adult(me));
+end $$;
+
+-- ---------- 1.0.35: who stays. Only with a yes, adults only. A row hangs on a random number made on the phone (sid); no account, name, place or route is written beside it ----------
+create table if not exists public.stat_weeks (
+  sid uuid not null, wk int not null check (wk between 0 and 52), start date not null,   -- start = Monday of the week of the yes; wk = weeks since then
+  opened int not null default 0, days int not null default 0, trips int not null default 0, guard boolean not null default false, seen date not null default current_date, primary key (sid, wk));
+alter table public.stat_weeks enable row level security;   -- no policy: only the three functions below reach it
+revoke all on public.stat_weeks from anon, authenticated;
+create or replace function public.stat_ping(sid uuid, start date, wk int, opened int, days int, trips int, guard boolean) returns void language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if not is_adult(auth.uid()) then raise exception 'adults_only'; end if;
+  if stat_ping.sid is null or stat_ping.wk not between 0 and 52 or extract(isodow from stat_ping.start) <> 1 or stat_ping.start + stat_ping.wk * 7 not between current_date - 15 and current_date + 1 then raise exception 'bad_week'; end if;
+  insert into stat_weeks as s (sid, wk, start, opened, days, trips, guard) values (stat_ping.sid, stat_ping.wk, stat_ping.start, greatest(0, least(7, stat_ping.opened)), greatest(0, least(7, stat_ping.days)), greatest(0, least(99, stat_ping.trips)), coalesce(stat_ping.guard, false))
+  on conflict (sid, wk) do update set opened = greatest(s.opened, excluded.opened), days = greatest(s.days, excluded.days), trips = excluded.trips, guard = s.guard or excluded.guard, seen = current_date;
+end $$;
+create or replace function public.stat_stop(sid uuid) returns void language sql security definer set search_path = public as $$ delete from stat_weeks s where s.sid = stat_stop.sid; $$;
+-- For moderators: of the people who began at least k weeks ago, how many opened Breath in week k, had 3 active days, and how many ways replaced a car; with and without a Guardian in their first two weeks.
+-- Groups of fewer than 5 people are left out. Only weeks that are over count.
+create or replace function public.stat_report() returns table(guard boolean, wk int, people int, opened int, active int, trips numeric) language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  if not is_moderator(auth.uid()) then raise exception 'not_moderator'; end if;
+  return query
+  with p as (select s.sid, min(s.start) as start, bool_or(s.guard and s.wk <= 1) as g from stat_weeks s group by s.sid)
+  select p.g, k.k, count(*)::int, count(*) filter (where s.opened > 0)::int, count(*) filter (where s.days >= 3)::int, round(coalesce(sum(s.trips), 0)::numeric / count(*), 1)
+  from p cross join generate_series(0, 26) as k(k) left join stat_weeks s on s.sid = p.sid and s.wk = k.k
+  where p.start + (k.k + 1) * 7 <= current_date group by p.g, k.k having count(*) >= 5 order by k.k, p.g;
+end $$;
+grant execute on function public.stat_ping(uuid, date, int, int, int, int, boolean), public.stat_stop(uuid), public.stat_report() to authenticated;
 
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
@@ -3661,7 +3725,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.34' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.35' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

@@ -38,7 +38,7 @@ await js(`B.S.plan.kind='bike';B.S.plan.to={la:45.0310,lo:7.6640,n:'lingotto'};B
 for (const m of [20, 45]) { await js(`B.S.plan.kind='walk';B.S.plan.mode='loop';B.S.plan.mins=${m};B.planFind()`); r = await done(); await keep('loop' + m); check(`a loop of ${m} minutes`, r && !r.err && r.L.length && Math.abs(r.L[0].m / 1000 * 12.5 - m) < m * .3, JSON.stringify(r)); if (m === 20) { await wait(4000); shot('23-loop'); } }
 fs.writeFileSync(`${OUT}/plans.json`, JSON.stringify(plans));
 // pictures for the website: the normal way and the one with a little more walking
-for (const l of ['en', 'fa', 'it', 'de', 'nl']) { await js(`B.D.lang='${l}';B.S.plan.kind='walk';B.S.plan.mode='to';B.S.plan.to={la:45.0310,lo:7.6640,n:'Lingotto'};B.planFind()`); await done(); await wait(4500); await js("const e=document.querySelector('.ppan');if(e)e.scrollTop=0"); await wait(600); shot('site-' + l); }
+for (const l of ['en', 'fa']) { await js(`B.D.lang='${l}';B.S.plan.kind='walk';B.S.plan.mode='to';B.S.plan.to={la:45.0310,lo:7.6640,n:'Lingotto'};B.planFind()`); await done(); await wait(4500); await js("const e=document.querySelector('.ppan');if(e)e.scrollTop=0"); await wait(600); shot('site-' + l); }
 await js("B.D.lang='fa'");
 // follow the way to the station's first 300 m, then leave it
 await js(`B.S.plan.mode='to';B.S.plan.kind='walk';B.S.plan.to={la:45.0733,lo:7.6855,n:'Duomo di Torino'};B.planFind()`); await done(); WAY = plans.duomo.find((x) => x.id === 'more') ? plans.duomo.find((x) => x.id === 'more').pts : plans.duomo[0].pts; pos = 0;

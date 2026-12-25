@@ -35,6 +35,10 @@ const A = {
   'mapcard-x': () => { D.mapCardOff = today(); save(); render(true); },
   'act-photo': (el) => { S.actPh = el.dataset.v; pickPhoto('act'); },
   'act-photo-x': async (el) => { const a = D.acts.find((q) => q.id === el.dataset.v); if (!a) return; const k = a.photos.splice(+el.dataset.i, 1)[0]; save(); Pics.del(k); S.actPics = null; S.view = null; render(true); },
+  'car-set': (el) => { const a = D.acts.find((q) => q.id === el.dataset.id); setCar(a, el.dataset.v); haptic('success'); if (S.trAsk) { if (a.car === 'car') toast(tf('carOk_car', { g: co2Txt(a.co2) })); if (!weekActs().some(askable)) S.trAsk = null; } render(true); }, 'tr-ask': () => { S.trAsk = true; render(true); }, 'tr-x': () => { S.trAsk = null; render(true); },
+  'daily-open': () => { S.info = null; dailyOpen(); }, 'daily-x': () => { S.daily = null; render(true); }, 'daily-go': (el) => { S.daily = null; dailyGo(el.dataset.v || ''); }, 'daily-ok': () => { D.planOk = 2; save(); S.daily.ask = false; render(true); }, 'daily-w': (el) => { Object.assign(S.daily, { w: el.dataset.v, q: '', res: null }); render(true); const q = document.getElementById('dQ'); if (q) { q.value = ''; q.focus(); } }, 'daily-pick': (el) => dailyPick(el.dataset.v),
+  'daily-day': (el) => { const d = +el.dataset.v, L = dailyDays(); D.daily.days = L.includes(d) ? L.filter((x) => x !== d) : L.concat(d); save(); render(true); }, 'daily-del': () => { D.daily = null; save(); S.daily = null; render(true); toast(t('dlGone')); },
+  'stat-yes': () => statSet(true), 'stat-no': () => { D.stNo = true; save(); render(true); }, 'stat-sw': () => statSet(!(D.stat && D.stat.on)),
   'act-commute': () => { const a = D.acts.find((q) => q.id === S.detail); if (a) { a.commute = !a.commute; save(); if (Cloud.enabled) Cloud.queue(a); render(true); } },
   'act-name': () => { S.actName = !S.actName; render(true); const i = document.getElementById('actName'); if (i) i.focus(); },
   'act-name-ok': () => { const a = D.acts.find((q) => q.id === S.detail), v = ((document.getElementById('actName') || {}).value || '').trim(); if (a) { a.title = v; save(); } S.actName = false; render(true); },
@@ -129,7 +133,7 @@ const A = {
   'post-pick': (el) => { keepBody(); if (el.dataset.off) { toast(t('visNeedPage')); return; } S.posting.vis = el.dataset.v; S.posting.grp = ''; render(true); },
   'post-photo': () => { keepBody(); pickPhoto('post'); },
   'post-photo-x': (el) => { keepBody(); S.posting.photos.splice(+el.dataset.v, 1); render(true); },
-  'my-page': () => openPerson(D.cloud.uid, D.profile.name),
+  'pg-zoom': (el) => gridZoom(+el.dataset.v), 'my-page': () => openPerson(D.cloud.uid, D.profile.name),
   'page-edit': () => { const g = S.myPage || {}; S.pageEdit = { pub: !!g.public, bio: g.bio || '' }; render(true); },
   'page-edit-x': () => { S.pageEdit = null; render(true); },
   'page-pub': () => { const b = document.getElementById('pgBio'); if (b) S.pageEdit.bio = b.value; S.pageEdit.pub = !S.pageEdit.pub; render(true); },
@@ -184,7 +188,7 @@ const A = {
   'post-send': async () => { const P = S.posting, a = P.ro ? null : findAct(P.id); keepBody(); if (!a && !P.ro && !P.photos.length && !P.body.trim()) { toast(t('postEmpty')); return; } const sel = document.getElementById('postTo'); { const v = ((sel && sel.value) || (P.page ? P.grp + '|page' : '')).split('|'); P.grp = v[0]; P.page = v[1] === 'page'; } P.busy = true; render(true);
     try { const photos = []; if (P.photos.length) P.ar = await ratioOf(P.photos[0]); for (const u of P.photos) photos.push(await Cloud.uploadPost(await (await fetch(u)).blob()));
       const base = { group_id: P.grp || null, visibility: P.grp ? 'friends' : P.vis, body: P.body.trim(), ...(P.page ? { as_page: true } : {}) };
-      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })), ...(postSk(a) ? { sk: postSk(a) } : {}) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
+      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })), ...(postSk(a) ? { sk: postSk(a) } : {}) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +(a.co2 || 0).toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
       if (!P.grp && !P.ro) { D.settings.postVis = P.vis; save(); }
       S.posting = null; S.detail = null; S.day = null; S.post = null; S.person = null; S.feedEnd = false; toast(t(P.ro ? 'resharedT' : 'posted')); haptic('success'); if (P.page) { if (S.gp) gpOpen(P.grp); else render(true); loadFeed(); return; } go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
     catch (e) { P.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('suspended') ? 'suspendedT' : m.includes('page_not_public') ? 'visNeedPage' : 'cloudErr')); render(true); } },
@@ -268,7 +272,7 @@ const A = {
   'rk-tab': (el) => { RK().tab = el.dataset.v; RK().L = null; render(true); loadRk(); }, 'rk-range': (el) => { S.range = el.dataset.v; loadRk(); }, 'rk-total': (el) => { RK().total = el.dataset.v === '1'; loadRk(); }, 'rk-area': (el) => { RK().area = el.dataset.v; loadRk(); }, 'rk-open': (el) => { RK().tab = el.dataset.v; S.insTab = 'ranks'; go('insights'); },
   'g-tog': (el) => { S.gOpen = S.gOpen === el.dataset.v ? '' : el.dataset.v; render(true); },
   acct: () => { S.acct = null; go('me'); S.meSub = 'acct'; render(); }, 'acc-no': () => { D.accNo = true; save(); render(true); }, 'acc-mode': (el) => { const X = accRead(); S.acct = { mode: el.dataset.v, mail: X.mail, pass: '' }; render(true); }, 'acc-show': () => { const X = accRead(); X.show = !X.show; render(true); },
-  'acc-save': () => accSave(), 'acc-in': () => accSignIn(), 'login-open': () => { const X = accRead(); S.acct = { mode: 'in', mail: X.mail }; S.login = true; render(true); }, 'login-x': () => { S.login = null; S.acct = { mode: 'new', mail: accRead().mail }; render(true); },
+  'acc-save': () => accSave(), 'acc-in': () => accSignIn(), 'acc-mail': () => accMail(), 'acc-code': () => accCode(), 'login-open': () => { const X = accRead(); S.acct = { mode: 'in', mail: X.mail }; S.login = true; render(true); }, 'login-x': () => { S.login = null; S.acct = { mode: 'new', mail: accRead().mail }; render(true); },
   'twin-x': () => { S.twin = null; render(true); }, 'twin-stop': () => { S.twin = null; dropTrack(); },
   'h-old': () => { S.hOld = S.hOld ? 0 : 7; render(true); }, 'h-older': () => { S.hOld += 14; render(true); },
   nlvl: (el) => { const v = el.dataset.v, SE = D.settings; SE.nlvl = v; if (v === 'calm') { SE.water = false; SE.moveOn = false; SE.autoNotify = false; } save(); render(true); scheduleReminders(false); syncNotify(); },
@@ -333,7 +337,7 @@ const A = {
   'hc-close': () => { S.hcHelp = false; render(true); },
   'hc-get': () => { S.hcHelp = false; render(true); openLink('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'); },
   'hc-no': () => { D.hcDismissed = true; save(); render(true); },
-  'me-sub': (el) => { S.meSub = el.dataset.v; if (S.meSub === 'mod') { S.modQ = null; S.modAsk = null; loadMod(); } S.confirmDel = false; render(); const sc = app.querySelector('.scr'); if (sc) sc.scrollTop = 0; },
+  'me-sub': (el) => { S.meSub = el.dataset.v; if (S.meSub === 'stat') loadStat(); if (S.meSub === 'mod') { S.modQ = null; S.modAsk = null; loadMod(); } S.confirmDel = false; render(); const sc = app.querySelector('.scr'); if (sc) sc.scrollTop = 0; },
   'me-back': () => { S.meSub = null; render(); },
   'ph-add': () => multiIn.click(),
   'ph-main': (el) => { const i = +el.dataset.v; D.photos.unshift(D.photos.splice(i, 1)[0]); D.gal.unshift(D.gal.splice(i, 1)[0]); toast(t('mainSet')); photosChanged(); },
@@ -423,7 +427,7 @@ const A = {
   delete: () => { S.confirmDel = true; render(true); },
   // the server first: if it cannot be reached, nothing is deleted here either, so the wish is never half done without a word
   'delete-yes': async () => { if (S.deleting) return; S.deleting = true; render(true);
-    if (Cloud.enabled && D.cloud.uid) { try { for (const p of await Cloud.myMedia()) await Cloud.postMediaDelete(p).catch(() => {}); await Cloud.deleteMe(); } catch (e) { if (!e.signedOut) { S.deleting = false; toast(t('delFail')); render(true); return; } } }
+    if (Cloud.enabled && D.cloud.uid) { try { for (const p of await Cloud.myMedia()) await Cloud.postMediaDelete(p).catch(() => {}); if (D.stat) await Cloud.statStop(D.stat.sid).catch(() => {}); await Cloud.deleteMe(); } catch (e) { if (!e.signedOut) { S.deleting = false; toast(t('delFail')); render(true); return; } } }
     await Pics.clear(); try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
 function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); }

@@ -37,7 +37,7 @@ public class StepsWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.w_steps, nf.format(steps));
         v.setProgressBar(R.id.w_bar, 1000, Math.min(1000, steps * 1000 / goal), false);
         int grams = Math.round(steps * 0.00075f * 0.17f * 1000f);
-        v.setTextViewText(R.id.w_sub, sp.getString("sub", "of {goal} · ≈ {g} g CO₂").replace("{goal}", nf.format(goal)).replace("{g}", nf.format(grams)));
+        v.setTextViewText(R.id.w_sub, sp.getString("sub", "of {goal}").replace("{goal}", nf.format(goal)).replace("{g}", nf.format(grams)));
         Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
         if (open != null) v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(ctx, 9, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         mgr.updateAppWidget(ids, v);

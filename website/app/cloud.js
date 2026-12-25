@@ -8,9 +8,9 @@ window.Cloud = (() => {
 
   function init(data, saver) { D = data; save = saver; }
 
-  async function call(path, { method = 'GET', body, auth = true, prefer } = {}) {
+  async function call(path, { method = 'GET', body, auth = true, bearer, prefer } = {}) {
     const h = { apikey: key, 'Content-Type': 'application/json' };
-    if (auth) h.Authorization = 'Bearer ' + D.cloud.token;
+    if (auth) h.Authorization = 'Bearer ' + D.cloud.token; else if (bearer) h.Authorization = 'Bearer ' + bearer;
     if (prefer) h.Prefer = prefer;
     // Never wait forever: a stalled connection used to leave buttons and search "stuck".
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), 15000);
@@ -62,10 +62,17 @@ window.Cloud = (() => {
   async function signIn(email, password) {
     const s = await call('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password } });
     Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (s.user && s.user.email) || email }); keep(s); return D.cloud.uid; }
+  // forgot the password: a code by e-mail, then a new password. The session of the code is used only for that; this phone changes its account when the new password is saved.
+  let rec = null;
+  const resetMail = (email) => { rec = null; return call('/auth/v1/recover', { method: 'POST', auth: false, body: { email } }); };
+  async function resetCode(email, token) { rec = await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'recovery', email, token } }); if (!rec || !rec.access_token) { rec = null; const e = new Error('code'); e.code = 'otp_expired'; throw e; } }
+  async function resetPass(email, password) { if (!rec) { const e = new Error('code'); e.code = 'otp_expired'; throw e; }
+    await call('/auth/v1/user', { method: 'PUT', auth: false, bearer: rec.access_token, body: { password } }).catch((e) => { if (e.code !== 'same_password') throw e; });
+    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (rec.user && rec.user.email) || email }); keep(rec); rec = null; return D.cloud.uid; }
   // what the server knows about me: profile, activities (numbers, no routes) and steps
-  async function mine() { await session(); const me = 'eq.' + D.cloud.uid, acts = [];
+  async function mine() { await session(); const me = 'eq.' + D.cloud.uid, acts = []; let car = ',car';
     const p = await call('/rest/v1/profiles?select=display_name,age_band,goal_steps,avatar,invite_code,handle,lang&id=' + me);
-    for (let i = 0; i < 6; i++) { const x = await call(`/rest/v1/activities?select=client_id,kind,km,seconds,co2_kg,elevation_gain_m,started_at,estimated&user_id=${me}&order=started_at.desc&limit=500&offset=${i * 500}`); acts.push(...(x || [])); if (!x || x.length < 500) break; }
+    for (let i = 0; i < 6; i++) { const x = await call(`/rest/v1/activities?select=client_id,kind,km,seconds,co2_kg,elevation_gain_m,started_at,estimated${car}&user_id=${me}&order=started_at.desc&limit=500&offset=${i * 500}`).catch((e) => { if (e.status === 400 && car) { car = ''; i--; return null; } throw e; }); if (!x && !car && i < 0) continue; acts.push(...(x || [])); if (!x || x.length < 500) break; }
     const steps = await call('/rest/v1/daily_steps?select=day,steps&user_id=' + me + '&order=day.desc&limit=400'); return { profile: (p && p[0]) || null, acts, steps: steps || [] }; }
   // this phone, for "recording on two phones": a random name that says nothing about the person
   const device = () => { if (!D.cloud.dev) { D.cloud.dev = 'd-' + uuid().slice(0, 18); save(); } return D.cloud.dev; };
@@ -120,8 +127,16 @@ window.Cloud = (() => {
   function dropAct(id) { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); if (D.cloud.uid) D.cloud.dels = (D.cloud.dels || []).concat(String(id)).slice(-200); save(); flushDels().catch(() => {}); }
   async function flushDels() { if (!enabled || !(D.cloud.dels || []).length) return; await session(); for (const id of D.cloud.dels.slice()) { await call(`/rest/v1/activities?user_id=eq.${D.cloud.uid}&client_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', prefer: 'return=minimal' }); D.cloud.dels = D.cloud.dels.filter((x) => x !== id); save(); } }
 
+  // "would you have driven?": one yes or no beside the activity. Sent on its own, so an older server does not hold back the activity itself.
+  function carAct(a) { (D.cloud.cars = D.cloud.cars || {})[a.id] = a.car === 'car'; save(); flushCars().catch(() => {}); }
+  let carBusy = false;
+  async function flushCars() { const C = D.cloud.cars || {}; if (!enabled || carBusy || !D.cloud.uid || !Object.keys(C).length) return; carBusy = true;
+    try { await session(); for (const id of Object.keys(C)) { if (D.cloud.queue.some((q) => q.client_id === id)) continue; const v = C[id];
+      try { await call(`/rest/v1/activities?user_id=eq.${D.cloud.uid}&client_id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { car: v } }); } catch (e) { if (!String(e.message).includes('speed_not_plausible')) throw e; }
+      if (C[id] === v) delete C[id]; save(); } } finally { carBusy = false; } }
+
   function queue(a) {
-    D.cloud.queue.push({ client_id: String(a.id), estimated: !!a.est, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +a.co2.toFixed(3), elevation_gain_m: a.gain || 0, started_at: new Date(a.ts).toISOString() });
+    D.cloud.queue.push({ client_id: String(a.id), estimated: !!a.est, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +(a.co2 || 0).toFixed(3), elevation_gain_m: a.gain || 0, started_at: new Date(a.ts).toISOString() }); if (a.car) carAct(a);
     save();
   }
 
@@ -164,7 +179,8 @@ window.Cloud = (() => {
   async function reportStatus() { await session(); return call('/rest/v1/reports?select=id,status&order=created_at.desc&limit=50'); }
 
   return {
-    enabled, init, dropAct, flushDels, setLogin, signIn, mine, device,
+    enabled, init, dropAct, flushDels, carAct, flushCars, setLogin, signIn, resetMail, resetCode, resetPass, mine, device, uuid,
+    statPing: (r) => rpc('stat_ping', r), statStop: (sid) => rpc('stat_stop', { sid }), statReport: () => rpc('stat_report'),
     ping: (kind, live) => rpc('rec_ping', { dev: device(), nm: deviceName(), k: kind, live }),
     trackPut: (id, st, en, d) => rpc('track_put', { cid: String(id), dev: device(), st: new Date(st).toISOString(), en: new Date(en).toISOString(), d }),
     trackTwin: async (st, en) => ((await rpc('track_twin', { dev: device(), st: new Date(st).toISOString(), en: new Date(en).toISOString() })) || [])[0] || null,

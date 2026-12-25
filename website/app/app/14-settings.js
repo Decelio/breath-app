@@ -1,6 +1,6 @@
 // settings and everything under it
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -22,7 +22,7 @@ function vMe() {
    ${row('tools', 'var(--teal)', t('toolsT'))}
    ${row('data', 'var(--mut)', t('yourData'))}
   </div>
-  ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}</div>` : ''}
+  ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}${row('stat', 'var(--sky-d)', t('srT'))}</div>` : ''}
   <div class="card" style="padding:4px 18px">
    ${row('support', 'var(--pink)', t('support'))}
    ${row('mutual', 'var(--green-d)', t('mutT'))}
@@ -45,6 +45,7 @@ function vMeReports() { const st = { received: 0, forwarded: 1, progress: 2, sol
   <button class="btn" data-a="report">${ic('camera', 18)}${t('reportTitle')}</button>`; }
 function vMeData() { return `${subHead(t('yourData'))}<div class="card col"><p style="margin:0">${t('dataHint')}</p><b>${t('bkT')}</b><div class="mut">${t('bkH')}</div><button class="btn soft" data-a="export">${ic('share', 18)}${t('bkSave')}</button><button class="btn soft" data-a="restore">${ic('inbox', 18)}${t('bkOpen')}</button>
   ${S.confirmDel ? `<button class="btn c-pink" data-a="delete-yes"${S.deleting ? ' disabled' : ''}>${t('deleteSure')}</button>` : `<button class="btn line c-pink" data-a="delete">${t('delete')}</button>`}</div>
+  ${stsRow()}
   <div class="card col"><b>${t('cloud')}</b><div class="mut">${Cloud.enabled ? t('cloudOn') : t('cloudOff')}</div></div>`; }
 function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col"><p style="margin:0">${t('voiceIntro')}</p>
   ${['vEx1', 'vEx5', 'voiceEx1', 'vEx3', 'vEx4', 'vEx6', 'vEx7', 'vExR1'].map((k) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('mic', 16)}</span><b>“${t(k)}”</b></div>`).join('')}
@@ -68,8 +69,8 @@ function vSupport() {
 }
 // "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
 // The guide belongs to the version: config.guide must be raised with every release (static test), together with gNew and the sections that changed.
-const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
-const GUIDE_GO = { gSoil: ['life', '', 'lifeB'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
+const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gCar', 'car', 'bike'], ['gHist', 'cal', 'done'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
+const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gSoil: ['life', '', 'lifeB'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
   return `${subHead(t('guide'))}
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
@@ -112,7 +113,7 @@ function vSettings() {
   const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
   return `${subHead(t('settings'))}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
   <div class="row" style="gap:6px"><h3>${t('setGeneral')}</h3>${ib('general')}</div><div class="card" style="padding:4px 18px">
-   <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${c.toUpperCase()} · ${n}</option>`).join('')}</select></div>
    ${D.lang === 'fa' ? pickRow('calT', 'cal-set', [['jalali', t('calJ')], ['greg', t('calG')]], jalali() ? 'jalali' : 'greg') : ''}
    ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
    ${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}

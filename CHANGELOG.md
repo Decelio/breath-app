@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.35 (2026-12-25)
+- Private signature: the APK is signed with the owner's key and still installs over every older version. From here on an APK that only has the old public key is refused by Android 9 and newer.
+- Honest CO2: after a trip Breath asks how the person would have gone otherwise. Only "by car" counts (170 g for each km). Everything recorded before starts at 0 and counts once it is answered. The Earth Score follows. The server works it out itself (activities.car).
+- Home: trips instead of the car this week, with the open questions one tap away.
+- Everyday way: home and work or university, saved only on the phone; offered on the chosen days, to work in the morning, home afterwards. Its trips remember the answer to the question.
+- Forgot password: a code by e-mail and a new password, inside the app.
+- Who stays: only after a yes, adults only: weekly numbers beside a random number, with and without a Guardian. A table for the owner under Settings.
+- The sapling on Home moves softly: hips, shoulders, head, cape and leaves; now and then it shakes its shoulders. Blossoms and fruit grow from twigs between the leaves.
+- Week garden: the tree of a day follows the steps: short under 2,000, taller with every 2,000, blossoms and fruit from 6,000 until it is full at about 14,000.
+- Pages: posts stand as a puzzle that two fingers or two buttons make larger or smaller (4, 3, 2 in a row or one below the other), now also on group pages. My picture at the top of Social opens my own page.
+- English and Persian only for now; Italian, German and Dutch wait in later/.
+
 ## 1.0.34 (2026-12-24)
 - Virtual coffee: 5 km on foot or 12.5 km by bike fill one cup, no daily limit, what is left over stays. One as a welcome after saving an e-mail, three for the inviter when a new person moves 5 km in one day or 15 km in the first 7 days (by bike 12.5 or 37.5). Counted by the server from recorded activities only. A code (QR) for one cup, five minutes, says plainly that no cafe takes part yet.
 - Reminders for water and moving use the words of the installed version. Until now an alarm kept the words of the day it was planned, so a copy of Breath that had not been opened since the update still spoke of a thirsty sapling.

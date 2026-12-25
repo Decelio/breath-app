@@ -35,7 +35,7 @@ function shareParts(a, st) { const ride = isRide(a.kind), e = approx(a), o = [];
   if (st.time && a.secs) o.push([clock(a.secs), '', t('time')]);
   if (st.pace && a.km > 0.05 && a.secs && !(a.list && Object.keys(a.by).length > 1)) o.push(ride ? [e + num(a.km / Math.max(1, a.secs) * 3600, 1), t('uKmh'), t('sSpeed')] : [e + paceTxt(a.secs, a.km * 1000), t('uPace'), t('sPace')]);
   if (st.gain && a.gain) o.push([num(a.gain), t('uM'), t('sClimb')]);
-  if (st.co2) o.push([e + (a.co2 >= 1 ? num(a.co2, 1) : num(Math.round(a.co2 * 1000))), a.co2 >= 1 ? 'kg' : 'g', t('sCo2')]);
+  if (st.co2 && a.co2 > 0) o.push([e + (a.co2 >= 1 ? num(a.co2, 1) : num(Math.round(a.co2 * 1000))), a.co2 >= 1 ? 'kg' : 'g', t('sCo2')]);
   if (st.steps && a.steps) o.push([num(a.steps), '', t('shareSteps')]);
   if (st.pts) o.push(['+' + num(Math.round(a.km * PTS_PER_KM[a.kind])), '', t('greenPoints')]);
   return o; }
@@ -217,8 +217,8 @@ const cardTag = (c) => '\u27E6breath:' + JSON.stringify(c) + '\u27E7';
 function cardText(c) {
   if (c.t === 'act') return tf('cardActText', { kind: t(c.k), km: num(c.km, 1), min: num(Math.max(1, Math.round(c.s / 60))) });
   if (c.t === 'day') return tf('cardDayText', { steps: num(c.st), km: num(c.km, 1) });
-  if (c.t === 'sum') return tf('cardSumText', { n: c.n, km: num(c.km, 1), co2: num(c.c, 1) });
-  if (c.t === 'week') return tf('cardWeekText', { km: num(c.km, 1), co2: num(c.c, 1) });
+  if (c.t === 'sum') return tf(c.c > 0 ? 'cardSumText' : 'cardSumText0', { n: c.n, km: num(c.km, 1), co2: num(c.c, 1) });
+  if (c.t === 'week') return tf(c.c > 0 ? 'cardWeekText' : 'cardWeekText0', { km: num(c.km, 1), co2: num(c.c, 1) });
   if (c.t === 'ch') return tf('cardChText', { n: c.n });
   return '';
 }
@@ -237,8 +237,8 @@ async function drawSummary(c) {
   const big = c.t === 'day' && c.st ? num(c.st) : num(c.km, 1) + ' ' + t('km'); x.fillText(big, W / 2, 420);
   x.font = '700 44px Nunito, Vazirmatn, sans-serif'; x.fillStyle = 'rgba(255,255,255,.85)';
   x.fillText(c.t === 'day' && c.st ? t('steps') + ' · ' + num(c.km, 1) + ' ' + t('km') : tf('cardActsN', { n: num(c.n || 0) }), W / 2, 500);
-  x.font = '800 64px Nunito, Vazirmatn, sans-serif'; x.fillStyle = '#9BE7C4'; x.fillText('🌿 ' + num(c.c || 0, 2) + ' kg CO₂', W / 2, 680);
-  x.font = '600 40px Nunito, Vazirmatn, sans-serif'; x.fillStyle = 'rgba(255,255,255,.8)'; x.fillText(t('co2Saved'), W / 2, 740);
+  x.font = '800 64px Nunito, Vazirmatn, sans-serif'; x.fillStyle = '#9BE7C4'; if (c.c > 0) x.fillText('🌿 ' + num(c.c, 2) + ' kg CO₂', W / 2, 680);
+  x.font = '600 40px Nunito, Vazirmatn, sans-serif'; x.fillStyle = 'rgba(255,255,255,.8)'; if (c.c > 0) x.fillText(t('co2Saved'), W / 2, 740);
   x.font = 'italic 600 42px Georgia, Vazirmatn, serif'; x.fillStyle = '#fff'; x.direction = rtl ? 'rtl' : 'ltr'; x.fillText(t('cardPoem'), W / 2, 900);
   await brandBar(x, H - 150, W, true);
   return cv.toDataURL('image/png');

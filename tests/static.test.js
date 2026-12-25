@@ -6,6 +6,7 @@ global.window = {}; global.navigator = { language: 'en' };
 for (const f of ['i18n.js']) vm.runInThisContext(fs.readFileSync(path.join(W, f), 'utf8'), { filename: f });
 const PARTS = fs.readdirSync(path.join(W, 'app')).filter((f) => f.endsWith('.js')).sort(), app = PARTS.map((f) => fs.readFileSync(path.join(W, 'app', f), 'utf8')).join('\n');   // www/app/01-… in the order of index.html
 const I = window.I18N;
+{ const m = {}; for (const f of PARTS) for (const l of fs.readFileSync(path.join(W, 'app', f), 'utf8').split('\n')) { const x = /^(?:(?:async )?function|const|let) (\w+)/.exec(l); if (x) (m[x[1]] = m[x[1]] || []).push(f); } for (const k in m) ok(m[k].length === 1, 'the name ' + k + ' is used twice: ' + m[k].join(', ')); }   // all parts share one scope
 { const ix = fs.readFileSync(path.join(W, 'index.html'), 'utf8'), L = [...ix.matchAll(/<script src="app\/([^"]+)"/g)].map((m) => m[1]); ok(L.join() === PARTS.join(), 'index.html must load every file of www/app in order'); }
 for (const f of [...PARTS.map((x) => 'app/' + x), 'cloud.js', 'sapling.js', 'mascot.js', 'config.js', 'map.js', 'voice.js', 'scene.js', 'chat.js', 'tree.js', 'mention.js']) { try { new vm.Script(fs.readFileSync(path.join(W, f), 'utf8')); } catch (e) { ok(false, 'syntax ' + f + ': ' + e.message); } }
 // 1. every language has every key, with the same {placeholders}

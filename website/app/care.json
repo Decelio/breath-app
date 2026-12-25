@@ -20,38 +20,5 @@
    "یادآوری حرکت",
    "مدتی است نشسته‌ای. بلند شو و چند دقیقه راه برو."
   ]
- },
- "it": {
-  "m15": "Tra 15 min",
-  "water": [
-   "Promemoria: bere acqua",
-   "È il momento di un bicchiere d’acqua."
-  ],
-  "move": [
-   "Promemoria: muoversi",
-   "È da un po’ che non ti muovi. Alzati e cammina qualche minuto."
-  ]
- },
- "de": {
-  "m15": "In 15 Min.",
-  "water": [
-   "Erinnerung: Wasser trinken",
-   "Zeit für ein Glas Wasser."
-  ],
-  "move": [
-   "Erinnerung: Bewegung",
-   "Du sitzt schon eine Weile. Steh auf und geh ein paar Minuten."
-  ]
- },
- "nl": {
-  "m15": "Over 15 min",
-  "water": [
-   "Herinnering: water drinken",
-   "Tijd voor een glas water."
-  ],
-  "move": [
-   "Herinnering: bewegen",
-   "Je zit al een tijdje. Sta op en loop een paar minuten."
-  ]
  }
 }

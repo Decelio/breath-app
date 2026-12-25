@@ -24,7 +24,7 @@ def back_checks(p):
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.day') or pg.evaluate('window.BreathTest.S.screen') != 'insights': fail(f'{tag} back from a day in History must stay in History')
     pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
     if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'out']: fail(f'{tag} back does not walk through the visited pages')
-    ov = {'day': "S.day = new Date().toISOString().slice(0, 10)", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
+    ov = {'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
     for k, js in ov.items():
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
@@ -38,7 +38,7 @@ def back_checks(p):
                 if a == no or a == '…' or pg.evaluate("window.I18N[window.BreathTest.D.lang].netErr") == a: fail(f'{tag} [{lang}] Sapling has no answer to suggested question {scr}/{i}')
             pg.evaluate("window.BreathTest.S.tt = null; window.BreathTest.render()")
         # typed or spoken commands
-        for w, want in {'en': ('open my history', 'insights'), 'fa': ('سوابق من را باز کن', 'insights'), 'it': ('apri le impostazioni', 'me'), 'de': ('öffne einstellungen', 'me'), 'nl': ('open instellingen', 'me')}.items():
+        for w, want in {'en': ('open my history', 'insights'), 'fa': ('سوابق من را باز کن', 'insights')}.items():
             if w != lang: continue
             pg.evaluate("(x) => { const T = window.BreathTest; T.S.screen = 'home'; T.S.voice = { st: 'listen', text: '' }; T.onVoice({ type: 'partial', text: x }); T.onVoice({ type: 'final', text: x, all: [x] }); }", want[0]); pg.wait_for_timeout(100)
             if pg.evaluate('window.BreathTest.S.screen') != want[1]: fail(f'{tag} [{lang}] "{want[0]}" did not open {want[1]}')
@@ -776,7 +776,7 @@ with sync_playwright() as p:
     share_flow(p, 'fa', '13-17')
     for lang in ['en', 'fa']: photos_flow(p, lang)
     for lang in ['en', 'fa']: guardians_flow(p, lang)
-    for lang in ['en', 'fa', 'it']: cloud_flow(p, lang)
+    for lang in ['en', 'fa']: cloud_flow(p, lang)
 for x in PROBLEMS: print(x)
 print(f'{len(PROBLEMS)} problem(s)' if PROBLEMS else 'social e2e checks passed')
 sys.exit(1 if PROBLEMS else 0)

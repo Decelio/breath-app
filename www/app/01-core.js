@@ -22,7 +22,8 @@ const Geo = plug('Geolocation') || webGeo, Notif = plug('LocalNotifications'), H
 const CFG = window.BREATH_CONFIG || {};
 const DOWNLOAD_URL = CFG.downloadUrl || 'https://github.com/Decelio/breath-app/releases/latest/download/Breath.apk';
 const JOIN_URL = CFG.joinUrl || 'https://decelio.com/join.html';
-const CO2_PER_KM = 0.17;                       // kg CO2 avoided vs an average car
+const CO2_PER_KM = 0.17;                       // kg CO2 of an average car
+const carCo2 = (a) => (a.car === 'car' ? a.km * CO2_PER_KM : 0);   // only a way that replaced a car saves anything (1.0.35)
 // Activity types: color, max plausible km/h (anti-cheat), Green Points per km, demo speed, icon
 const KINDS = {
   walk: { c: 'green', cap: 12, pts: 10, sim: 5, ic: 'walk' }, run: { c: 'pink', cap: 25, pts: 10, sim: 10, ic: 'run' },
@@ -67,6 +68,8 @@ const D = (() => {
   if (!d.settings.theme19) { d.settings.theme19 = true; if (d.settings.theme === 'rainbow') d.settings.theme = 'nature'; }
   // 1.0.16: walks and rides that Breath detects are saved by themselves (no question each time); can be turned off in Settings
   if (!d.settings.autoSave16) { d.settings.autoSave16 = true; d.settings.autoSave = true; }
+  // 1.0.35: until 1.0.34 every kilometre counted as saved CO2; now only the ones that replaced a car
+  if (!d.co2v) { d.co2v = 35; (d.acts || []).forEach((a) => { a.co2 = carCo2(a); }); }
   return d;
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { pruneRoutes(); try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e2) {} } };
@@ -111,6 +114,9 @@ function confetti() { const c = document.createElement('div'); c.className = 'co
 const ICON = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M12 16v.01"/><path d="M12 13a2 2 0 0 0 .9 -3.8a2 2 0 0 0 -2.9 1.1"/>',
   phones: '<path d="M5 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z"/><path d="M16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-3"/><path d="M8 17v.01"/>',
+  car: '<path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/>',
+  zoomin: '<path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M7 10h6"/><path d="M10 7v6"/><path d="M21 21l-6 -6"/>',
+  zoomout: '<path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M7 10h6"/><path d="M21 21l-6 -6"/>',
   tram: '<path d="M7 6h10a2 2 0 0 1 2 2v7a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v-7a2 2 0 0 1 2 -2z"/><path d="M5 12h14"/><path d="M12 6v-3"/><path d="M9 3h6"/><path d="M9 18l-2 3"/><path d="M15 18l2 3"/><path d="M9 15h.01"/><path d="M15 15h.01"/>',
   bus: '<path d="M6 4h12a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"/><path d="M4 12h16"/><path d="M7 18v2"/><path d="M17 18v2"/><path d="M8 15h.01"/><path d="M16 15h.01"/>',
   metro: '<circle cx="12" cy="12" r="9"/><path d="M8 16v-8l4 5l4 -5v8"/>',
@@ -205,12 +211,12 @@ const ICON = {
   stats: '<path d="M3 3v18h18"/><path d="M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M12 15a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M10.16 10.62l2.34 2.88"/><path d="M15.088 13.328l2.837 -4.586"/>'
 };
 // Small "i" button next to a section title; opens a gentle explanation (texts: info_<key>).
-const INFO_T = { garden: 'ggT', later: 'ltT', pages: 'tog_pages', soil: 'soilT', steps: 'stepsForEarthToday', earth: 'earthScore', missions: 'missions', moving: 'startMoving', tiers: 'impactBanner', week: 'thisWeek', breathe: 'breatheTitle', report: 'reportTitle', recent: 'recent',
+const INFO_T = { daily: 'dlHead', trips: 'trInfoT', garden: 'ggT', later: 'ltT', pages: 'tog_pages', soil: 'soilT', steps: 'stepsForEarthToday', earth: 'earthScore', missions: 'missions', moving: 'startMoving', tiers: 'impactBanner', week: 'thisWeek', breathe: 'breatheTitle', report: 'reportTitle', recent: 'recent',
   ranks: 'ranks', patterns: 'patterns', map: 'mapTab', race: 'weekRace', rewards: 'cofT', guardians: 'myGuardians', keep: 'keepOnTrack', support: 'iSupport', live: 'liveCircle', month: 'monthChallenge',
   gpage: 'gpT', duel: 'duT', ranking: 'rkT', stepcheck: 'stT', sapling: 'inSapT', history: 'scrHistory', planner: 'planTo', feed: 'scrSocial', chats: 'tog_chats', reminders: 'setReminders', account: 'accT', general: 'setGeneral',
   badges: 'badges', friends: 'friends', groups: 'myGroups', challenges: 'chTitle', tracking: 'setTracking', privacy: 'setPrivacy', share: 'shareTitle' };
 // where each thing is changed, and a small picture
-const INFO_C = { rewards: 'chgCof', garden: 'chgGarden', later: 'chgRem', pages: 'chgPage', soil: 'chgRem', gpage: 'chgGPage', duel: 'chgRem', ranking: 'chgPriv', stepcheck: 'chgTrack', sapling: 'chgGen', week: 'chgGen', history: 'chgTrack', moving: 'chgTrack', planner: 'chgPlan', patterns: 'chgTrack', map: 'chgPriv', ranks: 'chgPriv', feed: 'chgPost', chats: 'chgRem', friends: 'chgPriv', groups: 'chgRem', challenges: 'chgRem', guardians: 'chgPeople', support: 'chgPeople', live: 'chgPeople', keep: 'chgHere', race: 'chgPriv', report: 'chgHere', breathe: 'chgRem', tracking: 'chgHere', privacy: 'chgHere', reminders: 'chgHere', account: 'chgHere', general: 'chgHere' };
-const INFO_A = { rewards: 'done', garden: 'heart', later: 'air', pages: 'heart', soil: 'done', gpage: 'heart', duel: 'bike', ranking: 'bike', stepcheck: 'stop', week: 'done', history: 'done', moving: 'stop', planner: 'stop', map: 'stop', race: 'bike', month: 'bike', challenges: 'bike', friends: 'heart', guardians: 'heart', support: 'heart', live: 'heart', groups: 'heart', feed: 'heart', breathe: 'air', report: 'fix' };
+const INFO_C = { daily: 'chgDaily', trips: 'chgTrips', rewards: 'chgCof', garden: 'chgGarden', later: 'chgRem', pages: 'chgPage', soil: 'chgRem', gpage: 'chgGPage', duel: 'chgRem', ranking: 'chgPriv', stepcheck: 'chgTrack', sapling: 'chgGen', week: 'chgGen', history: 'chgTrack', moving: 'chgTrack', planner: 'chgPlan', patterns: 'chgTrack', map: 'chgPriv', ranks: 'chgPriv', feed: 'chgPost', chats: 'chgRem', friends: 'chgPriv', groups: 'chgRem', challenges: 'chgRem', guardians: 'chgPeople', support: 'chgPeople', live: 'chgPeople', keep: 'chgHere', race: 'chgPriv', report: 'chgHere', breathe: 'chgRem', tracking: 'chgHere', privacy: 'chgHere', reminders: 'chgHere', account: 'chgHere', general: 'chgHere' };
+const INFO_A = { daily: 'stop', trips: 'bike', rewards: 'done', garden: 'heart', later: 'air', pages: 'heart', soil: 'done', gpage: 'heart', duel: 'bike', ranking: 'bike', stepcheck: 'stop', week: 'done', history: 'done', moving: 'stop', planner: 'stop', map: 'stop', race: 'bike', month: 'bike', challenges: 'bike', friends: 'heart', guardians: 'heart', support: 'heart', live: 'heart', groups: 'heart', feed: 'heart', breathe: 'air', report: 'fix' };
 const ib = (k) => `<button class="ibtn" data-a="info" data-v="${k}" aria-label="${t('moreInfo')}: ${esc(t(INFO_T[k]))}">i</button>`;
 const ic = (n, s) => `<svg aria-hidden="true"${n === 'back' && D.lang === 'fa' ? ' style="transform:scaleX(-1)"' : ''} width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;

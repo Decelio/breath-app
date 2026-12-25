@@ -96,7 +96,7 @@ jobs:
       - name: Private signature (only when the signing secrets are set)
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk plain.apk
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > k.jks; bash tests/phone/sign.sh plain.apk Breath-new.apk "$PWD/k.jks" breath-upload; rm k.jks; else echo '::warning::no signing secrets: this APK still has the public signature'; cp plain.apk Breath-new.apk; fi
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > k.jks; bash tests/phone/sign.sh plain.apk Breath-new.apk "$PWD/k.jks" breath-upload | tee certs.txt; rm k.jks; grep -qi 87a97cfbbeea3feaae7390ad10153afbfef8a5bff3620b1ca7fb523b8de3428e certs.txt; else echo '::warning::no signing secrets: this APK still has the public signature'; cp plain.apk Breath-new.apk; fi
       - name: Signed release bundle (only when the signing secrets are set)
         if: ${{ env.KS != '' }}
         working-directory: android
