@@ -19,7 +19,7 @@ window.NafiLive = (() => {
       q=p-d;}
     vec2 u=((q-vec2(60.,109.))*k+vec2(60.,109.))/120.;
     gl_FragColor=(u.x<0.||u.y<0.||u.x>1.||u.y>1.)?vec4(0.):texture2D(t,u)*c;}`;
-  let cv = null, gl = null, U = {}, key = '', want = '', raf = 0, bad = false, t0 = 0, last = 0, host = null, shown = false;
+  let cv = null, gl = null, U = {}, key = '', want = '', raf = 0, bad = false, t0 = 0, last = 0, host = null, shown = false, n = 0, slow = 0, half = false, skip = false;
   const still = () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } };
   function make() {
     cv = document.createElement('canvas'); cv.className = 'nf-live'; cv.setAttribute('aria-hidden', 'true'); gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
@@ -37,10 +37,13 @@ window.NafiLive = (() => {
     return { k, m: [a * (2.7 * wave - 1.2 * shake), a * (-1.9 * wave + 1.5 * shake), a * (0.16 * S(w * t + 0.5) * (1 - 0.6 * f) + 0.23 * shake), a * (-0.07 * late * (1 - f) + 0.085 * f - 0.03 * shake)], n: [2.6 * t, 2 * t, 0.6 + 0.4 * a, a * (-0.7 * Math.abs(wave) * 0.6) - 0.5 * S(1.9 * t) * 0.4] }; }
   function draw(t) { const M = /^sleepy|^calm/.test(key) ? 0.35 : /^cheer/.test(key) ? 1.2 : 1, p = pose(t, M, +key.split('|')[1]); gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(U.k, p.k); gl.uniform4fv(U.m, p.m); gl.uniform4fv(U.n, p.n); gl.uniform1f(U.c, 1); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   function loop(now) { raf = 0; if (!cv || !cv.isConnected) return; if (now - last < 15) { raf = requestAnimationFrame(loop); return; } const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    // a phone that cannot keep up: first every second frame, then the still drawing (the landscape behind must never wait for the sapling)
+    const ms = dt * 1000; if (n++ > 20) slow = slow * 0.95 + ms * 0.05; if (n > 90 && slow > 42) { if (half) { bad = true; stop(); return; } half = true; n = 0; slow = 0; }
+    if (half && (skip = !skip)) { t0 += dt; raf = requestAnimationFrame(loop); return; }
     const r = cv.getBoundingClientRect(); if (!document.hidden && r.bottom > 0 && !document.querySelector('.ov')) { t0 += dt; draw(t0); raf = requestAnimationFrame(loop); } else raf = setTimeout(() => { raf = requestAnimationFrame(loop); }, 400); }
   // el = the button that holds the drawing; called after every rendering of Home
   async function mount(el, mood, level) { if (bad || !el || still() || !window.Nafi) return; if (!cv && !make()) { bad = true; return; } host = el; const k = want = mood + '|' + level;
     if (key !== k) { const z = Math.round(196 * Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1))), c = await window.Nafi.canvas(mood, z, level); if (!c || want !== k || bad) return; cv.width = cv.height = z; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); key = k; }
     if (!host || !host.isConnected) return; draw(t0); host.appendChild(cv); host.classList.add('live'); shown = true; if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
-  return { mount, stop, pose, at: (t) => { cancelAnimationFrame(raf); clearTimeout(raf); raf = 1; t0 = t; if (gl && key) draw(t); return shown; } };
+  return { mount, stop, pose, info: () => ({ shown, bad, half, ms: Math.round(slow * 10) / 10 }), at: (t) => { cancelAnimationFrame(raf); clearTimeout(raf); raf = 1; t0 = t; if (gl && key) draw(t); return shown; } };
 })();

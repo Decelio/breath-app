@@ -10,7 +10,7 @@ P=$(xcrun simctl spawn $ID log stream --predicate 'eventMessage CONTAINS "BREATH
 shot() { xcrun simctl io $ID screenshot --type jpeg /tmp/shots/$1.jpg >/dev/null 2>&1; }
 run() { xcrun simctl terminate $ID $B 2>/dev/null || true; SIMCTL_CHILD_BREATH_TEST="$1" xcrun simctl launch $ID $B >/dev/null; }
 run ""; sleep 45; shot 01-first
-run "(() => { const { D, go } = BreathDebug; D.lang = 'fa'; D.profile.name = 'هادی'; D.profile.onboarded = true; D.settings.lang = 'fa'; localStorage.setItem('breath.v1', JSON.stringify(D)); go('home'); return 'home ' + Object.keys(Capacitor.Plugins).join() })()"; sleep 45; shot 02-home
+run "(() => { const { D, go } = BreathDebug; D.lang = 'fa'; D.profile.name = 'هادی'; D.profile.onboarded = true; D.settings.lang = 'fa'; localStorage.setItem('breath.v1', JSON.stringify(D)); go('home'); setTimeout(() => console.error('BREATHTEST sapling ' + JSON.stringify(NafiLive.info())), 30000); return 'home ' + Object.keys(Capacitor.Plugins).join() })()"; sleep 45; shot 02-home; sleep 3; shot 02b-home
 run "(() => { BreathDebug.openTrack('walk'); setTimeout(() => BreathDebug.trkStart(), 5000); return 'track' })()"; sleep 45
 xcrun simctl location $ID start --speed=1.6 --interval=1 45.0623,7.6942 45.0640,7.6925 45.0655,7.6905 45.0670,7.6885; sleep 50; shot 03-walk
 xcrun simctl launch $ID com.apple.mobilesafari >/dev/null; sleep 40; shot 04-other-app
