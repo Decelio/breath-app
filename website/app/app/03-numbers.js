@@ -11,7 +11,7 @@ function liveVals() {
   const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
   return {
     stepsToday: num(st), stepsLeft: stepsLeft(), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
-    dayCo2: co2Txt(sum(D.acts.filter((a) => dk(a.ts) === today()), (a) => a.co2 || 0)),
+    weekCo2: co2Txt(sum(weekActs(), (a) => a.co2 || 0)),
     actSteps: num(T ? trkSteps() : 0), streak: num(streak()), points: num(D.points),
     score: num(E.score), weekKm: num(E.km, 1), totalKm: num(sum(D.acts, (a) => a.km), 1),
     totalCo2: num(sum(D.acts, (a) => a.co2), 1), acts: num(D.acts.length)

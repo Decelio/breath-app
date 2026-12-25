@@ -176,8 +176,14 @@ document.addEventListener('scroll', (e) => { const c = e.target; if (!c || c.id 
 // One photo from the phone for the share studio or a post: re-encoded, so camera details such as the place are gone.
 let pickFor = '';
 const onePic = document.createElement('input'); onePic.type = 'file'; onePic.accept = 'image/*'; onePic.hidden = true; onePic.id = 'onePic'; document.body.appendChild(onePic);
-function pickPhoto(k) { pickFor = k; onePic.click(); }
-onePic.addEventListener('change', async () => { const f = onePic.files && onePic.files[0]; onePic.value = ''; if (!f) return;
+function pickPhoto(k) { pickFor = k; onePic.multiple = k === 'post' || k === 'act'; onePic.click(); }
+// the camera while recording: the pictures wait on this phone and join the activity when it is finished (D.trkPh, so they survive a closed app)
+const camIn = document.createElement('input'); camIn.type = 'file'; camIn.accept = 'image/*'; camIn.setAttribute('capture', 'environment'); camIn.hidden = true; camIn.id = 'camIn'; document.body.appendChild(camIn);
+camIn.addEventListener('change', async () => { const f = camIn.files && camIn.files[0]; camIn.value = ''; if (!f) return; const u = await compress(f, 1600, 0.86), k = 'r' + Date.now().toString(36); if (!u || await Pics.put(k, u) == null) { toast(t('mediaErr')); return; } picMem[k] = u; D.trkPh = (D.trkPh || []).concat(k); save(); haptic('success'); toast(tf('camOk', { n: num(D.trkPh.length) })); const b = document.getElementById('tCamN'); if (b) b.textContent = num(D.trkPh.length); });
+function trkPics(a) { const L = D.trkPh || []; delete D.trkPh; if (a && L.length) a.photos = L.slice(0, 10); (a ? L.slice(10) : L).forEach((k) => Pics.del(k)); }
+onePic.addEventListener('change', async () => { const fs = [...(onePic.files || [])]; onePic.value = ''; const f = fs[0]; if (!f) return;
+  if (fs.length > 1 && ['post', 'act'].includes(pickFor)) { const P = S.posting, id = S.actPh, k = pickFor, room = k === 'post' ? 6 - (P ? P.photos.length : 6) : 10 - (((D.acts.find((q) => q.id === id) || {}).photos) || []).length, L = fs.slice(0, Math.max(0, room)); let bad = 0; if (fs.length > L.length) toast(tf('picMax', { n: num(k === 'post' ? 6 : 10) }));
+    for (const x of L) { const u = await compress(x, 1600, 0.86); if (!u) { bad++; continue; } if (k === 'act') await addActPhoto(id, u, true); else if (S.posting === P) { keepBody(); P.photos = P.photos.concat(u).slice(0, 6); render(true); } } if (bad) toast(t('mediaErr')); return; }
   const u = await compress(f, pickFor === 'share' ? 2000 : 1600, 0.86); if (!u) { toast(t('mediaErr')); return; }
   if (pickFor === 'share' && S.share) { S.share.photo = u; S.share.tpl = 'photo'; shRedo(['photo']); } else if (pickFor === 'act' && S.actPh) { await addActPhoto(S.actPh, u); } else if (pickFor === 'gp' && S.gpEdit) { const c = await cropAsk(u, 1, null, true); if (c && S.gpEdit) S.gpEdit.avatar = await smallAvatar(c); render(true); } else if (pickFor === 'post' && S.posting) { keepBody(); S.posting.photos = S.posting.photos.concat(u).slice(0, 6); render(true); } });
 function keepBody() { const b = document.getElementById('postBody'); if (b && S.posting) S.posting.body = b.value; }
