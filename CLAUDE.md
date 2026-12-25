@@ -31,6 +31,7 @@ decelio.com/app/index.html = www/ + config.webApp, built by `node website/make-a
 ios-src/BreathPlugins.swift (same plugin names and answers as the Java ones) + ios-src/setup.rb (fills the fresh `npx cap add ios` project; ios/ is never committed) + .github/workflows/ios.yml: push a branch `ios/<n>` = simulator test (tests/phone/ios.sh, pictures on branch ios-results-<runner>) and unsigned Breath.ipa in the prerelease `iphone`. Installed with Sideloadly/AltStore and a free Apple ID, lasts 7 days. `IOS` in 01-core.js; plug() returns null for what iPhone lacks. Not there: auto-detection, Health, push, voice commands, widget, snooze buttons, the quiet-day morning message. GitHub's macOS runners are often busy: macos-15-intel worked.
 
 ## Agreed with the owner: never change these without asking him first
+- **No iPhone builds any more** (his words, 2026-12-25: he cannot test them, a waste of time): push no ios/<n> branch, make no .ipa, do no iPhone work until he asks. The browser copy decelio.com/app comes out of the site build by itself; spend no extra time on it.
 (On 2026-12-23 the 1.0.23 redesign silently undid the first one; he was rightly angry. Before any redesign, compare with this list and CHANGELOG.)
 - Bottom bar: Home · History · ● · Social · Settings (خانه · سوابق · ● · اجتماعی · تنظیمات), gear icon for Settings. NOT "Me/من", NOT "Friends/دوستان". Page titles "My activity history" / "Social".
 - Finished missions show a green tick and "Done". Recording never locks the app (mini bar). "Mother Earth thanks you".
