@@ -43,6 +43,7 @@ ios-src/BreathPlugins.swift (same plugin names and answers as the Java ones) + i
 - Site: says what the visitor can use it for, what he gets and what it changes (2026-12-24: "what does a user care that I used a Kalman filter?"). No technical terms in the visible text; at most one closed "For the curious". Not exercise advice either.
 - **Every change also changes its guide** (his rule of 2026-12-24, forever): the "i" text of the section, vGuide (GUIDE in 14-settings), the "what's new" text gNew, the assistant (tree.js) and, if it shows there, the site. config.js `guide` must equal `version` (static test).
 - **Every report has a part "not done, and why"** (2026-12-24): go through ALL his messages since the last report, name everything that is not finished and the reason. Never leave him to ask.
+- Mission text on the site = his own words of 2026-12-25 ("برای میراث طبیعت به کمک و تغییر نیاز داریم"); "ده دقیقه زودتر راه بیفت" he called bad. Do not rewrite it.
 - Moving figures: natural, from real motion data; he called the bending belly of 1.0.35 a clown's joke (2026-12-25).
 - When he has to paste or change something, write the direct link of the exact page next to it.
 - People (2026-12-24): one thing, not two. **Friend** = sees my page; **Friend and Guardian** = also sees my activities. No separate "follow" for people (groups are still followed). Never show activities to a plain friend.
