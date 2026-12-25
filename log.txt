@@ -1,0 +1,95 @@
+getpwuid_r did not find a match for uid 501
+Filtering the log data using "composedMessage CONTAINS "BREATHTEST" OR composedMessage CONTAINS "[error]""
+Timestamp                       Thread     Type        Activity             PID    TTL  
+2026-12-25 18:42:43.337007+0000 0xb0f8     Default     0x0                  5156   0    CoreSimulatorBridge: Requesting launch of com.decelio.breath with options: {
+    environment =     {
+        "BREATH_TEST" = "(() => { const { D, go } = BreathDebug; D.lang = 'fa'; D.profile.name = '\U0647\U0627\U062f\U06cc'; D.profile.onboarded = true; D.settings.lang = 'fa'; localStorage.setItem('breath.v1', JSON.stringify(D)); go('home'); setTimeout(() => console.error('BREATHTEST sapling ' + JSON.stringify(NafiLive.info())), 30000); return 'home ' + Object.keys(Capacitor.Plugins).join() })()";
+    };
+}
+2026-12-25 18:42:51.680643+0000 0xa12b     Default     0x4420d              5128   0    runningboardd: (RunningBoard) [com.apple.runningboard:job_oversize] 'app<com.decelio.breath((null))>' Constructed job description:
+<dictionary: 0x600002630ba0> { count = 19, transaction: 0, voucher = 0x0, contents =
+	"ProcessType" => <string: 0x600000c44600> { string cache = 0x0, length = 3, contents = "App" }
+	"EnableTransactions" => <bool: 0x7ff840008690>: false
+	"_ManagedBy" => <string: 0x600000c466a0> { string cache = 0x0, length = 22, contents = "com.apple.runningboard" }
+	"RootedSimulatorPath" => <bool: 0x7ff840008670>: true
+	"CFBundleIdentifier" => <string: 0x600000c44e40> { string cache = 0x0, length = 18, contents = "com.decelio.breath" }
+	"_ResourceCoalition" => <string: 0x600000c47e10> { string cache = 0x0, length = 31, contents = "app<com.decelio.breath((null))>" }
+	"ThrottleInterval" => <int64: 0x93dd7f290c0ca098>: 2147483647
+	"MachServices" => <dictionary: 0x600002631980> { count = 0, transaction: 0, voucher = 0x0, contents =
+	}
+	"EnablePressuredExit" => <bool: 0x7ff840008690>: false
+	"InitialTaskRole" => <int64: 0x93dd7f2973f35f66>: 1
+	"UserName" => <string: 0x600000c445a0> { string cache = 0x0, length = 6, contents = "mobile" }
+	"EnvironmentVariables" => <dictionary: 0x6000026328e0> { count = 4, transaction: 0, voucher = 0x0, contents =
+		"TMPDIR" => <string: 0x600000c44b10> { string cache = 0x0, length = 164, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Data/Application/EF49F1F4-DD4E-4226-B5F7-4B1D296AC542/tmp" }
+		"HOME" => <string: 0x600000c449f0> { string cache = 0x0, length = 160, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Data/Application/EF49F1F4-DD4E-4226-B5F7-4B1D296AC542" }
+		"CFFIXED_USER_HOME" => <string: 0x600000c45530> { string cache = 0x0, length = 160, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Data/Application/EF49F1F4-DD4E-4226-B5F7-4B1D296AC542" }
+		"BREATH_TEST" => <string: 0x600000c45cb0> { string cache = 0x0, length = 358, contents = "(() => { const { D, go } = BreathDebug; D.lang = 'fa'; D.profile.name = 'هادی'; D.profile.onboarded = true; D.settings.lang = 'fa'; localStorage.setItem('breath.v1', JSON.stringify(D)); go('home'); setTimeout(() => console.error('BREATHTEST sapling ' + JSON.stringify(NafiLive.info())), 30000); return 'home ' + Object.keys(Capacitor.Plugins).join() })()" }
+	}
+	"_AdditionalProperties" => <dictionary: 0x6000026307e0> { count = 1, transaction: 0, voucher = 0x0, contents =
+		"RunningBoard" => <dictionary: 0x600002632e80> { count = 3, transaction: 0, voucher = 0x0, contents =
+			"Managed" => <bool: 0x7ff840008670>: true
+			"RunningBoardLaunchedIdentity" => <dictionary: 0x600002630420> { count = 2, transaction: 0, voucher = 0x0, contents =
+				"TYPE" => <int64: 0x93dd7f2973f35f65>: 2
+				"EAI" => <string: 0x600000c47de0> { string cache = 0x0, length = 18, contents = "com.decelio.breath" }
+			}
+			"RunningBoardLaunched" => <bool: 0x7ff840008670>: true
+		}
+	}
+	"ExitTimeOut" => <int64: 0x93dd7f2973f35f66>: 1
+	"Label" => <string: 0x600000c472d0> { string cache = 0x0, length = 52, contents = "UIKitApplication:com.decelio.breath[9147][rb-legacy]" }
+	"MaterializeDatalessFiles" => <bool: 0x7ff840008670>: true
+	"_LaunchType" => <int64: 0x93dd7f2973f35f64>: 3
+	"ProgramArguments" => <array: 0x600000c45ec0> { count = 1, capacity = 8, contents =
+		0: <string: 0x600000c45a10> { string cache = 0x0, length = 174, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Bundle/Application/9F39FEB2-245E-4CD5-9981-295055BE531F/App.app/App" }
+	}
+	"Program" => <string: 0x600000c46610> { string cache = 0x0, length = 174, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Bundle/Application/9F39FEB2-245E-4CD5-9981-295055BE531F/App.app/App" }
+}
+2026-12-25 18:43:29.264123+0000 0xb211     Default     0x0                  12768  0    App: (Foundation) BREATHTEST Optional(home CapacitorHttp,Console,WebView,CapacitorCookies,TextToSpeech,Filesystem,App,Share,Haptics,AppLauncher,Geolocation,LocalNotifications,StepCounter,BreathRoute,Motion,BreathCalendar,BreathSystem) nil
+2026-12-25 18:47:28.254915+0000 0xd3b7     Default     0x0                  16034  0    App: (Foundation) BREATHTEST Optional(track) nil
+2026-12-25 18:50:31.510568+0000 0x10a90    Default     0x0                  5156   0    CoreSimulatorBridge: Requesting launch of com.decelio.breath with options: {
+    environment =     {
+        "BREATH_TEST" = "setTimeout(() => { const T = BreathDebug.S.trk || {}, P = T.pts || [], G = P.slice(1).map((p, i) => (p.t || 0) - (P[i].t || 0)); console.error('BREATHTEST ' + JSON.stringify({ metres: T.m, points: P.length, state: T.state, gps: T.gps, longestPauseSec: Math.round(Math.max(0, ...G) / 1000), sec: Math.round((Date.now() - T.start) / 1000) })); }, 15000)";
+    };
+}
+2026-12-25 18:50:31.536559+0000 0x1125b    Default     0x53764              5128   0    runningboardd: (RunningBoard) [com.apple.runningboard:job_oversize] 'app<com.decelio.breath((null))>' Constructed job description:
+<dictionary: 0x600002639d40> { count = 19, transaction: 0, voucher = 0x0, contents =
+	"ProcessType" => <string: 0x600000c18360> { string cache = 0x0, length = 3, contents = "App" }
+	"EnableTransactions" => <bool: 0x7ff840008690>: false
+	"_ManagedBy" => <string: 0x600000c1b540> { string cache = 0x0, length = 22, contents = "com.apple.runningboard" }
+	"RootedSimulatorPath" => <bool: 0x7ff840008670>: true
+	"CFBundleIdentifier" => <string: 0x600000c19530> { string cache = 0x0, length = 18, contents = "com.decelio.breath" }
+	"_ResourceCoalition" => <string: 0x600000c1a850> { string cache = 0x0, length = 31, contents = "app<com.decelio.breath((null))>" }
+	"ThrottleInterval" => <int64: 0x93dd7f290c0ca098>: 2147483647
+	"MachServices" => <dictionary: 0x600002638f00> { count = 0, transaction: 0, voucher = 0x0, contents =
+	}
+	"EnablePressuredExit" => <bool: 0x7ff840008690>: false
+	"InitialTaskRole" => <int64: 0x93dd7f2973f35f66>: 1
+	"UserName" => <string: 0x600000c19e90> { string cache = 0x0, length = 6, contents = "mobile" }
+	"EnvironmentVariables" => <dictionary: 0x600002638ba0> { count = 4, transaction: 0, voucher = 0x0, contents =
+		"TMPDIR" => <string: 0x600000c188a0> { string cache = 0x0, length = 164, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Data/Application/EF49F1F4-DD4E-4226-B5F7-4B1D296AC542/tmp" }
+		"HOME" => <string: 0x600000c181b0> { string cache = 0x0, length = 160, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Data/Application/EF49F1F4-DD4E-4226-B5F7-4B1D296AC542" }
+		"CFFIXED_USER_HOME" => <string: 0x600000c1a940> { string cache = 0x0, length = 160, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Data/Application/EF49F1F4-DD4E-4226-B5F7-4B1D296AC542" }
+		"BREATH_TEST" => <string: 0x600000c1b5a0> { string cache = 0x0, length = 351, contents = "setTimeout(() => { const T = BreathDebug.S.trk || {}, P = T.pts || [], G = P.slice(1).map((p, i) => (p.t || 0) - (P[i].t || 0)); console.error('BREATHTEST ' + JSON.stringify({ metres: T.m, points: P.length, state: T.state, gps: T.gps, longestPauseSec: Math.round(Math.max(0, ...G) / 1000), sec: Math.round((Date.now() - T.start) / 1000) })); }, 15000)" }
+	}
+	"_AdditionalProperties" => <dictionary: 0x600002638360> { count = 1, transaction: 0, voucher = 0x0, contents =
+		"RunningBoard" => <dictionary: 0x600002638b40> { count = 3, transaction: 0, voucher = 0x0, contents =
+			"Managed" => <bool: 0x7ff840008670>: true
+			"RunningBoardLaunchedIdentity" => <dictionary: 0x600002639200> { count = 2, transaction: 0, voucher = 0x0, contents =
+				"TYPE" => <int64: 0x93dd7f2973f35f65>: 2
+				"EAI" => <string: 0x600000c1a520> { string cache = 0x0, length = 18, contents = "com.decelio.breath" }
+			}
+			"RunningBoardLaunched" => <bool: 0x7ff840008670>: true
+		}
+	}
+	"ExitTimeOut" => <int64: 0x93dd7f2973f35f66>: 1
+	"Label" => <string: 0x600000c1bf60> { string cache = 0x0, length = 52, contents = "UIKitApplication:com.decelio.breath[0c68][rb-legacy]" }
+	"MaterializeDatalessFiles" => <bool: 0x7ff840008670>: true
+	"_LaunchType" => <int64: 0x93dd7f2973f35f64>: 3
+	"ProgramArguments" => <array: 0x600000c197a0> { count = 1, capacity = 8, contents =
+		0: <string: 0x600000c1a310> { string cache = 0x0, length = 174, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Bundle/Application/9F39FEB2-245E-4CD5-9981-295055BE531F/App.app/App" }
+	}
+	"Program" => <string: 0x600000c1a460> { string cache = 0x0, length = 174, contents = "/Users/runner/Library/Developer/CoreSimulator/Devices/719BA7E6-D62E-4C2E-9DF3-5BDDC81415B9/data/Containers/Bundle/Application/9F39FEB2-245E-4CD5-9981-295055BE531F/App.app/App" }
+}
+2026-12-25 18:50:49.947169+0000 0x113d0    Default     0x0                  22575  0    App: (Foundation) BREATHTEST Optional(3) nil
+2026-12-25 18:52:24.547977+0000 0x12add    Default     0x0                  24990  0    App: (Foundation) BREATHTEST Optional(me) nil
