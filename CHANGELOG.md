@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.38 (in work)
+- Days in a row: around the change of the clocks a day has 23 or 25 hours. In the hour before midnight 25 October was counted twice all winter, in the hour after midnight 29 March was lost all summer. Days are now counted on the calendar; "this week", "yesterday" and "last week" too.
+- Home and History are drawn faster when there are many activities.
+
 ## 1.0.37 (2026-12-25)
 - Looks from your own pictures: picture on Home, a soft copy behind the other pages, colours, menu bar, cards, play button and shapes (leaves, blossoms, rain, butterflies, sparkles, paws, books, snow). Angle, zoom, place, light, contrast, colour, warmth and mirror can be changed. The pictures stay on the phone.
 - Health page: active minutes against 150 a week, calories, trend over eight weeks, steadiness, what the habit does. Weight is optional and stays on the phone; no calories for under-18s.

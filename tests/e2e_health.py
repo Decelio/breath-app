@@ -19,4 +19,19 @@ with sync_playwright() as p:
         J("BreathTest.S.detail = 'h1'"); R(); w(120); check(pg, tag + ' activity'); ok(pg.locator('.ov [data-v=kcal]').count() == 1, f'{tag} calories of one activity'); pg.click('.ov [data-v=kcal]'); w(100); check(pg, tag + ' why'); pg.click('[data-a=why-go][data-v=health]'); w(150); ok(J("BreathTest.S.insTab") == 'health', f'{tag} the way back to Health')
         J("BreathTest.D.profile.age = '13-17'"); R(); w(100); ok(pg.locator('#hlKg').count() == 0 and 'kcal' not in pg.inner_text('.scr'), f'{tag} a teenager is asked for the weight'); J("BreathTest.S.detail = 'h1'"); R(); ok(pg.locator('.ov [data-v=kcal]').count() == 0, f'{tag} a teenager sees calories')
         ok(not errs, f'{tag} errors {errs[:3]}'); b.close()
+    # Days are counted on the calendar. Two days a year have 23 or 25 hours: with "n times 24 hours" the hour before midnight counted 25 October twice all winter and the hour after midnight lost 29 March all summer.
+    b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 360, 'height': 740}, timezone_id='Europe/Rome'); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("Object.defineProperty(window,'BREATH_CONFIG',{configurable:true,set(v){Object.defineProperty(window,'BREATH_CONFIG',{value:Object.assign(v,{supabaseUrl:'',supabaseAnonKey:''}),writable:true})},get(){return undefined}});")
+    for at in ['2026-03-29T00:30:00+01:00', '2026-03-29T12:00:00+02:00', '2026-03-30T00:30:00+02:00', '2026-06-10T00:30:00+02:00', '2026-06-10T12:00:00+02:00', '2026-10-25T00:30:00+02:00', '2026-10-25T23:30:00+01:00', '2026-10-28T12:00:00+01:00', '2026-11-10T23:30:00+01:00', '2026-12-31T23:59:30+01:00']:
+        pg.clock.set_fixed_time(at); pg.goto(ROOT.as_uri()); pg.wait_for_timeout(250)
+        r = pg.evaluate("""() => { const T = BreathTest, D = T.D, n = new Date(), key = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), N = 100, days = [...Array(N)].map((_, i) => new Date(n.getFullYear(), n.getMonth(), n.getDate() - i, 12)), K = days.map(key), at = (i, h, m) => new Date(n.getFullYear(), n.getMonth(), n.getDate() - i, h, m).getTime();
+          D.acts = []; D.wet = {}; D.goalDays = {}; D.shielded = {}; D.rests = []; D.soilFrom = 0; D.stepHist = Object.fromEntries(K.slice(1).map((k) => [k, 5000]));
+          const wrong = K.filter((k, i) => T.daysAgo(i) !== k), run = BreathApp.streak();
+          D.acts = [0, 1, 2, 5, 6, 7, 8].flatMap((i) => [['a', 0, 10], ['b', 23, 50]].map(([x, h, m]) => ({ id: x + i, kind: 'walk', km: 1, secs: 600, ts: at(i, h, m), co2: 0, car: 'no' })));
+          const ids = (L) => L.map((a) => a.id).sort().join(' '), v = (p) => { const [f, z] = T.voiceRange(p); return ids(D.acts.filter((a) => a.ts >= f && a.ts < z)); };
+          return { wrong, run, week: ids(T.rangeActs('week')), yesterday: v('yesterday'), dby: v('dby'), vweek: v('week'), last: v('lastweek') }; }""")
+        week = 'a0 a1 a2 a5 a6 b0 b1 b2 b5 b6'
+        ok(not r['wrong'], f"[days {at}] wrong day for {r['wrong'][:3]}"); ok(r['run'] == 100, f"[days {at}] {r['run']} days in a row instead of 100")
+        ok(r['week'] == week and r['vweek'] == week, f"[days {at}] the week holds {r['week']} / {r['vweek']}"); ok((r['yesterday'], r['dby'], r['last']) == ('a1 b1', 'a2 b2', 'a7 a8 b7 b8'), f"[days {at}] yesterday, the day before, last week: {r['yesterday']}, {r['dby']}, {r['last']}")
+    ok(not errs, f'[days] errors {errs[:3]}'); b.close()
 print('\n'.join(PROBLEMS) or 'health page checks passed'); sys.exit(1 if PROBLEMS else 0)

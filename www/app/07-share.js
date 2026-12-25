@@ -15,7 +15,7 @@ function partAct(a, f0, f1) { const P = a.pts || [], cum = [0], tm = [0]; if (P.
   for (let i = 1; i < P.length; i++) { const d = hav({ la: P[i - 1][0], lo: P[i - 1][1] }, { la: P[i][0], lo: P[i][1] }); cum.push(cum[i - 1] + d); tm.push(tm[i - 1] + d / Math.max(0.3, P[i][2] || 1.4)); }
   const T = cum[cum.length - 1], at = (f) => { let i = cum.findIndex((c) => c >= f * T); return i < 0 ? P.length - 1 : i; }, i0 = at(f0), i1 = Math.max(i0 + 1, at(f1)), kf = (cum[i1] - cum[i0]) / Math.max(1, T), tf2 = (tm[i1] - tm[i0]) / Math.max(1, tm[tm.length - 1]), id = 'part';
   return (S.virt[id] = Object.assign({}, a, { id, pts: P, virt: true, part: true, base: a.id, range: [i0, i1], km: a.km * kf, secs: a.secs * tf2, co2: a.co2 * kf, steps: Math.round((a.steps || 0) * kf), gain: Math.round((a.gain || 0) * kf) })); }
-const rangeActs = (k) => { const n = new Date(); n.setHours(0, 0, 0, 0); const from = k === 'today' ? n.getTime() : k === 'week' ? n.getTime() - 6 * 864e5 : new Date(n.getFullYear(), n.getMonth(), 1).getTime(); return D.acts.filter((a) => a.ts >= from); };
+const rangeActs = (k) => { const n = new Date(), from = k === 'today' ? dayStart(0) : k === 'week' ? dayStart(6) : new Date(n.getFullYear(), n.getMonth(), 1).getTime(); return D.acts.filter((a) => a.ts >= from); };
 const actName = (a) => (a.title && !a.part ? a.title : a.list && a.n > 1 ? tf('cardActsN', { n: num(a.n) }) : a.part ? tf('partOf', { k: t(a.kind) }) : t(a.kind));
 
 // ---------- share studio (1.0.21) ----------
