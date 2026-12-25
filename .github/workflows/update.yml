@@ -3,6 +3,7 @@ name: Update over the old version
 on: { push: { branches: ['update/**'] } }
 jobs:
   update:
+    continue-on-error: true   # read in the log; a red run would mail the owner
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

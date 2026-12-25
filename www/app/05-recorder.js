@@ -175,12 +175,12 @@ function trkStart() { const T = S.trk; let first = false; if (T.state === 'auto'
 async function stopWatch(T) { if (MotionP && S.motionOn) { try { await MotionP.stop(); } catch (e) {} S.motionOn = false; S.motion = null; }
   if (!T) return; if (RouteP) { try { await RouteP.warm({ on: false }); await RouteP.stop(); } catch (e) {} } if (T.watch && Geo) { try { await Geo.clearWatch({ id: T.watch }); } catch (e) {} } }
 // recorded by mistake (the other phone does it): nothing is kept
-async function dropTrack() { const T = S.trk; D.planNow = null; planQuiet(); twinPing(false); keepAwake(false); await stopWatch(T); S.trk = null; save(); go('home'); }
+async function dropTrack() { const T = S.trk; D.planNow = null; planQuiet(); twinPing(false); keepAwake(false); await stopWatch(T); S.trk = null; trkPics(null); save(); go('home'); }
 async function trkFinish() {
   const T = S.trk; if (!T) return; if (T.state === 'run') { if (RouteP) await catchUp(); T.acc += Date.now() - T.since; T.state = 'pause'; }
   D.planNow = null; planQuiet(); await stopWatch(T);
   const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
-  if (secs < 10 && meters < 20) { S.trk = null; toast(t('tooShort')); go('home'); return; }
+  if (secs < 10 && meters < 20) { S.trk = null; trkPics(null); toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
   const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: 0, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
     pts: simplify(T.pts.map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0])) };
@@ -189,7 +189,7 @@ async function trkFinish() {
   if (T.plan && T.plan.daily) { a.commute = true; a.dw = T.plan.daily; if (D.daily && D.daily.car) a.car = D.daily.car; } a.co2 = carCo2(a);
   const pts = Math.round(km * PTS_PER_KM[T.kind]);
   const track = T.pts.map((p) => [p.la, p.lo, p.t, p.a || 8, p.gap || 0]);
-  D.acts.push(a); keepRoutes([a]); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a); twinDone(a, track, T);
+  trkPics(a); D.acts.push(a); keepRoutes([a]); addPoints(pts); if (WEBAPP) { keepAwake(false); D.stepHist[today()] = webSteps(); } save(); Cloud.enabled && Cloud.queue(a); twinDone(a, track, T);
   checkMissions(); const fresh = checkBadges();
   S.sum = { a, pts, fresh, levelUp: level() > before ? level() : 0 }; S.trk = null;
   S.upN = 0; go('summary'); confetti(); haptic('success'); if (window.Tree) setTimeout(() => Tree.react('saved'), 1200); cloudSync(); updateSoil(); scheduleReminders(false);

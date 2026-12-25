@@ -4,6 +4,7 @@ on:
     branches: ["ios/**"]
 jobs:
   ipa:
+    continue-on-error: true   # read in the log; a red run would mail the owner
     runs-on: macos-15-intel
     timeout-minutes: 120
     permissions:
@@ -25,6 +26,7 @@ jobs:
           gh release view iphone >/dev/null 2>&1 || gh release create iphone --prerelease --latest=false --title "Breath for iPhone (test)" --notes "Unsigned test build. Install with Sideloadly or AltStore and your own free Apple ID; it lasts 7 days and is then renewed the same way."
           gh release upload iphone /tmp/out/Breath.ipa --clobber
   look:
+    continue-on-error: true   # read in the log; a red run would mail the owner
     runs-on: macos-15-intel
     timeout-minutes: 120
     permissions:

@@ -21,9 +21,9 @@ Breath turns every walk, run and ride into a small win for you and for the plane
 • Guardians: let a parent, partner or friend gently follow your progress and send you a cheer. You choose exactly what they see.
 • Virtual coffee: every 5 km on foot fills a cup in Breath. No café takes part yet.
 • Report a broken bench, a dark path or litter in your city with one photo.
-• Five languages: English, فارسی, Italiano, Deutsch, Nederlands. Six colour themes, including dark mode.
+• English and Persian. Six colour themes, including dark mode.
 
-No ads. No selling of data. Your activity stays on your phone unless you join the live circle, and you can delete everything at any time.
+No selling of data. Your activity stays on your phone unless you join the live circle, and you can delete everything at any time.
 
 ---
 
@@ -40,9 +40,9 @@ No ads. No selling of data. Your activity stays on your phone unless you join th
 • با دوستانت مسابقهٔ هفتگی قدم بده، گپ بزن، گروه بساز و قرار پیاده‌روی بگذار.
 • نگهبان‌ها، یعنی کسانی که به آن‌ها اعتماد داری، تشویقت می‌کنند. تو تعیین می‌کنی چه چیزی را ببینند.
 • نیمکت شکسته، چراغ خاموش یا زباله دیدی؟ عکسش را بفرست.
-• پنج زبان و چند رنگ‌وبوی مختلف، با حالت تیره.
+• فارسی و انگلیسی، با چند رنگ و حالت تیره.
 
-بدون تبلیغ. داده‌هایت را نمی‌فروشیم. فعالیت‌هایت روی گوشی خودت می‌ماند، مگر آن‌هایی که خودت به اشتراک بگذاری. هر وقت بخواهی می‌توانی همه‌چیز را پاک کنی.
+داده‌هایت را نمی‌فروشیم. فعالیت‌هایت روی گوشی خودت می‌ماند، مگر آن‌هایی که خودت به اشتراک بگذاری. هر وقت بخواهی می‌توانی همه‌چیز را پاک کنی.
 
 ---
 

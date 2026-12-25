@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.36 (2026-12-25)
+- The sapling on Home walks: the picture is cut into parts and every joint follows a recorded human stride (CMU motion capture). No more bending of the belly.
+- CO2 on Home: the week instead of today; open trips show "up to ..." and ask for the answer instead of a zero. One answer for all old trips.
+- Photos on the way with the camera button while recording; they join the activity and its post. Several photos at once from the gallery.
+- Somebody's page: what they share comes first; activities and Guardian tools open on a tap.
+- The ring says "steps to today's goal" / "Today's goal is done".
+- Site: clearer texts (mission, apps, promises), nothing promises "no ads" or "no paid part" for ever, only that it is so now.
+- GitHub: experiments and the live server check no longer send "Run failed" mails; ideas and plans are issues with the labels بعدی, ایده, کنار گذاشته.
+
 ## 1.0.35 (2026-12-25)
 - Private signature: the APK is signed with the owner's key and still installs over every older version. From here on an APK that only has the old public key is refused by Android 9 and newer.
 - Honest CO2: after a trip Breath asks how the person would have gone otherwise. Only "by car" counts (170 g for each km). Everything recorded before starts at 0 and counts once it is answered. The Earth Score follows. The server works it out itself (activities.car).

@@ -124,7 +124,7 @@ function notifGo(n) {
 }
 // A person's page (my own too): the public side from page_view(), and for friends and Guardians the private side from profile_view()
 async function openPerson(id, name) { if (Cloud.enabled && !Array.isArray(S.reqs)) loadPeople(); const again = S.person === id, mine = id === D.cloud.uid;
-  Object.assign(S, { person: id, personName: name || '', post: null, likers: null, fList: null, unfriendAsk: null, blockAsk: null }); if (!again) Object.assign(S, { page: null, prof: null, profPosts: null, profActs: null, pDay: null, pTab: 'grid' }); render(true);
+  Object.assign(S, { person: id, personName: name || '', post: null, likers: null, fList: null, unfriendAsk: null, blockAsk: null }); if (!again) Object.assign(S, { page: null, prof: null, profPosts: null, profActs: null, pDay: null, pOpen: false }); render(true);
   try { const [pg, pv, ps, pa] = await Promise.all([Cloud.page(id).catch((e) => { if (e.network) throw e; return null; }), mine ? null : Cloud.profile(id), Cloud.postsOf(id).catch(() => []), mine ? [] : Cloud.friendActs(id, 60).catch(() => [])]); if (S.person !== id) return;
     S.page = pg; if (mine) S.myPage = pg; if (pv && pv.i_guard) loadGarden(id); S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; S.profActs = pa || []; }
   catch (e) { if (S.person === id) S.prof = { user_id: id, err: true }; }
