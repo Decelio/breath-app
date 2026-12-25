@@ -48,7 +48,7 @@ ios-src/BreathPlugins.swift (same plugin names and answers as the Java ones) + i
 - A Guardian compares weeks and months and sends a word that fits the person; never only a repeated "go and move". A quiet day is never blamed.
 - Social (2026-12-24, his words): "like Instagram"; group chat and challenges "like Telegram". Profile picture without a frame; the other pictures only after a tap (vRings, .ig, .tgl, .tgw, tgMsg, tgRow).
 - A tap beside a window closes it. A tapped reminder opens its page (later / not today / off).
-- **Every version installs over the old one, data kept** (his firm rule, repeated 2026-12-24). build-apk.yml publishes only after the same signature (0ad06ae7…), a higher versionCode and a real update on an emulator (tests/phone/update.sh; branch update/<n> tests the published APK). 1.0.33 did install over 1.0.30 to 1.0.32 there; on his phone the first try failed for an unknown reason and the next one worked. Never tell him to uninstall.
+- **Every version installs over the old one, data kept** (his firm rule, repeated 2026-12-24). build-apk.yml publishes only after the same signature (0ad06ae7…), a higher versionCode and a real update on an emulator (since 1.0.35: private key 87a97cfb… as signer, the old key 0ad06ae7… in the lineage and for Android 8) (tests/phone/update.sh; branch update/<n> tests the published APK). 1.0.33 did install over 1.0.30 to 1.0.32 there; on his phone the first try failed for an unknown reason and the next one worked. Never tell him to uninstall.
 - Two copies of the app (Dual) are not to be merged by force: he wants the defect found.
 - A new name, a moved or a removed feature = say it in the outline and wait for his yes.
 
