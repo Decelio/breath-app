@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- built by docs/make-pages.py: change the texts there -->
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TravelBest: ask, and find a good place</title>
+<meta name="description" content="You write, for example: “I need a quiet place to sit and work, near the station.” TravelBest is going to suggest a few places and tell you why it picked each one, and what is not so good about it.">
+<link rel="alternate" hreflang="en" href="https://decelio.com/travelbest.html?lang=en">
+<link rel="alternate" hreflang="fa" href="https://decelio.com/travelbest.html?lang=fa">
+<link rel="canonical" href="https://decelio.com/travelbest.html">
+<meta name="theme-color" content="#1F6B4E"><link rel="icon" type="image/png" href="img/breath-favicon.png">
+<meta property="og:type" content="website"><meta property="og:title" content="TravelBest: ask, and find a good place"><meta property="og:description" content="Like asking a friend who knows every corner of the city."><meta property="og:image" content="https://decelio.com/img/og-decelio.jpg">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:400;font-display:swap;src:url(fonts/vazirmatn-arabic-400-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:500;font-display:swap;src:url(fonts/vazirmatn-arabic-500-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:700;font-display:swap;src:url(fonts/vazirmatn-arabic-700-normal.woff2) format('woff2')}
+:root{--ink:#1D2A20;--mut:#5A6655;--bg:#F6F2E7;--card:#FFFDF7;--green:#28603F;--leaf:#4F9A5E;--mint:#E1ECD6;--line:#E4DDCB;--r:20px}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 Inter,Vazirmatn,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+[dir=rtl] body{font-family:Vazirmatn,Inter,system-ui,sans-serif;line-height:1.85}
+a{color:inherit}img{max-width:100%;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.1;font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.2vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.015em;margin-bottom:12px}
+[dir=rtl] h1,[dir=rtl] h2{letter-spacing:0;line-height:1.4}
+p{color:var(--mut)}
+.k{display:inline-block;font-size:13px;font-weight:600;color:var(--green);margin-bottom:10px;letter-spacing:.04em;text-transform:uppercase}
+[dir=rtl] .k{letter-spacing:0}
+section{padding:88px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;border:0;cursor:pointer;font-family:inherit;transition:background .2s,transform .2s}
+.btn:hover{transform:translateY(-1px)}
+.b1{background:var(--green);color:#fff}.b1:hover{background:#185A41}
+.b2{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(6px)}
+.b3{background:var(--card);color:var(--green);border:1px solid var(--line)}
+:focus-visible{outline:3px solid #E9A23B;outline-offset:3px;border-radius:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.js .rv{transform:translateY(14px);transition:transform .7s ease}.js .rv.on{transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .rv{transform:none;transition:none}}
+/* header */
+header{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,box-shadow .3s;color:#fff}
+header.solid{background:rgba(250,248,243,.94);backdrop-filter:blur(10px);color:var(--ink);box-shadow:0 1px 0 var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;text-decoration:none;margin-inline-end:auto}.logo svg{width:32px;height:32px}
+nav ul{display:flex;gap:26px;list-style:none}nav a{text-decoration:none;font-size:15px;font-weight:500;opacity:.9}nav a:hover{opacity:1}
+#lang{background:transparent;color:inherit;border:1px solid currentColor;border-radius:999px;height:38px;padding:0 10px;font:inherit;font-size:14px;opacity:.85}
+#lang option{color:var(--ink)}
+#menu{display:none;background:none;border:0;color:inherit;width:44px;height:44px}
+@media (max-width:880px){#menu{display:block}nav ul{display:none;position:absolute;top:68px;inset-inline:0;background:var(--bg);color:var(--ink);flex-direction:column;padding:16px 24px 24px;gap:14px;box-shadow:0 8px 20px rgba(0,0,0,.08)}nav.open ul{display:flex}.hide-s{display:none}}
+/* hero */
+.hero{min-height:92vh;display:flex;align-items:flex-end;color:#fff;background:#183d2e url(img/photos/hero-run.webp) center/cover no-repeat;position:relative;padding:140px 0 90px}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,30,22,.62) 0%,rgba(10,30,22,.18) 22%,rgba(10,30,22,.38) 48%,rgba(10,30,22,.8) 100%)}
+.hero .wrap{position:relative;width:100%}
+.hero .k{color:#CDEFDC}
+.hero p{color:rgba(255,255,255,.9);font-size:18px;max-width:520px;margin:18px 0 28px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+/* mutualism */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.ph{border-radius:24px;overflow:hidden;aspect-ratio:4/3;background:#dfe9e2}.ph img{width:100%;height:100%;object-fit:cover}
+.gives{list-style:none;display:grid;gap:14px;margin:22px 0}
+.gives li{display:flex;gap:14px;align-items:flex-start;color:var(--mut)}.gives li b{color:var(--ink)}
+.gi{flex:none;width:40px;height:40px;border-radius:12px;background:var(--mint);color:var(--green);display:grid;place-items:center}
+.first{display:inline-flex;gap:8px;align-items:center;background:var(--green);color:#fff;border-radius:999px;padding:8px 16px;font-weight:600;font-size:15px}
+/* apps */
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:36px}
+.app{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.app .im{aspect-ratio:4/3;overflow:hidden;background:#e6ece8}.app .im img{width:100%;height:100%;object-fit:cover;transition:transform .6s}.app:hover .im img{transform:scale(1.04)}
+.app .bd{padding:18px 18px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.app h3{font-size:19px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--mint);color:var(--green)}
+.app p{font-size:15px}
+.app a.more,.app summary{margin-top:auto;font-weight:600;color:var(--green);text-decoration:none;font-size:15px;cursor:pointer;list-style:none}
+.app summary::-webkit-details-marker{display:none}
+.app details ul{margin-top:8px;padding-inline-start:18px;color:var(--mut);font-size:14.5px}
+.app.seed{border-style:dashed;background:transparent;justify-content:center;align-items:flex-start;padding:24px}
+.app.seed .gi{width:48px;height:48px;margin-bottom:10px}
+/* links */
+.links{background:#EEF3EC}
+.lk{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:32px}
+.lc{background:var(--card);border-radius:var(--r);padding:20px;display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line)}
+.lc .chips{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.ch{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px}
+.lc p{color:var(--ink);font-size:15.5px}
+.arr{display:inline-block}[dir=rtl] .arr{transform:scaleX(-1)}
+.note{font-size:13.5px;color:var(--mut);margin-top:18px}
+/* breath band */
+.band{border-radius:28px;overflow:hidden;display:grid;grid-template-columns:1.1fr .9fr;background:var(--green);color:#fff}
+.band .tx{padding:48px}.band .tx p{color:rgba(255,255,255,.86)}.band .k{color:#CDEFDC}
+.band ul{list-style:none;margin:18px 0 26px;display:grid;gap:8px}.band li:before{content:"🌿";margin-inline-end:8px}
+.band .im{background:url(img/photos/friends.webp) center/cover;min-height:340px}
+/* promises */
+.pr{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.pr div{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:15px}.pr b{color:var(--ink);font-size:16px;display:block;margin-bottom:2px}
+.pr .gi{margin-bottom:6px}
+/* cities + contact */
+.cta{color:#fff;background:#183d2e url(img/photos/ride.webp) center/cover;position:relative;text-align:center;padding:110px 0}
+.cta:before{content:"";position:absolute;inset:0;background:rgba(10,30,22,.6)}.cta .wrap{position:relative}
+.cta p{color:rgba(255,255,255,.88);max-width:520px;margin:8px auto 0}
+.form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:26px}
+.form input,.form select{height:48px;border-radius:999px;border:0;padding:0 18px;font:inherit;font-size:15px;min-width:230px;color:var(--ink)}
+.msg{min-height:1.6em;margin-top:12px;font-weight:600;color:#CDEFDC}
+.city{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px 30px}
+.city b{font-size:18px;max-width:640px}
+footer{padding:40px 0;font-size:14px;color:var(--mut)}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a{text-decoration:none}
+@media (max-width:980px){.apps{grid-template-columns:1fr 1fr}.pr{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){section{padding:64px 0}.split,.band,.lk{grid-template-columns:1fr}.split{gap:28px}.band .tx{padding:30px}.band .im{min-height:220px}.hero{min-height:86vh;padding-bottom:60px}}
+@media (max-width:520px){.apps,.pr{grid-template-columns:1fr}.form input,.form select{min-width:0;width:100%}}
+@media (max-width:760px){.hero{background-image:url(img/photos/hero-run-m.webp)}}
+.q3,.q2{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}.q2{grid-template-columns:1fr 1fr}.qx{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;text-decoration:none;display:flex;gap:16px;align-items:flex-start;transition:border-color .2s}.q3 .qx{flex-direction:column}a.qx:hover{border-color:var(--leaf)}.qx b{display:block;font-size:18.5px;margin-bottom:6px}.qx span:not(.gi){color:var(--mut)}
+.show{background:#1F4D35;color:#fff}.show p{color:rgba(255,255,255,.86);font-size:18px}.show .k{color:#CDEFDC}.shl{list-style:none;margin:22px 0 28px;display:grid;gap:12px;color:rgba(255,255,255,.86)}.shl li{padding-inline-start:26px;position:relative}.shl li:before{content:"";position:absolute;inset-inline-start:0;top:.6em;width:12px;height:12px;border-radius:50%;background:#9BD67E}.shl b{color:#fff}.phn{justify-self:center;width:min(300px,76vw);height:auto;border-radius:36px;border:8px solid #0E2B1D;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+.rd{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:36px}.rd>div{border-top:4px solid var(--line);padding:20px 24px 0 0}[dir=rtl] .rd>div{padding:20px 0 0 24px}.rd>div:first-child{border-color:var(--leaf)}.rd i{font-style:normal;font-weight:700;color:var(--green);font-size:14px;display:block}.rd b{display:block;font-size:19px;margin:6px 0}.rd span{color:var(--mut)}
+.fd{border-bottom:1px solid var(--line);padding:18px 0}.fd summary{font-weight:600;font-size:17.5px;cursor:pointer;min-height:32px}.fd p{margin-top:8px}
+@media (max-width:860px){.q3,.q2,.rd{grid-template-columns:1fr}.rd{gap:22px}}
+.mv{margin-top:18px;color:var(--green)!important;font-weight:600}
+/* mission */
+.mis{background:var(--card)}.mis h2{font-size:clamp(30px,4.2vw,50px);max-width:17em}.mis .mp{font-size:clamp(17px,1.6vw,20px);max-width:44em}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:44px;border-top:1px solid var(--line)}.facts>div{padding:26px 28px 6px 0}[dir=rtl] .facts>div{padding:26px 0 6px 28px}
+.facts b{display:block;font-size:clamp(28px,3vw,40px);line-height:1.25;color:var(--green);margin-bottom:6px}.facts span{color:var(--mut)}
+.src{font-size:13px;margin-top:26px}@media (max-width:760px){.facts{grid-template-columns:1fr}.facts>div,[dir=rtl] .facts>div{padding:20px 0 0}}
+.pg .hero{min-height:74vh;padding-bottom:64px}.pg .hero h1{max-width:15em}.pg .hero p{max-width:600px}
+.g3x{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:32px}.g2x{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:32px}
+.cd{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;color:var(--mut)}.cd b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}.cd .gi{margin-bottom:14px}
+.stp{counter-reset:s}.stp .cd{position:relative}.exb{display:grid;grid-template-columns:.9fr 1.1fr;gap:48px;align-items:center}.exb>*{min-width:0}
+.mock{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:24px;box-shadow:0 20px 50px rgba(30,50,35,.12)}.mock h3{font-size:19px;margin-bottom:14px}.mock div{border-top:1px solid var(--line);padding:14px 0}.mock b{display:block;color:var(--ink)}.mock span{color:var(--mut);font-size:15px}
+.tl{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:32px}.tl .cd{border-top:4px solid var(--ac)}.tl .cd i{font-style:normal;font-weight:700;color:var(--ac);font-size:13.5px}
+.fq details{border-bottom:1px solid var(--line);padding:18px 0}.fq summary{font-weight:600;font-size:17px;cursor:pointer;min-height:32px}.fq p{margin-top:8px}
+@media (max-width:860px){.g3x,.g2x,.tl,.exb{grid-template-columns:1fr}.exb{gap:28px}}
+:root{--ac:#1F5E7A}.hero{background-image:url(img/photos/courtyard.webp)!important}.pg .gi{background:#E3F1F8;color:#1F5E7A}</style>
+</head>
+<body class="pg">
+<script>document.documentElement.classList.add('js')</script>
+<header id="hd"><div class="wrap"><a class="logo" href="index.html" aria-label="Decelio"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1F6B4E"/><path d="M22 18H34C41.7 18 48 24.3 48 32C48 39.7 41.7 46 34 46H22V18Z" stroke="#fff" stroke-width="4" fill="none"/><path d="M28 28L42 42" stroke="#9BE7C4" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="35" r="3" fill="#9BE7C4"/></svg>Decelio</a>
+ <nav id="nav" aria-label="Main"><ul><li><a href="#why" data-t="n_why">Why</a></li><li><a href="#how" data-t="n_how">How</a></li><li><a href="#now" data-t="n_now">How far we are</a></li><li><a href="#faq" data-t="n_faq">Questions</a></li><li><a href="index.html" data-l="index.html" data-t="n_home">Decelio home</a></li></ul></nav>
+ <select id="lang" aria-label="Language"><option value="en">EN</option><option value="fa">FA</option></select>
+ <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></header>
+<main id="top">
+<section class="hero"><div class="wrap"><span class="k">TravelBest · <span data-t="st">In research</span></span><h1 data-t="h">Like asking a friend who knows every corner of the city.</h1><p data-t="p">You write, for example: “I need a quiet place to sit and work, near the station.” TravelBest is going to suggest a few places and tell you why it picked each one, and what is not so good about it.</p><div class="row"><a class="btn b1" href="mailto:contact@decelio.com?subject=TravelBest" style="background:#fff;color:var(--green)" data-t="c_b">Write to us</a><a class="btn b2" href="#how" data-t="k_how">How it is going to work</a></div></div></section>
+<section id="why"><div class="wrap"><span class="k" data-t="k_why">It happens to all of us</span><h2 data-t="wt">Finding a good place is harder than it should be.</h2><div class="g3x"><div class="cd rv"><div data-t="w1"><b>Stars do not tell you everything</b>A place that is great for a party may be awful for studying. Both get the same score.</div></div><div class="cd rv"><div data-t="w2"><b>The first is not always the best</b>Often the top of the list belongs to somebody who paid for the ad.</div></div><div class="cd rv"><div data-t="w3"><b>The good one may be round the corner</b>It is just lost on page three of the results.</div></div></div></div></section>
+<section id="how" style="background:var(--card)"><div class="wrap"><span class="k" data-t="k_how">How it is going to work</span><h2 data-t="ht">You ask, you get an answer and you see why</h2><div class="g2x"><div class="cd rv" style="background:var(--bg)"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span><div data-t="s1"><b>Just ask</b>Say what you are looking for the way you would say it to a friend.</div></div><div class="cd rv" style="background:var(--bg)"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 7h14M5 7l-3 7h6l-3-7m14 0-3 7h6l-3-7"/></svg></span><div data-t="s2"><b>It reads several sources</b>Opening hours, what people say, the map and the distance are looked at together. Old comments and adverts get less trust.</div></div><div class="cd rv" style="background:var(--bg)"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><div data-t="s3"><b>If it has doubts, it tells you</b>For example: “Most likely quiet, but I do not know whether there are sockets.”</div></div><div class="cd rv" style="background:var(--bg)"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/></svg></span><div data-t="s4"><b>It starts with what is near</b>When two places are equally good, it suggests the one you can walk to.</div></div></div></div></section>
+<section><div class="wrap exb"><div class="rv"><span class="k" data-t="k_ex">An example</span><h2>TravelBest</h2><p data-t="ex_note">This is only an example, to show what we have in mind. The app itself is not ready yet.</p></div><div class="mock rv"><h3 data-t="et">“A quiet place to work, near the station”</h3><div data-t="e1"><b>1 · Library reading room</b><span>Most likely quiet. 9 minutes on foot. Closes at 19:00.</span></div><div data-t="e2"><b>2 · Café in an old courtyard</b><span>Lovely light, but quiet only until noon.</span></div><div data-t="e3"><b>Why not the famous café?</b><span>It has a high score, but gets crowded after noon.</span></div></div></div></section>
+<section id="rules" class="links"><div class="wrap"><span class="k" data-t="k_rule">Our promises</span><h2 data-t="rt">You can rest easy about these</h2><div class="g2x"><div class="cd rv"><div data-t="r1"><b>Places in the list are not for sale</b>Advertisers cannot buy them, and neither can our partners.</div></div><div class="cd rv"><div data-t="r2"><b>You see the source</b>Every answer shows where it came from.</div></div><div class="cd rv"><div data-t="r3"><b>We do not follow you around</b>We keep no file on what you ask or where you go.</div></div><div class="cd rv"><div data-t="r4"><b>If it does not know, it says “I do not know”</b>You will not get an answer it made up.</div></div></div></div></section>
+<section id="with"><div class="wrap"><span class="k" data-t="k_link">Next to the other apps</span><div class="g2x"><div class="cd rv"><div data-t="l1"><b>Breath</b>Once you have picked a place, Breath shows you how to get there, with a little walk if you like.</div></div><div class="cd rv"><div data-t="l2"><b>Offerio</b>We made the same promise for shops: nobody can buy the first place.</div></div></div></div></section>
+<section id="now" style="padding-top:0"><div class="wrap"><span class="k" data-t="k_now">How far we are</span><div class="tl"><div class="cd rv"><i data-t="done">Done</i><p data-t="d1">We know which question we want to answer and what we promise.</p></div><div class="cd rv"><i data-t="now">Now</i><p data-t="d2">We are looking into which sources can be trusted.</p></div><div class="cd rv"><i data-t="next">Next step</i><p data-t="d3">The first version will be for Turin only.</p></div></div></div></section>
+<section id="faq" style="padding-top:0"><div class="wrap fq" style="max-width:820px"><span class="k" data-t="k_faq">You may be wondering</span><details><summary data-t="q1">Is it only for travelling?</summary><p data-t="a1">No, it is mostly for your own city: a doctor, a place to study, a repair shop or somewhere for an evening with friends. It is handy on a trip too.</p></details><details><summary data-t="q2">So how will you earn money?</summary><p data-t="a2">We have not decided yet. The one thing we are sure of is that nobody can buy a place in the answers.</p></details><details><summary data-t="q3">When can I try it?</summary><p data-t="a3">First we want Breath to be up and running properly. Write to us and we will tell you when it is this one’s turn.</p></details></div></section>
+<section class="cta"><div class="wrap"><h2 data-t="c_t">Shall we let you know when it is ready?</h2><p data-t="c_p">Write us a line. If you tell us what would help you most, we start with that.</p><div class="row" style="justify-content:center;margin-top:24px"><a class="btn b1" href="mailto:contact@decelio.com?subject=TravelBest" data-t="c_b">Write to us</a><a class="btn b2" href="breath.html" data-l="breath.html" data-t="c_try">Try Breath in the meantime</a></div></div></section>
+</main>
+<footer><div class="wrap"><span><b style="color:var(--ink)">Decelio</b> · <span data-t="ft_tag">Good for you, good for the Earth.</span></span><nav aria-label="Footer"><a href="breath.html" data-l="breath.html">Breath</a><a href="offerio.html" data-l="offerio.html">Offerio</a><a href="privacy.html" data-t="ft_priv">Privacy</a><a href="https://unsplash.com" rel="noopener" data-t="ft_photos">Photos: Unsplash</a></nav><span data-t="ft_copy">© 2026 Decelio</span></div></footer>
+<script>
+const T = {"en": {"n_home": "Decelio home", "n_why": "Why", "n_how": "How", "n_now": "How far we are", "n_faq": "Questions", "k_why": "It happens to all of us", "k_how": "How it is going to work", "k_ex": "An example", "ex_note": "This is only an example, to show what we have in mind. The app itself is not ready yet.", "k_rule": "Our promises", "k_link": "Next to the other apps", "k_now": "How far we are", "k_faq": "You may be wondering", "done": "Done", "now": "Now", "next": "Next step", "c_t": "Shall we let you know when it is ready?", "c_p": "Write us a line. If you tell us what would help you most, we start with that.", "c_b": "Write to us", "c_try": "Try Breath in the meantime", "ft_priv": "Privacy", "ft_photos": "Photos: Unsplash", "ft_tag": "Good for you, good for the Earth.", "ft_copy": "© 2026 Decelio", "title": "TravelBest: ask, and find a good place", "st": "In research", "h": "Like asking a friend who knows every corner of the city.", "p": "You write, for example: “I need a quiet place to sit and work, near the station.” TravelBest is going to suggest a few places and tell you why it picked each one, and what is not so good about it.", "wt": "Finding a good place is harder than it should be.", "w1": "<b>Stars do not tell you everything</b>A place that is great for a party may be awful for studying. Both get the same score.", "w2": "<b>The first is not always the best</b>Often the top of the list belongs to somebody who paid for the ad.", "w3": "<b>The good one may be round the corner</b>It is just lost on page three of the results.", "ht": "You ask, you get an answer and you see why", "s1": "<b>Just ask</b>Say what you are looking for the way you would say it to a friend.", "s2": "<b>It reads several sources</b>Opening hours, what people say, the map and the distance are looked at together. Old comments and adverts get less trust.", "s3": "<b>If it has doubts, it tells you</b>For example: “Most likely quiet, but I do not know whether there are sockets.”", "s4": "<b>It starts with what is near</b>When two places are equally good, it suggests the one you can walk to.", "et": "“A quiet place to work, near the station”", "e1": "<b>1 · Library reading room</b><span>Most likely quiet. 9 minutes on foot. Closes at 19:00.</span>", "e2": "<b>2 · Café in an old courtyard</b><span>Lovely light, but quiet only until noon.</span>", "e3": "<b>Why not the famous café?</b><span>It has a high score, but gets crowded after noon.</span>", "rt": "You can rest easy about these", "r1": "<b>Places in the list are not for sale</b>Advertisers cannot buy them, and neither can our partners.", "r2": "<b>You see the source</b>Every answer shows where it came from.", "r3": "<b>We do not follow you around</b>We keep no file on what you ask or where you go.", "r4": "<b>If it does not know, it says “I do not know”</b>You will not get an answer it made up.", "l1": "<b>Breath</b>Once you have picked a place, Breath shows you how to get there, with a little walk if you like.", "l2": "<b>Offerio</b>We made the same promise for shops: nobody can buy the first place.", "d1": "We know which question we want to answer and what we promise.", "d2": "We are looking into which sources can be trusted.", "d3": "The first version will be for Turin only.", "q1": "Is it only for travelling?", "a1": "No, it is mostly for your own city: a doctor, a place to study, a repair shop or somewhere for an evening with friends. It is handy on a trip too.", "q2": "So how will you earn money?", "a2": "We have not decided yet. The one thing we are sure of is that nobody can buy a place in the answers.", "q3": "When can I try it?", "a3": "First we want Breath to be up and running properly. Write to us and we will tell you when it is this one’s turn."}, "fa": {"n_home": "صفحهٔ اول Decelio", "n_why": "چرا", "n_how": "چطور", "n_now": "تا کجا رفته‌ایم", "n_faq": "سؤال‌ها", "k_why": "هر روز پیش می‌آید", "k_how": "قرار است این‌طور کار کند", "k_ex": "یک نمونه", "ex_note": "این فقط یک نمونه است تا بدانی چه در سر داریم. خود اپ هنوز آماده نیست.", "k_rule": "قول‌های ما", "k_link": "کنار اپ‌های دیگر", "k_now": "تا کجا رفته‌ایم", "k_faq": "شاید برایت سؤال شده باشد", "done": "انجام شد", "now": "الان", "next": "قدم بعد", "c_t": "دوست داری وقتی آماده شد خبرت کنیم؟", "c_p": "یک خط برایمان بنویس. اگر بگویی چه چیزی بیشتر به دردت می‌خورد، از همان شروع می‌کنیم.", "c_b": "برایمان بنویس", "c_try": "تا آن موقع، نفس را امتحان کن", "ft_priv": "حریم خصوصی", "ft_photos": "عکس‌ها: Unsplash", "ft_tag": "هم به نفع تو، هم به نفع زمین.", "ft_copy": "© ۲۰۲۶ Decelio", "title": "TravelBest: بپرس، جای خوب پیدا کن", "st": "در مرحلهٔ پژوهش", "h": "انگار از دوستی می‌پرسی که همهٔ شهر را بلد است.", "p": "مثلاً می‌نویسی «جایی آرام می‌خواهم که بنشینم کار کنم، نزدیک ایستگاه باشد». TravelBest قرار است چند جا پیشنهاد بدهد و بگوید چرا هر کدام را انتخاب کرده و چه عیبی دارد.", "wt": "پیدا کردن یک جای خوب، سخت‌تر از آن است که باید باشد.", "w1": "<b>ستاره‌ها همه‌چیز را نمی‌گویند</b>جایی که برای مهمانی عالی است، شاید برای درس خواندن افتضاح باشد. امتیاز هر دو یکی است.", "w2": "<b>اولی همیشه بهترین نیست</b>خیلی وقت‌ها بالای فهرست جای کسی است که برای تبلیغ پول داده.", "w3": "<b>جای خوب شاید سر کوچه باشد</b>ولی در صفحهٔ سوم نتیجه‌ها گم شده.", "ht": "می‌پرسی، جواب می‌گیری و می‌فهمی چرا", "s1": "<b>راحت بپرس</b>همان‌طور که با یک دوست حرف می‌زنی، بگو دنبال چه هستی.", "s2": "<b>چند منبع را می‌خواند</b>ساعت کار، نظر مردم، نقشه و فاصله را کنار هم می‌گذارد. به حرف‌های قدیمی یا تبلیغی کمتر اعتماد می‌کند.", "s3": "<b>اگر شک داشته باشد، می‌گوید</b>مثلاً: «به احتمال زیاد آرام است، ولی نمی‌دانم پریز دارد یا نه.»", "s4": "<b>اول جاهای نزدیک را می‌گوید</b>اگر دو جا به یک اندازه خوب باشند، آن را پیشنهاد می‌دهد که می‌شود پیاده رفت.", "et": "«جای آرام برای کار، نزدیک ایستگاه»", "e1": "<b>۱ · سالن مطالعهٔ کتابخانه</b><span>به احتمال زیاد آرام است. ۹ دقیقه پیاده. ساعت ۱۹ می‌بندد.</span>", "e2": "<b>۲ · کافه‌ای در یک حیاط قدیمی</b><span>نورش خوب است، ولی فقط تا ظهر آرام است.</span>", "e3": "<b>چرا آن کافهٔ معروف نه؟</b><span>امتیازش بالاست، ولی از ظهر به بعد شلوغ می‌شود.</span>", "rt": "خیالت از این‌ها راحت باشد", "r1": "<b>رتبه فروشی نیست</b>نه به تبلیغ‌کننده، نه به همکارهای خودمان.", "r2": "<b>منبعش را می‌بینی</b>معلوم است هر جواب از کجا آمده.", "r3": "<b>دنبالت راه نمی‌افتیم</b>از سؤال‌هایت و جاهایی که می‌روی پرونده نمی‌سازیم.", "r4": "<b>اگر نداند، می‌گوید نمی‌دانم</b>جواب الکی نمی‌دهد.", "l1": "<b>نفس</b>جایت را که انتخاب کردی، راهش را در نفس می‌بینی؛ با کمی پیاده‌روی، اگر دوست داشته باشی.", "l2": "<b>Offerio</b>برای مغازه‌ها هم همین قول را داده‌ایم: کسی نمی‌تواند جای اول را بخرد.", "d1": "می‌دانیم به چه سؤالی می‌خواهیم جواب بدهیم و قول‌هایمان چیست.", "d2": "داریم بررسی می‌کنیم به کدام منبع‌ها می‌شود اعتماد کرد.", "d3": "نسخهٔ اولش فقط برای تورین است.", "q1": "فقط برای سفر است؟", "a1": "نه، بیشتر برای شهر خودت است: دکتر، جای درس خواندن، تعمیرگاه یا جایی برای یک عصر با دوستان. در سفر هم به کارت می‌آید.", "q2": "پس از کجا پول درمی‌آورید؟", "a2": "هنوز تصمیم نگرفته‌ایم. فقط مطمئنیم که جای هیچ‌کس را در جواب‌ها نمی‌فروشیم.", "q3": "کی می‌توانم امتحانش کنم؟", "a3": "اول می‌خواهیم نفس را درست‌وحسابی راه بیندازیم. برایمان بنویس تا وقتی نوبت این یکی شد خبرت کنیم."}};
+function setLang(l) {
+  if (!T[l]) l = 'en'; const d = T[l];
+  document.documentElement.lang = l; document.documentElement.dir = l === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach((e) => { if (d[e.dataset.t] != null) e.innerHTML = d[e.dataset.t]; });
+  document.querySelectorAll('[data-tp]').forEach(() => {});
+  document.title = d.title; document.getElementById('lang').value = l; window.__d = d;
+  document.querySelectorAll('a[href^="breath.html"]').forEach((a) => { a.dataset.l = 'breath.html'; }); document.querySelectorAll('a[data-l]').forEach((a) => { a.href = a.dataset.l + '?lang=' + l + (a.dataset.h || ''); });
+  document.querySelectorAll('img[data-shot]').forEach((e) => { e.src = 'img/app-' + e.dataset.shot + (l === 'en' ? '' : '-' + l) + '.webp'; });
+  try { localStorage.setItem('breath.site.lang', l); } catch (e) {}
+}
+{ const q = new URLSearchParams(location.search).get('lang'); let s = null; try { s = localStorage.getItem('breath.site.lang'); } catch (e) {}
+  setLang(q || s || (navigator.language || 'en').slice(0, 2));
+  document.getElementById('lang').addEventListener('change', (e) => setLang(e.target.value)); }
+const hd = document.getElementById('hd'), solid = () => hd.classList.toggle('solid', scrollY > innerHeight * .6 || document.getElementById('nav').classList.contains('open'));
+addEventListener('scroll', solid, { passive: true }); solid();
+const nav = document.getElementById('nav'), menu = document.getElementById('menu');
+menu.addEventListener('click', () => { const o = nav.classList.toggle('open'); menu.setAttribute('aria-expanded', o); solid(); });
+nav.addEventListener('click', (e) => { if (e.target.closest('a')) { nav.classList.remove('open'); menu.setAttribute('aria-expanded', false); solid(); } });
+const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('on'); io.unobserve(x.target); } }), { threshold: .1 });
+document.querySelectorAll('.rv').forEach((el) => io.observe(el));
+</script>
+</body>
+</html>
