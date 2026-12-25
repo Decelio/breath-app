@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.37 (2026-12-25)
+- Looks from your own pictures: picture on Home, a soft copy behind the other pages, colours, menu bar, cards, play button and shapes (leaves, blossoms, rain, butterflies, sparkles, paws, books, snow). Angle, zoom, place, light, contrast, colour, warmth and mirror can be changed. The pictures stay on the phone.
+- Health page: active minutes against 150 a week, calories, trend over eight weeks, steadiness, what the habit does. Weight is optional and stays on the phone; no calories for under-18s.
+- Route: at the end of a recording the whole way is worked out once more, forwards and backwards.
+- The reminders to stand up and to walk go away by themselves after walking.
+- "You help it stay alive" instead of "you water it".
+- Site: health, challenges, rewards.
+
 ## 1.0.36 (2026-12-25)
 - The sapling on Home walks: the picture is cut into parts and every joint follows a recorded human stride (CMU motion capture). No more bending of the belly.
 - CO2 on Home: the week instead of today; open trips show "up to ..." and ask for the answer instead of a zero. One answer for all old trips.
