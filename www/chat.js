@@ -489,9 +489,10 @@ window.Chat = (() => {
     box.onkeydown = (e) => { const b2 = e.target.closest && e.target.closest('.tg-b'); if (b2 && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu')) { e.preventDefault(); menuFor(b2.dataset.mid); } };
     on('touchmove', (e) => { if (SW.x0 == null || !SW.row) return; if (e.touches.length > 1) return swOff(false); const mx = e.touches[0].clientX - SW.x0, my = e.touches[0].clientY - SW.y0;
       if (!SW.dir) { if (Math.hypot(mx, my) < 9) return; clearTimeout(SW.hold); SW.hold = null; if (mx < 0 && -mx > Math.abs(my)) SW.dir = 'x'; else return swOff(false); }
-      if (e.cancelable) e.preventDefault(); const d = Math.max(0, -mx - 9); SW.dx = d < SW_GO ? d : SW_GO + (d - SW_GO) * 0.25; const hit = d >= SW_GO; if (hit && !SW.hit) haptic('light'); SW.hit = hit;
+      if (e.cancelable) e.preventDefault(); e.stopPropagation(); const d = Math.max(0, -mx - 9); SW.dx = d < SW_GO ? d : SW_GO + (d - SW_GO) * 0.25; const hit = d >= SW_GO; if (hit && !SW.hit) haptic('light'); SW.hit = hit;
       SW.row.style.transition = 'none'; SW.row.style.transform = `translateX(${-Math.min(72, SW.dx)}px)`; SW.row.classList.toggle('pull', d > 22); });
-    on('touchend', () => swOff(true)); on('touchcancel', () => swOff(false));
+    // a quick pull can end before the phone has told every step: where the finger leaves counts
+    on('touchend', (e) => { const q = e.changedTouches && e.changedTouches[0]; if (q && SW.row && SW.x0 != null) { const mx = q.clientX - SW.x0, my = Math.abs(q.clientY - SW.y0); if (!SW.dir && mx < -SW_GO && -mx > my) SW.dir = 'x'; if (SW.dir === 'x') { const h = -mx - 9 >= SW_GO; if (h && !SW.hit) haptic('light'); SW.hit = h; } } swOff(true); }); on('touchcancel', () => swOff(false));
   }
   function setReply(id) { const c = S.cv; const m = c && Array.isArray(c.msgs) && c.msgs.find((x) => x.id === id); if (!m || m.pending) return;
     c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, author: m.author, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus({ preventScroll: true }); }
