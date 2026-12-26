@@ -341,7 +341,7 @@ def cloud_flow(p, lang):
         elif path.endswith('/rpc/dm_post'):
             a = json.loads(body_in); q = next((m for m in state['dm'] if m['id'] == a.get('reply_to')), None)
             state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'kind': a['kind'], 'media': a['media'], 'secs': a['secs'], 'created_at': (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(seconds=len(state['dm']))).strftime('%Y-%m-%dT%H:%M:%SZ'), 'read': False,
-                                'reply_to': a.get('reply_to'), 'reply_mine': q and q['mine'], 'reply_kind': q and q.get('kind', 'text'), 'reply_body': q and q['body']}); body = 'd'
+                                'reply_to': a.get('reply_to'), 'reply_mine': q and q['mine'], 'reply_kind': q and q.get('kind', 'text'), 'reply_body': q and q['body']}); body = state['dm'][-1]['id']
         elif path.endswith('/rpc/chat_mute'): state['mute'] = json.loads(body_in); body = None
         elif path.endswith('/rpc/msg_info'): body = [{'user_id': 'p-ana', 'name': 'Ana', 'seen_at': _dt.datetime.now(_dt.timezone.utc).isoformat()}]
         elif path.endswith('/rpc/msg_react'): a = json.loads(body_in); state['react'] = a; body = None
@@ -352,7 +352,7 @@ def cloud_flow(p, lang):
         elif path.endswith('/rpc/dm_chats'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_kind': 'text', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'last_read': False, 'unread': 2}]
         elif path.endswith('/rpc/group_chats'): body = [{'id': g['id'], 'name': g['name'], 'members': 1, 'role': 'owner', 'last_body': None, 'last_kind': None, 'last_name': None, 'last_at': '2026-12-17T07:00:00Z', 'last_mine': False, 'unread': 0} for g in state['groups']]
         elif path.endswith('/rpc/group_chat2'): body = state['chat']
-        elif path.endswith('/rpc/group_post'): state['chat'].append({'id': 'm' + str(len(state['chat'])), 'author': 'me', 'name': 'Me', 'body': json.loads(body_in)['body'], 'kind': 'text', 'media': None, 'created_at': '2026-12-17T08:05:00Z', 'mine': True, 'can_delete': True}); body = 'm'
+        elif path.endswith('/rpc/group_post'): state['chat'].append({'id': 'm' + str(len(state['chat'])), 'author': 'me', 'name': 'Me', 'body': json.loads(body_in)['body'], 'kind': 'text', 'media': None, 'created_at': '2026-12-17T08:05:00Z', 'mine': True, 'can_delete': True}); body = state['chat'][-1]['id']
         elif path.endswith('/rpc/group_link'): body = 'ABCD2345'
         elif path.endswith('/rpc/dm_send'): a = json.loads(body_in); state['dm'].append({'id': 'd' + str(len(state['dm'])), 'mine': True, 'body': a['body'], 'created_at': (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(seconds=len(state['dm']))).strftime('%Y-%m-%dT%H:%M:%SZ'), 'read': False}); body = 'd'
         elif path.endswith('/rpc/dm_list'): body = [{'other': 'p-ana', 'name': 'Ana', 'handle': 'ana.k', 'avatar': None, 'last_body': 'See you at 8', 'last_at': '2026-12-17T08:00:00Z', 'last_mine': False, 'unread': 2}]

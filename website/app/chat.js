@@ -190,7 +190,8 @@ window.Chat = (() => {
   const fmtSecs = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   // on a phone Enter makes a new line and the green button sends (like Telegram); with a real keyboard Enter sends
-  const touch = () => !!window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  // in the app always: some phones name a mouse as their first pointer, and then Enter would send
+  const touch = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) || (!!window.matchMedia && matchMedia('(pointer: coarse)').matches);
   const drafts = {};   // what was written but not sent, for each chat, while the app is open
   // ---------- open / load / close ----------
   async function open(k, id, name, extra) {
