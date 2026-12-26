@@ -27,14 +27,15 @@ await js(`const M=[{id:'m1',mine:false,body:'سلام، امروز راه می�
 const box = JSON.parse(await js("const r=document.getElementById('cvIn').getBoundingClientRect();return JSON.stringify({x:(r.x+r.width/2)*devicePixelRatio,y:(r.y+r.height/2)*devicePixelRatio})"));
 const shown = () => /mInputShown=true/.test(adb('shell dumpsys input_method'));
 // the web page starts below the status bar only when the app is not drawn behind it: try the place itself first, then a little lower
-for (const dy of [0, 60, 110]) { if (shown()) break; adb(`shell input tap ${Math.round(box.x)} ${Math.round(box.y + dy)}`); await wait(4000); }
+const TOP = Number((adb('shell dumpsys window').match(/type=statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]/) || [])[1] || 128); say('status bar ' + TOP);
+for (const dy of [TOP]) { if (shown()) break; adb(`shell input tap ${Math.round(box.x)} ${Math.round(box.y + dy)}`); await wait(4000); }
 check('the keyboard opens', shown()); shot('chat-2-keyboard');
 await js("const i=document.getElementById('cvIn');window.__i=i;window.__blur=0;window.__h=[];i.addEventListener('blur',()=>window.__blur++);visualViewport.addEventListener('resize',()=>window.__h.push(Math.round(visualViewport.height)));window.addEventListener('resize',()=>window.__h.push(innerHeight))");
 const go = async () => { const g = JSON.parse(await js("const r=document.getElementById('cvGo').getBoundingClientRect();return JSON.stringify({x:(r.x+r.width/2)*devicePixelRatio,y:(r.y+r.height/2)*devicePixelRatio,a:document.getElementById('cvGo').dataset.a})")); return g; };
 adb('shell input text hello'); await wait(1500); adb('shell input keyevent 66'); await wait(800); adb('shell input text again'); await wait(1500);
-check('Enter makes a new line', (await js("return document.getElementById('cvIn').value")) === 'hello\nagain', JSON.stringify(await js("return document.getElementById('cvIn').value"))); const g = await go(); check('the send button is there', g.a === 'cv-send'); shot('chat-3-text');
-const dy = Number(await js('return 0')); let off = 0;
-for (const d of [0, 60, 110]) { adb(`shell input tap ${Math.round(g.x)} ${Math.round(g.y + d)}`); await wait(1800); if (!(await js("return document.getElementById('cvIn').value"))) { off = d; break; } }
+check('Enter makes a new line', (await js("return document.getElementById('cvIn').value")) === 'hello\nagain', JSON.stringify(await js("return document.getElementById('cvIn').value"))); const g = await go(); check('the send button is there', g.a === 'cv-send'); check('the keyboard shows the new-line key', (await js("return document.getElementById('cvIn').getAttribute('enterkeyhint')")) === 'enter'); shot('chat-3-text');
+let off = TOP;
+for (const d of [TOP]) { adb(`shell input tap ${Math.round(g.x)} ${Math.round(g.y + d)}`); await wait(1800); if (!(await js("return document.getElementById('cvIn').value"))) { off = d; break; } }
 check('a tap sends', (await js("return window.__M.filter((m)=>m.mine).length")) === 1);
 for (let i = 0; i < 4; i++) { adb('shell input text msg' + i); await wait(500); const q = await go(); adb(`shell input tap ${Math.round(q.x)} ${Math.round(q.y + off)}`); await wait(1200); await js(`window.__M.push({id:'r${i}',mine:false,body:'answer ${i}',created_at:new Date().toISOString(),read:false,kind:'text'});await Chat.pull()`); await wait(900); check('the keyboard is still open after message ' + i, shown()); }
 await wait(9000); const r = JSON.parse(await js("return JSON.stringify({b:window.__blur,h:window.__h,same:document.getElementById('cvIn')===window.__i,me:document.querySelectorAll('.tg-row.me').length})"));

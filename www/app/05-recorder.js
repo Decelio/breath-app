@@ -188,7 +188,7 @@ async function trkFinish() {
   const T = S.trk; if (!T) return; if (T.state === 'run') { if (RouteP) await catchUp(); T.acc += Date.now() - T.since; T.state = 'pause'; }
   D.planNow = null; planQuiet(); await stopWatch(T);
   trkMeters(); finalPath(T); const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
-  if (meters < TINY_HAND * 1000 && !(D.trkPh || []).length) { S.trk = null; trkPics(null); toast(t('tooShort')); go('home'); return; }
+  if ((!real || T.gps === 'sim' ? secs < 10 && meters < 20 : meters < TINY_HAND * 1000 && !(D.trkPh || []).length)) { S.trk = null; trkPics(null); toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
   const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: 0, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
     pts: simplify(T.pts.map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0])) };
