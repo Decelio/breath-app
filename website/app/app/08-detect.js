@@ -94,10 +94,10 @@ async function pullAuto() {
     if (f.kind !== 'bike' && !f.gps) { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
     const prev = D.inbox.find((x) => x.kind === f.kind && f.ts - (x.ts + x.secs * 1000) < AUTO_GAP && f.ts >= x.ts);   // continues one already waiting
     if (prev) { prev.secs = (f.ts + f.secs * 1000 - prev.ts) / 1000; prev.commute = prev.commute || f.commute; const k0 = autoKm(prev), k1 = autoKm(f), all = prev.gps && f.gps; prev.pts = (prev.pts || []).concat(f.pts || []); if (all) prev.km = k0 + k1; else if (prev.gps || f.gps || prev.half || f.half) { prev.gps = false; prev.half = true; prev.kmMix = k0 + k1; }   /* partly measured: the distance is an estimate, the map stays */ if (f.hcSteps) prev.hcSteps = (prev.hcSteps || 0) + f.hcSteps; }
-    else if (!D.inbox.some((x) => x.id === f.id)) D.inbox.push(f);
+    else if (autoKm(f) >= TINY_AUTO && !D.inbox.some((x) => x.id === f.id)) D.inbox.push(f);   // a few steps around the house are steps, not a walk
   }
   D.autoSeen = r.seen;
-  if (D.settings.autoSave && D.inbox.length) { const n = D.inbox.length; D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); S.autoSavedN = (S.autoSavedN || 0) + n; if (window.Tree) setTimeout(() => Tree.react('saved'), 800); }
+  if (D.settings.autoSave && D.inbox.length) { D.inbox = D.inbox.filter((f) => autoKm(f) >= TINY_AUTO); const n = D.inbox.length; D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); S.autoSavedN = (S.autoSavedN || 0) + n; if (n && window.Tree) setTimeout(() => Tree.react('saved'), 800); }
   save(); if (r.seen) AutoDet.clearBefore({ t: r.seen - 864e5 }).catch(() => {});
   if (r.found.length && S.screen === 'home') render(true);
 }

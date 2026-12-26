@@ -76,6 +76,12 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch
 function pruneRoutes() { D.acts.filter((a) => !a.rt).slice(0, -20).forEach((a) => { delete a.pts; }); D.reports.slice(0, -8).forEach((r) => { delete r.thumb; }); }
 Cloud.init(D, save);
 
+// 1.0.40 (owner, 2026-12-26: "why is 0 km in the list?"): what is too short is no activity. Found by itself: from 200 m; recorded by hand: from 50 m (or with a photo).
+// Old ones leave the list once and lie in D.tiny; their steps were always counted with the day.
+const TINY_AUTO = 0.2, TINY_HAND = 0.05;
+function tinyAct(a) { return !a.sim && !(a.photos || []).length && !a.title && a.km < (a.auto || /^[at]\d{12,}$/.test(String(a.id)) ? TINY_AUTO : TINY_HAND); }
+if (!D.tiny) { D.tiny = D.acts.filter(tinyAct); D.acts = D.acts.filter((a) => !tinyAct(a)); save(); }
+
 // ---------- ui state ----------
 const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'history', togTab: Cloud.enabled ? 'feed' : 'people', gTab: 'members', range: 'week', rankKind: 'total', histKind: 'all', histDays: 30, scoreOpen: false,
   breathe: false, bt: 0, toast: '', trk: null, sum: null, report: null, cheerFor: null, board: null, circle: null, cheersIn: null,

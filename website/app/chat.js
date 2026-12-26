@@ -4,7 +4,7 @@
 // Loaded after www/app/*.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText } = window.BreathApp;
+const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText, chatSeen: seen } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {   // Tabler Icons (MIT)
@@ -189,6 +189,10 @@ window.Chat = (() => {
   const linkify = (txt) => String(txt || '').split(/(https?:\/\/[^\s<>"']+)/).map((x, i) => { if (!(i % 2)) return window.Mention ? Mention.text(x) : esc(x); const u = esc(x), raw = x; return `<span role="link" tabindex="0" class="tg-link" data-a="cv-link" data-v="${esc(raw)}" style="color:#1D73D2;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer">${u}</span>`; }).join('');
   const fmtSecs = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
+  // on a phone Enter makes a new line and the green button sends (like Telegram); with a real keyboard Enter sends
+  // in the app always: some phones name a mouse as their first pointer, and then Enter would send
+  const touch = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) || (!!window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const drafts = {};   // what was written but not sent, for each chat, while the app is open
   // ---------- open / load / close ----------
   async function open(k, id, name, extra) {
     extra = extra || {};
@@ -204,25 +208,28 @@ window.Chat = (() => {
     if (S.cv !== c) return;
     loadReacts(c); if (c.k === 'g') Cloud.groupPinned(c.id).then((p) => { if (S.cv === c) { c.pin = p; render(true); } }).catch(() => {});
     if (c.k === 'g') { Cloud.groupRead(c.id).catch(() => {}); if (!c.name) { const g = [].concat(S.gchats || [], S.groups || []).find((x) => x.id === c.id); if (g) { c.name = g.name; c.sub = tf('nMembers', { n: num(+g.members) }); } } }
-    stick = true; render(true); if (c.k === 'g' && Array.isArray(c.msgs)) loadFaces(c.msgs.map((m) => m.author));
+    if (Array.isArray(c.msgs)) seen(c.k, c.id, c.msgs); stick = true; render(true); if (c.k === 'g' && Array.isArray(c.msgs)) loadFaces(c.msgs.map((m) => m.author));
   }
   async function pull() {
     const c = S.cv; if (!c || !Array.isArray(c.msgs)) return;
-    const real = c.msgs.filter((m) => !m.pending), last = real.length ? real[real.length - 1].created_at : null;
+    const known = c.msgs.filter((m) => !m.pending && !m.local), last = known.length ? known[known.length - 1].created_at : null;
     try {
       const add = c.k === 'dm' ? await Cloud.dmThread2(c.id, last) : await Cloud.groupChat2(c.id, last);
-      if (S.cv !== c) return;
+      if (S.cv !== c || !Array.isArray(c.msgs)) return;
+      // c.msgs may have grown while we waited: what is being sent right now always stays on the screen
+      const mix = (srv) => { const ids = new Set(srv.map((m) => m.id)); return srv.concat(c.msgs.filter((m) => (m.pending || m.local) && !ids.has(m.id))); };
       // ticks: re-read the whole thread now and then so "read" marks update; otherwise only new messages are added
-      if (c.k === 'dm' && (c.tick = (c.tick || 0) + 1) % 3 === 0) { const all = await Cloud.dmThread2(c.id); if (S.cv === c && JSON.stringify(all.map((m) => m.id + m.read)) !== JSON.stringify(real.map((m) => m.id + m.read))) { c.msgs = all; render(true); } return; }
+      if (c.k === 'dm' && (c.tick = (c.tick || 0) + 1) % 3 === 0) { const all = await Cloud.dmThread2(c.id); if (S.cv === c && Array.isArray(all)) { const sig = (L) => JSON.stringify(L.map((m) => [m.id, m.read, m.edited_at, m.pending])), M = mix(all); if (sig(M) !== sig(c.msgs)) { c.msgs = M; render(true); } if (!document.hidden) seen(c.k, c.id, c.msgs); } return; }
       if (!add || !add.length) return;
-      const byId = new Map(add.map((m) => [m.id, m])); c.msgs = real.map((m) => byId.get(m.id) || m).concat(add.filter((m) => !real.some((x) => x.id === m.id)));
-      if (c.k === 'g') Cloud.groupRead(c.id).catch(() => {});
+      const byId = new Map(add.map((m) => [m.id, m])), have = c.msgs.filter((m) => !m.pending && !m.local), ids = new Set(have.map((m) => m.id));
+      c.msgs = mix(have.map((m) => byId.get(m.id) || m).concat(add.filter((m) => !ids.has(m.id))));
+      if (c.k === 'g') Cloud.groupRead(c.id).catch(() => {}); if (!document.hidden) seen(c.k, c.id, c.msgs);
       render(true); loadReacts(c);
     } catch (e) { /* keep what we have */ }
     if ((c.rt = (c.rt || 0) + 1) % 4 === 0) loadReacts(c);
   }
   // reactions for the messages on screen (1.0.18)
-  async function loadReacts(c) { if (!c || !Array.isArray(c.msgs)) return; loadPolls(c); const ids = c.msgs.filter((m) => !m.pending).slice(-200).map((m) => m.id); if (!ids.length) return;
+  async function loadReacts(c) { if (!c || !Array.isArray(c.msgs)) return; loadPolls(c); const ids = c.msgs.filter((m) => !m.pending && !m.local).slice(-200).map((m) => m.id); if (!ids.length) return;
     try { const r = await Cloud.reactionsOf(c.k === 'dm' ? 'dm' : 'g', ids); if (S.cv !== c) return; const map = {}; (r || []).forEach((x) => { (map[x.msg_id] = map[x.msg_id] || []).push(x); });
       if (JSON.stringify(map) !== JSON.stringify(c.reacts || {})) { c.reacts = map; render(true); } } catch (e) { /* older server: no reactions */ } }
   function jump(id) { const el = document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(id) + '"]'); if (!el) { toast(t('msgOld')); return; } stick = false;
@@ -246,6 +253,8 @@ window.Chat = (() => {
   const unreadTotal = () => (Array.isArray(S.dmchats) ? S.dmchats : []).reduce((a, x) => a + (+x.unread || 0), 0) + (Array.isArray(S.gchats) ? S.gchats : []).reduce((a, x) => a + (+x.unread || 0), 0);
 
   // ---------- sending ----------
+  const key = (c) => c.k + ':' + c.id;
+  function sentOk(tmp, id) { if (typeof id !== 'string' || !id) return; tmp.id = id; tmp.pending = false; tmp.local = true; }   // local = sent, the server's own copy has not come yet
   async function post(kind, body, media, secs) {
     const c = S.cv; if (!c) return;
     const r = c.reply; c.reply = null;
@@ -253,19 +262,20 @@ window.Chat = (() => {
     if (media && !urls.has(media) && c.localUrl) urls.set(media, c.localUrl);
     if (Array.isArray(c.msgs)) c.msgs = c.msgs.concat(tmp); stick = true; render(true);
     try {
-      if (c.k === 'dm') await Cloud.dmPost(c.id, body, r && r.id, kind, media, secs); else await Cloud.groupPost(c.id, body, r && r.id, kind, media, secs);
+      const id = c.k === 'dm' ? await Cloud.dmPost(c.id, body, r && r.id, kind, media, secs) : await Cloud.groupPost(c.id, body, r && r.id, kind, media, secs); sentOk(tmp, id);
       haptic('light'); if (liveTopic) Live.say(liveTopic, 'sent', { uid: D.cloud.uid });
     } catch (e) {
       const m = String(e.message);
       if (Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
+      if (kind === 'text' && body && S.cv === c) { const i = document.getElementById('cvIn'); if (i && !i.value) { i.value = body; drafts[key(c)] = body; } if (r && !c.reply) c.reply = r; }   // not sent: the text comes back into the box
       toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('not_friend') ? 'dmNotFriend' : e.network ? 'netErr' : 'cloudErr')); render(true); return;
     }
-    if (Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
-    await pull();
+    if (!tmp.local && Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
+    if (S.cv === c) { render(true); await pull(); }
   }
   function sendText() {
     const i = document.getElementById('cvIn'), v = (i && i.value || '').trim(); if (!v || !S.cv) return;
-    i.value = ''; toggleSend();
+    i.value = ''; delete drafts[key(S.cv)]; toggleSend();
     if (S.cv.edit) return saveEdit(v);
     post('text', v);
   }
@@ -303,11 +313,11 @@ window.Chat = (() => {
     if (Array.isArray(c.msgs)) c.msgs = c.msgs.concat(tmp); stick = true; render(true);
     try {
       const path = await Cloud.uploadMedia(blob, ext, mime); urls.set(path, local);
-      if (c.k === 'dm') await Cloud.dmPost(c.id, body, r && r.id, kind, path, secs); else await Cloud.groupPost(c.id, body, r && r.id, kind, path, secs);
+      const id = c.k === 'dm' ? await Cloud.dmPost(c.id, body, r && r.id, kind, path, secs) : await Cloud.groupPost(c.id, body, r && r.id, kind, path, secs); sentOk(tmp, id);
       haptic('light'); if (liveTopic) Live.say(liveTopic, 'sent', { uid: D.cloud.uid });
     } catch (e) { toast(t(e.network ? 'netErr' : 'mediaErr')); }
-    if (Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
-    if (S.cv === c) await pull();
+    if (!tmp.local && Array.isArray(c.msgs)) c.msgs = c.msgs.filter((x) => x !== tmp);
+    if (S.cv === c) { render(true); await pull(); }
   }
   // voice notes: tap the mic to record (up to 2 minutes), then send or throw away
   async function startRec() {
@@ -402,7 +412,7 @@ window.Chat = (() => {
     else M.forEach((m, i) => { const p = M[i - 1]; if (!p || dayKey(p.created_at) !== dayKey(m.created_at)) body += `<div class="tg-day">${esc(dayLabel(m.created_at))}</div>`; body += bubble(m, p, M[i + 1]); });
     const R = c.reply, mm = c.menu && M.find((x) => x.id === c.menu), vm = c.view && M.find((x) => x.id === c.view);
     const canDel = mm && !mm.pending && (mm.mine || mm.can_delete);
-    return `<div class="ov tg${c.k === 'g' ? ' g' : ''}" role="dialog" aria-label="${esc(c.name)}">
+    return `<div class="ov tg${c.k === 'g' ? ' g' : ''}" data-cv="${c.k}:${esc(c.id)}" role="dialog" aria-label="${esc(c.name)}">
      <div class="tg-h"><button class="tg-ic" data-a="cv-close" aria-label="${t('back')}">${ic('back', 22)}</button>
       <button class="who" data-a="cv-info">${c.k === 'g' ? avatar('', c.name, c.id) : avatar(c.avatar, c.name, c.id)}<span style="min-width:0"><b dir="auto">${esc(c.name || '…')}</b><small dir="auto" id="cvSub" style="${c.typing ? 'color:#34A853' : ''}">${esc(c.typing ? (c.k === 'g' ? tf('typingG', { n: c.typing }) : t('typing')) : (c.sub || (c.k === 'g' ? t('gInfoTap') : t('dmInfoTap'))))}</small></span></button>
       <button class="tg-ic" data-a="cv-search" aria-label="${t('searchChat')}">${ic('search', 22)}</button>
@@ -417,7 +427,7 @@ window.Chat = (() => {
      ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow" style="--c:${colBy(R.mine, c.k === 'g' ? R.author : c.id)}">${quoteIn(R.kind || 'text', R.body, R.id, R.mine ? t('you') : R.name || c.name)}</div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      <div class="tg-line">${c.rec
        ? `<button class="tg-ic" data-a="cv-rec-cancel" aria-label="${t('del1')}">${ic('trash', 22)}</button><div class="tg-rec"><span class="dot"></span><span id="recT">0:00</span><span class="mut" style="font-weight:600">${t('recording')}</span></div>`
-       : `<button class="tg-ic" id="cvStk" data-a="cv-att-stk" aria-label="${t('sticker')}">${ic('sticker', 24)}</button><textarea id="cvIn" rows="1" dir="auto" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"></textarea><button class="tg-ic" data-a="cv-att" aria-label="${t('attach')}">${ic('clip', 23)}</button>`}</div></div>
+       : `<button class="tg-ic" id="cvStk" data-a="cv-att-stk" aria-label="${t('sticker')}">${ic('sticker', 24)}</button><textarea id="cvIn" rows="1" enterkeyhint="${touch() ? 'enter' : 'send'}" dir="auto" maxlength="1000" placeholder="${t('writeMessage')}" aria-label="${t('writeMessage')}"></textarea><button class="tg-ic" data-a="cv-att" aria-label="${t('attach')}">${ic('clip', 23)}</button>`}</div></div>
      ${c.rec ? `<button class="tg-ic go" data-a="cv-rec-send" aria-label="${t('send')}">${ic('send', 21)}</button>` : `<button class="tg-ic go" id="cvGo" data-a="cv-mic" aria-label="${t('recordVoice')}">${ic('mic', 22)}</button>`}</div>
      ${mm ? `<div class="tg-menu" data-a="cv-unmenu"><div class="card" data-a="noop">
         ${mm.pending ? '' : `<div class="tg-emo">${EMO.map((e) => `<button data-a="cv-react" data-v="${esc(mm.id)}" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div>`}
@@ -451,10 +461,13 @@ window.Chat = (() => {
     b.onscroll = () => { stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; endB(); };
     b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media; if (p.startsWith('local-')) return;
       Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; if (stick) b.scrollTop = b.scrollHeight; }).catch(() => { img.alt = t('mediaErr'); }); });
-    toggleSend(); swipe(b);
+    const i = document.getElementById('cvIn'); if (i && !i.dataset.on) { i.dataset.on = '1'; if (!i.value && !S.cv.edit && drafts[key(S.cv)]) i.value = drafts[key(S.cv)]; }
+    // a tap on the button must not take the focus from the text box: the keyboard would close
+    const g = document.getElementById('cvGo'); if (g) g.onmousedown = (e) => { if (g.dataset.a === 'cv-send') e.preventDefault(); };
+    toggleSend(); if (!b.dataset.on) { b.dataset.on = '1'; swipe(b); }
   }
   function toggleSend() { const i = document.getElementById('cvIn'), g = document.getElementById('cvGo'); if (!i || !g) return;
-    const has = !!i.value.trim(); g.dataset.a = has ? 'cv-send' : 'cv-mic'; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', has ? 21 : 22);
+    const has = !!i.value.trim() || !!(S.cv && S.cv.edit), a = has ? 'cv-send' : 'cv-mic'; if (g.dataset.a !== a || !g.dataset.on) { g.dataset.on = '1'; g.dataset.a = a; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', has ? 21 : 22); }
     i.style.height = 'auto'; i.style.height = Math.min(132, i.scrollHeight) + 'px'; }
   // swipe a message sideways to reply (like Telegram)
   let tapId = '', tapAt = 0, tapT = null;
@@ -597,9 +610,9 @@ window.Chat = (() => {
   });
   // typing toggles mic/send without a full redraw; Enter sends (Shift+Enter = new line); search filters the list
   document.addEventListener('input', (e) => { if (e.target && e.target.id === 'cvQ' && S.cv) { S.cv.search = e.target.value; clearTimeout(S.cv.qT); S.cv.qT = setTimeout(() => render(true), 180); return; }
-    if (e.target && e.target.id === 'cvIn') { toggleSend(); saidTyping(); }
+    if (e.target && e.target.id === 'cvIn') { if (S.cv && !S.cv.edit) drafts[key(S.cv)] = e.target.value; toggleSend(); saidTyping(); }
     if (e.target && e.target.id === 'chatQ') { S.chatQ = e.target.value; const pos = e.target.selectionStart; render(true); const q = document.getElementById('chatQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } } });
-  document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'cvIn' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } });
+  document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'cvIn' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch()) { e.preventDefault(); sendText(); } });
 
   return { open, close, pull, load, vChat, after, vChats, loadChats, unreadTotal, colorOf, avatar, preview, share, vShare };
 })();
