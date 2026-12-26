@@ -14,6 +14,7 @@ def tog(pg, tab):   # 1.0.23: friends, groups and challenges are behind "+"
     back = pg.locator('.scr [data-a=tog-tab][data-v=feed]')
     if not pg.locator('[data-a=more][data-v=tog]').count() and back.count(): back.first.click(); pg.wait_for_timeout(120)
     if tab in ('feed', 'chats'): pg.locator(f'.scr [data-a=tog-tab][data-v={tab}]').first.click(); return
+    if tab in ('people', 'guard'): return pg.click(f'.stabs [data-v={tab}]')   # 1.0.39: first layer
     pg.click('[data-a=more][data-v=tog]'); pg.wait_for_timeout(80); pg.click(f'.ov [data-a=tog-tab][data-v={tab}]')
 
 def back_checks(p):
@@ -58,7 +59,7 @@ def onboard(pg, lang, age='25-34', name='Alessandra'):
     pg.wait_for_timeout(2700)
 
 def new_page(p, errs, cloud=None):
-    b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 360, 'height': 740}, accept_downloads=True); pg = ctx.new_page()
+    b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 360, 'height': 740}, accept_downloads=True, device_scale_factor=float(__import__('os').environ.get('DPR', 1))); pg = ctx.new_page()
     pg.on('pageerror', lambda e: errs.append('JS error: ' + str(e)))
     pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
     pg.add_init_script("try { Object.defineProperty(navigator, 'canShare', { value: undefined }); } catch (e) {}")   # use the download path
@@ -132,7 +133,7 @@ def unit_checks(p):
         ctx = b.new_context(user_agent=ua, locale=lang); q = ctx.new_page(); q.goto(jp.as_uri() + '?c=abcd2345&t=g&l=en'); q.wait_for_timeout(200)
         href = q.get_attribute('#open', 'href'); title = q.inner_text('#title')
         if not href.startswith(want): fail(f'[join page {lang}] open link {href[:60]}')
-        if lang == 'fa' and (q.get_attribute('html', 'dir') != 'rtl' or 'نگهبان' not in title): fail('[join page fa] not in Persian / not RTL')
+        if lang == 'fa' and (q.get_attribute('html', 'dir') != 'rtl' or 'نگاهبان' not in title): fail('[join page fa] not in Persian / not RTL')
         if 'ABCD2345' not in q.inner_text('#code'): fail(f'[join page {lang}] code not shown')
         ctx.close()
     # 1.0.21: the recorder reads its file after sleeping or being closed; a half-measured walk keeps its map; long routes get lighter but keep their shape
@@ -229,7 +230,7 @@ def photos_flow(p, lang):
 def guardians_flow(p, lang):
     errs = []; b, pg = new_page(p, errs); tag = f'[guardians {lang}]'
     onboard(pg, lang); pg.evaluate("window.open = () => null")   # links to WhatsApp/SMS/mail open nothing in the test
-    pg.click('[data-a=nav][data-v=together]'); check(pg, tag + ' empty')
+    pg.click('[data-a=nav][data-v=together]'); check(pg, tag + ' empty'); pg.click('.stabs [data-v=guard]'); check(pg, tag + ' guardians empty')
     pg.click('[data-a=g-add]'); pg.click('[data-a=gf-save]')
     if pg.locator('#gfName').count() == 0: fail(f'{tag} saving a Guardian without a name should be refused')
     pg.fill('#gfName', 'Mamma'); pg.click('[data-a=gf-rel][data-v=parent]'); pg.click('[data-a=gf-via][data-v=whatsapp]'); pg.fill('#gfPhone', '+39 351 000 0000'); pg.click('[data-a=gf-save]')
@@ -254,11 +255,11 @@ def guardians_flow(p, lang):
     if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} "No" still removed a Guardian')
     pg.locator('[data-a=g-rm]').nth(1).click(); pg.click('[data-a=g-rm-yes]')
     if pg.evaluate("window.BreathTest.D.guardians.length") != 1: fail(f'{tag} removing a Guardian failed')
-    pg.click('[data-a=invite]'); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(300)
+    pg.click('[data-a=be-guardian]'); n = pg.locator('.ibtn').count(); pg.click('.stabs [data-v=people]'); pg.click('[data-a=invite]'); pg.wait_for_timeout(300)
     copied = pg.evaluate('window.__copied')
     if not copied or not all('releases/latest/download/Breath.apk' in c for c in copied[-2:]): fail(f'{tag} invite texts must contain the download link: {copied[-2:]}')
-    n = pg.locator('.ibtn').count()
-    if n < 6: fail(f'{tag} expected info buttons on every Together section, found {n}')
+    n0 = n; n = pg.locator('.ibtn').count()
+    if n + n0 < 6: fail(f'{tag} expected info buttons on every Together section, found {n + n0}')
     for i in range(n):
         pg.locator('.ibtn').nth(i).click(); pg.wait_for_timeout(120)
         if i == 0: check(pg, tag + ' info sheet')
@@ -473,7 +474,7 @@ def cloud_flow(p, lang):
     pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
 
     # 1.0.19: adding a Guardian on a Breath account means finding a real person — a made-up name is not accepted as a Guardian
-    pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300)
+    pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300); tog(pg, 'guard'); pg.wait_for_timeout(300)
     if pg.locator('[data-a=g-add][data-k=g]').count():
         pg.locator('[data-a=g-add][data-k=g]').first.click(); pg.wait_for_timeout(200)
         if pg.locator('#gfName').count(): fail(f'{tag} Guardian form still takes a free name on a Breath account')
@@ -501,7 +502,7 @@ def cloud_flow(p, lang):
     tog(pg, 'people'); pg.wait_for_timeout(600)
     prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
     if not prof or prof[-1].get('shares_circle') is not False: fail(f'{tag} before consent the server must be told shares_circle=false')
-    pg.click('[data-a=consent]'); pg.wait_for_timeout(800)
+    tog(pg, 'guard'); pg.wait_for_timeout(300); pg.click('[data-a=consent]'); pg.wait_for_timeout(800)
     prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
     if prof[-1].get('shares_circle') is not True: fail(f'{tag} consent was not sent to the server')
     check(pg, tag + ' live circle')
@@ -525,6 +526,7 @@ def cloud_flow(p, lang):
     lim = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'cheerLimit')
     if lim not in pg.inner_text('body'): fail(f'{tag} cheer limit message not shown')
     # friends: search, requests both ways, Breath ID, blocking
+    tog(pg, 'people')
     pg.wait_for_timeout(600); check(pg, tag + ' friends card')
     if 'ana.k' not in pg.inner_text('body') or 'luca.b' not in pg.inner_text('body'): fail(f'{tag} friends or incoming requests not shown')
     pg.fill('#pplQ', 'sara'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
@@ -630,7 +632,7 @@ def cloud_flow(p, lang):
     pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.wait_for_timeout(300); pg.click('[data-a=prof-more]'); pg.click('[data-a=ppl-block-ask]'); check(pg, tag + ' block confirm'); pg.click('[data-a=ppl-block]'); pg.wait_for_timeout(700)
     if state['blocked'] != ['p-ana'] or pg.locator('[data-a=ppl-open][data-v=p-ana]').count(): fail(f'{tag} blocking failed')
     # links: my code link, "offer support" link, and opening links from others
-    pg.click('[data-a=share-code]'); pg.wait_for_timeout(200); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(800)
+    tog(pg, 'guard'); pg.wait_for_timeout(200); pg.click('[data-a=share-code]'); pg.wait_for_timeout(200); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(800)
     copied = pg.evaluate('window.__copied')
     if not any('join.html?c=NEWC0DE9&t=s' in c for c in copied): fail(f'{tag} code link missing in shared text: {copied}')
     if not any('join.html?c=NEWC0DE9&t=g' in c for c in copied): fail(f'{tag} offer-support link missing in shared text: {copied}')
@@ -759,10 +761,10 @@ def session_checks(p):
     if sum(1 for x in hits if x.endswith('/auth/v1/signup')) != signups: fail(f'{tag} a refused sign-in silently created a new account')
     if pg.evaluate("window.BreathTest.D.cloud.token") != '': fail(f'{tag} a refused sign-in kept the dead token (the signed-out card would never show)')
     pg.click('[data-a=nav][data-v=together]'); tog(pg, 'people'); pg.wait_for_timeout(300)
-    if pg.locator('[data-a=cloud-new]').count() != 1: fail(f'{tag} signed-out card not shown')
+    if pg.locator('[data-a=cloud-new-q]').count() != 1: fail(f'{tag} signed-out card not shown')
     else: check(pg, tag + ' signed-out card')
     # starting over makes exactly one new account; a later refused renewal must not make another one silently
-    mode['refresh'] = 'ok'; pg.click('[data-a=cloud-new]'); pg.wait_for_timeout(600)
+    mode['refresh'] = 'ok'; pg.click('[data-a=cloud-new-q]'); pg.click('[data-a=cloud-new]'); pg.wait_for_timeout(600)
     s1 = sum(1 for x in hits if x.endswith('/auth/v1/signup'))
     if s1 != signups + 1: fail(f'{tag} start over made {s1 - signups} new accounts')
     mode['refresh'] = 'refused'; pg.evaluate("() => { window.BreathTest.D.cloud.exp = 0; }"); pg.evaluate("() => Cloud.friends().catch(() => null)")

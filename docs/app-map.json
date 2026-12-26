@@ -1,0 +1,26 @@
+{
+  "about": "What people must always be able to find, and with how many taps from Home (the owner's rule, 2026-12-26: things kept getting lost). tests/e2e_map.py walks every way like a person: each button must be visible. Taking a line out or adding a tap needs the owner's yes and a line in CHANGELOG under Moved or removed.",
+  "ways": [
+    { "id": "steps", "fa": "قدم‌های امروز", "taps": [], "see": ".home [data-live=stepsToday]" },
+    { "id": "week", "fa": "این هفته: بدن، زمین، نگاهبان", "taps": [], "see": ".card.wk3" },
+    { "id": "record", "fa": "شروع ثبت راه", "taps": ["nav .go"], "see": ".saopt, .pkind, #tBtn, [data-a=trk-go], .plan, [data-a=start]" },
+    { "id": "health", "fa": "سلامتی، کالری و روتین", "taps": [".wkr[data-a=wk-body]"], "see": "#hlNow" },
+    { "id": "history", "fa": "تقویم سوابق", "taps": ["nav [data-v=insights]"], "see": ".cal" },
+    { "id": "ranks", "fa": "رتبه‌بندی", "taps": ["nav [data-v=insights]", "[data-a=more][data-v=ins]", ".saopt[data-v=ranks]"], "see": ".rk4" },
+    { "id": "feed", "fa": "تازه‌های دوستان", "taps": ["nav [data-v=together]"], "see": ".scr.feed" },
+    { "id": "chats", "fa": "گفتگوها", "taps": ["nav [data-v=together]", ".stabs [data-v=chats]"], "see": ".scr.tgl" },
+    { "id": "find", "fa": "جستجوی افراد", "taps": ["nav [data-v=together]", ".stabs [data-v=people]"], "see": "#pplQ" },
+    { "id": "myid", "fa": "شناسهٔ من", "taps": ["nav [data-v=together]", ".stabs [data-v=people]"], "see": "[data-a=id-share]" },
+    { "id": "guard", "fa": "نگاهبان‌ها", "taps": ["nav [data-v=together]", ".stabs [data-v=guard]"], "see": ".grd" },
+    { "id": "guardhome", "fa": "نگاهبان از خانه", "taps": [".wkr[data-a=wk-guard]"], "see": ".prc" },
+    { "id": "promise", "fa": "قول هفته", "taps": [".wkr[data-a=wk-guard]", "[data-a=pr-new]"], "see": "[data-a=pr-give]" },
+    { "id": "groups", "fa": "گروه‌ها", "taps": ["nav [data-v=together]", "[data-a=more][data-v=tog]", ".saopt[data-v=groups]"], "see": "[data-a=g-new]" },
+    { "id": "challenges", "fa": "چالش‌ها", "taps": ["nav [data-v=together]", "[data-a=more][data-v=tog]", ".saopt[data-v=challenges]"], "see": "[data-a=chx-new]" },
+    { "id": "mypage", "fa": "صفحهٔ من", "taps": ["nav [data-v=together]", ".mypg"], "see": ".ov.ig" },
+    { "id": "coffee", "fa": "قهوهٔ مجازی", "taps": ["nav [data-v=me]", ".scr [data-a=coffee]"], "see": ".ov" },
+    { "id": "settings", "fa": "تنظیمات و یادآوری‌ها", "taps": ["nav [data-v=me]", "[data-a=me-sub][data-v=settings]"], "see": "[data-a=me-sub][data-v=themes]" },
+    { "id": "looks", "fa": "تم‌ها", "taps": ["nav [data-v=me]", "[data-a=me-sub][data-v=settings]", "[data-a=me-sub][data-v=themes]"], "see": ".skc" },
+    { "id": "account", "fa": "حساب و ورود", "taps": ["nav [data-v=me]", ".scr [data-v=acct]"], "see": "#accMail, [data-a=login-open], .scr h2" },
+    { "id": "guide", "fa": "راهنما", "taps": ["nav [data-v=me]", "[data-a=me-sub][data-v=guide]"], "see": ".gnew" }
+  ]
+}

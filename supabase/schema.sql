@@ -2162,7 +2162,7 @@ create index if not exists posts_reshare on public.posts(reshare_of);
 alter table public.content_reports add column if not exists resolved_at timestamptz;
 alter table public.notifications drop constraint if exists notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
-  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g', 'coffee'));
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g', 'coffee', 'promise', 'promise_ok', 'promise_ask', 'promise_end', 'promise_mine'));
 
 create or replace function public.is_adult(u uuid) returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select age_band in ('18-24', '25-34', '35-49', '50+') from profiles where id = u), false);
@@ -2484,7 +2484,7 @@ do $$ declare t text; begin
 end $$;
 alter table public.notifications drop constraint if exists notifications_type_check;
 alter table public.notifications add constraint notifications_type_check check (type in ('friend', 'guard_you', 'guard_me', 'accepted', 'comment', 'post_cheer', 'cheer', 'nudge', 'dm', 'challenge', 'group',
-  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g', 'coffee'));
+  'follow', 'reshare', 'mod_removed', 'mod_done', 'comment_reply', 'nudge_water', 'nudge_sit', 'mention', 'mention_g', 'coffee', 'promise', 'promise_ok', 'promise_ask', 'promise_end', 'promise_mine'));
 
 -- totals on a profile now include walks Breath detected by itself (the app marks them with "about"); points and rankings still don't
 create or replace function public.profile_view(uid uuid)
@@ -3701,12 +3701,93 @@ begin
 end $$;
 grant execute on function public.stat_ping(uuid, date, int, int, int, int, boolean), public.stat_stop(uuid), public.stat_report() to authenticated;
 
+-- =====================================================================
+-- 1.0.39: the promise of the week (owner, 2026-12-26: people should become Guardians and take their own Guardian seriously)
+--  * somebody promises ONE of their Guardians something for seven days: days on the move, kilometres, or ways instead of the car
+--  * the Guardian sees this one number and hears about the end of the week; giving the promise is the yes to that
+--  * the server counts recorded activities itself; the phone cannot say "kept". Nothing is ever called a failure.
+-- =====================================================================
+create table if not exists public.promises (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  guardian uuid not null references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('days', 'km', 'car')),
+  target int not null check (target between 1 and 100),
+  from_day date not null default current_date,
+  to_day date not null default current_date + 6,
+  heard_at timestamptz,
+  told boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists promises_user on public.promises(user_id, to_day desc);
+create index if not exists promises_guardian on public.promises(guardian, to_day desc);
+alter table public.promises enable row level security;
+revoke all on public.promises from anon, authenticated;
+create or replace function public.promise_done(who uuid, k text, a date, b date) returns numeric language sql stable security definer set search_path = public as $$
+  select case promise_done.k when 'days' then count(distinct x.started_at::date) when 'km' then coalesce(round(sum(x.km), 1), 0) else count(*) filter (where x.car) end::numeric
+  from activities x where x.user_id = promise_done.who and x.started_at >= promise_done.a and x.started_at < promise_done.b + 1;
+$$;
+create or replace function public.promises_close(who uuid default null) returns int language plpgsql security definer set search_path = public as $$
+declare p record; n int := 0;
+begin
+  for p in update promises q set told = true where not q.told and q.to_day < current_date and (promises_close.who is null or promises_close.who in (q.user_id, q.guardian)) returning q.* loop
+    if is_guardian_of(p.guardian, p.user_id) and not blocked_between(p.guardian, p.user_id) then
+      insert into notifications(user_id, type, actor, ref) values (p.guardian, 'promise_end', p.user_id, p.id), (p.user_id, 'promise_mine', p.guardian, p.id);
+    end if; n := n + 1;
+  end loop; delete from promises q where q.to_day < current_date - 120; return n;
+end $$;
+create or replace function public.promise_give(guardian uuid, kind text, target int) returns uuid language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); pid uuid;
+begin
+  if me is null or not is_guardian_of(promise_give.guardian, me) or blocked_between(me, promise_give.guardian) then raise exception 'not_guardian'; end if;
+  if promise_give.kind not in ('days', 'km', 'car') or promise_give.target is null or promise_give.target < 1 or promise_give.target > (case promise_give.kind when 'days' then 7 when 'km' then 100 else 14 end) then raise exception 'bad_promise'; end if;
+  perform pg_advisory_xact_lock(hashtext('promise' || me::text));
+  if exists (select 1 from promises p where p.user_id = me and p.to_day >= current_date) then raise exception 'promise_open'; end if;
+  if (select count(*) from promises p where p.user_id = me and p.created_at > now() - interval '1 day') >= 5 then raise exception 'too_many_tries'; end if;
+  insert into promises(user_id, guardian, kind, target) values (me, promise_give.guardian, promise_give.kind, promise_give.target) returning id into pid;
+  insert into notifications(user_id, type, actor, ref) values (promise_give.guardian, 'promise', me, pid);
+  return pid;
+end $$;
+-- taken back: only my own and only while the week runs. It simply goes away.
+create or replace function public.promise_drop(pid uuid) returns void language plpgsql security definer set search_path = public as $$
+begin delete from promises p where p.id = promise_drop.pid and p.user_id = auth.uid() and p.to_day >= current_date; if found then delete from notifications n where n.ref = promise_drop.pid and n.type = 'promise'; end if; end $$;
+create or replace function public.promise_heard(pid uuid) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid; me uuid := auth.uid();
+begin
+  update promises p set heard_at = now() where p.id = promise_heard.pid and p.guardian = me and p.heard_at is null and is_guardian_of(me, p.user_id) returning p.user_id into u;
+  if u is not null and not blocked_between(me, u) then insert into notifications(user_id, type, actor, ref) values (u, 'promise_ok', me, promise_heard.pid); end if;
+end $$;
+create or replace function public.promise_ask(who uuid) returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null or not is_guardian_of(me, promise_ask.who) or blocked_between(me, promise_ask.who) then raise exception 'not_guardian'; end if;
+  if exists (select 1 from promises p where p.user_id = promise_ask.who and p.to_day >= current_date) then raise exception 'promise_open'; end if;
+  if exists (select 1 from notifications n where n.user_id = promise_ask.who and n.actor = me and n.type = 'promise_ask' and n.created_at > now() - interval '3 days') then raise exception 'too_many_tries'; end if;
+  insert into notifications(user_id, type, actor) values (promise_ask.who, 'promise_ask', me);
+end $$;
+-- mine and those given to me, the last eight weeks
+create or replace function public.my_promises() returns table(id uuid, mine boolean, other uuid, other_name text, kind text, target int, done numeric, from_day date, to_day date, running boolean, heard boolean, kept boolean)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid();
+begin
+  if me is null then return; end if; perform promises_close(me);
+  return query select p.id, p.user_id = me, o.uid, coalesce(f.display_name, 'Friend'), p.kind, p.target, d.n, p.from_day, p.to_day, p.to_day >= current_date, p.heard_at is not null, d.n >= p.target
+    from promises p cross join lateral (select case when p.user_id = me then p.guardian else p.user_id end as uid) o left join profiles f on f.id = o.uid
+    cross join lateral (select promise_done(p.user_id, p.kind, p.from_day, p.to_day) as n) d
+    where me in (p.user_id, p.guardian) and p.to_day > current_date - 56 and is_guardian_of(p.guardian, p.user_id) and not blocked_between(p.guardian, p.user_id) order by p.to_day desc, p.created_at desc limit 80;
+end $$;
+grant execute on function public.my_promises(), public.promise_give(uuid, text, int), public.promise_drop(uuid), public.promise_heard(uuid), public.promise_ask(uuid) to authenticated;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then perform cron.schedule('breath-promises', '40 5 * * *', 'select public.promises_close()'); end if;
+exception when others then raise notice 'pg_cron is not ready: promises close when somebody opens the page'; end $$;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
@@ -3725,7 +3806,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.35' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.39' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

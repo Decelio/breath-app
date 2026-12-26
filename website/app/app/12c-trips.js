@@ -17,11 +17,6 @@ function vTrAsk() { const L = askAll().sort((x, y) => y.ts - x.ts), a = L[0]; if
 // the CO2 of this week on Home. Open answers never look like a zero (owner, 2026-12-25: "it always shows 0")
 function co2Chip() { const g = sum(weekActs(), (a) => a.co2 || 0), q = askAll(); if (g > 0 || !q.length) return `<button data-a="why" data-v="co2">${ic('leaf', 19)}<b data-live="weekCo2">${g > 0 ? co2Txt(g) : '–'}</b><span>${t('co2Week')}</span></button>`; return `<button data-a="tr-ask" class="ask">${ic('leaf', 19)}<b>${tf('co2Up', { g: co2Txt(sum(q, (a) => a.km * CO2_PER_KM)) })}</b><span>${t('co2Ans')}</span></button>`; }
 const co2Open = () => { const n = askAll().length; return n ? `<button class="btn sm soft" data-a="tr-ask">${ic('car', 18)}${tf(n === 1 ? 'trQ1' : 'trQ', { n: num(n) })}</button>` : ''; };
-// Home: how often this week a trip was made without the car
-function vTrips() { if (!D.acts.length) return ''; const W = weekActs(), n = W.filter((a) => a.car === 'car').length, q = W.filter(askable).length, g = sum(W, (a) => a.co2 || 0);
-  return `<div class="card trips"><div class="row" style="gap:4px"><button data-a="${q ? 'tr-ask' : 'why'}" data-v="co2" class="tr1"><b class="trn">${num(n)}</b><span class="grow"><b>${t(n === 1 ? 'trT1' : 'trT')}</b><small>${q ? tf(q === 1 ? 'trQ1' : 'trQ', { n: num(q) }) : g > 0 ? tf('trCo2', { g: co2Txt(g) }) : t('trNone')}</small></span>${ic('chev', 18)}</button>${ib('trips')}</div>
-   <button data-a="${dailyOn() ? 'daily-go' : 'daily-open'}" data-v="" class="tr2">${ic('route', 18)}<span class="grow">${dailyOn() ? tf('dlGo', { n: esc(dailyName(dailyDir() || dailyNext())) }) : t('dlSet')}</span>${dailyOn() ? '' : ic('chev', 18)}</button></div>`; }
-
 // ---------- the everyday way ----------
 // D.daily = { home: {la, lo, n}, work: {la, lo, n}, days: [0..6], car }. These two addresses are only in this phone: not in the profile, not in the backup file. Looking for a way asks the route service with a start and an end, like every other way.
 const dailyOn = () => !!(D.daily && D.daily.home && D.daily.work), dailyDays = () => (D.daily && D.daily.days) || [1, 2, 3, 4, 5];
@@ -32,7 +27,7 @@ const dailyNext = () => { const h = new Date().getHours(); return h >= 4 && h < 
 const dailyName = (w) => (w === 'home' ? t('dlHome') : D.daily[w].n);
 function dailyIdea() { const w = dailyDir(); return w ? `<button class="idea" data-a="daily-go" data-v="${w}"><i>${Scene.art('stop')}</i><span><small>${t('dlT')}</small><b>${tf('dlTo', { n: `<bdi>${esc(dailyName(w))}</bdi>` })}</b><em>${t('dlMore')}</em></span>${ic('chev', 18)}</button>` : ''; }
 function dailyGo(w) { const x = D.daily && D.daily[w || dailyDir() || dailyNext()]; if (!x) return dailyOpen(); w = x === D.daily.work ? 'work' : 'home'; planOpen('walk'); const P = S.plan; P.to = { la: x.la, lo: x.lo, n: dailyName(w) }; P.daily = w; planFind(); }
-function dailyOpen() { S.daily = { w: dailyOn() ? '' : D.daily && D.daily.home ? 'work' : 'home', q: '', res: null, ask: D.planOk !== 2 }; render(true); }
+function dailyOpen() { if (S.plan) planClose(); S.daily = { w: dailyOn() ? '' : D.daily && D.daily.home ? 'work' : 'home', q: '', res: null, ask: D.planOk !== 2 }; render(true); }
 function dailyResHtml() { const X = S.daily, L = (D.places || []).filter((p) => p.n).slice(0, 4), row = (x, i, src) => `<button class="saopt" data-a="daily-pick" data-v="${src}${i}"><span>${ic(src === 'r' ? 'pin' : 'alarm', 20)}</span><div class="grow"><b dir="auto">${esc(x.n)}</b><div class="mut" dir="auto">${esc(x.sub || '')}</div></div></button>`;
   if (X.res === 'wait') return `<p class="mut">${t('planSearch')}</p>`; if (X.res === 'net') return `<p class="mut">${t('planE_net')}</p>`; if (Array.isArray(X.res)) return X.res.length ? X.res.map((x, i) => row(x, i, 'r')).join('') : `<p class="mut">${t('planNone')}</p>`; return L.length ? `<b>${t('planLast')}</b>${L.map((x, i) => row(x, i, 'h')).join('')}` : ''; }
 let dailyTimer = null;

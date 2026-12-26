@@ -10,6 +10,7 @@ UID = '00000000-0000-0000-0000-00000000000a'
 def tog(pg, tab):   # 1.0.23: friends, groups and challenges are behind "+"
     back = pg.locator('.scr [data-a=tog-tab][data-v=feed]')
     if not pg.locator('[data-a=more][data-v=tog]').count() and back.count(): back.first.click(); pg.wait_for_timeout(120)
+    if tab in ('people', 'guard'): return pg.click(f'.stabs [data-v={tab}]')   # 1.0.39: first layer
     pg.click('[data-a=more][data-v=tog]'); pg.wait_for_timeout(80); pg.click(f'.ov [data-a=tog-tab][data-v={tab}]')
 
 def handler(route):

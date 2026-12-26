@@ -7,6 +7,11 @@
 
 const TEXTS: Record<string, Record<string, string>> = {
  "en": {
+  "promise": "{name} made you a promise for this week",
+  "promise_ok": "{name} heard your promise",
+  "promise_ask": "{name} asks: what do you promise this week?",
+  "promise_end": "The week of {name}’s promise is over. See how it went.",
+  "promise_mine": "The week of your promise to {name} is over. See how it went.",
   "coffee": "{name} got moving: 3 coffees for you ☕",
   "mention": "{name} mentioned you. See where.",
   "mention_g": "{name} mentioned you in a group",
@@ -32,12 +37,17 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} replied to your comment"
  },
  "fa": {
+  "promise": "{name} برای این هفته به تو قولی داد",
+  "promise_ok": "{name} قولت را شنید",
+  "promise_ask": "{name} می‌پرسد: این هفته چه قولی می‌دهی؟",
+  "promise_end": "هفتهٔ قول {name} تمام شد. ببین چطور گذشت.",
+  "promise_mine": "هفتهٔ قولت به {name} تمام شد. ببین چطور گذشت.",
   "coffee": "{name} راه افتاد و ۳ قهوه به تو رسید ☕",
   "mention": "{name} تو را منشن کرد. ببین چه نوشته",
   "mention_g": "{name} در یک گروه تو را منشن کرد",
   "friend": "{name} می‌خواهد دوستت باشد",
-  "guard_you": "{name} می‌خواهد نگهبانت باشد",
-  "guard_me": "{name} از تو می‌خواهد نگهبانش باشی",
+  "guard_you": "{name} می‌خواهد نگاهبانت باشد",
+  "guard_me": "{name} از تو می‌خواهد نگاهبانش باشی",
   "accepted": "{name} درخواستت را قبول کرد",
   "comment": "{name} زیر پستت نظر داد",
   "post_cheer": "{name} پستت را پسندید",

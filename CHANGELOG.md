@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.39 (2026-12-26)
+Owner: run supabase/schema.sql (1.0.39) and redeploy the push function (texts for promises).
+- Guardians: an own page under Social. The promise of the week: something for seven days (days on the move, kilometres, trips without the car) to one Guardian; "I heard you"; ask for a promise; a word that fits; both hear when the week is over. Counted by the server.
+- Home: "This week" with three rows: the body, the Earth, the Guardian.
+- Healthy routine from four weeks (Fit.routine). After every trip: active minutes, calories, the week and the promise.
+- Looks: a small preview, changed only after a yes.
+- Signed out: "Sign in with e-mail" first; a new account only after a second question.
+- Site: a section for health and one for Guardians, titles for search. Store text rewritten for walking, step counter, calories.
+- docs/app-map.json + tests/e2e_map.py: what must always be found, and with how many taps.
+Moved or removed
+- People (search, my Breath ID, requests) and Guardians are tabs of Social again; before they were behind +.
+- What belongs to Guardians (my Guardians, people I support, keep me on track, live circle, what they see) moved from People to Guardians.
+- "Trips instead of the car" on Home is now a row of "This week"; the everyday way moved to "Where to?".
+- In Persian نگهبان is now نگاهبان everywhere.
+
 ## 1.0.38 (2026-12-26)
 - Nine ready-made looks: Laughing girl, Grumpy me, Little cabbage, Yellow raincoat, Girl with cats, Boy and robot, Green traveller, Bird of light, Forest man (dark). Each has its own picture on Home, History, Social and Settings, in the idea of the day and on the play button; all but Grumpy me change in the evening. A small companion walks along the bar of steps.
 - No new looks from one's own pictures. Those made with 1.0.37 stay and can still be changed or deleted.

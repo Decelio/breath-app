@@ -1,7 +1,7 @@
 // moving between screens, drawing the screen, phone pushes, the bell, pull to refresh
 // ---------- navigation & render ----------
 // Everything that can lie on top, topmost first (the reverse of render()): back closes exactly one of them.
-const BACK = [['later'], ['trAsk'], ['daily'], ['life'], ['placeAsk'], ['duel'], ['gpEdit'], ['login', () => A['login-x']()], ['twin'], ['plan', () => planClose()], ['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['cof'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
+const BACK = [['prMsg'], ['prom'], ['skTry'], ['later'], ['trAsk'], ['daily'], ['life'], ['placeAsk'], ['duel'], ['gpEdit'], ['login', () => A['login-x']()], ['twin'], ['plan', () => planClose()], ['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['cof'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
   ['cv', () => { const c = S.cv, k = ['view', 'menu', 'info', 'muteAsk', 'micAsk', 'att', 'poll'].find((x) => c[x]); if (k) { c[k] = null; render(true); } else if (c.search != null) { c.search = null; render(true); } else Chat.close(); }],
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['postEdit'], ['posting'], ['post', () => A['post-close']()], ['gp', () => A['gp-x']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
   ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
@@ -11,7 +11,7 @@ function goBack() {
   if (S.screen === 'track') { trkClose(); return 'track'; }
   if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } return 'ob'; }
   if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); return 'sub'; }
-  if (S.screen === 'together' && Cloud.enabled && !['feed', 'chats'].includes(S.togTab)) { A['tog-tab']({ dataset: { v: 'feed' } }); return 'tab'; }
+  if (S.screen === 'together' && Cloud.enabled && S.togTab !== 'feed') { A['tog-tab']({ dataset: { v: 'feed' } }); return 'tab'; }
   if (S.screen === 'insights' && S.insTab !== 'history') { S.insTab = 'history'; render(); return 'tab'; }
   const p = NAV.pop(); if (p) { S.togTab = p.tg; S.insTab = p.it; go(p.s, true); if (p.m) { S.meSub = p.m; render(); } return 'prev'; }
   if (S.screen !== 'home') { go('home', true); return 'home'; }
@@ -21,6 +21,7 @@ const NAV = [];   // where the person came from: the phone's back button returns
 function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.screen && ['home', 'insights', 'together', 'me'].includes(S.screen)) { NAV.push({ s: S.screen, m: S.meSub, tg: S.togTab, it: S.insTab }); if (NAV.length > 20) NAV.shift(); } if (screen === 'home') NAV.length = 0; if (window.Tree && D.profile.onboarded) setTimeout(() => Tree.greet(screen), 900); if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { checkServer(); loadCoffee(); Chat.loadChats(); loadPeople(); loadFeed(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
+  if (screen === 'home' || screen === 'together') loadProm();
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadRk();
 }
 // ---------- phone pushes (Firebase Cloud Messaging) ----------
@@ -75,7 +76,7 @@ if (Push) {
 }
 
 // ---------- notifications (bell), direct messages, profiles ----------
-const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group', follow: 'n_follow', reshare: 'n_reshare', mod_removed: 'n_mod_removed', mod_done: 'n_mod_done', comment_reply: 'n_comment_reply', nudge_water: 'n_nudge_water', nudge_sit: 'n_nudge_sit', coffee: 'n_coffee', mention: 'n_mention', mention_g: 'n_mention_g' };
+const NOTIF_T = { friend: 'n_friend', guard_you: 'n_guard_you', guard_me: 'n_guard_me', accepted: 'n_accepted', comment: 'n_comment', post_cheer: 'n_post_cheer', cheer: 'n_cheer', nudge: 'n_nudge', dm: 'n_dm', challenge: 'n_challenge', group: 'n_group', follow: 'n_follow', reshare: 'n_reshare', mod_removed: 'n_mod_removed', mod_done: 'n_mod_done', comment_reply: 'n_comment_reply', nudge_water: 'n_nudge_water', nudge_sit: 'n_nudge_sit', coffee: 'n_coffee', mention: 'n_mention', mention_g: 'n_mention_g', promise: 'n_promise', promise_ok: 'n_promise_ok', promise_ask: 'n_promise_ask', promise_end: 'n_promise_end', promise_mine: 'n_promise_mine' };
 // Is the server's schema.sql as new as this app? ('' = function missing, i.e. older than 1.0.11; null = could not ask)
 const vNum = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0).reduce((a, x) => a * 1000 + x, 0);
 async function checkServer() { if (!Cloud.enabled || !D.profile.onboarded) return;   // never contact the server before onboarding
@@ -89,7 +90,7 @@ async function loadNotifs() {
   try { const before = unreadN(), first = !Array.isArray(S.notifs), N = await Cloud.notifs(); S.notifs = N || [];
     const fresh = S.notifs.filter((n) => !n.read);
     if (!first && fresh.length > before && fresh[0] && !S.bell) { toast(tf(NOTIF_T[fresh[0].type] || 'n_dm', { name: fresh[0].actor_name })); haptic('light'); }
-    if (S.cv && fresh.some((n) => n.type === 'dm')) Chat.pull();
+    if (S.cv && fresh.some((n) => n.type === 'dm')) Chat.pull(); if (!first && fresh.length > before && fresh.some((n) => /^promise/.test(n.type))) loadProm(true);
     if (fresh.length > before && S.screen === 'together') Chat.loadChats();
     // a new request or an accepted one: refresh the People lists so the buttons match what the bell says
     if (!first && fresh.length > before && S.screen === 'together' && fresh.some((n) => ['friend', 'guard_you', 'guard_me', 'accepted'].includes(n.type))) loadPeople();
@@ -102,7 +103,7 @@ function vBell() {
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="bell-close"><div class="card col c-pink" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:8px;max-height:80vh;overflow-y:auto">
    <div class="row between"><h3>${ic('bell', 20)} ${t('notifsTitle')}</h3><button class="icon" data-a="bell-close" aria-label="${t('close')}">${ic('x', 20)}</button></div>
    ${serverCard()}${notifOffCard()}${N == null ? `<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div></div>` : N.length ? N.map((n, i) => `<div class="row" data-a="notif-go" data-v="${i}" role="button" tabindex="0" style="padding:10px 0;border-bottom:1.5px solid var(--line);cursor:pointer;gap:10px">
-     <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users', reshare: 'repost', mod_removed: 'gavel', mod_done: 'check', comment_reply: 'chat', nudge_water: 'glass', nudge_sit: 'chair', mention: 'at', mention_g: 'at', coffee: 'cup' }[n.type] || 'user', 18)}</div>
+     <div class="icon" style="width:40px;height:40px;flex:none">${ic({ nudge: 'nudge', dm: 'chat', comment: 'chat', cheer: 'heart', post_cheer: 'heart', challenge: 'flag', group: 'users', reshare: 'repost', mod_removed: 'gavel', mod_done: 'check', comment_reply: 'chat', nudge_water: 'glass', nudge_sit: 'chair', mention: 'at', mention_g: 'at', coffee: 'cup', promise: 'hand', promise_ok: 'check', promise_ask: 'hand', promise_end: 'shield', promise_mine: 'shield' }[n.type] || 'user', 18)}</div>
      <div class="grow" style="min-width:0"><div style="${n.read ? '' : 'font-weight:800'}">${esc(tf(NOTIF_T[n.type] || 'n_dm', { name: n.actor_name }))}</div><div class="mut" style="font-size:12px">${lastSeen(n.created_at)}</div></div>
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
   </div></div>`;
@@ -117,6 +118,7 @@ function notifGo(n) {
   if (n.type === 'mod_removed') { S.modNote = 'loading'; render(true); return Cloud.modNotice(n.ref).then((x) => { S.modNote = x; render(true); }).catch(() => { S.modNote = null; toast(t('cloudErr')); render(true); }); }
   if (n.type === 'mod_done') return;
   if (n.type === 'coffee') return A.coffee();
+  if (/^promise/.test(n.type)) return guardGo();
   if (n.type === 'nudge_water' || n.type === 'nudge_sit' || n.type === 'nudge') { go('home'); return; }
   if (n.type === 'challenge') { go('together'); S.togTab = 'challenges'; render(true); return loadChallenges(); }
   if (n.type === 'group') { go('together'); S.togTab = 'groups'; render(true); return loadGroups(); }
@@ -210,7 +212,7 @@ function render(keepScroll) {
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' && !(S.screen === 'insights' && (S.hSel || S.insTab === 'mapTab')) ? Tree.fab() : '') : '');
   if (S.login) html += vLogin(); if (S.twin) html += vTwin(); if (S.more) html += vMore(); if (S.up) html += vUp(); if (S.plan) html += vPlan(); if (S.gForm) html += vGForm(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.trAsk) html += vTrAsk(); if (S.daily) html += vDaily(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.gp) html += vGPage(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.gpEdit) html += vGpEdit(); if (S.duel) html += vDuelNew(); if (S.placeAsk) html += vPlaceAsk(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.life) html += vLife(); if (S.later) html += vLater(); if (S.cof) html += vCof(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.view) html += vView(); if (S.crop) html += vCrop();
+  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.trAsk) html += vTrAsk(); if (S.daily) html += vDaily(); if (S.prom) html += vPromSheet(); if (S.prMsg) html += vPromMsg(); if (S.skTry) html += vSkTry(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.gp) html += vGPage(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.gpEdit) html += vGpEdit(); if (S.duel) html += vDuelNew(); if (S.placeAsk) html += vPlaceAsk(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.life) html += vLife(); if (S.later) html += vLater(); if (S.cof) html += vCof(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.view) html += vView(); if (S.crop) html += vCrop();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   app.innerHTML = html; paintToast(); refreshLive(); fillMedia();

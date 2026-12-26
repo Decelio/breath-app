@@ -1,4 +1,4 @@
-# Breath on Google Play: listing pack (1.0.8)
+# Breath on Google Play: listing pack (1.0.39)
 
 Package: `com.decelio.breath` · Developer: Decelio · Website: https://decelio.com · Privacy: https://decelio.com/privacy.html · Contact: contact@decelio.com
 Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (answer the rating questions anew before publishing: adults can post texts and photos, chat and comment)
@@ -7,42 +7,46 @@ Files: `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/<lang>-1-hom
 
 ---
 
+## What people should find us with (decided 2026-12-26, proposal to the owner)
+The first words are what people really type for this kind of app: walking app, step counter, calories; in Persian پیاده‌روی، قدم‌شمار، کالری. "Breath" alone brings breathing and meditation apps, "health" is far too wide, "nature lover" is not a kind of app. The Guardian is the reason to choose us, so it stands in the short description.
+
 ## English (en-US), default
-**App name** (30 max): Breath: Steps for the Earth
-**Short description** (80 max): Count steps, walks and rides, see the CO₂ you save, and race friends each week.
+**App name** (30 max): Breath: Walking & Step Counter
+**Short description** (80 max): Walk more with a Guardian who backs you. Steps, calories, routes, challenges.
 
 **Full description**
-Breath turns every walk, run and ride into a small win for you and for the planet.
+Breath is a walking app for the ways you go anyway. It finds your way through the city, fits a walk into it, and shows what that does for your body and for the Earth.
 
-• Steps that match your watch: Breath counts steps all day, even when the app is closed, and can read Health Connect so steps from your watch or band are included.
-• See your impact: every kilometre on foot or by bike shows the CO₂ you didn't emit, and your Earth Score grows week by week.
-• Track walks, runs, hikes and rides with an accurate GPS route, pace and elevation, also with the screen off.
-• Weekly step race: add friends with a short code and see who walks most this week.
-• Guardians: let a parent, partner or friend gently follow your progress and send you a cheer. You choose exactly what they see.
-• Virtual coffee: every 5 km on foot fills a cup in Breath. No café takes part yet.
-• Report a broken bench, a dark path or litter in your city with one photo.
-• English and Persian. Six colour themes, including dark mode.
+• Step counter: counts all day, even when the app is closed, and can read Health Connect so steps from your watch are included.
+• Calories and active minutes: for every walk and ride, for today and for the week, with a simple answer to “how is my routine doing?”.
+• A Guardian: promise somebody you trust something for seven days, for example four days on foot. They answer “I heard you”, see that one number, and both of you see how it went. Be a Guardian for others, too.
+• Routes with a walk inside: tram, bus, metro, bike or on foot, and the same way with one stop more on foot.
+• Walking tracker with map, pace and elevation, also with the screen off.
+• CO₂ counts only when a trip really replaced the car.
+• Challenges with friends, groups, chat and rankings.
+• Looks for the whole app. English and Persian.
 
-No selling of data. Your activity stays on your phone unless you join the live circle, and you can delete everything at any time.
+We do not sell your data. Your activity stays on your phone unless you share it, and you can delete everything at any time. Breath gives averages and estimates, not medical advice.
 
 ---
 
 ## فارسی (fa-IR)
-**نام**: نفس: قدم برای زمین
-**توضیح کوتاه**: قدم‌ها، پیاده‌روی و دوچرخه‌سواری را بشمار، CO₂ کمتر را ببین و با دوستانت مسابقه بده.
+**نام**: نفس: پیاده‌روی و قدم‌شمار
+**توضیح کوتاه**: با یک نگاهبان بیشتر راه برو. قدم‌شمار، کالری، مسیریابی و چالش با دوستان.
 
 **توضیح کامل**
-نفس کمک می‌کند راه‌های کوتاه را به جای ماشین، پیاده یا با دوچرخه بروی و ببینی این کار چقدر به زمین کمک می‌کند.
+نفس اپ پیاده‌روی برای راه‌هایی است که به هر حال می‌روی. راهت را در شهر پیدا می‌کند، کمی پیاده‌روی در آن جا می‌دهد و نشان می‌دهد این کار برای بدنت و زمین چه کرد.
 
-• قدم‌هایت را تمام روز می‌شمارد، حتی وقتی اپ بسته است. ساعت یا مچ‌بند هوشمند داری؟ از راه Health Connect قدم‌های آن را هم حساب می‌کند.
-• نشان می‌دهد با ماشین نرفتن چقدر CO₂ کم کرده‌ای و هر هفته امتیاز زمینت را حساب می‌کند.
-• مسیر پیاده‌روی، دویدن، کوهپیمایی و دوچرخه‌سواری را روی نقشه می‌کشد، حتی با صفحهٔ خاموش.
-• با دوستانت مسابقهٔ هفتگی قدم بده، گپ بزن، گروه بساز و قرار پیاده‌روی بگذار.
-• نگهبان‌ها، یعنی کسانی که به آن‌ها اعتماد داری، تشویقت می‌کنند. تو تعیین می‌کنی چه چیزی را ببینند.
-• نیمکت شکسته، چراغ خاموش یا زباله دیدی؟ عکسش را بفرست.
-• فارسی و انگلیسی، با چند رنگ و حالت تیره.
+• قدم‌شمار: تمام روز می‌شمارد، حتی وقتی اپ بسته است. قدم‌های ساعتت را هم از راه Health Connect حساب می‌کند.
+• کالری و دقیقه‌های فعال: برای هر راه، امروز و کل هفته، با یک جواب ساده به اینکه روتینت چطور پیش می‌رود.
+• نگاهبان: برای هفت روز به کسی که به او اعتماد داری قول می‌دهی، مثلاً چهار روز پیاده‌روی. می‌گوید «قولت را شنیدم»، همان یک عدد را می‌بیند و آخر هفته هر دو می‌بینید چه شد. خودت هم می‌توانی نگاهبان دیگران باشی.
+• مسیریابی با کمی پیاده‌روی: تراموا، اتوبوس، مترو، دوچرخه یا پیاده، و همان راه با یک ایستگاه پیاده‌روی بیشتر.
+• ثبت پیاده‌روی روی نقشه با سرعت و ارتفاع، حتی با صفحهٔ خاموش.
+• CO₂ فقط وقتی حساب می‌شود که واقعاً به جای ماشین رفته باشی.
+• چالش با دوستان، گروه، گفتگو و رتبه‌بندی.
+• چند تم برای کل اپ. فارسی و انگلیسی.
 
-داده‌هایت را نمی‌فروشیم. فعالیت‌هایت روی گوشی خودت می‌ماند، مگر آن‌هایی که خودت به اشتراک بگذاری. هر وقت بخواهی می‌توانی همه‌چیز را پاک کنی.
+داده‌هایت را نمی‌فروشیم. فعالیت‌هایت روی گوشی خودت می‌ماند، مگر آن‌هایی که خودت به اشتراک بگذاری. هر وقت بخواهی می‌توانی همه‌چیز را پاک کنی. عددهای نفس تخمینی‌اند و جای نظر پزشک را نمی‌گیرند.
 
 ---
 
