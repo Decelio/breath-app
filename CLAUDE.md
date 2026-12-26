@@ -69,6 +69,7 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 Everything is on branch `release/1.0.40` (main is ancient). Released: APK 1.0.40 (private signature since 1.0.35), site 1.0.40 (branch `site`), unsigned Breath.ipa (prerelease `iphone`).
 - **Ideas and plans** (his wish 2026-12-25): GitHub issues with the labels بعدی / ایده / کنار گذاشته; add new wishes there. The repo is public: nothing about money, investors or premium in it.
 - **Free, ads, paid parts (his words, 2026-12-26: "a very bad tone, neither say we show no ads nor say it is free")**: say NOTHING about free of charge, price, ads or paid parts, not even "for now", in the app, on the site, in the store or by the assistant (static test). Not selling data stays a promise; the legal lines in privacy.html stay.
+- **Name (2026-12-26)**: Breath / نفس stays, do not propose another one. Hashtags, keywords and pages for later: docs/social.md.
 - **Next**: a six-week test with 30 to 50 people (plan not written yet); no new social features until then. Google Play closed test early January 2027. Virtual coffee: docs/virtual-coffee.md, next step there is the bar app. The pilot with cafes near Polito is OFF.
 - **Done by him**: 1.0.33 installed; he says schema 1.0.33 is run.
 - **Done 2026-12-25**: secrets BREATH_KEYSTORE_BASE64 + BREATH_KEY_PASSWORD (checked with branch sign/key<n>), mail through Resend (no-reply@decelio.com, code of 8 digits), schema 1.0.34, push redeployed.

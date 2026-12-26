@@ -1,0 +1,21 @@
+# Words to be found with, and pages on social networks (for later)
+His wish of 2026-12-26: the name stays Breath / نفس; good hashtags and keywords, and pages on several networks for the future. Nothing is opened yet.
+
+## Name on every network
+Proposal: `breathbydecelio` (15 letters, the most X allows). Not checked whether it is taken.
+
+## Keywords (store, site, bio, captions)
+- English: walking app, step counter, calories burned, walk to work, daily walk, walking routes
+- Persian: پیاده‌روی، قدم‌شمار، کالری‌سوزی، اپ پیاده‌روی، مسیر پیاده‌روی، پیاده تا محل کار
+- Dutch: wandel app, stappenteller, ommetje, lopend naar het werk, wandelroutes
+
+## Hashtags (Instagram takes five for each post)
+- English: #dailywalk #walktowork #stepcounter #activecommuting #breathguardian
+- Persian (underscore, a half-space ends the hashtag): #پیاده_روی #قدم_شمار #سبک_زندگی_سالم #هوای_پاک #نگاهبان_نفس
+- Dutch: #wandelen #ommetje #stappenteller #bewegen #breathguardian
+- Alone too crowded: #walking, #nature, #health. Not #breathe or #breathwork (breathing exercises), not #breathwalk (a yoga method has that name).
+- Ommetje is also an app of the Hersenstichting: use the word, never as if we were it.
+Not measured: how many posts the Persian hashtags and our own two have.
+
+## Order
+1. Instagram: walks, before and after, the week with a Guardian. 2. TikTok and YouTube Shorts: the same short videos. 3. Telegram channel in Persian. 4. LinkedIn page of Decelio for cities and partners. X and Facebook: only keep the name.
