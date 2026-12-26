@@ -4,34 +4,32 @@ const actPts = (a) => a.km * (PTS_PER_KM[a.kind] || 0);
 const approx = (a) => (a.est ? '≈ ' : '');
 function actsSince(days) { const from = Date.now() - days * 864e5; return D.acts.filter((a) => a.ts >= from); }
 const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
-const webSteps = () => { const T = S.trk; return Math.round(sum(D.acts.filter((a) => FOOT[a.kind] && dk(a.ts) === today()), (a) => a.steps || 0) + (T && T.start && FOOT[T.kind] ? T.m / stride() : 0)); };   // steps of recorded walks
+const webSteps = () => { const T = S.trk; return Math.round(sum(onDay(today()).filter((a) => FOOT[a.kind]), (a) => a.steps || 0) + (T && T.start && FOOT[T.kind] ? T.m / stride() : 0)); };   // steps of recorded walks
 function stepsToday() { return native ? (D.steps.date === today() ? D.steps.today : 0) : WEBAPP ? webSteps() : (3240 + (S.demoSteps || 0)); }
 // One place computes the numbers that several screens show, so they can never disagree.
-function liveVals() {
-  const st = stepsToday(), goal = D.profile.goalSteps || 6000, E = earth(), T = S.trk;
-  return {
-    stepsToday: num(st), stepsLeft: stepsLeft(), stepsGoal: num(goal), stepsKm: num(st * 0.00075, 1) + ' ' + t('km'),
-    weekCo2: co2Txt(sum(weekActs(), (a) => a.co2 || 0)),
-    actSteps: num(T ? trkSteps() : 0), streak: num(streak()), points: num(D.points),
-    score: num(E.score), weekKm: num(E.km, 1), totalKm: num(sum(D.acts, (a) => a.km), 1),
-    totalCo2: num(sum(D.acts, (a) => a.co2), 1), acts: num(D.acts.length)
-  };
-}
+// Asked every five seconds, so each number is worked out only when it is on the screen.
+const LIVE = {
+  stepsToday: () => num(stepsToday()), stepsLeft: () => stepsLeft(), stepsGoal: () => num(D.profile.goalSteps || 6000), stepsKm: () => num(stepsToday() * 0.00075, 1) + ' ' + t('km'),
+  weekCo2: () => co2Txt(sum(weekActs(), (a) => a.co2 || 0)),
+  actSteps: () => num(S.trk ? trkSteps() : 0), streak: () => num(streak()), points: () => num(D.points),
+  score: () => num(earth().score), weekKm: () => num(earth().km, 1), totalKm: () => num(sum(D.acts, (a) => a.km), 1),
+  totalCo2: () => num(sum(D.acts, (a) => a.co2), 1), acts: () => num(D.acts.length)
+};
 function refreshLive() {
-  const v = liveVals();
-  document.querySelectorAll('[data-live]').forEach((el) => { const x = v[el.dataset.live]; if (x !== undefined && el.textContent !== x) el.textContent = x; });
+  const v = {};
+  document.querySelectorAll('[data-live]').forEach((el) => { const k = el.dataset.live, x = k in v ? v[k] : v[k] = LIVE[k] && LIVE[k](); if (x !== undefined && el.textContent !== x) el.textContent = x; });
   document.querySelectorAll('[data-ring]').forEach((el) => {
     const pct = el.dataset.ring === 'steps' ? Math.min(1, stepsToday() / (D.profile.goalSteps || 6000)) : 0;
     const C = 2 * Math.PI * (+el.getAttribute('r') || 54); el.setAttribute('stroke-dasharray', (pct * C).toFixed(1) + ' ' + C.toFixed(1));
   });
 }
-function dayKm(key) { return sum(D.acts.filter((a) => dk(a.ts) === key), (a) => a.km); }
+function dayKm(key) { return sum(onDay(key), (a) => a.km); }
 // A day on which the sapling was looked after: enough steps, ten minutes or a kilometre of activity, or the goal. Once noted in D.wet it stays, also if the daily minimum changes later.
 const soilMin = () => D.settings.soilMin || 1000, enoughAct = (a) => (a.secs || 0) >= 600 || (a.km || 0) >= 1 || a.ts < (D.soilFrom || 0);
 // after a rest of three days or more, half is enough for three days
 const soilNeed = (k) => (D.rests || []).some(([a, b]) => { const g = Math.round((new Date(k + 'T12:00') - new Date(b + 'T12:00')) / 864e5), l = Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5) + 1; return l >= 3 && g >= 1 && g <= 3; }) ? soilMin() / 2 : soilMin();
 const daySteps = (k) => k === today() ? stepsToday() : D.stepHist[k] || 0;
-function activeDay(key) { return !!(D.wet || {})[key] || !!D.goalDays[key] || !!D.shielded[key] || daySteps(key) >= soilNeed(key) || D.acts.some((a) => enoughAct(a) && dk(a.ts) === key); }
+function activeDay(key) { return !!(D.wet || {})[key] || !!D.goalDays[key] || !!D.shielded[key] || daySteps(key) >= soilNeed(key) || onDay(key).some(enoughAct); }
 // Rest: ill, travelling, exams. D.rests = [[first day, last day], …]; those days neither count nor break the run of days, and all reminders are silent.
 const restDay = (k) => (D.rests || []).some(([a, b]) => k >= a && k <= b), resting = () => { const k = today(); return (D.rests || []).find(([a, b]) => k >= a && k <= b) || null; };
 // back = that many days before today rest too ("I was ill yesterday"); n = 0 ends the rest
@@ -41,7 +39,7 @@ function dryRun() { let n = 0; while (n < 7 && !activeDay(daysAgo(n + 1)) && !re
 function soil() {   // the days in a row and the water (soil.js)
   const ok = new Set([...Object.keys(D.wet || {}), ...Object.keys(D.goalDays), ...Object.keys(D.shielded || {})]); for (const a of D.acts) if (enoughAct(a)) ok.add(dk(a.ts)); for (const k of Object.keys(D.stepHist)) if (k !== today() && D.stepHist[k] >= soilNeed(k)) ok.add(k);
   const now = today(); if (activeDay(now)) ok.add(now); else ok.delete(now); let first = now; for (const k of ok) if (k < first) first = k;
-  const L = []; for (let i = 0; i < 1500; i++) { const k = daysAgo(i); if (k < first) break; if (i || ok.has(k)) L.push(ok.has(k) ? 'ok' : restDay(k) ? 'rest' : 'dry'); }
+  const L = [], day = new Date(); day.setHours(12, 0, 0, 0); for (let i = 0; i < 1500; i++, day.setDate(day.getDate() - 1)) { const k = dk(day); if (k < first) break; if (i || ok.has(k)) L.push(ok.has(k) ? 'ok' : restDay(k) ? 'rest' : 'dry'); }
   return Soil.run(L.reverse()); }
 const streak = () => soil().n;
 // the last week is noted, and a new drop is told once
@@ -62,11 +60,11 @@ function addPoints(n) { const before = level(); D.points += n; save(); if (level
 
 // ---------- missions ----------
 const MISSIONS = {
-  walk1: () => sum(D.acts.filter((a) => dk(a.ts) === today()), (a) => a.km) >= 1,
+  walk1: () => dayKm(today()) >= 1,
   breathe: () => D.breaths.some((b) => dk(b) === today()),
   half: () => stepsToday() >= D.profile.goalSteps / 2,
   goal: () => stepsToday() >= D.profile.goalSteps,
-  bike: () => D.acts.some((a) => a.kind === 'bike' && dk(a.ts) === today()),
+  bike: () => onDay(today()).some((a) => a.kind === 'bike'),
   cheer: () => D.cheersSent.some((x) => dk(x) === today()),
   report: () => D.reports.some((r) => dk(r.ts) === today())
 };
@@ -140,7 +138,7 @@ async function connectHealth() {
 }
 async function healthDays() {
   if (!Health || !D.settings.health) return null;
-  try { const from = new Date(Date.now() - 6 * 864e5); from.setHours(0, 0, 0, 0);
+  try { const from = new Date(dayStart(6));
     const r = await Health.readSamples({ dataType: 'steps', startDate: from.toISOString(), endDate: new Date().toISOString(), limit: 10000, ascending: true });
     return dedupHourly(r.samples); } catch (e) { return null; }
 }
