@@ -1,0 +1,18 @@
+// What moving does for the body, in numbers (1.0.37). Pure functions, no DOM; tests/health.test.js.
+// Effort values (MET) come from the 2024 Compendium of Physical Activities. Energy = what the way cost ON TOP of sitting still: (MET - 1) x kg x hours.
+// Minutes that count: the World Health Organization counts brisk movement once and hard movement twice; its advice for adults is 150 a week.
+(function () {
+  const TAB = { walk: [[2, 2], [3.4, 2.8], [4, 3], [5, 3.8], [6, 4.8], [6.8, 5.5], [7.5, 7]], run: [[6, 6.5], [8, 8.5], [9.7, 9.3], [11.3, 11], [12.9, 12], [16, 14.8]], bike: [[8, 3.5], [14, 4], [17.5, 6.8], [21, 8], [24, 10], [30, 12]], mtb: [[6, 6], [14, 8.5], [22, 11]], hike: [[2, 4], [4, 5.3], [6, 6]], wheel: [[2, 2.5], [5, 3.8], [9, 6]] };
+  function met(kind, kmh) { const L = TAB[kind] || TAB.walk; if (!(kmh > 0)) return L[0][1]; if (kmh <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (kmh <= L[i][0]) { const [a, m] = L[i - 1], [b, n] = L[i]; return m + (n - m) * (kmh - a) / (b - a); } return L[L.length - 1][1]; }
+  const hours = (a) => Math.max(0, a.moving > 0 && a.moving < a.secs ? a.moving : a.secs || 0) / 3600, effort = (a) => { const h = hours(a); return h > 0 ? met(a.kind, a.km / h) : 0; };
+  const kcal = (a, kg) => Math.max(0, effort(a) - 1) * kg * hours(a);
+  // steps outside a recorded way: 1,000 steps = 0.75 km at a calm 4.8 km an hour
+  const stepKcal = (n, kg) => Math.max(0, n) * 0.00075 / 4.8 * (met('walk', 4.8) - 1) * kg;
+  const minutes = (a) => { const e = effort(a), m = hours(a) * 60; return e >= 6 ? m * 2 : e >= 3 ? m : 0; };
+  // weeks = minutes of the full weeks, oldest first: the last four against the four before
+  function trend(weeks) { const L = weeks.slice(-8), first = L.findIndex((x) => x > 0); if (first < 0 || L.length - first < 4) return { way: 'new' }; const now = L.slice(-4), old = L.slice(Math.max(0, first), -4), av = (q) => q.reduce((s, x) => s + x, 0) / q.length; if (old.length < 2) return { way: 'new', now: av(now) };
+    const a = av(now), b = av(old); return { way: a > b * 1.1 + 3 ? 'up' : a < b * 0.9 - 3 ? 'down' : 'same', now: a, old: b }; }
+  // the step ladder of the large study (Lancet Public Health 2025): 2,000 steps is the start, around 7,000 most of the gain is reached
+  const place = (steps) => Math.max(0, Math.min(1, (steps - 2000) / 5000));
+  window.Fit = { met, kcal, stepKcal, minutes, trend, place, WEEK: 150 };
+})();

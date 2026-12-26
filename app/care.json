@@ -1,0 +1,24 @@
+{
+ "en": {
+  "m15": "In 15 min",
+  "water": [
+   "Water reminder",
+   "It is time for a glass of water."
+  ],
+  "move": [
+   "Reminder to move",
+   "You have been sitting for a while. Stand up and walk for a few minutes."
+  ]
+ },
+ "fa": {
+  "m15": "۱۵ دقیقه بعد",
+  "water": [
+   "یادآوری نوشیدن آب",
+   "وقت نوشیدن یک لیوان آب است."
+  ],
+  "move": [
+   "یادآوری حرکت",
+   "مدتی است نشسته‌ای. بلند شو و چند دقیقه راه برو."
+  ]
+ }
+}

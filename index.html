@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decelio: let the Earth breathe, make your day lighter</title>
+<meta name="description" content="Decelio builds apps that make the choice that is good for the Earth the easy one for you. The first is Breath: walk and cycle instead of short car trips.">
+<link rel="alternate" hreflang="en" href="https://decelio.com/?lang=en">
+<link rel="alternate" hreflang="fa" href="https://decelio.com/?lang=fa">
+<link rel="alternate" hreflang="x-default" href="https://decelio.com/">
+<link rel="canonical" href="https://decelio.com/">
+<meta name="theme-color" content="#1F6B4E">
+<link rel="icon" type="image/png" href="img/breath-favicon.png">
+<link rel="preload" as="image" href="img/photos/hero-run.webp" media="(min-width:761px)"><link rel="preload" as="image" href="img/photos/hero-run-m.webp" media="(max-width:760px)">
+<meta property="og:type" content="website"><meta property="og:url" content="https://decelio.com/">
+<meta property="og:title" content="Decelio: let the Earth breathe, make your day lighter">
+<meta property="og:description" content="Apps that make the choice that is good for the Earth the easy one for you.">
+<meta property="og:image" content="https://decelio.com/img/og-decelio.jpg"><meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:400;font-display:swap;src:url(fonts/vazirmatn-arabic-400-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:500;font-display:swap;src:url(fonts/vazirmatn-arabic-500-normal.woff2) format('woff2')}
+@font-face{font-family:Vazirmatn;font-weight:700;font-display:swap;src:url(fonts/vazirmatn-arabic-700-normal.woff2) format('woff2')}
+:root{--ink:#1D2A20;--mut:#5A6655;--bg:#F6F2E7;--card:#FFFDF7;--green:#28603F;--leaf:#4F9A5E;--mint:#E1ECD6;--line:#E4DDCB;--r:20px}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 Inter,Vazirmatn,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+[dir=rtl] body{font-family:Vazirmatn,Inter,system-ui,sans-serif;line-height:1.85}
+a{color:inherit}img{max-width:100%;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.1;font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.2vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.015em;margin-bottom:12px}
+[dir=rtl] h1,[dir=rtl] h2{letter-spacing:0;line-height:1.4}
+p{color:var(--mut)}
+.k{display:inline-block;font-size:13px;font-weight:600;color:var(--green);margin-bottom:10px;letter-spacing:.04em;text-transform:uppercase}
+[dir=rtl] .k{letter-spacing:0}
+section{padding:88px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;border:0;cursor:pointer;font-family:inherit;transition:background .2s,transform .2s}
+.btn:hover{transform:translateY(-1px)}
+.b1{background:var(--green);color:#fff}.b1:hover{background:#185A41}
+.b2{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(6px)}
+.b3{background:var(--card);color:var(--green);border:1px solid var(--line)}
+:focus-visible{outline:3px solid #E9A23B;outline-offset:3px;border-radius:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.js .rv{transform:translateY(14px);transition:transform .7s ease}.js .rv.on{transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .rv{transform:none;transition:none}}
+/* header */
+header{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,box-shadow .3s;color:#fff}
+header.solid{background:rgba(250,248,243,.94);backdrop-filter:blur(10px);color:var(--ink);box-shadow:0 1px 0 var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;text-decoration:none;margin-inline-end:auto}.logo svg{width:32px;height:32px}
+nav ul{display:flex;gap:26px;list-style:none}nav a{text-decoration:none;font-size:15px;font-weight:500;opacity:.9}nav a:hover{opacity:1}
+#lang{background:transparent;color:inherit;border:1px solid currentColor;border-radius:999px;height:38px;padding:0 10px;font:inherit;font-size:14px;opacity:.85}
+#lang option{color:var(--ink)}
+#menu{display:none;background:none;border:0;color:inherit;width:44px;height:44px}
+@media (max-width:880px){#menu{display:block}nav ul{display:none;position:absolute;top:68px;inset-inline:0;background:var(--bg);color:var(--ink);flex-direction:column;padding:16px 24px 24px;gap:14px;box-shadow:0 8px 20px rgba(0,0,0,.08)}nav.open ul{display:flex}.hide-s{display:none}}
+/* hero */
+.hero{min-height:92vh;display:flex;align-items:flex-end;color:#fff;background:#183d2e url(img/photos/hero-run.webp) center/cover no-repeat;position:relative;padding:140px 0 90px}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,30,22,.62) 0%,rgba(10,30,22,.18) 22%,rgba(10,30,22,.38) 48%,rgba(10,30,22,.8) 100%)}
+.hero .wrap{position:relative;width:100%}
+.hero .k{color:#CDEFDC}
+.hero p{color:rgba(255,255,255,.9);font-size:18px;max-width:520px;margin:18px 0 28px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+/* mutualism */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.ph{border-radius:24px;overflow:hidden;aspect-ratio:4/3;background:#dfe9e2}.ph img{width:100%;height:100%;object-fit:cover}
+.gives{list-style:none;display:grid;gap:14px;margin:22px 0}
+.gives li{display:flex;gap:14px;align-items:flex-start;color:var(--mut)}.gives li b{color:var(--ink)}
+.gi{flex:none;width:40px;height:40px;border-radius:12px;background:var(--mint);color:var(--green);display:grid;place-items:center}
+.first{display:inline-flex;gap:8px;align-items:center;background:var(--green);color:#fff;border-radius:999px;padding:8px 16px;font-weight:600;font-size:15px}
+/* apps */
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:36px}
+.app{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.app .im{aspect-ratio:4/3;overflow:hidden;background:#e6ece8}.app .im img{width:100%;height:100%;object-fit:cover;transition:transform .6s}.app:hover .im img{transform:scale(1.04)}
+.app .bd{padding:18px 18px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.app h3{font-size:19px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--mint);color:var(--green)}
+.app p{font-size:15px}
+.app a.more,.app summary{margin-top:auto;font-weight:600;color:var(--green);text-decoration:none;font-size:15px;cursor:pointer;list-style:none}
+.app summary::-webkit-details-marker{display:none}
+.app details ul{margin-top:8px;padding-inline-start:18px;color:var(--mut);font-size:14.5px}
+.app.seed{border-style:dashed;background:transparent;justify-content:center;align-items:flex-start;padding:24px}
+.app.seed .gi{width:48px;height:48px;margin-bottom:10px}
+/* links */
+.links{background:#EEF3EC}
+.lk{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:32px}
+.lc{background:var(--card);border-radius:var(--r);padding:20px;display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line)}
+.lc .chips{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.ch{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px}
+.lc p{color:var(--ink);font-size:15.5px}
+.arr{display:inline-block}[dir=rtl] .arr{transform:scaleX(-1)}
+.note{font-size:13.5px;color:var(--mut);margin-top:18px}
+/* breath band */
+.band{border-radius:28px;overflow:hidden;display:grid;grid-template-columns:1.1fr .9fr;background:var(--green);color:#fff}
+.band .tx{padding:48px}.band .tx p{color:rgba(255,255,255,.86)}.band .k{color:#CDEFDC}
+.band ul{list-style:none;margin:18px 0 26px;display:grid;gap:8px}.band li:before{content:"🌿";margin-inline-end:8px}
+.band .im{background:url(img/photos/friends.webp) center/cover;min-height:340px}
+/* promises */
+.pr{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.pr div{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:15px}.pr b{color:var(--ink);font-size:16px;display:block;margin-bottom:2px}
+.pr .gi{margin-bottom:6px}
+/* cities + contact */
+.cta{color:#fff;background:#183d2e url(img/photos/ride.webp) center/cover;position:relative;text-align:center;padding:110px 0}
+.cta:before{content:"";position:absolute;inset:0;background:rgba(10,30,22,.6)}.cta .wrap{position:relative}
+.cta p{color:rgba(255,255,255,.88);max-width:520px;margin:8px auto 0}
+.form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:26px}
+.form input,.form select{height:48px;border-radius:999px;border:0;padding:0 18px;font:inherit;font-size:15px;min-width:230px;color:var(--ink)}
+.msg{min-height:1.6em;margin-top:12px;font-weight:600;color:#CDEFDC}
+.city{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px 30px}
+.city b{font-size:18px;max-width:640px}
+footer{padding:40px 0;font-size:14px;color:var(--mut)}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}footer a{text-decoration:none}
+@media (max-width:980px){.apps{grid-template-columns:1fr 1fr}.pr{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){section{padding:64px 0}.split,.band,.lk{grid-template-columns:1fr}.split{gap:28px}.band .tx{padding:30px}.band .im{min-height:220px}.hero{min-height:86vh;padding-bottom:60px}}
+@media (max-width:520px){.apps,.pr{grid-template-columns:1fr}.form input,.form select{min-width:0;width:100%}}
+@media (max-width:760px){.hero{background-image:url(img/photos/hero-run-m.webp)}}
+.q3,.q2{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}.q2{grid-template-columns:1fr 1fr}.qx{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;text-decoration:none;display:flex;gap:16px;align-items:flex-start;transition:border-color .2s}.q3 .qx{flex-direction:column}a.qx:hover{border-color:var(--leaf)}.qx b{display:block;font-size:18.5px;margin-bottom:6px}.qx span:not(.gi){color:var(--mut)}
+.show{background:#1F4D35;color:#fff}.show p{color:rgba(255,255,255,.86);font-size:18px}.show .k{color:#CDEFDC}.shl{list-style:none;margin:22px 0 28px;display:grid;gap:12px;color:rgba(255,255,255,.86)}.shl li{padding-inline-start:26px;position:relative}.shl li:before{content:"";position:absolute;inset-inline-start:0;top:.6em;width:12px;height:12px;border-radius:50%;background:#9BD67E}.shl b{color:#fff}.phn{justify-self:center;width:min(300px,76vw);height:auto;border-radius:36px;border:8px solid #0E2B1D;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+.rd{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:36px}.rd>div{border-top:4px solid var(--line);padding:20px 24px 0 0}[dir=rtl] .rd>div{padding:20px 0 0 24px}.rd>div:first-child{border-color:var(--leaf)}.rd i{font-style:normal;font-weight:700;color:var(--green);font-size:14px;display:block}.rd b{display:block;font-size:19px;margin:6px 0}.rd span{color:var(--mut)}
+.fd{border-bottom:1px solid var(--line);padding:18px 0}.fd summary{font-weight:600;font-size:17.5px;cursor:pointer;min-height:32px}.fd p{margin-top:8px}
+@media (max-width:860px){.q3,.q2,.rd{grid-template-columns:1fr}.rd{gap:22px}}
+.mv{margin-top:18px;color:var(--green)!important;font-weight:600}
+/* mission */
+.mis{background:var(--card)}.mis h2{font-size:clamp(30px,4.2vw,50px);max-width:17em}.mis .mp{font-size:clamp(17px,1.6vw,20px);max-width:44em}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:44px;border-top:1px solid var(--line)}.facts>div{padding:26px 28px 6px 0}[dir=rtl] .facts>div{padding:26px 0 6px 28px}
+.facts b{display:block;font-size:clamp(28px,3vw,40px);line-height:1.25;color:var(--green);margin-bottom:6px}.facts span{color:var(--mut)}
+.src{font-size:13px;margin-top:26px}@media (max-width:760px){.facts{grid-template-columns:1fr}.facts>div,[dir=rtl] .facts>div{padding:20px 0 0}}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+<header id="hd"><div class="wrap">
+ <a class="logo" href="#top" aria-label="Decelio"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1F6B4E"/><path d="M22 18H34C41.7 18 48 24.3 48 32C48 39.7 41.7 46 34 46H22V18Z" stroke="#fff" stroke-width="4" fill="none"/><path d="M28 28L42 42" stroke="#9BE7C4" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="35" r="3" fill="#9BE7C4"/></svg>Decelio</a>
+ <nav id="nav" aria-label="Main"><ul><li><a href="#mission" data-t="n_mis">Mission</a></li><li><a href="#mutual" data-t="n_mut">Mutualism</a></li><li><a href="#apps" data-t="n_apps">Apps</a></li><li><a href="#how" data-t="n_how">Our promises</a></li><li><a href="#contact" data-t="n_contact">Contact</a></li></ul></nav>
+ <select id="lang" aria-label="Language"><option value="en">EN</option><option value="fa">FA</option></select>
+ <a class="btn b1 hide-s" href="breath.html" style="min-height:40px;padding:0 18px" data-t="n_cta">Get Breath</a>
+ <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></header>
+
+<main id="top">
+<section class="hero"><div class="wrap">
+ <span class="k" data-t="h_k">Breath, by Decelio</span>
+ <h1 data-t="h_t">The Earth can breathe.<br>So can you.</h1>
+ <p data-t="h_p">Breath finds your way through the city and helps you take the car less and walk more. It is free at the moment and you can try it today. Two more apps are on their way: one for shopping, one for finding good places in your city.</p>
+ <div class="row"><a class="btn b1" href="breath.html" style="background:#fff;color:var(--green)" data-t="n_cta">Get Breath</a><a class="btn b2" href="#mission" data-t="ms_k">Our mission</a></div>
+</div></section>
+
+<section id="mission" class="mis"><div class="wrap">
+ <span class="k" data-t="ms_k">Our mission</span><h2 data-t="ms_t">Nature is our heritage, and it needs help and change.</h2><p class="mp" data-t="ms_p">If one day a small change of ours can open a way that helps the environment and those who come after us, that way can begin with walking more and using polluting vehicles less.</p>
+ <p class="mp mv" data-t="ms_v">Together we try to turn a small change into a big butterfly effect. Here is to a greener life with more hope.</p>
+ <div class="facts"><div data-t="ms1"><b>38 out of 100</b><span>car trips in a 2025 study were under 5 km. Many of those can be walked or cycled.</span></div><div data-t="ms2"><b>4 minutes</b><span>more on foot is how it starts. As you get used to it, Breath slowly adds more, and you always see beforehand when you will arrive.</span></div><div data-t="ms3"><b>1 stop</b><span>is all it takes to start. Get off a little earlier and walk the rest.</span></div></div>
+ <p class="src"><span data-t="ms_s">Sources</span>: <a href="https://econpapers.repec.org/RePEc:eee:trapol:v:168:y:2025:i:c:p:1-14" rel="noopener">Transport Policy, 2025</a></p>
+</div></section>
+
+<section id="what"><div class="wrap">
+ <span class="k" data-t="wd_k">What we make</span><h2 class="rv" data-t="wd_t">Three everyday questions, three simple apps.</h2><p class="mp" data-t="wd_p">How do I get there? What do I buy? Where do I go? Each of our apps takes one of these questions and looks for an answer that is good for you and for your city.</p>
+ <div class="q3"><a class="qx rv" href="breath.html" data-l="breath.html"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6h10a2 2 0 0 1 2 2v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a2 2 0 0 1 2-2zM5 12h14M12 6V3M9 18l-2 3M15 18l2 3"/></svg></span><div data-t="wd1"><b>How do I get there?</b><span>Breath finds your way by tram, bus, bike or on foot, and tells you where to get off a little early so you get a walk out of it.</span></div></a><a class="qx rv" href="offerio.html" data-l="offerio.html"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/></svg></span><div data-t="wd2"><b>What do I buy?</b><span>Offerio is going to remember what is running out at home, so you buy that, in time and at a good price.</span></div></a><a class="qx rv" href="travelbest.html" data-l="travelbest.html"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/></svg></span><div data-t="wd3"><b>Where do I go?</b><span>You will ask TravelBest the way you ask a friend, and get a few good places with a reason for each. It is on its way.</span></div></a></div>
+</div></section>
+
+<section id="show" class="show"><div class="wrap split">
+ <div class="rv"><span class="k" data-t="sh_k">Ready now</span><h2 data-t="sh_t">An ordinary day with Breath</h2><p data-t="sh_p">You are by the river in Turin and want to go to Lingotto. Tram 16 and the metro get you there in 27 minutes. Breath has another idea: get off one stop earlier. You arrive six minutes later, but you have walked for 19 minutes, and today’s walk is done.</p><ul class="shl" data-t="sh_l"><li><b>You find your way</b> by tram, bus, bike or on foot</li><li><b>You stay healthier</b>: the daily walk fits into a way you go anyway, and you see your steps and active days</li><li><b>You take on your friends</b>: in challenges, as a group or in the rankings</li><li><b>You collect rewards</b>: a virtual coffee for every 5 km on foot, with real ones in preparation</li><li><b>Your routes stay with you</b> unless you send one to somebody</li></ul><div class="row"><a class="btn b1" href="breath.html#tech" data-l="breath.html" data-h="#tech" style="background:#fff;color:var(--green)" data-t="sh_b">Get to know Breath</a><a class="btn b2" href="https://github.com/Decelio/breath-app/releases/latest/download/Breath.apk" data-t="n_cta">Get Breath</a></div></div>
+ <img class="phn rv" data-shot="plan" src="img/app-plan.webp" alt="The Breath planner in Turin: the normal way, and the same way getting off one stop earlier" width="300" height="606" loading="lazy">
+</div></section>
+
+<section id="mutual"><div class="wrap split">
+ <div class="ph rv"><img src="img/photos/plant.webp" alt="" loading="lazy" width="1200" height="900"></div>
+ <div class="rv">
+  <span class="k" data-t="m_k">Mutualism</span><h2 data-t="m_t">When you leave the car at home, others gain too.</h2><p data-t="m_p">We call this mutualism: something that is good for you and for the others at the same time. This is what it looks like in a city:</p>
+  <ul class="gives">
+   <li><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M12 9v7m0 0-3 5m3-5 3 5M8 13h8"/></svg></span><span data-t="m1"><b>You</b> walk more, feel better and spend less on petrol.</span></li>
+   <li><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l5-3v15m0-9h4m-4 4h4m4 5V11l3 2v8"/></svg></span><span data-t="m2"><b>The city</b> sees, from numbers without names, where people walk and which pavement needs fixing.</span></li>
+   <li><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16l-1 11H5L4 9Zm4 0V7a4 4 0 0 1 8 0v2"/></svg></span><span data-t="m3"><b>Local shops</b> get customers who come past on foot.</span></li>
+   <li><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span data-t="m4"><b>The Earth</b> has cleaner air and less rubbish to carry.</span></li>
+  </ul>
+  <span class="first"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/></svg><span data-t="m_o">Cleaner air means a healthier life for all of us.</span></span>
+ </div>
+</div></section>
+
+<section id="apps" style="padding-top:0"><div class="wrap">
+ <span class="k" data-t="a_k">Our apps</span><h2 class="rv" data-t="a_t">The apps we are working on</h2>
+ <div class="apps">
+  <article class="app rv"><div class="im"><img src="img/photos/cycle.webp" alt="" loading="lazy" width="1000" height="666"></div><div class="bd">
+   <h3><img src="img/breath-icon.png" alt="" width="26" height="26" style="border-radius:7px">Breath <span class="pill" data-t="b_s">Android beta</span></h3><p data-t="b_p">Finds your way through the city and tells you where to get off a little early for a short walk.</p>
+   <a class="more" href="breath.html"><span data-t="more">Read more</span> <span class="arr">→</span></a></div></article>
+  <article class="app rv"><div class="im"><img src="img/photos/basket.webp" alt="" loading="lazy" width="1000" height="666"></div><div class="bd">
+   <h3>Offerio <span class="pill" style="background:#FCEFD9;color:#8A5A12" data-t="o_s">In development</span></h3><p data-t="o_p">Helps you buy only what you need and throw away less food.</p>
+   <a class="more" href="offerio.html" data-l="offerio.html"><span data-t="more">Read more</span> <span class="arr">→</span></a></div></article>
+  <article class="app rv"><div class="im"><img src="img/photos/courtyard.webp" alt="" loading="lazy" width="1000" height="666"></div><div class="bd">
+   <h3>TravelBest <span class="pill" style="background:#E3F1F8;color:#1F5E7A" data-t="t_s">In research</span></h3><p data-t="t_p">Say what kind of place you are looking for. You get a few ideas and see why.</p>
+   <a class="more" href="travelbest.html" data-l="travelbest.html"><span data-t="more">Read more</span> <span class="arr">→</span></a></div></article>
+  <article class="app seed rv"><span class="gi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8m0 0c0-4 3-7 7-7 0 4-3 7-7 7Zm0 0c0-3-2-6-6-6 0 3 2 6 6 6Z"/></svg></span><h3 data-t="x_t">The next app?</h3><p data-t="x_p">Do you know an everyday chore that could be easier and greener? Write to us.</p></article>
+ </div>
+</div></section>
+
+<section id="links" class="links"><div class="wrap">
+ <span class="k" data-t="l_k">Side by side</span><h2 class="rv" data-t="l_t">How do the three apps help each other?</h2>
+ <div class="lk">
+  <div class="lc rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m-2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg></span><div><div class="chips"><span class="ch" style="background:#FCEFD9;color:#8A5A12">Offerio</span><span class="arr">→</span><span class="ch" style="background:#DFF5EA;color:#1F6B4E">Breath</span></div><p data-t="l1">Walking to the shops? Breath counts those kilometres too.</p></div></div>
+  <div class="lc rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16l-1 11H5L4 9Zm4 0V7a4 4 0 0 1 8 0v2"/></svg></span><div><div class="chips"><span class="ch" style="background:#DFF5EA;color:#1F6B4E">Breath</span><span class="arr">→</span><span class="ch" style="background:#FCEFD9;color:#8A5A12">Offerio</span></div><p data-t="l2">The points you collect by walking are meant to become discounts in local shops.</p></div></div>
+  <div class="lc rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/></svg></span><div><div class="chips"><span class="ch" style="background:#E3F1F8;color:#1F5E7A">TravelBest</span><span class="arr">→</span><span class="ch" style="background:#DFF5EA;color:#1F6B4E">Breath</span></div><p data-t="l3">TravelBest names the places you can walk to first. You get a walk, and your sapling grows.</p></div></div>
+  <div class="lc rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="17" cy="12" r="3"/></svg></span><div><div class="chips"><span class="ch" style="background:#DFF5EA;color:#1F6B4E">Breath</span><span class="ch" style="background:#FCEFD9;color:#8A5A12">Offerio</span><span class="ch" style="background:#E3F1F8;color:#1F5E7A">TravelBest</span></div><p data-t="l4">You decide whether the apps are connected. Nothing passes between them until you say so.</p></div></div>
+ </div>
+ <p class="note" data-t="l_note">Offerio and TravelBest are not ready yet. This is what we have planned for them.</p>
+</div></section>
+
+<section id="how"><div class="wrap">
+ <span class="k" data-t="bd_k">Our promises</span><h2 class="rv" data-t="bd_t">A few promises we stand by</h2>
+ <div class="q2"><div class="qx rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></span><div data-t="bd1"><b>We do not sell your data</b><span>As much as possible stays on your own phone, too.</span></div></div><div class="qx rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><div data-t="bd2"><b>We tell you why</b><span>Whenever we suggest something, we say why. Taking it up is your decision.</span></div></div><div class="qx rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10c3-4 5 4 8 0s5 4 8 0M4 16c3-4 5 4 8 0s5 4 8 0"/></svg></span><div data-t="bd3"><b>We do not make numbers up</b><span>If a figure is only a rough one, we write that beside it.</span></div></div><div class="qx rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h9M8.500 3v2M11 5c-1 5-4 8-7 9M6 9c1 3 4 5 6 6M12 21l4-10 4 10M13.500 17.500h5"/></svg></span><div data-t="bd4"><b>We speak your language</b><span>English and Persian for now, more later.</span></div></div></div>
+</div></section>
+
+<section id="road" class="mis"><div class="wrap">
+ <span class="k" data-t="rm_k">From here on</span><h2 class="rv" data-t="rm_t">We take it one step at a time.</h2>
+ <div class="rd"><div class="rv" data-t="rm1"><i>Now</i><b>Breath is ready to try</b><span>Install it on Android or open it in the browser on your iPhone. It is free.</span></div><div class="rv" data-t="rm2"><i>Next step</i><b>A test release on Google Play</b><span>A small group will use Breath every day for a few weeks and tell us what does not work.</span></div><div class="rv" data-t="rm3"><i>After that</i><b>Discounts in local shops, then Offerio and TravelBest</b><span>We start in one neighbourhood and grow from there.</span></div></div>
+</div></section>
+
+<section id="faq"><div class="wrap" style="max-width:820px"><span class="k" data-t="qa_k">You may be wondering</span><details class="fd"><summary data-t="qa1">Who is behind Decelio?</summary><p data-t="qb1">Decelio is an independent project. You see no ads in our apps at the moment, and we do not sell anyone’s data.</p></details><details class="fd"><summary data-t="qa2">If it is free, who pays for it?</summary><p data-t="qb2">For now we pay for it ourselves. Later we want to earn from working with cities, universities and local shops, and perhaps from extra features for those who want more. We do not sell people’s data.</p></details><details class="fd"><summary data-t="qa3">How can I help?</summary><p data-t="qb3">Walk with Breath for a week and write to us about whatever annoyed you. That helps us more than any compliment.</p></details></div></section>
+
+<section style="padding-top:0"><div class="wrap pr">
+ <div class="rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/></svg></span><span data-t="p1"><b>Kind to the Earth</b>We suggest the way that leaves less smoke behind.</span></div>
+ <div class="rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><span data-t="p2"><b>Simple</b>We keep it short and explain every suggestion.</span></div>
+ <div class="rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 7h14M5 7l-3 7h6l-3-7m14 0-3 7h6l-3-7"/></svg></span><span data-t="p3"><b>Straight</b>No shop can pay to be suggested first.</span></div>
+ <div class="rv"><span class="gi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span data-t="p4"><b>Careful</b>Your data belongs to you, and we look after it under European law.</span></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap"><div class="city rv"><b data-t="c_t">Do you work for a city, a university or a shop? Let us try Breath together in your neighbourhood.</b><a class="btn b1" href="mailto:contact@decelio.com?subject=Decelio%20pilot" data-t="c_b">Let us start</a></div></div></section>
+
+<section id="contact" class="cta"><div class="wrap">
+ <h2 data-t="f_t">Shall we keep you posted?</h2><p data-t="f_p">Leave your e-mail and we will write when there is news, or ask us anything.</p>
+ <form class="form" id="form" novalidate>
+  <label for="email" class="sr">Email</label><input type="email" id="email" required autocomplete="email" placeholder="Your email" data-tp="f_email">
+  <label for="topic" class="sr">Topic</label><select id="topic"><option value="Breath beta tester" data-t="f_o1">I want to test Breath</option><option value="New apps" data-t="f_o2">Keep me posted on new apps</option><option value="Pilot / partnership" data-t="f_o3">Work together in a city or neighbourhood</option><option value="Other" data-t="f_o4">Something else</option></select>
+  <button class="btn b1" type="submit" data-t="f_send">Send</button>
+ </form><p class="msg" id="msg" role="status"></p>
+</div></section>
+</main>
+<footer><div class="wrap">
+ <span><b style="color:var(--ink)">Decelio</b> · <span data-t="ft_tag">Good for you, good for the Earth.</span></span>
+ <nav aria-label="Footer"><a href="breath.html">Breath</a><a href="offerio.html" data-l="offerio.html">Offerio</a><a href="travelbest.html" data-l="travelbest.html">TravelBest</a><a href="privacy.html" data-t="ft_priv">Privacy</a><a href="mailto:contact@decelio.com">contact@decelio.com</a><a href="https://unsplash.com" rel="noopener" data-t="ft_photos">Photos: Unsplash</a></nav>
+ <span data-t="ft_copy">© 2026 Decelio</span>
+</div></footer>
+<script>
+const T = {"en": {"title": "Decelio: let the Earth breathe, make your day lighter", "n_mut": "Mutualism", "n_apps": "Apps", "n_links": "How they connect", "n_contact": "Contact", "n_cta": "Get Breath", "h_k": "Breath, by Decelio", "h_t": "The Earth can breathe.<br>So can you.", "h_p": "Breath finds your way through the city and helps you take the car less and walk more. It is free at the moment and you can try it today. Two more apps are on their way: one for shopping, one for finding good places in your city.", "h_b2": "Our idea", "m_k": "Mutualism", "m_t": "When you leave the car at home, others gain too.", "m_p": "We call this mutualism: something that is good for you and for the others at the same time. This is what it looks like in a city:", "m1": "<b>You</b> walk more, feel better and spend less on petrol.", "m2": "<b>The city</b> sees, from numbers without names, where people walk and which pavement needs fixing.", "m3": "<b>Local shops</b> get customers who come past on foot.", "m4": "<b>The Earth</b> has cleaner air and less rubbish to carry.", "m_o": "Cleaner air means a healthier life for all of us.", "a_k": "Our apps", "a_t": "The apps we are working on", "b_s": "Android beta", "b_p": "Finds your way through the city and tells you where to get off a little early for a short walk.", "o_s": "In development", "o_p": "Helps you buy only what you need and throw away less food.", "t_s": "In research", "t_p": "Say what kind of place you are looking for. You get a few ideas and see why.", "more": "Read more", "o_d": "<li>Knows what your home runs out of</li><li>Compares offers near you</li><li>Plans fewer shops, more walking</li>", "t_d": "<li>Weighs many sources, not one rating</li><li>Shows how sure it is</li><li>No business can buy a better rank</li>", "x_t": "The next app?", "x_p": "Do you know an everyday chore that could be easier and greener? Write to us.", "l_k": "Side by side", "l_t": "How do the three apps help each other?", "l1": "Walking to the shops? Breath counts those kilometres too.", "l2": "The points you collect by walking are meant to become discounts in local shops.", "l3": "TravelBest names the places you can walk to first. You get a walk, and your sapling grows.", "l4": "You decide whether the apps are connected. Nothing passes between them until you say so.", "l_note": "Offerio and TravelBest are not ready yet. This is what we have planned for them.", "br_k": "Breath", "br_t": "It finds your way and fits a walk into it.", "br_p": "You say where you want to go. Breath looks up the tram and bus times, shows you the way and tells you where to get off for a short walk. You also look after a sapling that grows as you walk.", "br_li": "<li>Tram, bus, metro, bike and foot in one plan</li><li>Counts only what you walked yourself, never the tram ride</li><li>Friends, groups and Guardians who cheer you on</li>", "br_b": "Discover Breath", "p1": "<b>Kind to the Earth</b>We suggest the way that leaves less smoke behind.", "p2": "<b>Simple</b>We keep it short and explain every suggestion.", "p3": "<b>Straight</b>No shop can pay to be suggested first.", "p4": "<b>Careful</b>Your data belongs to you, and we look after it under European law.", "c_t": "Do you work for a city, a university or a shop? Let us try Breath together in your neighbourhood.", "c_b": "Let us start", "f_t": "Shall we keep you posted?", "f_p": "Leave your e-mail and we will write when there is news, or ask us anything.", "f_email": "Your email", "f_o1": "I want to test Breath", "f_o2": "Keep me posted on new apps", "f_o3": "Work together in a city or neighbourhood", "f_o4": "Something else", "f_send": "Send", "f_bad": "Please enter a valid email.", "f_ok": "Your email app is opening, just press send. Thank you! 🌱", "ft_tag": "Good for you, good for the Earth.", "ft_priv": "Privacy", "ft_photos": "Photos: Unsplash", "ft_copy": "© 2026 Decelio", "n_mis": "Mission", "ms_k": "Our mission", "ms_t": "Nature is our heritage, and it needs help and change.", "ms_p": "If one day a small change of ours can open a way that helps the environment and those who come after us, that way can begin with walking more and using polluting vehicles less.", "ms1": "<b>38 out of 100</b><span>car trips in a 2025 study were under 5 km. Many of those can be walked or cycled.</span>", "ms2": "<b>4 minutes</b><span>more on foot is how it starts. As you get used to it, Breath slowly adds more, and you always see beforehand when you will arrive.</span>", "ms3": "<b>1 stop</b><span>is all it takes to start. Get off a little earlier and walk the rest.</span>", "ms_s": "Sources", "wd_k": "What we make", "wd_t": "Three everyday questions, three simple apps.", "wd_p": "How do I get there? What do I buy? Where do I go? Each of our apps takes one of these questions and looks for an answer that is good for you and for your city.", "wd1": "<b>How do I get there?</b><span>Breath finds your way by tram, bus, bike or on foot, and tells you where to get off a little early so you get a walk out of it.</span>", "wd2": "<b>What do I buy?</b><span>Offerio is going to remember what is running out at home, so you buy that, in time and at a good price.</span>", "wd3": "<b>Where do I go?</b><span>You will ask TravelBest the way you ask a friend, and get a few good places with a reason for each. It is on its way.</span>", "sh_k": "Ready now", "sh_t": "An ordinary day with Breath", "sh_p": "You are by the river in Turin and want to go to Lingotto. Tram 16 and the metro get you there in 27 minutes. Breath has another idea: get off one stop earlier. You arrive six minutes later, but you have walked for 19 minutes, and today’s walk is done.", "sh_l": "<li><b>You find your way</b> by tram, bus, bike or on foot</li><li><b>You stay healthier</b>: the daily walk fits into a way you go anyway, and you see your steps and active days</li><li><b>You take on your friends</b>: in challenges, as a group or in the rankings</li><li><b>You collect rewards</b>: a virtual coffee for every 5 km on foot, with real ones in preparation</li><li><b>Your routes stay with you</b> unless you send one to somebody</li>", "sh_b": "Get to know Breath", "bd_k": "Our promises", "bd_t": "A few promises we stand by", "bd1": "<b>We do not sell your data</b><span>As much as possible stays on your own phone, too.</span>", "bd2": "<b>We tell you why</b><span>Whenever we suggest something, we say why. Taking it up is your decision.</span>", "bd3": "<b>We do not make numbers up</b><span>If a figure is only a rough one, we write that beside it.</span>", "bd4": "<b>We speak your language</b><span>English and Persian for now, more later.</span>", "rm_k": "From here on", "rm_t": "We take it one step at a time.", "rm1": "<i>Now</i><b>Breath is ready to try</b><span>Install it on Android or open it in the browser on your iPhone. It is free.</span>", "rm2": "<i>Next step</i><b>A test release on Google Play</b><span>A small group will use Breath every day for a few weeks and tell us what does not work.</span>", "rm3": "<i>After that</i><b>Discounts in local shops, then Offerio and TravelBest</b><span>We start in one neighbourhood and grow from there.</span>", "qa_k": "You may be wondering", "qa1": "Who is behind Decelio?", "qb1": "Decelio is an independent project. You see no ads in our apps at the moment, and we do not sell anyone’s data.", "qa2": "If it is free, who pays for it?", "qb2": "For now we pay for it ourselves. Later we want to earn from working with cities, universities and local shops, and perhaps from extra features for those who want more. We do not sell people’s data.", "qa3": "How can I help?", "qb3": "Walk with Breath for a week and write to us about whatever annoyed you. That helps us more than any compliment.", "n_how": "Our promises", "ms_v": "Together we try to turn a small change into a big butterfly effect. Here is to a greener life with more hope."}, "fa": {"title": "Decelio؛ برای زمینی که نفس می‌کشد و روزی که سبک‌تر می‌گذرد", "n_mut": "همیاری", "n_apps": "اپ‌ها", "n_links": "پیوندها", "n_contact": "تماس", "n_cta": "دریافت نفس", "h_k": "نفس، از Decelio", "h_t": "هم زمین نفس می‌کشد،<br>هم خودت.", "h_p": "نفس راهت را در شهر پیدا می‌کند و کمک می‌کند کمتر سوار ماشین شوی و بیشتر راه بروی. فعلاً رایگان است و همین امروز می‌توانی امتحانش کنی. دو اپ دیگر هم در راه است: یکی برای خرید و یکی برای پیدا کردن جاهای خوب شهر.", "h_b2": "ایدهٔ ما", "m_k": "همیاری", "m_t": "وقتی ماشین را در خانه می‌گذاری، به بقیه هم می‌رسد.", "m_p": "اسمش را گذاشته‌ایم همیاری: کاری که هم برای خودت خوب است، هم برای دیگران. در شهر این‌طوری می‌شود:", "m1": "<b>تو</b> بیشتر راه می‌روی، سرحال‌تر می‌شوی و کمتر خرج بنزین می‌کنی.", "m2": "<b>شهر</b> با آماری که اسم کسی در آن نیست، می‌فهمد مردم از کجا رد می‌شوند و کدام پیاده‌رو باید درست شود.", "m3": "<b>مغازه‌های محل</b> مشتری‌هایی پیدا می‌کنند که پیاده از جلویشان رد می‌شوند.", "m4": "<b>زمین</b> هوای تمیزتری دارد و زبالهٔ کمتری رویش می‌ماند.", "m_o": "هوای تمیزتر یعنی زندگی سالم‌تر برای همهٔ ما.", "a_k": "اپ‌های ما", "a_t": "اپ‌هایی که داریم می‌سازیم", "b_s": "نسخهٔ آزمایشی", "b_p": "راهت را در شهر پیدا می‌کند و می‌گوید کجا زودتر پیاده شوی تا کمی هم قدم بزنی.", "o_s": "در حال ساخت", "o_p": "کمک می‌کند فقط چیزی را بخری که لازم داری و غذای کمتری دور بریزی.", "t_s": "در مرحلهٔ پژوهش", "t_p": "بگو دنبال چه جور جایی هستی. چند پیشنهاد می‌گیری و می‌فهمی چرا همین‌ها.", "more": "بیشتر بخوان", "o_d": "<li>می‌داند چه چیزی در خانه دارد تمام می‌شود</li><li>تخفیف‌های نزدیک را مقایسه می‌کند</li><li>مغازه‌گردی کمتر، پیاده‌روی بیشتر</li>", "t_d": "<li>چند منبع را کنار هم می‌گذارد، نه فقط یک امتیاز</li><li>می‌گوید چقدر مطمئن است</li><li>هیچ کسب‌وکاری نمی‌تواند رتبه بخرد</li>", "x_t": "اپ بعدی؟", "x_p": "فکری داری که یک کار هرروزه را راحت‌تر و سبزتر کند؟ برایمان بنویس.", "l_k": "کنار هم", "l_t": "این سه اپ چطور به هم کمک می‌کنند؟", "l1": "پیاده می‌روی خرید؟ کیلومترهایش در نفس هم حساب می‌شود.", "l2": "امتیازهایی که با راه رفتن جمع می‌کنی، قرار است در مغازه‌های محل به تخفیف تبدیل شود.", "l3": "TravelBest اول جاهایی را می‌گوید که می‌شود پیاده رفت. تو قدم می‌زنی و نهالت بزرگ می‌شود.", "l4": "وصل کردن اپ‌ها دست خودت است. تا نخواهی، هیچ اطلاعاتی بینشان رد و بدل نمی‌شود.", "l_note": "Offerio و TravelBest هنوز آماده نیستند. این‌ها برنامه‌هایی است که برایشان داریم.", "br_k": "نفس", "br_t": "راهت را پیدا می‌کند و کمی پیاده‌روی هم در آن جا می‌دهد.", "br_p": "می‌گویی کجا می‌خواهی بروی. نفس ساعت تراموا و اتوبوس را نگاه می‌کند، راه را نشانت می‌دهد و می‌گوید کجا پیاده شوی تا کمی هم قدم بزنی. نهالی هم داری که با راه رفتنت بزرگ می‌شود.", "br_li": "<li>تراموا، اتوبوس، مترو، دوچرخه و پیاده در یک برنامه</li><li>فقط راهی را حساب می‌کند که خودت رفته‌ای؛ تراموا حساب نیست</li><li>دوستان، گروه‌ها و نگهبان‌هایی که دلگرمت می‌کنند</li>", "br_b": "آشنایی با نفس", "p1": "<b>به فکر زمین</b>راهی را پیشنهاد می‌دهیم که دود کمتری دارد.", "p2": "<b>ساده</b>حرف اضافه نمی‌زنیم و دلیل هر پیشنهاد را می‌گوییم.", "p3": "<b>روراست</b>هیچ مغازه‌ای نمی‌تواند پول بدهد تا اول پیشنهادش کنیم.", "p4": "<b>امانت‌دار</b>اطلاعاتت مال خودت است و طبق قانون اروپا از آن مراقبت می‌کنیم.", "c_t": "در شهرداری، دانشگاه یا مغازه‌ای کار می‌کنی؟ بیا نفس را با هم در محله‌ات امتحان کنیم.", "c_b": "بیا شروع کنیم", "f_t": "می‌خواهی خبرت کنیم؟", "f_p": "ایمیلت را بگذار تا وقتی خبری شد برایت بنویسیم، یا هر سؤالی داری بپرس.", "f_email": "ایمیلت", "f_o1": "می‌خواهم نفس را امتحان کنم", "f_o2": "از اپ‌های تازه خبرم کن", "f_o3": "همکاری در شهر یا محله", "f_o4": "چیز دیگری", "f_send": "ارسال", "f_bad": "لطفاً ایمیل درستی بنویس.", "f_ok": "برنامهٔ ایمیلت باز می‌شود؛ فقط «ارسال» را بزن. ممنون! 🌱", "ft_tag": "هم به نفع تو، هم به نفع زمین.", "ft_priv": "حریم خصوصی", "ft_photos": "عکس‌ها: Unsplash", "ft_copy": "© ۲۰۲۶ Decelio", "n_mis": "مأموریت ما", "ms_k": "مأموریت ما", "ms_t": "برای میراث طبیعت به کمک و تغییر نیاز داریم.", "ms_p": "اگر روزی بتوانیم با یک تغییر کوچک مسیری بسازیم که سهمی در کمک به آیندگان و محیط زیست داشته باشد، آن مسیر می‌تواند از پیاده‌روی بیشتر و استفادهٔ کمتر از وسایل نقلیهٔ آلوده‌کننده شروع شود.", "ms1": "<b>۳۸ از ۱۰۰</b><span>سفر با ماشین، در پژوهشی از سال ۲۰۲۵، کمتر از ۵ کیلومتر بوده. خیلی از این راه‌ها را می‌شود پیاده یا با دوچرخه رفت.</span>", "ms2": "<b>۴ دقیقه</b><span>پیاده‌روی بیشتر، برای شروع. هر چه عادت کنی نفس آرام‌آرام بیشترش می‌کند و همیشه از قبل می‌دانی کی می‌رسی.</span>", "ms3": "<b>۱ ایستگاه</b><span>زودتر پیاده شو و بقیه‌اش را قدم بزن. برای شروع همین بس است.</span>", "ms_s": "منبع‌ها", "wd_k": "چه می‌سازیم", "wd_t": "سه سؤال هر روز، سه اپ ساده.", "wd_p": "چطور بروم؟ چه بخرم؟ کجا بروم؟ هر اپ ما برای یکی از این سؤال‌هاست و جوابی پیدا می‌کند که هم به درد تو بخورد، هم به درد شهر.", "wd1": "<b>چطور بروم؟</b><span>نفس راهت را با تراموا، اتوبوس، دوچرخه یا پیاده پیدا می‌کند و می‌گوید کجا زودتر پیاده شوی تا کمی هم قدم بزنی.</span>", "wd2": "<b>چه بخرم؟</b><span>Offerio قرار است یادش بماند در خانه چه چیزی دارد تمام می‌شود، تا همان را به‌موقع و با قیمت خوب بخری.</span>", "wd3": "<b>کجا بروم؟</b><span>از TravelBest مثل یک دوست می‌پرسی و چند جای خوب پیشنهاد می‌گیری، با دلیل هر کدام. این یکی هم در راه است.</span>", "sh_k": "همین حالا آماده است", "sh_t": "یک روز معمولی با نفس", "sh_p": "از کنار رودخانه در تورین می‌خواهی بروی Lingotto. تراموای ۱۶ و مترو ۲۷ دقیقه‌ای می‌رسانندت. نفس یک پیشنهاد دیگر هم دارد: یک ایستگاه زودتر پیاده شو. شش دقیقه دیرتر می‌رسی، ولی ۱۹ دقیقه راه رفته‌ای و پیاده‌روی امروزت هم انجام شده.", "sh_l": "<li><b>راهت را پیدا می‌کنی</b>؛ با تراموا، اتوبوس، دوچرخه یا پیاده</li><li><b>سالم‌تر می‌مانی</b>؛ پیاده‌روی روزانه در همان راه همیشگی جا می‌شود و قدم‌ها و روزهای فعالت را می‌بینی</li><li><b>با دوستانت رقابت می‌کنی</b>؛ در چالش‌ها، گروهی یا در رتبه‌بندی</li><li><b>جایزه جمع می‌کنی</b>؛ هر ۵ کیلومتر پیاده‌روی یک قهوهٔ مجازی، و داریم روی جایزهٔ واقعی کار می‌کنیم</li><li><b>مسیرهایت پیش خودت می‌ماند</b>، مگر خودت برای کسی بفرستی</li>", "sh_b": "بیشتر با نفس آشنا شو", "bd_k": "قول‌های ما", "bd_t": "چند قول که پایش می‌ایستیم", "bd1": "<b>اطلاعاتت را نمی‌فروشیم</b><span>تا جای ممکن هم همه‌چیز روی گوشی خودت می‌ماند.</span>", "bd2": "<b>دلیلش را می‌گوییم</b><span>هر وقت چیزی پیشنهاد بدهیم، می‌گوییم چرا. قبول کردنش با خودت است.</span>", "bd3": "<b>عدد الکی نشانت نمی‌دهیم</b><span>اگر عددی حدودی باشد، همان‌جا می‌نویسیم.</span>", "bd4": "<b>به زبان خودت حرف می‌زنیم</b><span>فعلاً فارسی و انگلیسی؛ بقیه بعداً.</span>", "rm_k": "از اینجا به بعد", "rm_t": "قدم‌به‌قدم جلو می‌رویم.", "rm1": "<i>الان</i><b>نفس آمادهٔ امتحان است</b><span>روی اندروید نصبش کن یا در آیفون از مرورگر بازش کن. رایگان است.</span>", "rm2": "<i>قدم بعد</i><b>انتشار آزمایشی در Google Play</b><span>یک گروه کوچک چند هفته هر روز از نفس استفاده می‌کند و ایرادهایش را به ما می‌گوید.</span>", "rm3": "<i>بعد از آن</i><b>تخفیف مغازه‌های محل، بعد هم Offerio و TravelBest</b><span>از یک محله شروع می‌کنیم و کم‌کم بزرگش می‌کنیم.</span>", "qa_k": "شاید برایت سؤال شده باشد", "qa1": "چه کسی پشت Decelio است؟", "qb1": "Decelio پروژه‌ای مستقل است. فعلاً تبلیغی در اپ‌هایمان نمی‌بینی و اطلاعات کسی را هم نمی‌فروشیم.", "qa2": "وقتی رایگان است، خرجش از کجا درمی‌آید؟", "qb2": "فعلاً خرجش را خودمان می‌دهیم. بعداً می‌خواهیم از همکاری با شهرها، دانشگاه‌ها و مغازه‌های محل درآمد داشته باشیم و شاید برای کسانی که امکانات بیشتری می‌خواهند بخش پولی هم بگذاریم. اطلاعات مردم را نمی‌فروشیم.", "qa3": "چطور می‌توانم کمک کنم؟", "qb3": "یک هفته با نفس راه برو و برایمان بنویس کجایش اذیتت کرد. همین از هر تعریفی بیشتر به دردمان می‌خورد.", "n_how": "قول‌های ما", "ms_v": "با هم تلاش می‌کنیم با یک تغییر کوچک، اثر پروانه‌ای بزرگی بسازیم. به امید زندگی سبزتر و پرامیدتر."}};
+function setLang(l) {
+  if (!T[l]) l = 'en'; const d = T[l];
+  document.documentElement.lang = l; document.documentElement.dir = l === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach((e) => { if (d[e.dataset.t] != null) e.innerHTML = d[e.dataset.t]; });
+  document.querySelectorAll('[data-tp]').forEach((e) => { e.placeholder = d[e.dataset.tp]; });
+  document.title = d.title; document.getElementById('lang').value = l; window.__d = d;
+  document.querySelectorAll('a[href^="breath.html"]').forEach((a) => { a.dataset.l = 'breath.html'; }); document.querySelectorAll('a[data-l]').forEach((a) => { a.href = a.dataset.l + '?lang=' + l + (a.dataset.h || ''); });
+  document.querySelectorAll('img[data-shot]').forEach((e) => { e.src = 'img/app-' + e.dataset.shot + (l === 'en' ? '' : '-' + l) + '.webp'; });
+  try { localStorage.setItem('breath.site.lang', l); } catch (e) {}
+}
+{ const q = new URLSearchParams(location.search).get('lang'); let s = null; try { s = localStorage.getItem('breath.site.lang'); } catch (e) {}
+  setLang(q || s || (navigator.language || 'en').slice(0, 2));
+  document.getElementById('lang').addEventListener('change', (e) => setLang(e.target.value)); }
+const hd = document.getElementById('hd'), solid = () => hd.classList.toggle('solid', scrollY > innerHeight * .6 || document.getElementById('nav').classList.contains('open'));
+addEventListener('scroll', solid, { passive: true }); solid();
+const nav = document.getElementById('nav'), menu = document.getElementById('menu');
+menu.addEventListener('click', () => { const o = nav.classList.toggle('open'); menu.setAttribute('aria-expanded', o); solid(); });
+nav.addEventListener('click', (e) => { if (e.target.closest('a')) { nav.classList.remove('open'); menu.setAttribute('aria-expanded', false); solid(); } });
+const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('on'); io.unobserve(x.target); } }), { threshold: .1 });
+document.querySelectorAll('.rv').forEach((el) => io.observe(el));
+document.getElementById('form').addEventListener('submit', (e) => {
+  e.preventDefault(); const em = document.getElementById('email').value.trim(), msg = document.getElementById('msg'), d = window.__d || T.en;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msg.textContent = d.f_bad; return; }
+  const topic = document.getElementById('topic').value;
+  location.href = 'mailto:contact@decelio.com?subject=' + encodeURIComponent('Decelio: ' + topic) + '&body=' + encodeURIComponent('Email: ' + em + '\nTopic: ' + topic + '\nLanguage: ' + document.documentElement.lang);
+  msg.textContent = d.f_ok;
+});
+</script>
+</body>
+</html>
