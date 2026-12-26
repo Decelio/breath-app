@@ -5,7 +5,9 @@ Server: run schema.sql 1.0.42 (contacts).
 - Sharing: two films for one activity, "the line grows" and "a flight over your route" (3D). Made on the phone (www/film.js, app/07b-film.js, BMap.film), mp4, 1080 wide, with the kilometres and time counting up. Only the private part of a route is shown.
 - Back on the first page asks before Breath closes.
 - Friends from the contacts (Social, People): only after a tap and Android's question; numbers go to the server as codes and are not stored; found are only adults who switched it on (off by default).
-Moved or removed: nothing. "Copy" is hidden while a film is in front, because phones cannot paste films.
+- Chat: one tap on a message opens reactions and options (two taps = a heart); a message can be pinned in chats of two, and by every member of a private group; only what changed is drawn (tests/bench_chat.py, 200 messages, processor slowed 6 times: 140 ms before, 5 ms after).
+- Every delete asks first (www/app/16g-sure.js).
+Moved or removed: a tap on a message of mine opened "message info"; it is now a line in the menu that opens. "Copy" is hidden while a film is in front, because phones cannot paste films.
 
 ## 1.0.41 (2026-12-26)
 Nothing new on the server (schema 1.0.40).

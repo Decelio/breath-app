@@ -2095,7 +2095,7 @@ $$;
 alter table public.groups add column if not exists pinned_msg uuid;
 create or replace function public.group_pin(gid uuid, msg uuid) returns void language plpgsql security definer set search_path = public as $$
 begin
-  if not exists (select 1 from group_members m where m.group_id = gid and m.user_id = auth.uid() and m.role in ('owner', 'admin')) then raise exception 'not_admin'; end if;
+  if not exists (select 1 from group_members m join groups g on g.id = m.group_id where m.group_id = gid and m.user_id = auth.uid() and (m.role in ('owner', 'admin') or g.visibility <> 'public')) then raise exception 'not_admin'; end if;   -- 1.0.42: in a private group everybody may pin
   if msg is not null and not exists (select 1 from group_messages x where x.id = msg and x.group_id = gid and not x.hidden) then raise exception 'not_found'; end if;
   update groups set pinned_msg = msg where id = gid;
 end $$;
@@ -3832,6 +3832,23 @@ begin
     where f.hash = any (hashes) and f.user_id <> me and is_adult(f.user_id) and not blocked_between(me, f.user_id) order by p.display_name limit 200;
 end $$;
 grant execute on function public.set_phone_find(text), public.phone_find_on(), public.contacts_find(text[]) to authenticated;
+
+-- 1.0.42: one pinned message in a chat of two (owner, 2026-12-26): both see it, both can change it; it goes with the message
+create table if not exists public.dm_pins (a uuid not null references public.profiles(id) on delete cascade, b uuid not null references public.profiles(id) on delete cascade, msg uuid not null references public.dm_messages(id) on delete cascade, primary key (a, b), check (a < b));
+alter table public.dm_pins enable row level security; revoke all on public.dm_pins from anon, authenticated;
+create or replace function public.dm_pin(other uuid, msg uuid) returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null or blocked_between(me, other) then raise exception 'not_allowed'; end if;
+  if msg is null then delete from dm_pins p where p.a = least(me, other) and p.b = greatest(me, other); return; end if;
+  if not exists (select 1 from dm_messages m where m.id = msg and not m.hidden and ((m.sender = me and m.recipient = other) or (m.sender = other and m.recipient = me))) then raise exception 'not_found'; end if;
+  insert into dm_pins(a, b, msg) values (least(me, other), greatest(me, other), dm_pin.msg) on conflict on constraint dm_pins_pkey do update set msg = excluded.msg;
+end $$;
+create or replace function public.dm_pinned(other uuid) returns table(id uuid, body text, kind text) language sql stable security definer set search_path = public as $$
+  select m.id, case when m.kind = 'text' then left(m.body, 200) else null end, m.kind from dm_pins p join dm_messages m on m.id = p.msg
+  where p.a = least(auth.uid(), dm_pinned.other) and p.b = greatest(auth.uid(), dm_pinned.other) and not m.hidden and not blocked_between(auth.uid(), dm_pinned.other);
+$$;
+grant execute on function public.dm_pin(uuid, uuid), public.dm_pinned(uuid) to authenticated;
 
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin

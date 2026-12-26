@@ -51,7 +51,7 @@ public class ContactsPlugin extends Plugin {
         String land = country();
         new Thread(() -> {
             Map<String, String> all = new LinkedHashMap<>();
-            try (Cursor c = getContext().getContentResolver().query(Phone.CONTENT_URI, new String[] { Phone.DISPLAY_NAME, Phone.NUMBER, Phone.NORMALIZED_NUMBER }, null, null, Phone.TIMES_CONTACTS + " DESC")) {
+            try (Cursor c = getContext().getContentResolver().query(Phone.CONTENT_URI, new String[] { Phone.DISPLAY_NAME, Phone.NUMBER, Phone.NORMALIZED_NUMBER }, null, null, Phone.DISPLAY_NAME)) {
                 while (c != null && c.moveToNext() && all.size() < MOST) {
                     String n = c.getString(2);
                     if (n == null || !n.startsWith("+")) n = e164(c.getString(1), land);

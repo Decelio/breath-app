@@ -241,6 +241,7 @@ window.Cloud = (() => {
     mentions: (q, w) => rpc('mention_suggest', Object.assign({ q }, w || {})),
     react: (chat, msg, emoji) => rpc('msg_react', { chat, msg, emoji }),
     reactionsOf: (chat, ids) => rpc('msg_reactions_of', { chat, ids }),
+    dmPin: (other, msg) => rpc('dm_pin', { other, msg }), dmPinned: async (other) => ((await rpc('dm_pinned', { other })) || [])[0] || null,
     groupPin: (gid, msg) => rpc('group_pin', { gid, msg }),
     groupPinned: async (gid) => ((await rpc('group_pinned', { gid })) || [])[0] || null,
     // Tiny Tree's AI answers: the "assistant" Edge Function (signed-in users, daily limit kept on the server)

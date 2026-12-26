@@ -4,7 +4,7 @@
 // Loaded after www/app/*.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText, chatSeen: seen } = window.BreathApp;
+const { morph, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText, chatSeen: seen } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {   // Tabler Icons (MIT)
@@ -153,7 +153,8 @@ window.Chat = (() => {
 
   const avatar = (src, name, id, cls) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src || '')
     ? `<img class="tg-av ${cls || ''}" src="${src}" alt="">` : `<div class="tg-av ${cls || ''}" style="background:${colorOf(id)}" aria-hidden="true">${esc((name || '?').trim().slice(0, 1).toUpperCase())}</div>`;
-  const hhmm = (ts) => new Date(ts).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
+  let HM = {};   // one clock for each language: making a new one for every message was the slowest part of drawing a chat
+  const hhmm = (ts) => (HM[LOC()] = HM[LOC()] || new Intl.DateTimeFormat(LOC(), { hour: '2-digit', minute: '2-digit' })).format(new Date(ts));
   const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
   function dayLabel(ts) {
     const d = new Date(ts), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
@@ -206,7 +207,7 @@ window.Chat = (() => {
     try { c.msgs = c.k === 'dm' ? await Cloud.dmThread2(c.id) : await Cloud.groupChat2(c.id); }
     catch (e) { if (S.cv === c) c.msgs = 'error'; }
     if (S.cv !== c) return;
-    loadReacts(c); if (c.k === 'g') Cloud.groupPinned(c.id).then((p) => { if (S.cv === c) { c.pin = p; render(true); } }).catch(() => {});
+    loadReacts(c); (c.k === 'g' ? Cloud.groupPinned(c.id) : Cloud.dmPinned(c.id)).then((p) => { if (S.cv === c) { c.pin = p; render(true); } }).catch(() => {});
     if (c.k === 'g') { Cloud.groupRead(c.id).catch(() => {}); if (!c.name) { const g = [].concat(S.gchats || [], S.groups || []).find((x) => x.id === c.id); if (g) { c.name = g.name; c.sub = tf('nMembers', { n: num(+g.members) }); } } }
     if (Array.isArray(c.msgs)) seen(c.k, c.id, c.msgs); stick = true; render(true); if (c.k === 'g' && Array.isArray(c.msgs)) loadFaces(c.msgs.map((m) => m.author));
   }
@@ -232,7 +233,7 @@ window.Chat = (() => {
   async function loadReacts(c) { if (!c || !Array.isArray(c.msgs)) return; loadPolls(c); const ids = c.msgs.filter((m) => !m.pending && !m.local).slice(-200).map((m) => m.id); if (!ids.length) return;
     try { const r = await Cloud.reactionsOf(c.k === 'dm' ? 'dm' : 'g', ids); if (S.cv !== c) return; const map = {}; (r || []).forEach((x) => { (map[x.msg_id] = map[x.msg_id] || []).push(x); });
       if (JSON.stringify(map) !== JSON.stringify(c.reacts || {})) { c.reacts = map; render(true); } } catch (e) { /* older server: no reactions */ } }
-  function jump(id) { const el = document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(id) + '"]'); if (!el) { toast(t('msgOld')); return; } stick = false;
+  function jump(id) { const q = () => document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(id) + '"]'); let el = q(); if (!el && S.cv && Array.isArray(S.cv.msgs)) { const i = S.cv.msgs.findIndex((m) => m.id === id), b = document.getElementById('cvBox'); if (i >= 0 && b) { stick = false; const h = b.scrollHeight, y = b.scrollTop; S.cv.lim = S.cv.msgs.length - i + 20; fillBox(b); pics(b); b.scrollTop = y + b.scrollHeight - h; el = q(); } } if (!el) { toast(t('msgOld')); return; } stick = false;
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
   async function openInfo(id) { const c = S.cv; if (!c) return; c.menu = null; c.info = { id, rows: null }; render(true);
     try { const r = await Cloud.msgInfo(c.k === 'dm' ? 'dm' : 'g', id); if (S.cv === c && c.info && c.info.id === id) { c.info.rows = r || []; render(true); } }
@@ -401,15 +402,22 @@ window.Chat = (() => {
       content = (cd ? cardHtml(cd) : '') + (rx ? (txt ? para(txt) : '') + rx + para('', meta) : para(txt, meta)); }
     const big = m.kind === 'text' && !m.reply_to && EMOJI.test(m.body) ? ' bige' : '';
     const av = g && !m.mine ? (last ? `<button class="av" data-a="cv-person" data-v="${esc(m.author)}" data-n="${esc(m.name)}" aria-label="${esc(tf('openProfileOf', { n: m.name }))}">${face(m.author, m.name)}</button>` : '<span class="av"></span>') : '';
-    return `<div class="tg-row${m.mine ? ' me' : ''}${m.pending || m.fresh ? ' pop' : ''}${first ? ' first' : ''}${last ? ' last' : ''}${big}" data-mid="${esc(m.id)}">${av}<div class="tg-b${cls}${c.menu === m.id ? ' sel' : ''}" dir="ltr" data-mid="${esc(m.id)}" tabindex="0" aria-label="${m.kind === 'sticker' ? t('sticker') + ': ' + (STK[m.body] ? t('stk_' + m.body) : '') : t(m.mine ? 'msgTapInfo' : 'msgHoldHint')}">${name}${quote}${content}${last && !cls && !big ? TAIL : ''}</div></div>`;
+    return `<div class="tg-row${m.mine ? ' me' : ''}${m.pending || m.fresh ? ' pop' : ''}${first ? ' first' : ''}${last ? ' last' : ''}${big}" data-mid="${esc(m.id)}">${av}<div class="tg-b${cls}${c.menu === m.id ? ' sel' : ''}" dir="ltr" data-mid="${esc(m.id)}" tabindex="0" aria-label="${m.kind === 'sticker' ? t('sticker') + ': ' + (STK[m.body] ? t('stk_' + m.body) : '') : t('msgHoldHint')}">${name}${quote}${content}${last && !cls && !big ? TAIL : ''}</div></div>`;
   }
+  // The rows of the thread: the last 60, older ones when somebody scrolls up. fillBox() touches only rows whose text changed (1.0.42).
+  const ROWS = 60;
+  function rowsOf(c) { const M = Array.isArray(c.msgs) ? c.msgs : [], L = []; let from = Math.max(0, M.length - (c.lim || ROWS));
+    if (c.msgs == null) return [{ k: 'load', h: `<div class="tg-day">${t('loading')}</div>` }]; if (c.msgs === 'error') return [{ k: 'err', h: `<div class="tg-day">${t('cloudErr')}</div>` }];
+    if (!M.length) return [{ k: 'none', h: `<div class="tg-day" style="margin:auto">${c.k === 'dm' ? tf('dmEmpty', { name: esc(c.name) }) : t('chatEmpty')}</div>` }];
+    for (let i = from; i < M.length; i++) { const m = M[i], p = M[i - 1], d = dayKey(m.created_at); if (i === from || dayKey(p.created_at) !== d) L.push({ k: 'd' + d, h: `<div class="tg-day">${esc(dayLabel(m.created_at))}</div>` }); L.push({ k: m.id, h: bubble(m, p, M[i + 1]) }); } return L; }
+  function fillBox(b) { const L = rowsOf(S.cv), have = new Map(), tp = document.createElement('template'), want = new Set(L.map((r) => r.k)); [...b.children].forEach((e) => { if (e._k != null && want.has(e._k) && !have.has(e._k)) have.set(e._k, e); else e.remove(); });
+    const make = (r) => { tp.innerHTML = r.h; const e = tp.content.firstElementChild; e._k = r.k; e._h = r.h; return e; }; let at = b.firstElementChild;
+    L.forEach((r) => { let e = have.get(r.k); if (!e) e = make(r); else if (e._h !== r.h) { morph(e, make(r)); e._h = r.h; } if (e === at) at = at.nextElementSibling; else b.insertBefore(e, at); }); }
+  function older(b) { const c = S.cv; if (!c || !Array.isArray(c.msgs) || (c.lim || ROWS) >= c.msgs.length) return false; const h = b.scrollHeight, y = b.scrollTop; c.lim = (c.lim || ROWS) + 80; fillBox(b); pics(b); b.scrollTop = y + b.scrollHeight - h; return true; }
+  function pics(b) { b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media; if (p.startsWith('local-')) return;
+      Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; if (stick) b.scrollTop = b.scrollHeight; }).catch(() => { img.alt = t('mediaErr'); }); }); }
   function vChat() {
     const c = S.cv, M = Array.isArray(c.msgs) ? c.msgs : [];
-    let body = '';
-    if (c.msgs == null) body = `<div class="tg-day">${t('loading')}</div>`;
-    else if (c.msgs === 'error') body = `<div class="tg-day">${t('cloudErr')}</div>`;
-    else if (!M.length) body = `<div class="tg-day" style="margin:auto">${c.k === 'dm' ? tf('dmEmpty', { name: esc(c.name) }) : t('chatEmpty')}</div>`;
-    else M.forEach((m, i) => { const p = M[i - 1]; if (!p || dayKey(p.created_at) !== dayKey(m.created_at)) body += `<div class="tg-day">${esc(dayLabel(m.created_at))}</div>`; body += bubble(m, p, M[i + 1]); });
     const R = c.reply, mm = c.menu && M.find((x) => x.id === c.menu), vm = c.view && M.find((x) => x.id === c.view);
     const canDel = mm && !mm.pending && (mm.mine || mm.can_delete);
     return `<div class="ov tg${c.k === 'g' ? ' g' : ''}" data-cv="${c.k}:${esc(c.id)}" role="dialog" aria-label="${esc(c.name)}">
@@ -422,7 +430,7 @@ window.Chat = (() => {
        ${c.search.trim().length > 1 ? `<div class="tg-found">${(() => { const q = c.search.trim().toLowerCase(), F = M.filter((m) => m.kind === 'text' && noCard(m.body).toLowerCase().includes(q)).slice(-30).reverse();
          return F.length ? F.map((m) => `<button data-a="cv-jump" data-v="${esc(m.id)}"><b>${esc(m.mine ? t('you') : (c.k === 'g' ? m.name : c.name))}</b><span dir="auto">${esc(noCard(m.body).slice(0, 90))}</span><small>${hhmm(m.created_at)}</small></button>`).join('') : `<div class="mut" style="padding:12px">${t('searchNone')}</div>`; })()}</div>` : ''}` : ''}
      ${c.pin ? `<button class="tg-pin" data-a="cv-jump" data-v="${esc(c.pin.id)}">${ic('tack', 18)}<span class="grow" style="min-width:0"><b>${t('pinnedMsg')}</b><span dir="auto">${esc(c.pin.body ? noCard(c.pin.body) : preview(c.pin.kind, ''))}</span></span></button>` : ''}
-     <div class="tg-body" id="cvBox">${body}</div><button class="tg-end" id="cvEnd" data-a="cv-end" aria-label="${t('toEnd')}" hidden>${ic('toend', 22)}</button>
+     <div class="tg-body" id="cvBox"></div><button class="tg-end" id="cvEnd" data-a="cv-end" aria-label="${t('toEnd')}" hidden>${ic('toend', 22)}</button>
      <div class="tg-in"><div class="tg-pill">${c.edit ? `<div class="tg-reply">${ic('pencil', 20)}<div class="grow"><span><b>${t('editing')}</b><small dir="auto">${esc(c.edit.body || '')}</small></span></div><button class="tg-ic" data-a="cv-unedit" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow" style="--c:${colBy(R.mine, c.k === 'g' ? R.author : c.id)}">${quoteIn(R.kind || 'text', R.body, R.id, R.mine ? t('you') : R.name || c.name)}</div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      <div class="tg-line">${c.rec
@@ -434,7 +442,7 @@ window.Chat = (() => {
         <button data-a="cv-reply" data-v="${esc(mm.id)}">${ic('reply', 20)}${t('reply')}</button>
         ${mm.mine && !mm.pending ? `<button data-a="cv-minfo" data-v="${esc(mm.id)}">${ic('eye', 20)}${t('msgInfo')}</button>` : ''}
         ${!mm.pending && (mm.kind === 'text' || mm.kind == null) ? `<button data-a="cv-fwd" data-v="${esc(mm.id)}">${ic('fwd', 20)}${t('forward')}</button>` : ''}
-        ${c.k === 'g' && !mm.pending ? `<button data-a="cv-pin" data-v="${esc(mm.id)}">${ic('tack', 20)}${t(c.pin && c.pin.id === mm.id ? 'unpin' : 'pin')}</button>` : ''}
+        ${!mm.pending ? `<button data-a="cv-pin" data-v="${esc(mm.id)}">${ic('tack', 20)}${t(c.pin && c.pin.id === mm.id ? 'unpin' : 'pin')}</button>` : ''}
         ${canEdit(mm) ? `<button data-a="cv-edit" data-v="${esc(mm.id)}">${ic('pencil', 20)}${t('edit')}</button>` : ''}
         ${mm.kind === 'text' || mm.kind == null ? `<button data-a="cv-copy" data-v="${esc(mm.id)}">${ic('copy', 20)}${t('copy')}</button>` : ''}
         ${canDel ? `<button data-a="cv-del" data-v="${esc(mm.id)}" style="color:#D93025">${ic('trash', 20)}${t(mm.mine && c.k === 'dm' ? 'delForAll' : 'del1')}</button>` : ''}
@@ -455,12 +463,11 @@ window.Chat = (() => {
   }
   // after each render: keep the thread at the bottom, fetch pictures, restore the send/mic button
   function after() {
-    const b = document.getElementById('cvBox'); if (!b) return;
+    const b = document.getElementById('cvBox'); if (!b) return; fillBox(b);
     if (stick) b.scrollTop = b.scrollHeight;
     const endB = () => { const e = document.getElementById('cvEnd'); if (e) e.hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 260; }; endB();
-    b.onscroll = () => { stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; endB(); };
-    b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media; if (p.startsWith('local-')) return;
-      Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; if (stick) b.scrollTop = b.scrollHeight; }).catch(() => { img.alt = t('mediaErr'); }); });
+    b.onscroll = () => { if (b._t) return; b._t = 1; requestAnimationFrame(() => { b._t = 0; stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; endB(); if (b.scrollTop < 700) older(b); }); };
+    pics(b);
     const i = document.getElementById('cvIn'); if (i && !i.dataset.on) { i.dataset.on = '1'; if (!i.value && !S.cv.edit && drafts[key(S.cv)]) i.value = drafts[key(S.cv)]; }
     // a tap on the button must not take the focus from the text box: the keyboard would close
     const g = document.getElementById('cvGo'); if (g) g.onmousedown = (e) => { if (g.dataset.a === 'cv-send') e.preventDefault(); };
@@ -468,23 +475,23 @@ window.Chat = (() => {
   }
   function toggleSend() { const i = document.getElementById('cvIn'), g = document.getElementById('cvGo'); if (!i || !g) return;
     const has = !!i.value.trim() || !!(S.cv && S.cv.edit), a = has ? 'cv-send' : 'cv-mic'; if (g.dataset.a !== a || !g.dataset.on) { g.dataset.on = '1'; g.dataset.a = a; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', has ? 21 : 22); }
-    i.style.height = 'auto'; i.style.height = Math.min(132, i.scrollHeight) + 'px'; }
+    const sig = i.value + '|' + i.clientWidth; if (i._sig === sig) return; i._sig = sig; i.style.height = 'auto'; i.style.height = Math.min(132, i.scrollHeight) + 'px'; }
   // swipe a message sideways to reply (like Telegram)
-  let tapId = '', tapAt = 0, tapT = null;
+  let tapId = '', tapAt = 0;
+  document.addEventListener('click', (e) => { if (!tapAt || !S.cv || S.cv.menu !== tapId || Date.now() - tapAt > 320 || !e.target.closest || !e.target.closest('.tg-menu')) return; e.preventDefault(); e.stopImmediatePropagation(); tapAt = 0; A['cv-react']({ dataset: { v: tapId, e: '❤️' } }); const b2 = document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(tapId) + '"]'); if (b2) b2.classList.add('beat'); }, true);
   // To the left = answer (1.0.41, his wish of 2026-12-26: like Telegram). The first centimetre decides: sideways the message follows the finger and the page stays, up or down the page scrolls.
   // The state lives outside, so a drawing in the background cannot lose a finger that is on its way.
   const SW = { x0: null, y0: 0, row: null, dx: 0, dir: '', hit: false, hold: null }, SW_GO = 52, SWB = new WeakSet();
   function swOff(answer) { clearTimeout(SW.hold); SW.hold = null; const r = SW.row, go = answer && SW.dir === 'x' && SW.hit; if (r) { r.style.transition = ''; r.style.transform = ''; r.classList.remove('pull'); } SW.x0 = null; SW.row = null; SW.dx = 0; SW.dir = ''; SW.hit = false; if (go) setReply(r.dataset.mid); }
   function swipe(box) {
     const menuFor = (id) => { if (!S.cv || !id) return; haptic('medium'); S.cv.menu = id; render(true); };
-    if (SWB.has(box)) return; SWB.add(box); const on = (t, f) => box.addEventListener(t, f, { passive: false });
+    if (SWB.has(box)) return; SWB.add(box); const on = (t, f) => box.addEventListener(t, f, { passive: t !== 'touchmove' });
     on('touchstart', (e) => { swOff(false); const row = e.touches.length === 1 && e.target.closest('.tg-row'); if (!row || !row.dataset.mid) return; SW.row = row; SW.x0 = e.touches[0].clientX; SW.y0 = e.touches[0].clientY;
       if (!e.target.closest('[data-a]')) SW.hold = setTimeout(() => { swOff(false); menuFor(row.dataset.mid); }, 450); });
     box.onclick = (e) => { const q = e.target.closest('.tg-q[data-q]'); if (q) { jump(q.dataset.q); return; }
       if (e.target.closest('[data-a], a, img')) return; const b2 = e.target.closest('.tg-b'); if (!b2 || !S.cv) return; const m = (S.cv.msgs || []).find((x) => x.id === b2.dataset.mid);
       if (!m || m.pending) return; const now = Date.now();
-      if (tapId === m.id && now - tapAt < 300) { clearTimeout(tapT); tapAt = 0; b2.classList.add('beat'); A['cv-react']({ dataset: { v: m.id, e: '❤️' } }); return; }
-      tapId = m.id; tapAt = now; clearTimeout(tapT); if (m.mine) tapT = setTimeout(() => { if (S.cv && !S.cv.menu) openInfo(m.id); }, 310); };
+      tapId = m.id; tapAt = now; menuFor(m.id); };   // one tap = reactions and everything else (his wish of 2026-12-26); a second tap at once = a heart, caught below
     box.oncontextmenu = (e) => { const r2 = e.target.closest('.tg-row'); if (r2) { e.preventDefault(); menuFor(r2.dataset.mid); } };   // mouse: right click; phones: long press
     box.onkeydown = (e) => { const b2 = e.target.closest && e.target.closest('.tg-b'); if (b2 && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu')) { e.preventDefault(); menuFor(b2.dataset.mid); } };
     on('touchmove', (e) => { if (SW.x0 == null || !SW.row) return; if (e.touches.length > 1) return swOff(false); const mx = e.touches[0].clientX - SW.x0, my = e.touches[0].clientY - SW.y0;
@@ -594,8 +601,8 @@ window.Chat = (() => {
       const who = m.mine ? (D.profile.name || t('you')) : (c.k === 'g' ? m.name : c.name), cd = cardOf(m.body);
       close(); share('↪ ' + tf('fwdFrom', { n: who }) + '\n' + m.body, cd || null); },
     'cv-pin': async (el) => { const c = S.cv; if (!c) return; const id = el.dataset.v, un = c.pin && c.pin.id === id; c.menu = null; render(true);
-      try { await Cloud.groupPin(c.id, un ? null : id); const m = (c.msgs || []).find((x) => x.id === id); c.pin = un ? null : { id, body: m && m.body, kind: m && m.kind }; toast(t(un ? 'unpinned' : 'pinned')); render(true); }
-      catch (e) { toast(t(String(e.message).includes('not_admin') ? 'pinAdmin' : 'cloudErr')); } },
+      try { await (c.k === 'g' ? Cloud.groupPin : Cloud.dmPin)(c.id, un ? null : id); const m = (c.msgs || []).find((x) => x.id === id); c.pin = un ? null : { id, body: m && m.body, kind: m && m.kind }; toast(t(un ? 'unpinned' : c.k === 'g' ? 'pinned' : 'pinnedDm')); render(true); }
+      catch (e) { toast(t(String(e.message).includes('not_admin') ? 'pinAdmin' : e.network ? 'netErr' : e.status === 404 ? 'serverOldHint' : 'cloudErr')); } },
     'cv-search': () => { if (!S.cv) return; S.cv.search = S.cv.search == null ? '' : null; render(true); const q = document.getElementById('cvQ'); if (q) q.focus(); },
     'cv-search-x': () => { if (S.cv) { S.cv.search = null; render(true); } },
     'cv-jump': (el) => { const id = el.dataset.v; if (S.cv && S.cv.search != null) { S.cv.search = null; render(true); } setTimeout(() => jump(id), 60); },
@@ -606,7 +613,7 @@ window.Chat = (() => {
     'cv-copy': async (el) => { const m = (S.cv.msgs || []).find((x) => x.id === el.dataset.v); S.cv.menu = null; render(true);
       try { await navigator.clipboard.writeText(m ? m.body : ''); toast(t('copied')); } catch (e) { toast(t('cloudErr')); } },
     'cv-del': async (el) => { const c = S.cv, id = el.dataset.v; c.menu = null;
-      try { if (c.k === 'dm') await Cloud.dmDelete(id); else await Cloud.messageDelete(id); c.msgs = (c.msgs || []).filter((m) => m.id !== id); render(true); } catch (e) { toast(t('cloudErr')); render(true); } },
+      try { if (c.k === 'dm') await Cloud.dmDelete(id); else await Cloud.messageDelete(id); c.msgs = (c.msgs || []).filter((m) => m.id !== id); if (c.pin && c.pin.id === id) c.pin = null; render(true); } catch (e) { toast(t('cloudErr')); render(true); } },
     'cv-report': async (el) => { const c = S.cv, id = el.dataset.v; c.menu = null;
       try { await Cloud.reportContent(c.k === 'dm' ? 'dm' : 'message', id, 'user'); if (c.k === 'dm') c.msgs = (c.msgs || []).filter((m) => m.id !== id); toast(t('msgReported')); } catch (e) { toast(t('cloudErr')); } render(true); },
     'cv-view': (el) => { if (!S.cv) return; S.cv.menu = null; S.cv.view = el.dataset.v; render(true); },

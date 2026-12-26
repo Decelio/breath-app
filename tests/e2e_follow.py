@@ -23,7 +23,7 @@ class Server:
         elif f == 'group_follow': out = None
         route.fulfill(status=st, content_type='application/json', headers=H, body=json.dumps(out))
 # every window that lies over a page, opened the way back_checks does
-BACKS = [l for l in open(pathlib.Path(__file__).with_name('e2e_social.py'), encoding='utf8') if l.startswith("    ov = {'day'")][0].strip()[5:]
+BACKS = [l for l in open(pathlib.Path(__file__).with_name('e2e_social.py'), encoding='utf8') if l.startswith("    ov = {")][0].strip()[5:]
 with sync_playwright() as p:
     for lang in ['en', 'fa']:
         errs = []; SV = Server(); tag = f'[{lang}]'; b, pg = new_page(p, errs, SV); onboard(pg, lang); J = pg.evaluate; w = lambda ms=350: pg.wait_for_timeout(ms); Tx = lambda k: J(f"window.I18N['{lang}']['{k}']"); shot = lambda n: pg.screenshot(path=f'{OUT}/fo-{lang}-{n}.png') if OUT else None

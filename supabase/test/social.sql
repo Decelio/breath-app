@@ -554,7 +554,7 @@ create temp table gm as select group_post((select id from cg), 'Pin me') as id; 
 select group_pin((select id from cg), (select id from gm));
 select t.as_user('00000000-0000-0000-0000-0000000000c6');
 select t.ok((select body from group_pinned((select id from cg))) = 'Pin me', 'members see the pinned message');
-select t.fails($$select group_pin((select id from cg), null)$$, 'not_admin');
+select group_pin((select id from cg), null); select t.ok((select count(*) = 0 from group_pinned((select id from cg))), 'in a private group every member may pin'); reset role; update groups set visibility = 'public' where id = (select id from cg); set role authenticated; select t.as_user('00000000-0000-0000-0000-0000000000c6'); select t.fails($$select group_pin((select id from cg), null)$$, 'not_admin'); reset role; update groups set visibility = 'invite' where id = (select id from cg); set role authenticated; select t.as_user('00000000-0000-0000-0000-0000000000c6');
 select group_read((select id from cg));
 select t.as_user('00000000-0000-0000-0000-0000000000c5');
 select t.ok((select count(*) from msg_info('g', (select id from gm))) = 1, 'the author sees who in the group has seen it');
@@ -821,6 +821,13 @@ select t.ok((select count(*) = 0 from contacts_find(array[t.hn('+393330000002'),
 select count(*) from contacts_find((select array_agg('x' || i) from generate_series(1, 1000) i)), generate_series(1, 1); select count(*) from contacts_find((select array_agg('y' || i) from generate_series(1, 1000) i)); select count(*) from contacts_find((select array_agg('z' || i) from generate_series(1, 1000) i)); select count(*) from contacts_find((select array_agg('w' || i) from generate_series(1, 1000) i));
 select t.fails($$select * from contacts_find((select array_agg('v' || i) from generate_series(1, 1000) i))$$, 'too_many_tries');
 select t.as_user('00000000-0000-0000-0000-000000004203'); select set_phone_find(null); reset role; select t.ok((select count(*) = 1 from phone_finds), 'switched off: gone'); set role authenticated; select t.as_user('00000000-0000-0000-0000-000000004202'); select delete_my_data(); reset role; select t.ok((select count(*) = 0 from phone_finds), 'gone with the account');
+-- 1.0.42: a pinned message in a chat of two, and in private groups for every member
+reset role;
+insert into dm_messages(id, sender, recipient, body) values ('00000000-0000-0000-0001-000000004201', '00000000-0000-0000-0000-000000004201', '00000000-0000-0000-0000-000000004205', 'meet at six');
+set role authenticated; select t.as_user('00000000-0000-0000-0000-000000004205'); select dm_pin('00000000-0000-0000-0000-000000004201', '00000000-0000-0000-0001-000000004201'); select t.fails($$select * from dm_pins$$, 'permission denied');
+select t.as_user('00000000-0000-0000-0000-000000004201'); select t.ok((select count(*) = 1 and max(body) = 'meet at six' from dm_pinned('00000000-0000-0000-0000-000000004205')), 'both see it');
+select t.as_user('00000000-0000-0000-0000-000000004203'); select t.ok((select count(*) = 0 from dm_pinned('00000000-0000-0000-0000-000000004205')), 'nobody else sees it'); select t.fails($$select dm_pin('00000000-0000-0000-0000-000000004205', '00000000-0000-0000-0001-000000004201')$$, 'not_found');
+select t.as_user('00000000-0000-0000-0000-000000004201'); select dm_delete('00000000-0000-0000-0001-000000004201'); select t.ok((select count(*) = 0 from dm_pinned('00000000-0000-0000-0000-000000004205')), 'gone with the message');
 reset role;
 select 'SOCIAL_RULES_OK' as result;
 -- 1.0.29: without an account only the version number may be asked, and nobody can ask who is friends with whom or who blocked whom

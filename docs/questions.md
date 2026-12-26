@@ -4,5 +4,6 @@ Rule (2026-12-26, his words: "you do not answer some of my sentences; this must 
 |---|---|---|
 | 2026-12-26 11:36 and 20:45 | Find friends in the contacts | built in 1.0.42 (numbers are not checked by SMS) |
 | 2026-12-26 20:45 | A film of the way, a 3D view, a question before leaving | built in 1.0.42 |
+| 2026-12-26 20:57 to 21:13 | Ask before deleting; one tap for reactions; the chat lags; pin in every chat | built in 1.0.42 |
 | 2026-12-26 20:45 | Explain the six-week plan | docs/six-weeks.md, his yes to the plan is open |
 | 2026-12-26 18:45 | Pages on Instagram, LinkedIn, X | pictures and texts given; he has to sign up himself (password, code) |

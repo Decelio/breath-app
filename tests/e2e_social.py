@@ -26,7 +26,7 @@ def back_checks(p):
     pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
     if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'ask']: fail(f'{tag} back does not walk through the visited pages')
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.exit'): fail(f'{tag} back does not close the question before leaving')
-    ov = {'exit': "S.exit = 1", 'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
+    ov = {'sure': "S.sure = { a: 'zone-rm', d: { v: '0' } }", 'exit': "S.exit = 1", 'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
     for k, js in ov.items():
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
@@ -204,6 +204,8 @@ def share_flow(p, lang, age='25-34'):
         pg.select_option('select[data-a=hide-m]', '800')
         if pg.evaluate("window.BreathTest.D.settings.hideM") != 800: fail(f'{tag} hidden distance not saved')
     pg.locator('[data-a=zone-rm]').first.click(); pg.wait_for_timeout(200)
+    if pg.evaluate("window.BreathTest.D.settings.zones.length") != zones0 + 1: fail(f'{tag} a private zone is gone without a question')
+    check(pg, tag + ' delete?'); pg.click('[data-a=sure-yes]'); pg.wait_for_timeout(200)
     if pg.evaluate("window.BreathTest.D.settings.zones.length") != zones0: fail(f'{tag} removing a zone failed')
     pg.click('[data-a=me-back]')
     # an auto-detected activity (no route) can still be shared

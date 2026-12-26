@@ -1,7 +1,7 @@
 // moving between screens, drawing the screen, phone pushes, the bell, pull to refresh
 // ---------- navigation & render ----------
 // Everything that can lie on top, topmost first (the reverse of render()): back closes exactly one of them.
-const BACK = [['exit'], ['leave'], ['prMsg'], ['prom'], ['skTry'], ['later'], ['trAsk'], ['daily'], ['life'], ['placeAsk'], ['duel'], ['gpEdit'], ['login', () => A['login-x']()], ['twin'], ['plan', () => planClose()], ['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['cof'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
+const BACK = [['sure'], ['exit'], ['leave'], ['prMsg'], ['prom'], ['skTry'], ['later'], ['trAsk'], ['daily'], ['life'], ['placeAsk'], ['duel'], ['gpEdit'], ['login', () => A['login-x']()], ['twin'], ['plan', () => planClose()], ['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['cof'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
   ['cv', () => { const c = S.cv, k = ['view', 'menu', 'info', 'muteAsk', 'micAsk', 'att', 'poll'].find((x) => c[x]); if (k) { c[k] = null; render(true); } else if (c.search != null) { c.search = null; render(true); } else Chat.close(); }],
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['con'], ['postEdit', () => peLeave()], ['posting', () => postLeave()], ['post', () => A['post-close']()], ['gp', () => A['gp-x']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
   ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
@@ -215,10 +215,11 @@ function paintBars() { if (!Sys || !Sys.bars) return; const cs = getComputedStyl
 // the phone closed and opened the keyboard each time, and a text that was not in focus was lost. The box (#cvIn) and its button (#cvGo) are never touched here.
 function morph(a, b) {
   if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
-  if (a.id === 'cvIn' || a.id === 'cvGo' || a.isEqualNode(b)) return;
+  if (a.id === 'cvIn' || a.id === 'cvGo') return;
   for (const x of [...a.attributes]) if (!b.hasAttribute(x.name) && !(x.name === 'src' && b.dataset.media === a.dataset.media)) a.removeAttribute(x.name);
   for (const x of [...b.attributes]) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value);
   const key = (n) => n.nodeType !== 1 ? '#' + n.nodeType : n.tagName + '|' + (n.id || n.dataset.mid || (n.getAttribute('class') || '').split(' ')[0]);
+  if (a.id === 'cvBox') return;   // the messages: Chat.after() draws only the rows that changed
   let at = a.firstChild;
   for (const n of [...b.childNodes]) { const k = key(n); let o = at; while (o && key(o) !== k) o = o.nextSibling;
     if (!o) { a.insertBefore(n, at); continue; }
@@ -226,32 +227,35 @@ function morph(a, b) {
     at = o.nextSibling; morph(o, n); }
   while (at) { const x = at.nextSibling; at.remove(); at = x; }
 }
-function keepChat(html) { const old = app.querySelector(':scope > .ov.tg'); if (!old) return false; const box = document.createElement('template'); box.innerHTML = html;
-  const neu = [...box.content.children].find((n) => n.matches('.ov.tg')); if (!neu || neu.dataset.cv !== old.dataset.cv) return false;
-  [...app.childNodes].forEach((n) => { if (n !== old) n.remove(); }); let after = false;
-  [...box.content.childNodes].forEach((n) => { if (n === neu) after = true; else if (after) app.appendChild(n); else app.insertBefore(n, old); });
-  morph(old, neu); return true; }
 // An open sheet or page stays where it was scrolled to (his fault of 2026-12-26: a tap in the post window jumped to the top). Same window = same place and same heading.
 const OVS = '.card,.scr,.car,.hrow,.kchips', ovSig = (o) => o.className + '|' + ((o.querySelector('h2,h3') || {}).textContent || '');
 function ovScroll() { return [...app.querySelectorAll(':scope > .ov:not(.tg)')].map((o) => ({ sig: ovSig(o), at: [o, ...o.querySelectorAll(OVS)].map((e, i) => [i, e.scrollTop, e.scrollLeft, e.className]).filter((x) => x[1] || x[2]) })).filter((x) => x.at.length); }
 function ovScrollBack(L) { const O = [...app.querySelectorAll(':scope > .ov:not(.tg)')]; L.forEach((x) => { const o = O.find((q) => ovSig(q) === x.sig); if (!o) return; const E = [o, ...o.querySelectorAll(OVS)]; x.at.forEach(([i, y, l, c]) => { const e = E[i]; if (e && e.className === c) { if (y) e.scrollTop = y; if (l) e.scrollLeft = l; } }); }); }
+// 1.0.42 ("the chat lags, it is not as smooth as Telegram"): while a chat covers everything, only the chat is drawn, and of it only what changed.
+// The page below waits until the chat closes. O_CHAT = the windows before and after the chat, as text; they are touched only when that text changes.
+let O_CHAT = '';
+const chatNode = () => { const o = S.cv && app.querySelector(':scope > .ov.tg'); return o && o.dataset.cv === S.cv.k + ':' + S.cv.id && [...app.childNodes].some((n) => n.nodeType === 8 && n.data === 'o') ? o : null; };
+function chatOnly(old, pre, chat, post) { const same = O_CHAT === pre + '<!--cv-->' + post, box = document.createElement('template');
+  if (!same) { killMap(); let after = false; [...app.childNodes].forEach((n) => { if (n.nodeType === 8 && n.data === 'o') after = true; else if (after && n !== old && n.id !== 'toast') n.remove(); }); box.innerHTML = pre; app.insertBefore(box.content, old); box.innerHTML = post; old.after(box.content); O_CHAT = pre + '<!--cv-->' + post; }
+  if (old._h !== chat) { box.innerHTML = chat; morph(old, box.content.querySelector('.ov.tg')); old._h = chat; } return same; }
 function render(keepScroll) {
-  const root = document.documentElement; root.lang = D.lang; root.dir = D.lang === 'fa' ? 'rtl' : 'ltr'; dressRoot(root);
+  const root = document.documentElement, dr = D.lang === 'fa' ? 'rtl' : 'ltr'; if (root.lang !== D.lang) root.lang = D.lang; if (root.dir !== dr) root.dir = dr; dressRoot(root);
   app.classList.toggle('playful', playful());
   const sc = app.querySelector('.scr'), top = keepScroll && sc ? sc.scrollTop : 0;
-  killMap();
+  const oldC = chatNode(); let preC = ''; if (!oldC) killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
-  let html = vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' && !(S.screen === 'insights' && (S.hSel || S.insTab === 'mapTab')) ? Tree.fab() : '') : '');
+  let html = oldC ? '' : vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' && !(S.screen === 'insights' && (S.hSel || S.insTab === 'mapTab')) ? Tree.fab() : '') : '') + (S.cv ? '<!--o-->' : '');
   if (S.login) html += vLogin(); if (S.twin) html += vTwin(); if (S.more) html += vMore(); if (S.up) html += vUp(); if (S.plan) html += vPlan(); if (S.gForm) html += vGForm(); if (S.con) html += vCon(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
-  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.trAsk) html += vTrAsk(); if (S.daily) html += vDaily(); if (S.prom) html += vPromSheet(); if (S.prMsg) html += vPromMsg(); if (S.skTry) html += vSkTry(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.gp) html += vGPage(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.gpEdit) html += vGpEdit(); if (S.duel) html += vDuelNew(); if (S.placeAsk) html += vPlaceAsk(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); if (S.cv) html += Chat.vChat(); if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.life) html += vLife(); if (S.later) html += vLater(); if (S.cof) html += vCof(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.leave) html += vLeave(); if (S.exit) html += vExit(); if (S.view) html += vView(); if (S.crop) html += vCrop();
+  if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.trAsk) html += vTrAsk(); if (S.daily) html += vDaily(); if (S.prom) html += vPromSheet(); if (S.prMsg) html += vPromMsg(); if (S.skTry) html += vSkTry(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.gp) html += vGPage(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.gpEdit) html += vGpEdit(); if (S.duel) html += vDuelNew(); if (S.placeAsk) html += vPlaceAsk(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); let chatC = ''; if (S.cv) { chatC = Chat.vChat(); preC = html; html = ''; } if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.life) html += vLife(); if (S.later) html += vLater(); if (S.cof) html += vCof(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.leave) html += vLeave(); if (S.exit) html += vExit(); if (S.view) html += vView(); if (S.crop) html += vCrop(); if (S.sure) html += vSure();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;
   const at = keepScroll ? ovScroll() : null;
-  if (!(S.cv && keepChat(html))) app.innerHTML = html; if (at) ovScrollBack(at); paintToast(); refreshLive(); fillMedia();
+  let quiet = false; if (oldC) quiet = chatOnly(oldC, preC, chatC, html); else { app.innerHTML = preC + chatC + html; if (S.cv) { O_CHAT = preC.split('<!--o-->')[1] + '<!--cv-->' + html; app.querySelector(':scope > .ov.tg')._h = chatC; } }
+  if (at) ovScrollBack(at); paintToast(); if (!quiet) refreshLive(); fillMedia();
   if (keep) { const n = document.getElementById(keep.id); if (n && n !== ae) { n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
   const s2 = app.querySelector('.scr'); if (s2 && top) s2.scrollTop = top;
   if (window.NafiLive) { const h = S.screen === 'home' && app.querySelector('.hr .tree:not(.sk)'); if (h) NafiLive.mount(h, h.dataset.m, level()); }
-  if (S.cv) Chat.after();
+  if (S.cv) Chat.after(); if (quiet) { if (window.Mention) Mention.after(); fillPics(); paintBars(); return; }
   if (window.Mention) Mention.after();
   if (S.plan) makePlanMap(); else if (S.screen === 'track' && S.trk) { makeTrackMap(); updateTrack(); }
   if (S.screen === 'summary' && S.sum && (S.sum.a.pts || []).length > 1) makeMap('sMap', S.sum.a);
