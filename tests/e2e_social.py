@@ -577,7 +577,7 @@ def cloud_flow(p, lang):
     if pg.locator('[data-a=cv-reply]').count(): fail(f'{tag} a simple tap opened the message menu'); pg.click('button[data-a=cv-unmenu]')
     if pg.locator('button[data-a=cv-info-x]').count(): pg.click('button[data-a=cv-info-x]'); pg.wait_for_timeout(150)
     # 1.0.18: tap my own message → message info; reactions from the menu; search in the chat
-    pg.locator('.tg-row.me .tg-b .tg-m').last.click(); pg.wait_for_timeout(500)
+    pg.locator('.tg-row.me .tg-b .tg-m').last.click(); pg.wait_for_timeout(400); pg.click('.tg-menu [data-a=cv-minfo]'); pg.wait_for_timeout(500)
     if pg.locator('button[data-a=cv-info-x]').count() < 1: fail(f'{tag} tapping my message did not open message info')
     else:
         if 'Ana' not in pg.inner_text('.tg-menu'): fail(f'{tag} message info does not say who has seen it')
