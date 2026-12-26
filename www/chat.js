@@ -513,7 +513,8 @@ window.Chat = (() => {
     return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="cv-new-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:20px;gap:8px;max-height:85%;overflow-y:auto">
       <h3>${t('newChat')}</h3>
       <button class="btn soft" data-a="cv-new-group">${ic('users', 18)}${t('groupNew')}</button>
-      <div class="row"><input id="gCode" class="txt grow" dir="ltr" maxlength="200" autocapitalize="characters" placeholder="${t('gCodeHint')}" aria-label="${t('gCodeHint')}"><button class="btn" data-a="g-code-look">${t('joinBtn')}</button></div>
+      <b style="margin-top:6px">${t('gJoinCodeT')}</b>
+      <div class="row"><input id="gCode" class="txt grow" dir="ltr" maxlength="200" autocapitalize="characters" placeholder="${t('gCodeHint')}" aria-label="${t('gCodeHint')}"><button class="btn" data-a="g-code-look">${t('joinG')}</button></div>
       <b style="margin-top:6px">${t('myFriends')}</b>
       ${F.length ? F.map((f) => `<div class="row" data-a="cv-open" data-k="dm" data-v="${esc(f.user_id)}" data-n="${esc(f.name)}" data-s="${esc(f.handle ? '@' + f.handle : '')}" role="button" tabindex="0" style="padding:6px 0;cursor:pointer;gap:12px">${avatar(f.avatar, f.name, f.user_id)}<b class="grow">${esc(f.name)}</b></div>`).join('') : `<div class="mut">${t('noFriends')}</div>`}
      </div></div>`;

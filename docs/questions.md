@@ -3,5 +3,4 @@ Rule (2026-12-26, his words: "you do not answer some of my sentences; this must 
 | Asked | What | State |
 |---|---|---|
 | 2026-12-26 11:36 | Find friends in the contacts | issue 18, his decision on the order open |
-| 2026-12-26 18:42 | The name stays Breath; hashtags, keywords, pages on social networks for later | list in docs/social.md; his yes to the page name and the time to open them is open |
-| 2026-12-26 10:18 | "Something is left that says join" (پیوستن) | it was his sentence, he does not remember it; the word stands on invitations to groups and challenges and in "join by code"; wording is his choice |
+| 2026-12-26 18:45 | Pages on Instagram, LinkedIn, X | pictures and texts given; he has to sign up himself (password, code) |

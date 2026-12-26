@@ -33,7 +33,7 @@ function vJoinAsk() { const J = S.joinAsk;
   <div style="align-self:center">${Nafi('wave', 96, level(), true)}</div>
   <h3>${J.k === 'gr' ? esc(J.g ? tf('joinAskGr', { n: J.g.name }) : t('joinAskGr0')) : t(J.k === 'g' ? 'joinAskG' : 'joinAskS')}</h3><p style="margin:0">${J.k === 'gr' ? (J.g ? esc(tf('nMembers', { n: num(+J.g.members) })) + (J.g.about ? ' · ' + esc(J.g.about) : '') : '') : t(J.k === 'g' ? 'joinAskGHint' : 'joinAskSHint')}</p>
   ${J.msg ? `<div class="tint c-sun" style="font-weight:700">${esc(J.msg)}</div>` : ''}
-  <button class="btn" data-a="join-yes" ${J.busy || (J.k === 'gr' && J.msg) ? 'disabled' : ''}>${t(J.k === 'g' ? 'acceptBtn' : 'joinBtn')}</button><button class="btn line" data-a="join-no">${t('notNow')}</button></div></div>`; }
+  <button class="btn" data-a="join-yes" ${J.busy || (J.k === 'gr' && J.msg) ? 'disabled' : ''}>${t(J.k === 'g' ? 'acceptBtn' : J.k === 'gr' ? 'joinG' : 'joinBtn')}</button><button class="btn line" data-a="join-no">${t('notNow')}</button></div></div>`; }
 
 // ---------- group invite links (1.0.13): decelio.com/join.html?c=CODE&t=gr — the code alone works too ----------
 const groupLinkUrl = (code) => JOIN_URL + '?c=' + encodeURIComponent(code) + '&t=gr&l=' + D.lang;

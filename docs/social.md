@@ -1,8 +1,8 @@
 # Words to be found with, and pages on social networks (for later)
-His wish of 2026-12-26: the name stays Breath / نفس; good hashtags and keywords, and pages on several networks for the future. Nothing is opened yet.
+His wish of 2026-12-26: the name stays Breath / نفس; good hashtags and keywords, and pages on several networks for the future. He said to start with Instagram, LinkedIn and X (2026-12-26, 18:45).
 
 ## Name on every network
-Proposal: `breathbydecelio` (15 letters, the most X allows). Not checked whether it is taken.
+`breathdecelio` (13 letters; he found `breathbydecelio` too long, 2026-12-26). Free on X on 2026-12-26; Instagram shows it only while signing up; LinkedIn could not be opened. `decelio` on X belongs to a private person. LinkedIn page = Decelio. He opens the accounts himself; pictures and texts were given to him.
 
 ## Keywords (store, site, bio, captions)
 - English: walking app, step counter, calories burned, walk to work, daily walk, walking routes
