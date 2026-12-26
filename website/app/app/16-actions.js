@@ -49,8 +49,8 @@ const A = {
   'bg-go': () => { S.bgAsk = false; render(true); autoGpsOn(); }, 'bg-x': () => { S.bgAsk = false; render(true); },
   view: (el) => openView(el.dataset.g, +el.dataset.i), 'view-x': () => { S.view = null; render(true); },
   'crop-x': () => cropEnd(null), 'crop-ok': () => cropEnd(cropCut()), 'crop-ar': (el) => { S.crop.ar = +el.dataset.v; S.crop.z = 1; S.crop.x = S.crop.y = 0; render(true); },
-  'post-photo-crop': async (el) => { keepBody(); const i = +el.dataset.v, u = await cropAsk(S.posting.orig && S.posting.orig[i] || S.posting.photos[i], 0.8, [0.8, 1, 1.5]); if (u && S.posting) { S.posting.orig = S.posting.orig || {}; S.posting.orig[i] = S.posting.orig[i] || S.posting.photos[i]; S.posting.photos[i] = u; } render(true); },
-  'post-map': () => { keepBody(); S.posting.noMap = !S.posting.noMap; render(true); },
+  'post-photo-crop': async (el) => { keepBody(); const P = S.posting, u0 = P.photos[+el.dataset.v], O = P.orig = P.orig || new Map(), o = O.get(u0) || u0, u = await cropAsk(o, 0.8, [0.8, 1, 1.5]), i = P.photos.indexOf(u0); if (u && S.posting === P && i >= 0) { O.set(u, o); P.photos[i] = u; P.touch = true; } render(true); },
+  'post-map': () => { keepBody(); S.posting.noMap = !S.posting.noMap; S.posting.touch = true; render(true); },
   'map-look': () => { const k = Object.keys(MAP_ST), n = k[(k.indexOf(D.settings.mapLook || 'std') + 1) % k.length]; D.settings.mapLook = n; save(); toast(t('ms_' + n)); render(true); },
   'sh-photo': () => pickPhoto('share'),
   'sh-map': (el) => { S.share.map = el.dataset.v; shRedo(); },
@@ -134,7 +134,7 @@ const A = {
   'post-re': async (el) => { S.posting = { ro: el.dataset.v, grp: '', body: '', vis: 'friends', photos: [] }; render(true); await postingReady(); },
   'post-pick': (el) => { keepBody(); if (el.dataset.off) { toast(t('visNeedPage')); return; } S.posting.vis = el.dataset.v; S.posting.grp = ''; render(true); },
   'post-photo': () => { keepBody(); pickPhoto('post'); },
-  'post-photo-x': (el) => { keepBody(); S.posting.photos.splice(+el.dataset.v, 1); render(true); },
+  'post-photo-x': (el) => { keepBody(); const P = S.posting, i = +el.dataset.v; P.photos.splice(i, 1); if (i < (P.ra || 0)) P.ra--; P.touch = true; S.stSel = null; render(true); },
   'pg-zoom': (el) => gridZoom(+el.dataset.v), 'my-page': () => openPerson(D.cloud.uid, D.profile.name),
   'page-edit': () => { const g = S.myPage || {}; S.pageEdit = { pub: !!g.public, bio: g.bio || '' }; render(true); },
   'page-edit-x': () => { S.pageEdit = null; render(true); },
@@ -177,20 +177,18 @@ const A = {
   'cmt-like': async (el) => { const c = (S.comments || []).find((x) => x.id === el.dataset.v); if (!c) return; const fl = () => { c.liked = !c.liked; c.likes = Math.max(0, +c.likes + (c.liked ? 1 : -1)); render(true); }; fl(); haptic('light'); try { await Cloud.commentLike(c.id); } catch (e) { fl(); toast(t('cloudErr')); } },
   'post-likers': async (el) => { S.likers = { id: el.dataset.v, list: null }; render(true); let L = []; try { L = await Cloud.postLikers(el.dataset.v) || []; } catch (e) { toast(t('cloudErr')); } if (S.likers) { S.likers.list = L; render(true); loadFaces(L.map((x) => x.user_id)); } },
   'likers-x': () => { S.likers = null; render(true); },
-  'post-edit': (el) => { S.postMenu = null; S.postEdit = el.dataset.v; render(true); const i = document.getElementById('peBody'); if (i) i.focus(); },
-  'pe-x': () => { S.postEdit = null; render(true); },
-  'pe-save': async (el) => { const id = el.dataset.v, v = ((document.getElementById('peBody') || {}).value || '').trim(); try { await Cloud.postEdit(id, v); eachPost(id, (p) => { p.body = v; p.edited_at = new Date().toISOString(); }); S.postEdit = null; } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } render(true); },
   'post-send-to': (el) => { const p = findPost(el.dataset.v), o = p && p.orig && !p.orig.gone ? p.orig : p; if (!o) return; const X = o.extra || {}; shareCard(X.n > 1 ? { t: 'sum', n: X.title || tf('cardActsN', { n: num(X.n) }), km: +o.km, c: +o.co2_kg || 0, m: X.n, d: Date.parse(o.created_at) } : { t: 'act', k: o.kind, km: +o.km, s: o.seconds || 0, c: +o.co2_kg || 0, d: Date.parse(o.created_at) }); },
   'more-posts': (el) => morePosts(el.dataset.v),
   'cmt-del': async (el) => { try { await Cloud.commentDelete(el.dataset.v); S.comments = await Cloud.comments(S.post); } catch (e) { toast(t('cloudErr')); } render(true); },
   'cmt-report': (el) => { S.rep = { target: 'comment', id: el.dataset.v }; render(true); },
-  'post-new': async (el) => { const own = S.share && S.share.tpl === 'photo' && !isYoung() ? S.share.photo : null; if (S.share) { S.share = null; shareSeq++; } const P = S.posting = { id: el.dataset.v, grp: el.grp || S.group || '', body: '', vis: D.settings.postVis || 'friends', photos: own ? [own] : [], noMap: false }; render(true);
+  'post-new': async (el) => { S.stSel = null; { const a = el.dataset.v && findAct(el.dataset.v), k = a && draftKey({ id: a.id, grp: el.grp || S.group || '' }); if (k && drafts2().some((x) => x.k === k)) { if (S.share) { S.share = null; shareSeq++; } return draftOpen(k); } } const own = S.share && S.share.tpl === 'photo' && !isYoung() ? S.share.photo : null; if (S.share) { S.share = null; shareSeq++; } const P = S.posting = { id: el.dataset.v, grp: el.grp || S.group || '', body: '', vis: D.settings.postVis || 'friends', photos: own ? [own] : [], noMap: false, ra: 0 }; render(true);
     const a = findAct(P.id); if (a && !isYoung()) { const L = await actPhotos(a); if (S.posting === P && L.length) { const b = L.map((x) => x.big).filter((u) => u !== own); P.photos = P.photos.concat(b).slice(0, 6); keepBody(); render(true); } } await postingReady(); },
-  'posting-close': () => { S.posting = null; render(true); },
+  'posting-close': () => postLeave(),
   'post-send': async () => { const P = S.posting, a = P.ro ? null : findAct(P.id); keepBody(); if (!a && !P.ro && !P.photos.length && !P.body.trim()) { toast(t('postEmpty')); return; } const sel = document.getElementById('postTo'); { const v = ((sel && sel.value) || (P.page ? P.grp + '|page' : '')).split('|'); P.grp = v[0]; P.page = v[1] === 'page'; } P.busy = true; render(true);
     try { const photos = []; if (P.photos.length) P.ar = await ratioOf(P.photos[0]); for (const u of P.photos) photos.push(await Cloud.uploadPost(await (await fetch(u)).blob()));
       const base = { group_id: P.grp || null, visibility: P.grp ? 'friends' : P.vis, body: P.body.trim(), ...(P.page ? { as_page: true } : {}) };
-      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })), ...(postSk(a) ? { sk: postSk(a) } : {}) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +(a.co2 || 0).toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
+      await Cloud.post(P.ro ? Object.assign(base, { reshare_of: P.ro }) : !a ? Object.assign(base, { photos, ...(photos.length ? { extra: { ar: P.ar || 0.8 } } : {}) }) : Object.assign(base, { photos, extra: { gain: a.gain || 0, steps: a.steps || 0, ...(a.list ? { n: a.n, title: a.title, from: a.from, to: a.to, items: Object.entries(a.by).map(([kind, km]) => ({ kind, km: +km.toFixed(2) })), ...(postSk(a) ? { sk: postSk(a) } : {}) } : {}), ...(a.part ? { part: true } : {}), ...(!a.list && a.title ? { name: a.title.slice(0, 40) } : {}), ...(P.noMap || isYoung() ? { nomap: 1 } : {}), ...(photos.length ? { ar: P.ar || 0.8, ra: P.ra || 0 } : {}) }, kind: a.kind, km: +a.km.toFixed(3), seconds: Math.round(a.secs), co2_kg: +(a.co2 || 0).toFixed(3), estimated: !!a.est, commute: !!a.commute, route: postRoute(a) }));
+      if (P.dk) draftDrop(P.dk);
       if (!P.grp && !P.ro) { D.settings.postVis = P.vis; save(); }
       S.posting = null; S.detail = null; S.day = null; S.post = null; S.person = null; S.feedEnd = false; toast(t(P.ro ? 'resharedT' : 'posted')); haptic('success'); if (P.page) { if (S.gp) gpOpen(P.grp); else render(true); loadFeed(); return; } go('together'); S.togTab = P.grp ? 'groups' : 'feed'; if (P.grp) { S.group = P.grp; S.gTab = 'feed'; loadGroupTab(); } loadFeed(); }
     catch (e) { P.busy = false; const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('suspended') ? 'suspendedT' : m.includes('page_not_public') ? 'visNeedPage' : 'cloudErr')); render(true); } },
@@ -446,7 +444,7 @@ async function obFinish() { const first = !D.profile.onboarded; D.profile.onboar
 let besideT = 0;
 app.addEventListener('click', (e) => { const o = e.target;
   if (o.classList && o.classList.contains('ov') && o.style.justifyContent === 'flex-end') { e.stopImmediatePropagation();
-    if ([...o.querySelectorAll('textarea,input.txt')].some((x) => x.type !== 'search' && x.value.trim() && x.value !== x.dataset.was) && Date.now() - besideT > 4000) { besideT = Date.now(); toast(t('besideAsk')); return; }
+    if (!o.dataset.ask && [...o.querySelectorAll('textarea,input.txt')].some((x) => x.type !== 'search' && x.value.trim() && x.value !== x.dataset.was) && Date.now() - besideT > 4000) { besideT = Date.now(); toast(t('besideAsk')); return; }
     besideT = 0; goBack(); } }, true);
 app.addEventListener('focusin', (e) => { const x = e.target; if (/^(TEXTAREA|INPUT)$/.test(x.tagName) && x.dataset.was == null) x.dataset.was = x.value; });
 app.addEventListener('click', (e) => { const a = e.target.closest('a[href^="https://"]'); if (a && native) { e.preventDefault(); openLink(a.href); return; }

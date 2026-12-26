@@ -55,4 +55,7 @@ for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['r
   // the owner, 2026-12-24: whenever something changes, its guide changes too
   const gu = (R('www/config.js').match(/guide:\s*'([^']+)'/) || [])[1]; ok(gu === v, `the guide is for ${gu}, the app is ${v}: update gNew and the guide sections (i18n), the "i" texts, then config.guide`);
   ok(v === cv && v === gv && cs === sv, `versions differ: package.json ${v}, config.js ${cv}, build.gradle ${gv}, schema.sql ${sv} (config schema ${cs})`); }
+// the owner, 2026-12-26: nowhere "free (for now)" or "no ads"; the legal page and a Google app that is free are not meant
+{ const W2 = path.join(W, '..', 'website'), bad = /free for now|free at the moment|is (it|Breath) free|it is free|no ads|رایگان|تبلیغی/i;
+  for (const [n, s] of [['i18n.js', fs.readFileSync(path.join(W, 'i18n.js'), 'utf8').replace('یک اپ رایگان از گوگل', '')], ...['index.html', 'breath.html', 'join.html', 'make-app.js'].map((f) => [f, fs.readFileSync(path.join(W2, f), 'utf8')])]) { const m = s.match(bad); ok(!m, `${n} speaks of free or ads: ${m && s.slice(Math.max(0, m.index - 40), m.index + 40)}`); } }
 console.log(fails ? `${fails} static check(s) failed` : 'static checks passed'); process.exit(fails ? 1 : 0);

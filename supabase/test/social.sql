@@ -605,8 +605,12 @@ create temp table p20 as select post_new(jsonb_build_object('visibility', 'publi
 select t.ok((select jsonb_array_length(post_get(id)->'photos') = 2 and post_get(id)->'extra'->>'n' = '3' from p20), 'several photos and activities in one post');
 select post_new('{"visibility":"friends","body":"only words"}'); select t.fails($$select post_new('{"visibility":"friends"}')$$, 'empty_post');
 select post_edit(id, 'my week') from p20;
+select post_arrange(id, array['00000000-0000-0000-0000-0000000000f5/00000000-0000-0000-0000-000000000013.jpg', '00000000-0000-0000-0000-0000000000f5/00000000-0000-0000-0000-000000000012.jpg'], 9) from p20;
+select t.ok((select post_get(id)->'photos'->>0 like '%13.jpg' and post_get(id)->>'photo' like '%13.jpg' and post_get(id)->'extra'->>'ra' = '2' and post_get(id)->'extra'->>'n' = '3' from p20), 'photos and route change places');
+select t.fails($$select post_arrange((select id from p20), array['00000000-0000-0000-0000-0000000000f5/00000000-0000-0000-0000-000000000013.jpg'], 0)$$, 'bad_photo');
 select t.as_user('00000000-0000-0000-0000-0000000000f7'); select t.ok(jsonb_array_length(page_view('00000000-0000-0000-0000-0000000000f5')->'photos') = 1 and can_read_post_media('00000000-0000-0000-0000-0000000000f5/00000000-0000-0000-0000-000000000011.jpg') and can_read_post_media('00000000-0000-0000-0000-0000000000f5/00000000-0000-0000-0000-000000000013.jpg'), 'a public page shows its gallery');
 select t.fails($$select post_edit((select id from p20), 'x')$$, 'not_allowed');
+select t.fails($$select post_arrange((select id from p20), array['x'], 0)$$, 'not_allowed');
 create temp table c20 as select comment_new((select id from p20), 'first') as id; grant select on c20 to authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000000f6'); select comment_new((select id from p20), 'reply', (select id from c20)); select t.ok(comment_like((select id from c20)), 'a comment can be liked');
 select t.ok((select count(*) from post_comments2((select id from p20)) c where c->>'parent' = (select id::text from c20)) = 1 and (select (c->>'likes')::int from post_comments2((select id from p20)) c where c->>'id' = (select id::text from c20)) = 1, 'replies and likes come back');

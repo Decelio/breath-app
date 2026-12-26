@@ -108,7 +108,7 @@ window.Tree = (() => {
     if (k === 'who') return tf('ta_who', { l: t('lv' + s.level) });
     const I = { soil: 'soil', earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges', daily: 'daily', trips: 'trips' }[k];
     if (I) return t('info_' + I); if (k === 'forgot') return t('gAccP');
-    return ['rest', 'tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'free', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
+    return ['rest', 'tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
   // words that point to one answer, in all five languages (checked in this order)
   const KNOW = [
     ['health', ['calorie', 'kcal', 'health', 'healthy', 'weight', 'کالری', 'سلامت', 'سالم', 'وزنم']],
@@ -120,7 +120,7 @@ window.Tree = (() => {
     ['page', ['my page', 'public page', 'follow', 'صفحه', 'دنبال', 'pagina', 'seite', 'folg', 'volg']], ['share', ['share', 'instagram', 'story', 'اشتراک', 'استوری', 'اینستا', 'condivid', 'storia', 'teilen', 'delen']],
     ['mutual', ['mutual', 'همیاری', 'mutualis', 'gegenseit', 'wederker']], ['rewards', ['reward', 'coffee', 'discount', 'پاداش', 'جایزه', 'قهوه', 'تخفیف', 'premi', 'scont', 'belohn', 'rabatt', 'beloning', 'korting']], ['ranks', ['rank', 'رتبه', 'classific', 'rangliste', 'ranglijst']],
     ['earth', ['earth score', 'امتیاز زمین', 'earth', 'punteggio terra', 'erd', 'aarde']], ['voice', ['voice', 'صوتی', 'صدا', 'vocal', 'sprach', 'spraak']], ['water', ['water', 'drink', 'آب', 'acqua', 'wasser', 'trink']], ['battery', ['battery', 'باتری', 'batteri', 'akku', 'batterij']],
-    ['auto', ['automatic', 'by itself', 'خودکار', 'خودش', 'automatic', 'automatisch', 'da solo', 'vanzelf']], ['free', ['free', 'cost', 'pay', 'رایگان', 'پول', 'هزینه', 'gratis', 'cost', 'kosten', 'kostenlos']],
+    ['auto', ['automatic', 'by itself', 'خودکار', 'خودش', 'automatic', 'automatisch', 'da solo', 'vanzelf']], 
     ['plan', ['find a route', 'find the way', 'way to', 'tram', 'bus ', 'metro', 'مسیریاب', 'مسیر پیدا', 'تراموا', 'اتوبوس', 'مترو', 'راه تا', 'percorso', 'strada', 'weg nach', 'straßenbahn', 'route naar']], ['account', ['e-mail', 'email', 'password', 'log in', 'sign in', 'new phone', 'ایمیل', 'رمز', 'گوشی جدید', 'گوشی تازه', 'حساب', 'nuovo telefono', 'accedi', 'passwort', 'neues handy', 'anmeld', 'wachtwoord', 'nieuwe telefoon', 'inlog']], ['city', ['city', 'country', 'شهرها', 'کشور', 'رتبه شهر',  'città', 'paese', 'städte', 'länder', 'steden', 'landen']],
     ['who', ['who are you', 'your name', 'تو کی', 'کی هستی', 'اسمت', 'chi sei', 'wer bist', 'wie ben']], ['thanks', ['thank', 'ممنون', 'مرسی', 'تشکر', 'grazie', 'danke', 'dank', 'bedankt']], ['hi', ['hello', 'hi ', 'hey', 'سلام', 'درود', 'ciao', 'hallo', 'hoi']]
   ];

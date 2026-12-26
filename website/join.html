@@ -63,7 +63,7 @@ document.getElementById('open').href = android
   ? 'intent://join?' + arg + '#Intent;scheme=breath;package=com.decelio.breath;S.browser_fallback_url=' + encodeURIComponent(document.getElementById('dl').href) + ';end'
   : deep;
 // iPhone: no app to download; Breath opens as a web app that goes on the Home Screen. The code travels in the address.
-const IOS = {"en": ["Open Breath on iPhone", "After installing, enter this code when Breath asks who invited you, or in Together.", "Free, no App Store. The next page shows how to install it."], "fa": ["باز کردن نفس روی آیفون", "بعد از نصب، وقتی نفس پرسید چه کسی دعوتت کرده، یا در بخش اجتماعی، این کد را وارد کن", "رایگان و بدون App Store. صفحهٔ بعد نشان می‌دهد چطور نصبش کنی."]};
+const IOS = {"en": ["Open Breath on iPhone", "After installing, enter this code when Breath asks who invited you, or in Together.", "No App Store needed. The next page shows how to install it."], "fa": ["باز کردن نفس روی آیفون", "بعد از نصب، وقتی نفس پرسید چه کسی دعوتت کرده، یا در بخش اجتماعی، این کد را وارد کن", "بدون App Store. صفحهٔ بعد نشان می‌دهد چطور نصبش کنی."]};
 if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) { const y = IOS[L]; set('open', y[0]); set('codeL', y[1]); set('note', y[2]);
   document.getElementById('open').href = 'https://decelio.com/app/index.html?' + arg + '&l=' + L; document.getElementById('dl').style.display = 'none'; }
 if (kind === 'p' ? !handle : !code) { set('hint', x.bad); document.getElementById('open').style.display = 'none'; document.getElementById('codebox').style.display = 'none'; }

@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.0.40 (2026-12-26)
-Faults in the chat, reported by the owner. Nothing to do on the server.
+Faults reported by the owner. Server: run schema.sql 1.0.40 (it contains 1.0.39).
 - The keyboard no longer closes and opens: the text box stays in the page while the rest is drawn anew (morph/keepChat in 11-render).
 - What was written is never lost: not when the keyboard closes, not when a chat is left, not when sending fails.
 - On a phone Enter makes a new line and the green button sends; with a real keyboard Enter still sends.
@@ -10,7 +10,12 @@ Faults in the chat, reported by the owner. Nothing to do on the server.
 - History: nothing under 200 m is saved by itself, nothing under 50 m by hand (unless it has a photo). Old ones leave the list once and stay in D.tiny; steps are untouched. The calendar shows no "0.0".
 - Virtual coffee: cups were always kept on the server; the page now says so, shows what each day added and works without a net (last count).
 - tests/e2e_chat.py; tests/phone/chat.mjs with the real Android keyboard (branch phone/chat<n>).
-Moved or removed: activities under 200 m (automatic) and under 50 m (by hand) are no longer in the list.
+- Writing a post: a tap no longer jumps to the top (every open window keeps its place while the page is drawn anew); back, a tap beside and Cancel ask first and can keep a draft (D.drafts, under "New post").
+- The route is the first slide of a post and stays when more than six photos are chosen. Photos and route can be moved with the finger or with buttons, before sending and later with "Edit" (post_arrange). Cropping follows its photo after a move.
+- Pull to refresh no longer starts inside a window that slid up.
+- No text says any more that Breath is free or has no ads (app, assistant, site, join page); static test.
+- tests/e2e_post.py.
+Moved or removed: in posts with photos and a route the route is now first (it was last), also in posts that are already there; activities under 200 m (automatic) and under 50 m (by hand) are no longer in the list.
 
 ## 1.0.39 (2026-12-26)
 Owner: run supabase/schema.sql (1.0.39) and redeploy the push function (texts for promises).

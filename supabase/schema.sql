@@ -3782,6 +3782,20 @@ do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then perform cron.schedule('breath-promises', '40 5 * * *', 'select public.promises_close()'); end if;
 exception when others then raise notice 'pg_cron is not ready: promises close when somebody opens the page'; end $$;
 
+-- =====================================================================
+-- 1.0.40: the order of the photos and the route in a post that is already there (owner, 2026-12-26). Only the author, and only the same photos in another order.
+-- =====================================================================
+create or replace function public.post_arrange(id uuid, paths text[], ra int default 0) returns void language plpgsql security definer set search_path = public as $$
+declare p posts; old text[];
+begin
+  select * into p from posts where posts.id = post_arrange.id and author = auth.uid() for update;
+  if p.id is null then raise exception 'not_allowed'; end if;
+  old := coalesce(p.photos, case when p.photo is null then '{}'::text[] else array[p.photo] end);
+  if (select array_agg(x order by x) from unnest(paths) x) is distinct from (select array_agg(x order by x) from unnest(old) x) then raise exception 'bad_photo'; end if;
+  update posts set photos = nullif(paths, '{}'), photo = paths[1], extra = coalesce(posts.extra, '{}'::jsonb) || jsonb_build_object('ra', greatest(0, least(coalesce(post_arrange.ra, 0), coalesce(array_length(paths, 1), 0)))), edited_at = now() where posts.id = p.id;
+end $$;
+grant execute on function public.post_arrange(uuid, text[], int) to authenticated;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -3806,7 +3820,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.39' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.40' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

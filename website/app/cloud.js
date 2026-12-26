@@ -275,7 +275,7 @@ window.Cloud = (() => {
     comment: (post, body, parent) => rpc('comment_new', { post, body, parent: parent || null }).catch((e) => { if (e.status === 404) return rpc('comment_add', { post, body }); throw e; }),
     commentLike: (id) => rpc('comment_like', { id }),
     postLikers: (id) => rpc('post_likers', { id }),
-    postEdit: (id, body) => rpc('post_edit', { id, body }),
+    postEdit: (id, body) => rpc('post_edit', { id, body }), postArrange: (id, paths, ra) => rpc('post_arrange', { id, paths, ra }),
     faces: (ids) => rpc('faces', { ids }),
     pagePhotos: (paths) => rpc('page_photos_set', { paths }),
     pollVote: (msg, opt) => rpc('poll_vote', { msg, opt }),
