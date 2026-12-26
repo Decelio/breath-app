@@ -1,6 +1,15 @@
 # Night log
 What the nightly runs changed, measured and left open. Newest first, the last 10 nights.
 
+## 2026-12-26 (branch work/1.0.42)
+Theme: the sapling that walks on Home, right and lighter.
+- Defect: www/nafi-live.js measures whether the phone keeps up. While a window was in front, or Home was scrolled down, it looked only every 0.4 s and counted that as slowness: after about ten seconds the sapling walked with half its pictures until the app was started again (30 instead of 60 a second); on a phone that is slow already it could stop altogether. The pause is no longer measured.
+- Speed: how much a point follows each joint is worked out once and not for every picture; whether the sapling is seen is asked ten times a second and not sixty (each question made the page work out its layout). Processor slowed 6 times: 1.12 -> 0.64 ms for one picture, without what the graphics chip does. The whole main thread with Home open, no slowing, middle of four runs: 174 -> 163 ms of every second; single runs differ by more than that, so take it as "a little less", not as an exact number. Not measured on a phone.
+- Test: tests/sapling.test.js (no browser needed) with the positions of the old code in tests/sapling.walk.json; it failed on the pause before the fix. Pictures of the old and the new sapling (en, fa, three levels, three moments) differ no more than two runs of the old one.
+- New to measure with: tests/bench_idle.py (work while a page only stands there), tests/bench_start.py (start with a long history).
+- Looked into, nothing to do: the slow start with a long history that was open since 2026-12-25. Processor slowed 6 times: first page after 154 ms with 1,400 activities and 153 ms with none, everything quiet after 551 and 469 ms.
+- Open: most of what is left on Home is the browser putting together 60 pictures a second. 30 would about halve it, but the walk would look less smooth: the owner decides. No Android or server change, so no emulator run and no database tests.
+
 ## 2026-12-25 (branch work/1.0.38)
 Theme: counting days, right and fast.
 - Defect: daysAgo() was "n times 24 hours". After a change of the clocks the days in a row were one too many from 23:00 to 24:00 (all winter) or one too few from 0:00 to 1:00 (all summer). The ranges "week", "yesterday", "last week" (share, map, voice, Health Connect) lost or gained activities near midnight in the days around the change. Now dayStart / daysAgo / onDay in 01-core.js; use these, never `* 864e5`, for days. The Java side already used the calendar.
