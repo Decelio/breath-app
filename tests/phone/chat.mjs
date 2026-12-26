@@ -40,4 +40,8 @@ check('a tap sends', (await js("return window.__M.filter((m)=>m.mine).length")) 
 for (let i = 0; i < 4; i++) { adb('shell input text msg' + i); await wait(500); const q = await go(); adb(`shell input tap ${Math.round(q.x)} ${Math.round(q.y + off)}`); await wait(1200); await js(`window.__M.push({id:'r${i}',mine:false,body:'answer ${i}',created_at:new Date().toISOString(),read:false,kind:'text'});await Chat.pull()`); await wait(900); check('the keyboard is still open after message ' + i, shown()); }
 await wait(9000); const r = JSON.parse(await js("return JSON.stringify({b:window.__blur,h:window.__h,same:document.getElementById('cvIn')===window.__i,me:document.querySelectorAll('.tg-row.me').length})"));
 check('the text box never lost the focus', r.b === 0 && r.same, JSON.stringify(r)); check('the page never changed its height', r.h.length === 0, r.h.join(',')); check('five messages of mine', r.me === 5, r.me); shot('chat-4-end');
-finish();
+// pull a message to the left with a slightly crooked finger, as a hand does it: the answer opens (1.0.41)
+await js("S.cv.reply=null;B.render(true)".replace('S.cv','B.S.cv')); await wait(500);
+const m9 = JSON.parse(await js("const L=[...document.querySelectorAll('.tg-row:not(.me)')],e=L[L.length-1],r=e.getBoundingClientRect(),d=devicePixelRatio;return JSON.stringify({id:e.dataset.mid,x:r.width*d,y:(r.y+r.height/2)*d})"));
+for (const [dy, ms] of [[0, 250], [45, 300], [-40, 180]]) { await js("B.S.cv.reply=null;B.render(true)"); await wait(400); adb(`shell input swipe ${Math.round(m9.x * .62)} ${Math.round(m9.y + TOP)} ${Math.round(m9.x * .22)} ${Math.round(m9.y + TOP + dy)} ${ms}`); await wait(1200); check(`pulling left answers (${dy}, ${ms} ms)`, (await js("return (B.S.cv.reply||{}).id||''")) === m9.id); }
+shot('chat-5-reply'); finish();

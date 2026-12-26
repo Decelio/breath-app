@@ -36,6 +36,17 @@ with sync_playwright() as p:
         for i in range(4): pg.keyboard.type(f'q{i}'); go.click(); w(40)
         w(900); same('four quick messages'); ok(pg.locator('.tg-row.me').count() == 5, f'{tag} quick messages: {pg.locator(".tg-row.me").count()} of 5')
         DB['M'].append(msg('m9', False, 'answer', now(1))); J("Chat.pull()"); w(300); J("Chat.pull()"); w(300); J("Chat.pull()"); w(400); same('an answer comes'); ok(pg.locator('.tg-row:not(.me)').count() == 2, f'{tag} the answer is not there')
+        # 1.0.41: pull to the left = answer, also with a finger that is not quite straight and a drawing on the way; up, right and short pulls do nothing
+        cd = pg.context.new_cdp_session(pg); T = lambda t, x=None, y=None: cd.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': [] if x is None else [{'x': x, 'y': y}]}); r = pg.locator('.tg-row:not(.me)').last.bounding_box(); X, Y = r['x'] + 200, r['y'] + r['height'] / 2; rep = lambda: J("(BreathTest.S.cv.reply || {}).id || null")
+        def pull(dx, dy, mid=None):
+            T('touchStart', X, Y)
+            for k in range(1, 9):
+                T('touchMove', X + dx * k / 8, Y + dy * k / 8); w(12)
+                if mid and k == 5: J(mid)
+            if dx < -70 and OUT: shot('swipe')
+            T('touchEnd'); w(250)
+        pull(-30, 2); ok(rep() is None, f'{tag} a short pull must not answer'); pull(90, 0); ok(rep() is None, f'{tag} a pull to the right must not answer'); pull(-20, 90); ok(rep() is None, f'{tag} scrolling must not answer')
+        pull(-110, 28, 'BreathTest.render(true)'); ok(rep() == 'm9' and J("document.activeElement.id") == 'cvIn', f'{tag} pulling to the left does not answer: {rep()}'); ok(J("[...document.querySelectorAll('.tg-row')].every((x) => !x.style.transform)"), f'{tag} the message stays pulled'); check(pg, tag + ' answering'); J("BreathTest.S.cv.reply = null; BreathTest.render(true)"); cd.detach()
         J("BreathTest.S.cv.typing = 'Ana'; BreathTest.render(true)"); same('somebody is typing'); J("BreathTest.S.cv.typing = null"); J("setTimeout(() => {}, 0)")
         # the server is slow to give the message back: the bubble stays
         DB['slow'] = True; pg.keyboard.type('slow'); go.click(); w(500); ok('slow' in pg.inner_text('#cvBox'), f'{tag} a sent message vanishes'); J("Chat.pull()"); w(300); ok(pg.inner_text('#cvBox').count('slow') == 1, f'{tag} slow message shown {pg.inner_text("#cvBox").count("slow")} times'); DB['slow'] = False; DB['M'].extend(DB['hold']); DB['hold'].clear(); [(J("Chat.pull()"), w(250)) for _ in range(3)]; ok(pg.inner_text('#cvBox').count('slow') == 1, f'{tag} slow message twice')

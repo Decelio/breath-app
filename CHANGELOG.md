@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.41 (2026-12-26)
+Nothing new on the server (schema 1.0.40).
+- Chat: pull a message to the left to answer it, like Telegram. It existed, but a finger that moved a little up or down made the phone scroll and the answer was lost.
+- Calories of today on the first page, beside every trip and in every day of History (not for people under 18).
+- Posts: two fingers enlarge a photo or route (three times, four times in the full-screen view); one swipe moves one photo, however hard; the like is red in every look.
+- Groups: "عضو می‌شوم" with a heading instead of a bare "پیوستن".
+- Site: unknown addresses no longer show the old site, the Persian pages count as pages of their own, robots.txt and sitemap.xml (needs the new Cloudflare worker).
+Moved or removed: nothing. A fourth box (calories) stands on the first page.
+
 ## 1.0.40 (2026-12-26)
 Faults reported by the owner. Server: run schema.sql 1.0.40 (it contains 1.0.39).
 - The keyboard no longer closes and opens: the text box stays in the page while the rest is drawn anew (morph/keepChat in 11-render).
