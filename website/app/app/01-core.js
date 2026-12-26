@@ -91,11 +91,16 @@ const LOCALE = { en: 'en-GB', fa: 'fa-IR', it: 'it-IT', de: 'de-DE', nl: 'nl-NL'
 const LANGS = [['en', 'English'], ['fa', 'فارسی']];   // it, de, nl: later/README.md
 const LOC = () => (D.lang === 'fa' && D.settings.cal === 'greg' ? 'fa-IR-u-ca-gregory' : LOCALE[D.lang] || 'en-GB');
 const WEB = (h) => 'https://decelio.com/breath.html?lang=' + (D.lang || 'en') + (h ? '#' + h : ''); // more about Breath on the website, in the app's language
-const num = (n, d) => { d = d || 0; try { return new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(Number(n || 0)); }
+const NF = {};   // making a formatter is slow and a page shows hundreds of numbers: one for each language and number of digits
+const num = (n, d) => { d = d || 0; try { const l = LOC(), k = l + d; return (NF[k] || (NF[k] = new Intl.NumberFormat(l, { minimumFractionDigits: d, maximumFractionDigits: d }))).format(Number(n || 0)); }
   catch (e) { return Number(n || 0).toFixed(d); } };
 const dk = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const today = () => dk(Date.now());
-const daysAgo = (n) => dk(Date.now() - n * 864e5);
+// Days are counted on the calendar, never as n times 24 hours: when the clocks change a day has 23 or 25.
+// dayStart(n) = the first moment of the day n days ago (negative = to come); daysAgo(n) = its name; onDay = the activities of one day
+const dayStart = (n) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n).getTime(); };
+const daysAgo = (n) => { const d = new Date(); return dk(new Date(d.getFullYear(), d.getMonth(), d.getDate() - n, 12)); };
+const onDay = (k) => { const [y, m, d] = k.split('-').map(Number), a = new Date(y, m - 1, d).getTime(), b = new Date(y, m - 1, d + 1).getTime(); return D.acts.filter((x) => x.ts >= a && x.ts < b); };
 const clock = (secs) => { secs = Math.max(0, Math.round(secs)); const h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60), s = secs % 60;
   return (h ? num(h) + ':' + (m < 10 ? num(0) : '') : '') + num(m) + ':' + (s < 10 ? num(0) : '') + num(s); };
 const isYoung = () => D.profile.age === 'u13' || D.profile.age === '13-17';

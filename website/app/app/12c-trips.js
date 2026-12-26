@@ -25,7 +25,7 @@ function vTrips() { if (!D.acts.length) return ''; const W = weekActs(), n = W.f
 // ---------- the everyday way ----------
 // D.daily = { home: {la, lo, n}, work: {la, lo, n}, days: [0..6], car }. These two addresses are only in this phone: not in the profile, not in the backup file. Looking for a way asks the route service with a start and an end, like every other way.
 const dailyOn = () => !!(D.daily && D.daily.home && D.daily.work), dailyDays = () => (D.daily && D.daily.days) || [1, 2, 3, 4, 5];
-const wentTo = (w) => D.acts.some((a) => a.dw === w && dk(a.ts) === today());
+const wentTo = (w) => onDay(today()).some((a) => a.dw === w);
 // which way is due now: to work in the morning, home afterwards; '' on free days, at night and when it is done
 function dailyDir() { if (!dailyOn()) return ''; const n = new Date(), h = n.getHours(); if (!dailyDays().includes(n.getDay()) || resting()) return ''; if (h >= 4 && h < 13 && !wentTo('work')) return 'work'; return h >= 11 && h < 23 && (h >= 13 || wentTo('work')) && !wentTo('home') ? 'home' : ''; }
 const dailyNext = () => { const h = new Date().getHours(); return h >= 4 && h < 13 && !wentTo('work') ? 'work' : 'home'; };

@@ -20,3 +20,15 @@ put(src('A-1'), 'laugh', 'home'); put(src('A-4'), 'laugh', 'eve'); put(src('A-2'
 put(box('A-3', (100, 260, 860, 860), (380, 300)), 'laugh', 'idea'); put(box('A-3', (690, 60, 930, 300), (200, 200)), 'laugh', 'go'); things('A-6', 'laugh', ['daisy', 'leaf', 'acorn', 'shoe', 'fly', 'drop'])
 put(src('B-1'), 'grump', 'home'); put(src('B-2'), 'grump', 'walk'); put(box('B-3', (0, 20, 1200, 695)), 'grump', 'social'); put(box('B-3', (0, 0, 300, 533)).filter(ImageFilter.GaussianBlur(5)), 'grump', 'back', 80)
 put(box('B-3', (695, 268, 945, 620), (250, 352)), 'grump', 'idea'); put(box('B-1', (430, 530, 630, 730)), 'grump', 'go')
+
+# Seven looks from sheets of eight scenes (2026-12-26). Second folder = the chosen parts, enlarged four times (ESRGAN "thick" x4 of upscaler.js, MIT) as <id>-home|eve|walk|social|idea.png and mark-<id>.png (the companion, cut out).
+if len(sys.argv) > 2:
+    BIG = pathlib.Path(sys.argv[2]); big = lambda k, n: Image.open(BIG / f'{k}-{n}.png').convert('RGB')
+    GO = {'bird': (92, 128, 142, 178), 'robo': (62, 160, 112, 210), 'scout': (92, 188, 142, 238), 'man': (60, 215, 110, 265), 'cabbage': (62, 236, 112, 286), 'rain': (190, 285, 240, 335), 'cats': (82, 205, 132, 255)}   # a piece of cloth, leaf or moss for the play button
+    for k, b in GO.items():
+        for n in ('home', 'eve'): im = big(k, n); put(im.resize((round(im.width * 1150 / im.height), 1150), Image.LANCZOS), k, n, 82)
+        for n, w in (('walk', 1200), ('social', 1200)): im = big(k, n); put(im.resize((w, round(im.height * w / im.width)), Image.LANCZOS), k, n, 80)
+        im = big(k, 'idea'); put(im.resize((im.width * 2 // 3, im.height * 2 // 3), Image.LANCZOS), k, 'idea', 82); h = big(k, 'home'); put(h.crop([v * 4 for v in b]), k, 'go')
+        put(big(k, 'eve' if k in ('man', 'rain', 'cats') else 'home').resize((378, 430), Image.LANCZOS).filter(ImageFilter.GaussianBlur(5)), k, 'back', 78)
+        m = BIG / f'mark-{k}.png'
+        if m.exists(): put(Image.open(m), k, 'mark')

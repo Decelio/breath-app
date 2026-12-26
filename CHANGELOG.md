@@ -1,7 +1,7 @@
 # Changelog
 
-## 1.0.38 (not released yet)
-- Two ready-made looks, "Laughing girl" and "Grumpy me", with their own picture on Home, History, Social and Settings, in the idea of the day and on the play button; one has an evening picture. Their small things (shoe, leaf, drop, daisy, acorn, butterfly, paws) take the place of icons.
+## 1.0.38 (2026-12-26)
+- Nine ready-made looks: Laughing girl, Grumpy me, Little cabbage, Yellow raincoat, Girl with cats, Boy and robot, Green traveller, Bird of light, Forest man (dark). Each has its own picture on Home, History, Social and Settings, in the idea of the day and on the play button; all but Grumpy me change in the evening. A small companion walks along the bar of steps.
 - No new looks from one's own pictures. Those made with 1.0.37 stay and can still be changed or deleted.
 - Days in a row: around the change of the clocks a day has 23 or 25 hours. In the hour before midnight 25 October was counted twice all winter, in the hour after midnight 29 March was lost all summer. Days are now counted on the calendar; "this week", "yesterday" and "last week" too.
 - Home and History are drawn faster when there are many activities.
