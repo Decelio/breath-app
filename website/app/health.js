@@ -12,7 +12,12 @@
   // weeks = minutes of the full weeks, oldest first: the last four against the four before
   function trend(weeks) { const L = weeks.slice(-8), first = L.findIndex((x) => x > 0); if (first < 0 || L.length - first < 4) return { way: 'new' }; const now = L.slice(-4), old = L.slice(Math.max(0, first), -4), av = (q) => q.reduce((s, x) => s + x, 0) / q.length; if (old.length < 2) return { way: 'new', now: av(now) };
     const a = av(now), b = av(old); return { way: a > b * 1.1 + 3 ? 'up' : a < b * 0.9 - 3 ? 'down' : 'same', now: a, old: b }; }
+  // How well the habit has settled (1.0.39). weeks = the last four spans of seven days, oldest first, { on: good days, rest: days of rest }; age = days since the first entry.
+  // A good week = 4 good days; days of rest lower the bar, they never count against anybody.
+  const goodWeek = (w) => { const free = 7 - Math.min(7, w.rest || 0); return free === 0 ? null : w.on >= Math.max(1, Math.round(free * 4 / 7)); };
+  function routine(weeks, age) { const L = weeks.slice(-4).map(goodWeek).filter((x) => x != null), n = L.filter(Boolean).length; if (age < 14 || L.length < 2) return { state: 'new', n, of: L.length };
+    const last = L.slice(-2); return { state: n >= L.length - 1 && last[last.length - 1] ? 'set' : last.some(Boolean) ? 'grow' : n ? 'calm' : 'start', n, of: L.length }; }
   // the step ladder of the large study (Lancet Public Health 2025): 2,000 steps is the start, around 7,000 most of the gain is reached
   const place = (steps) => Math.max(0, Math.min(1, (steps - 2000) / 5000));
-  window.Fit = { met, kcal, stepKcal, minutes, trend, place, WEEK: 150 };
+  window.Fit = { met, kcal, stepKcal, minutes, trend, routine, place, WEEK: 150 };
 })();

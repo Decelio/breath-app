@@ -227,6 +227,7 @@ window.Cloud = (() => {
     notifs: () => rpc('my_notifications'),
     notifsRead: () => rpc('notifications_read'),
     nudge: (who) => rpc('nudge', { who }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
+    promises: () => rpc('my_promises'), promiseGive: (guardian, kind, target) => rpc('promise_give', { guardian, kind, target }), promiseDrop: (pid) => rpc('promise_drop', { pid }), promiseHeard: (pid) => rpc('promise_heard', { pid }), promiseAsk: (who) => rpc('promise_ask', { who }),
     dmSend: (who, body) => rpc('dm_send', { who, body }),
     dmThread: (who, after) => rpc('dm_thread', { who, after: after || null }),
     dmList: () => rpc('dm_list'),

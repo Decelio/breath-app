@@ -169,7 +169,7 @@ async function scheduleReminders(ask) {
   if (AutoDet) AutoDet.setNotify({ on: !!(D.settings.notif && D.settings.autoNotify), title: t('nAutoTitle'), body: t(D.settings.autoSave ? 'nAutoSavedBody' : 'nAutoBody'), walk: t('walk'), run: t('run'), bike: t('bike'), lang: D.lang, gpsTitle: t('gpsTitle'), gpsBody: t('gpsBody'), gpsChannel: t('gpsChannel') }).catch(() => {});
   if (!Notif) return false;
   try {
-    await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303, 304, 210, 211, 212, 213, 214, 215, 216, 217].map((id) => ({ id })) }).catch(() => {});
+    await Notif.cancel({ notifications: [101, 201, 202, 203, 204, 205, 302, 303, 304, 305, 210, 211, 212, 213, 214, 215, 216, 217].map((id) => ({ id })) }).catch(() => {});
     // health: "time to move" is checked on the phone by the step worker (it knows when you sat still); water is a plain schedule
     const Sy = plug('BreathSystem'); if (Sy) Sy.setMoveReminder({ on: !!(D.settings.notif && D.settings.moveOn && !resting()), minutes: D.settings.moveMins, from: D.settings.wakeH, to: D.settings.sleepH, title: t('nSitTitle'), body: t('nSitBody') }).catch(() => {});
     const list = [], health = [], own = (items) => Sy ? Sy.setHealthAlarms({ items, m15: t('snz15'), h1: t('snz60'), no: t('snzNo'), lang: D.lang, goal: D.profile.goalSteps || 6000 }).catch(() => {}) : null;   // water and walk: with snooze buttons (HealthAlarm.java)
@@ -183,6 +183,8 @@ async function scheduleReminders(ask) {
     const ck = D.settings.checkin; if (ck.on) { const [h, m] = ck.time.split(':').map(Number); list.push({ id: 302, title: t('nCheckTitle'), body: D.guardians[0] ? tf('nCheckBody', { n: D.guardians[0].name }) : t('nCheckBody0'), schedule: { on: { weekday: ck.day + 1, hour: h, minute: m } } }); }
     if (D.settings.quiet) { const last = D.acts.length ? D.acts[D.acts.length - 1].ts : Date.now(); const at = new Date(last + D.settings.quiet * 864e5); at.setHours(18, 0, 0, 0);
       if (at.getTime() > Date.now()) list.push({ id: 303, title: t('nQuietTitle'), body: D.guardians[0] ? tf('nQuietBody', { n: D.guardians[0].name }) : t('nQuietBody0'), schedule: { at } }); }
+    // two days before the week of a promise ends, only while something is still open
+    const pr = promOpen(); if (pr && promDone(pr) < pr.target && nLevel() !== 'calm') { const at = new Date(pr.to_day + 'T17:00:00'); at.setDate(at.getDate() - 2); if (at.getTime() > Date.now()) list.push({ id: 305, title: tf('nPrT', { n: pr.other_name }), body: tf('nPrB', { t: promNum(pr) }), schedule: { at } }); }
     if (!list.length && !health.length && !D.settings.moveOn) return true;
     let p = await Notif.checkPermissions();
     if (p.display !== 'granted') { if (!ask) return false; p = await Notif.requestPermissions(); if (p.display !== 'granted') return false; }
