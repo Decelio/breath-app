@@ -91,7 +91,7 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg-list .top small{color:var(--mut);font-size:12.5px;flex:none}
 .tg-list .bot{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14.5px}.tg-list .bot span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-list .un{min-width:24px;height:24px;border-radius:12px;background:#34A853;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 7px}
-.tg-row::after{content:"";position:absolute;right:-46px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:rgba(56,92,60,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14l-4-4l4-4M5 10h11a4 4 0 1 1 0 8h-1'/%3E%3C/svg%3E") center/18px no-repeat;opacity:0;transition:opacity .12s}.tg-row.sw::after{opacity:1}
+.tg-row::after{content:"";position:absolute;right:-46px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:rgba(56,92,60,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14l-4-4l4-4M5 10h11a4 4 0 1 1 0 8h-1'/%3E%3C/svg%3E") center/18px no-repeat;opacity:0;transition:opacity .12s}.tg-row.pull::after{opacity:1}
 .tg-list .un.at2{background:#2F8F4E;padding:0 6px}
 .tg-fab{margin:8px 4px 4px;align-self:flex-end;width:58px;height:58px;border-radius:50%;border:0;background:#34A853;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
 .tg-row.pop .tg-b{animation:tgpop .22s ease-out}@keyframes tgpop{from{transform:scale(.6) translateY(24px);opacity:0}}
@@ -474,7 +474,7 @@ window.Chat = (() => {
   // To the left = answer (1.0.41, his wish of 2026-12-26: like Telegram). The first centimetre decides: sideways the message follows the finger and the page stays, up or down the page scrolls.
   // The state lives outside, so a drawing in the background cannot lose a finger that is on its way.
   const SW = { x0: null, y0: 0, row: null, dx: 0, dir: '', hit: false, hold: null }, SW_GO = 52, SWB = new WeakSet();
-  function swOff(answer) { clearTimeout(SW.hold); SW.hold = null; const r = SW.row, go = answer && SW.dir === 'x' && SW.hit; if (r) { r.style.transition = ''; r.style.transform = ''; r.classList.remove('sw'); } SW.x0 = null; SW.row = null; SW.dx = 0; SW.dir = ''; SW.hit = false; if (go) setReply(r.dataset.mid); }
+  function swOff(answer) { clearTimeout(SW.hold); SW.hold = null; const r = SW.row, go = answer && SW.dir === 'x' && SW.hit; if (r) { r.style.transition = ''; r.style.transform = ''; r.classList.remove('pull'); } SW.x0 = null; SW.row = null; SW.dx = 0; SW.dir = ''; SW.hit = false; if (go) setReply(r.dataset.mid); }
   function swipe(box) {
     const menuFor = (id) => { if (!S.cv || !id) return; haptic('medium'); S.cv.menu = id; render(true); };
     if (SWB.has(box)) return; SWB.add(box); const on = (t, f) => box.addEventListener(t, f, { passive: false });
@@ -490,7 +490,7 @@ window.Chat = (() => {
     on('touchmove', (e) => { if (SW.x0 == null || !SW.row) return; if (e.touches.length > 1) return swOff(false); const mx = e.touches[0].clientX - SW.x0, my = e.touches[0].clientY - SW.y0;
       if (!SW.dir) { if (Math.hypot(mx, my) < 9) return; clearTimeout(SW.hold); SW.hold = null; if (mx < 0 && -mx > Math.abs(my)) SW.dir = 'x'; else return swOff(false); }
       if (e.cancelable) e.preventDefault(); const d = Math.max(0, -mx - 9); SW.dx = d < SW_GO ? d : SW_GO + (d - SW_GO) * 0.25; const hit = d >= SW_GO; if (hit && !SW.hit) haptic('light'); SW.hit = hit;
-      SW.row.style.transition = 'none'; SW.row.style.transform = `translateX(${-Math.min(84, SW.dx)}px)`; SW.row.classList.toggle('sw', d > 22); });
+      SW.row.style.transition = 'none'; SW.row.style.transform = `translateX(${-Math.min(72, SW.dx)}px)`; SW.row.classList.toggle('pull', d > 22); });
     on('touchend', () => swOff(true)); on('touchcancel', () => swOff(false));
   }
   function setReply(id) { const c = S.cv; const m = c && Array.isArray(c.msgs) && c.msgs.find((x) => x.id === id); if (!m || m.pending) return;
