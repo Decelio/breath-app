@@ -1,0 +1,23 @@
+Performing Streamed Install
+Success
+OK   the app opens and answers
+WebView Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.050; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36 BreathApp/1.0.37 (+https://decelio.com)
+cards ["map","live","fly","map3","night","poster","photo","meadow","sticker","route"]
+OK   the films are offered
+OK   live is made  -> made 1847363 in 77 s
+live [720,896,8.8,6.119398,null]
+file Breath-2026-12-26-52972.mp4
+OK   live is in the gallery  -> 1847363
+OK   fly is made  -> made 1703074 in 248 s
+fly [720,896,11.583333,4.008853,null]
+file Breath-2026-12-26-17967.mp4
+OK   fly is in the gallery  -> 1703074
+console ["Object"]
+OK   back asks before leaving
+OK   back closes the question, the app stays
+OK   leave leaves
+OK   no permission yet
+OK   Android asks
+contacts {"list":[{"n":"Ali","h":"3ad9f10d73829a714b1383221691d4dbf08484f3ceeae884f53053a1c7bb0a92"},{"n":"Mina","h":"78f00e1ca317fb2af02c89b17b8b07382ff70336aba0997ad1f3ef3645b4e682"}]}
+OK   both contacts, as codes
+normal {"number":"+393331234567"}
