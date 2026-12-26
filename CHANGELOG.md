@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.40 (2026-12-26)
+Faults in the chat, reported by the owner. Nothing to do on the server.
+- The keyboard no longer closes and opens: the text box stays in the page while the rest is drawn anew (morph/keepChat in 11-render).
+- What was written is never lost: not when the keyboard closes, not when a chat is left, not when sending fails.
+- On a phone Enter makes a new line and the green button sends; with a real keyboard Enter still sends.
+- A sent message stays visible until the server's copy arrives; quick messages one after the other all stay.
+- A message that was read leaves the bell, also when it was read on another phone.
+- tests/e2e_chat.py; tests/phone/chat.mjs with the real Android keyboard (branch phone/chat<n>).
+Moved or removed: nothing.
+
 ## 1.0.39 (2026-12-26)
 Owner: run supabase/schema.sql (1.0.39) and redeploy the push function (texts for promises).
 - Guardians: an own page under Social. The promise of the week: something for seven days (days on the move, kilometres, trips without the car) to one Guardian; "I heard you"; ask for a promise; a word that fits; both hear when the week is over. Counted by the server.

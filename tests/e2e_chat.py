@@ -1,0 +1,51 @@
+# 1.0.40: the owner's three faults in the chat (2026-12-26): the text goes on Enter and there is no send button, the keyboard jumps, a read message stays in the bell. Run: python3 tests/e2e_chat.py [folder for pictures]
+import datetime, json, pathlib, sys
+OUTDIR = sys.argv[1] if len(sys.argv) > 1 else ''
+exec(pathlib.Path(__file__).with_name('e2e_plan.py').read_text(encoding='utf8').split('\nwith sync_playwright() as p:')[0]); OUT = OUTDIR
+now = lambda s=0: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=s)).isoformat()
+DB = {}
+def msg(i, mine, body, at, read=True): return {'id': i, 'mine': mine, 'body': body, 'created_at': at, 'read': read, 'kind': 'text', 'media': None, 'secs': None, 'reply_to': None, 'reply_mine': None, 'reply_kind': None, 'reply_body': None, 'edited_at': None}
+def note(i, typ, actor, name, at, ref=None): return {'id': i, 'type': typ, 'actor': actor, 'actor_name': name, 'ref': ref, 'read': False, 'created_at': at}
+def server(route):
+    u = route.request.url; st = 200; body = []; J = json.loads(route.request.post_data or '{}') if route.request.method == 'POST' and 'rpc/' in u else {}
+    if '/auth/' in u: body = {'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': 'me'}}
+    elif 'breath_schema' in u: body = '9.9.9'
+    elif 'dm_thread2' in u: a = J.get('after'); body = [m for m in DB['M'] if not a or m['created_at'] > a]
+    elif 'dm_post' in u:
+        if DB.get('fail'): st, body = 500, {'message': 'x'}
+        else: DB['n'] += 1; body = f"srv{DB['n']}"; DB['sent'].append(J); DB['hold'].append(msg(body, True, J.get('body') or J.get('txt') or J.get('content'), now(), False)); (not DB.get('slow')) and (DB['M'].extend(DB['hold']), DB['hold'].clear())
+    elif 'dm_chats' in u: body = DB['chats']
+    elif 'my_notifications' in u: body = DB['N']
+    route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
+def phone(p, errs):
+    b = p.chromium.launch(); c = b.new_context(viewport={'width': 360, 'height': 740}, has_touch=True, is_mobile=True); pg = c.new_page(); return b, c, pg
+with sync_playwright() as p:
+    for lang in ['fa', 'en']:
+        errs = []; tag = f'[{lang}]'; DB.clear(); DB.update(M=[msg('m1', False, 'hello', now(-60), False)], sent=[], hold=[], n=0, chats=[{'other': 'a', 'name': 'Ana', 'handle': 'ana', 'avatar': '', 'last_body': 'hello', 'last_kind': 'text', 'last_mine': False, 'last_read': False, 'last_at': now(-60), 'unread': 1}, {'other': 'z', 'name': 'Zed', 'handle': 'zed', 'avatar': '', 'last_body': 'yo', 'last_kind': 'text', 'last_mine': False, 'last_read': False, 'last_at': now(-50), 'unread': 1}],
+            N=[note('n1', 'dm', 'a', 'Ana', now(-60)), note('n2', 'dm', 'z', 'Zed', now(-50)), note('n3', 'post_cheer', 'a', 'Ana', now(-40), 'p1'), note('n4', 'dm', 'old', 'Old', now(-900))])
+        b, pg = new_page(p, errs, server); onboard(pg, lang); J = pg.evaluate; w = pg.wait_for_timeout; shot = lambda n: pg.screenshot(path=f'{OUT}/chat-{lang}-{n}.png') if OUT else None
+        J("() => { const M = window.matchMedia.bind(window); window.matchMedia = (q) => q === '(pointer: coarse)' ? { matches: !window.__pc, addEventListener() {}, removeEventListener() {} } : M(q); BreathTest.D.cloud.uid = BreathTest.D.cloud.uid || 'me'; }")
+        J("loadNotifs().then(() => BreathTest.render())"); w(500); ids = lambda: J("BreathTest.S.notifs.map((n) => n.id)")
+        ok(ids() == ['n1', 'n2', 'n3'], f'{tag} bell before reading (n4 was read on another phone): {ids()}')
+        J("Chat.open('dm', 'a', 'Ana')"); w(600); check(pg, tag + ' chat'); ok(ids() == ['n2', 'n3'], f'{tag} a read message stays in the bell: {ids()}'); J("loadNotifs()"); w(400); ok(ids() == ['n2', 'n3'], f'{tag} it comes back after loading: {ids()}')
+        # the box is the same element through everything, and never loses the focus: that is what closes the keyboard
+        pg.click('#cvIn'); J("() => { const i = document.getElementById('cvIn'); window.__i = i; window.__b = 0; i.addEventListener('blur', () => window.__b++); }"); same = lambda what: ok(J("document.getElementById('cvIn') === window.__i && document.activeElement === window.__i && window.__b === 0"), f'{tag} the keyboard jumps: {what} (blur {J("window.__b")})')
+        pg.keyboard.type('one'); same('typing'); J("BreathTest.render(true)"); same('drawing'); ok(pg.input_value('#cvIn') == 'one', f'{tag} the text is gone after drawing')
+        go = pg.locator('#cvGo'); r = go.bounding_box(); ok(go.get_attribute('data-a') == 'cv-send' and r and r['width'] >= 44 and r['x'] >= 0 and r['x'] + r['width'] <= 360 and r['y'] + r['height'] <= 740, f'{tag} no send button {r}'); shot('text')
+        pg.keyboard.press('Enter'); pg.keyboard.type('two'); ok(pg.input_value('#cvIn') == 'one\ntwo' and not DB['sent'], f'{tag} Enter on a phone must be a new line'); go.click(); w(700); same('sending'); ok(len(DB['sent']) == 1 and pg.input_value('#cvIn') == '', f'{tag} the button sends'); ok(pg.locator('.tg-row.me').count() == 1, f'{tag} one bubble, {pg.locator(".tg-row.me").count()}')
+        for i in range(4): pg.keyboard.type(f'q{i}'); go.click(); w(40)
+        w(900); same('four quick messages'); ok(pg.locator('.tg-row.me').count() == 5, f'{tag} quick messages: {pg.locator(".tg-row.me").count()} of 5')
+        DB['M'].append(msg('m9', False, 'answer', now(1))); J("Chat.pull()"); w(300); J("Chat.pull()"); w(300); J("Chat.pull()"); w(400); same('an answer comes'); ok(pg.locator('.tg-row:not(.me)').count() == 2, f'{tag} the answer is not there')
+        J("BreathTest.S.cv.typing = 'Ana'; BreathTest.render(true)"); same('somebody is typing'); J("BreathTest.S.cv.typing = null"); J("setTimeout(() => {}, 0)")
+        # the server is slow to give the message back: the bubble stays
+        DB['slow'] = True; pg.keyboard.type('slow'); go.click(); w(500); ok('slow' in pg.inner_text('#cvBox'), f'{tag} a sent message vanishes'); J("Chat.pull()"); w(300); ok(pg.inner_text('#cvBox').count('slow') == 1, f'{tag} slow message shown {pg.inner_text("#cvBox").count("slow")} times'); DB['slow'] = False; DB['M'].extend(DB['hold']); DB['hold'].clear(); [(J("Chat.pull()"), w(250)) for _ in range(3)]; ok(pg.inner_text('#cvBox').count('slow') == 1, f'{tag} slow message twice')
+        # not sent: the text comes back
+        DB['fail'] = True; pg.keyboard.type('keep me'); go.click(); w(600); ok(pg.input_value('#cvIn') == 'keep me', f'{tag} a text that was not sent is lost'); DB['fail'] = False; J("() => { BreathTest.S.toast = null; }")
+        J("document.getElementById('cvIn').blur()"); J("BreathTest.render(true)"); ok(pg.input_value('#cvIn') == 'keep me' and pg.locator('#cvGo').get_attribute('data-a') == 'cv-send', f'{tag} the text is gone when the keyboard is closed')
+        J("Chat.close()"); w(200); J("Chat.open('dm', 'z', 'Zed')"); w(500); ok(pg.input_value('#cvIn') == '', f'{tag} the text of one chat in another'); J("Chat.close()"); J("Chat.open('dm', 'a', 'Ana')"); w(500); ok(pg.input_value('#cvIn') == 'keep me', f'{tag} the draft is gone')
+        # reply, menu, search, edit still work on the page that stays
+        J("() => document.querySelector('.tg-row:not(.me) .tg-b').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))"); w(100); check(pg, tag + ' menu'); pg.click('.tg-menu [data-a=cv-reply]'); w(100); ok(pg.locator('.tg-pill .tg-reply').count() == 1 and J("document.activeElement.id") == 'cvIn', f'{tag} reply'); shot('reply'); pg.click('[data-a=cv-unreply]'); w(60); ok(pg.locator('.tg-pill .tg-reply').count() == 0 and pg.input_value('#cvIn') == 'keep me', f'{tag} reply closed')
+        pg.click('[data-a=cv-search]'); w(80); pg.fill('#cvQ', 'answer'); w(300); ok(pg.locator('.tg-found button').count() == 1 and pg.input_value('#cvQ') == 'answer', f'{tag} search'); pg.click('[data-a=cv-search-x]'); w(80); check(pg, tag + ' end')
+        J("window.__pc = true"); n = len(DB['sent']); pg.click('#cvIn'); pg.keyboard.press('Enter'); w(400); ok(len(DB['sent']) == n + 1, f'{tag} Enter with a real keyboard sends')
+        J("Chat.close()"); w(300); ok(pg.locator('.ov.tg').count() == 0, f'{tag} chat closes'); E = [e for e in errs if '500' not in e]; ok(not E, f'{tag} errors {E[:3]}'); b.close()
+print('\n'.join(PROBLEMS) or 'chat checks passed'); sys.exit(1 if PROBLEMS else 0)
