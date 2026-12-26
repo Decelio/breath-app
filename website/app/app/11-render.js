@@ -165,7 +165,7 @@ async function refreshNow() {
   ind.className = 'ptr'; ind.setAttribute('aria-hidden', 'true'); document.body.appendChild(ind);
   const scroller = (t) => t && t.closest && !t.closest('.pth, .ov[style*="flex-end"]') && t.closest('.ov, .scr');   // never inside a window that slid up: there a pull is only a scroll
   app.addEventListener('touchstart', (e) => { el = scroller(e.target); y0 = el && el.scrollTop <= 0 && !S.trk ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
-  app.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (el && el.scrollTop > 0) { y0 = null; dy = 0; }
+  app.addEventListener('touchmove', (e) => { if (e.touches.length > 1) y0 = null; if (y0 == null) { if (dy) { dy = 0; ind.style.transform = 'translate(-50%,-50px)'; ind.style.opacity = 0; } return; } dy = Math.max(0, e.touches[0].clientY - y0); if (el && el.scrollTop > 0) { y0 = null; dy = 0; }
     ind.style.transform = `translate(-50%, ${Math.min(dy, 90) - 50}px) rotate(${dy * 3}deg)`; ind.style.opacity = Math.min(1, dy / 70); }, { passive: true });
   app.addEventListener('touchend', async () => { const go = y0 != null && dy > 75; y0 = null; dy = 0;
     if (!go) { ind.style.transform = 'translate(-50%,-50px)'; ind.style.opacity = 0; return; }

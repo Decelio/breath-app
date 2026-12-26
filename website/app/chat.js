@@ -42,7 +42,7 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg-card-r{display:flex;justify-content:space-around;gap:6px;padding:10px 6px}
 .tg-card-r span{display:flex;flex-direction:column;align-items:center}.tg-card-r b{font-size:17px}.tg-card-r small{font-size:11px;color:var(--mut)}
 .tg-av.lg{width:54px;height:54px;font-size:22px}
-.tg-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 10px 8px;display:flex;flex-direction:column;gap:2px;direction:ltr}   /* mine right, theirs left in every language, like Telegram */
+.tg-body{flex:1;touch-action:pan-y;overflow-y:auto;overflow-x:hidden;padding:10px 10px 8px;display:flex;flex-direction:column;gap:2px;direction:ltr}   /* mine right, theirs left in every language, like Telegram */
 .tg-day{align-self:center;background:rgba(56,92,60,.46);color:#fff;font-size:13px;font-weight:700;border-radius:999px;padding:4px 12px;margin:10px 0 6px;}
 .tg-row{display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;transition:transform .15s;position:relative}
 .tg-row.me{justify-content:flex-end}.tg-row.first{margin-top:6px}
@@ -91,7 +91,7 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg-list .top small{color:var(--mut);font-size:12.5px;flex:none}
 .tg-list .bot{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14.5px}.tg-list .bot span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-list .un{min-width:24px;height:24px;border-radius:12px;background:#34A853;color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 7px}
-.tg-row::after{content:"";position:absolute;right:-46px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:rgba(56,92,60,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14l-4-4l4-4M5 10h11a4 4 0 1 1 0 8h-1'/%3E%3C/svg%3E") center/18px no-repeat;opacity:0;transition:opacity .12s}.tg-row.sw::after{opacity:1}
+.tg-row::after{content:"";position:absolute;right:-46px;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:rgba(56,92,60,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14l-4-4l4-4M5 10h11a4 4 0 1 1 0 8h-1'/%3E%3C/svg%3E") center/18px no-repeat;opacity:0;transition:opacity .12s}.tg-row.pull::after{opacity:1}
 .tg-list .un.at2{background:#2F8F4E;padding:0 6px}
 .tg-fab{margin:8px 4px 4px;align-self:flex-end;width:58px;height:58px;border-radius:50%;border:0;background:#34A853;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
 .tg-row.pop .tg-b{animation:tgpop .22s ease-out}@keyframes tgpop{from{transform:scale(.6) translateY(24px);opacity:0}}
@@ -464,19 +464,22 @@ window.Chat = (() => {
     const i = document.getElementById('cvIn'); if (i && !i.dataset.on) { i.dataset.on = '1'; if (!i.value && !S.cv.edit && drafts[key(S.cv)]) i.value = drafts[key(S.cv)]; }
     // a tap on the button must not take the focus from the text box: the keyboard would close
     const g = document.getElementById('cvGo'); if (g) g.onmousedown = (e) => { if (g.dataset.a === 'cv-send') e.preventDefault(); };
-    toggleSend(); if (!b.dataset.on) { b.dataset.on = '1'; swipe(b); }
+    toggleSend(); swipe(b);
   }
   function toggleSend() { const i = document.getElementById('cvIn'), g = document.getElementById('cvGo'); if (!i || !g) return;
     const has = !!i.value.trim() || !!(S.cv && S.cv.edit), a = has ? 'cv-send' : 'cv-mic'; if (g.dataset.a !== a || !g.dataset.on) { g.dataset.on = '1'; g.dataset.a = a; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', has ? 21 : 22); }
     i.style.height = 'auto'; i.style.height = Math.min(132, i.scrollHeight) + 'px'; }
   // swipe a message sideways to reply (like Telegram)
   let tapId = '', tapAt = 0, tapT = null;
+  // To the left = answer (1.0.41, his wish of 2026-12-26: like Telegram). The first centimetre decides: sideways the message follows the finger and the page stays, up or down the page scrolls.
+  // The state lives outside, so a drawing in the background cannot lose a finger that is on its way.
+  const SW = { x0: null, y0: 0, row: null, dx: 0, dir: '', hit: false, hold: null }, SW_GO = 52, SWB = new WeakSet();
+  function swOff(answer) { clearTimeout(SW.hold); SW.hold = null; const r = SW.row, go = answer && SW.dir === 'x' && SW.hit; if (r) { r.style.transition = ''; r.style.transform = ''; r.classList.remove('pull'); } SW.x0 = null; SW.row = null; SW.dx = 0; SW.dir = ''; SW.hit = false; if (go) setReply(r.dataset.mid); }
   function swipe(box) {
-    let x0 = null, y0 = 0, row = null, dx = 0;
-    let hold = null;
     const menuFor = (id) => { if (!S.cv || !id) return; haptic('medium'); S.cv.menu = id; render(true); };
-    box.ontouchstart = (e) => { row = e.target.closest('.tg-row'); if (!row) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0;
-      if (!e.target.closest('[data-a]')) { clearTimeout(hold); hold = setTimeout(() => { hold = null; x0 = null; menuFor(row && row.dataset.mid); }, 450); } };
+    if (SWB.has(box)) return; SWB.add(box); const on = (t, f) => box.addEventListener(t, f, { passive: false });
+    on('touchstart', (e) => { swOff(false); const row = e.touches.length === 1 && e.target.closest('.tg-row'); if (!row || !row.dataset.mid) return; SW.row = row; SW.x0 = e.touches[0].clientX; SW.y0 = e.touches[0].clientY;
+      if (!e.target.closest('[data-a]')) SW.hold = setTimeout(() => { swOff(false); menuFor(row.dataset.mid); }, 450); });
     box.onclick = (e) => { const q = e.target.closest('.tg-q[data-q]'); if (q) { jump(q.dataset.q); return; }
       if (e.target.closest('[data-a], a, img')) return; const b2 = e.target.closest('.tg-b'); if (!b2 || !S.cv) return; const m = (S.cv.msgs || []).find((x) => x.id === b2.dataset.mid);
       if (!m || m.pending) return; const now = Date.now();
@@ -484,12 +487,15 @@ window.Chat = (() => {
       tapId = m.id; tapAt = now; clearTimeout(tapT); if (m.mine) tapT = setTimeout(() => { if (S.cv && !S.cv.menu) openInfo(m.id); }, 310); };
     box.oncontextmenu = (e) => { const r2 = e.target.closest('.tg-row'); if (r2) { e.preventDefault(); menuFor(r2.dataset.mid); } };   // mouse: right click; phones: long press
     box.onkeydown = (e) => { const b2 = e.target.closest && e.target.closest('.tg-b'); if (b2 && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu')) { e.preventDefault(); menuFor(b2.dataset.mid); } };
-    box.ontouchmove = (e) => { if (x0 == null || !row) return; const mx = e.touches[0].clientX - x0, my = Math.abs(e.touches[0].clientY - y0); if (Math.abs(mx) > 8 || my > 8) { clearTimeout(hold); hold = null; } if (my > 30) { x0 = null; row.style.transform = ''; return; }
-      dx = Math.min(0, mx); row.classList.toggle('sw', dx < -30); row.style.transform = `translateX(${Math.max(-70, Math.min(70, dx))}px)`; };
-    box.ontouchend = () => { clearTimeout(hold); hold = null; if (row) { row.style.transform = ''; row.classList.remove('sw'); } if (x0 != null && Math.abs(dx) > 60 && row) { setReply(row.dataset.mid); haptic('light'); } x0 = null; row = null; };
+    on('touchmove', (e) => { if (SW.x0 == null || !SW.row) return; if (e.touches.length > 1) return swOff(false); const mx = e.touches[0].clientX - SW.x0, my = e.touches[0].clientY - SW.y0;
+      if (!SW.dir) { if (Math.hypot(mx, my) < 9) return; clearTimeout(SW.hold); SW.hold = null; if (mx < 0 && -mx > Math.abs(my)) SW.dir = 'x'; else return swOff(false); }
+      if (e.cancelable) e.preventDefault(); e.stopPropagation(); const d = Math.max(0, -mx - 9); SW.dx = d < SW_GO ? d : SW_GO + (d - SW_GO) * 0.25; const hit = d >= SW_GO; if (hit && !SW.hit) haptic('light'); SW.hit = hit;
+      SW.row.style.transition = 'none'; SW.row.style.transform = `translateX(${-Math.min(72, SW.dx)}px)`; SW.row.classList.toggle('pull', d > 22); });
+    // a quick pull can end before the phone has told every step: where the finger leaves counts
+    on('touchend', (e) => { const q = e.changedTouches && e.changedTouches[0]; if (q && SW.row && SW.x0 != null) { const mx = q.clientX - SW.x0, my = Math.abs(q.clientY - SW.y0); if (!SW.dir && mx < -SW_GO && -mx > my) SW.dir = 'x'; if (SW.dir === 'x') { const h = -mx - 9 >= SW_GO; if (h && !SW.hit) haptic('light'); SW.hit = h; } } swOff(true); }); on('touchcancel', () => swOff(false));
   }
   function setReply(id) { const c = S.cv; const m = c && Array.isArray(c.msgs) && c.msgs.find((x) => x.id === id); if (!m || m.pending) return;
-    c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, author: m.author, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus(); }
+    c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, author: m.author, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus({ preventScroll: true }); }
 
   // ---------- chats list (Together → Chats) ----------
   function vChats() {
@@ -513,7 +519,8 @@ window.Chat = (() => {
     return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="cv-new-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:20px;gap:8px;max-height:85%;overflow-y:auto">
       <h3>${t('newChat')}</h3>
       <button class="btn soft" data-a="cv-new-group">${ic('users', 18)}${t('groupNew')}</button>
-      <div class="row"><input id="gCode" class="txt grow" dir="ltr" maxlength="200" autocapitalize="characters" placeholder="${t('gCodeHint')}" aria-label="${t('gCodeHint')}"><button class="btn" data-a="g-code-look">${t('joinBtn')}</button></div>
+      <b style="margin-top:6px">${t('gJoinCodeT')}</b>
+      <div class="row"><input id="gCode" class="txt grow" dir="ltr" maxlength="200" autocapitalize="characters" placeholder="${t('gCodeHint')}" aria-label="${t('gCodeHint')}"><button class="btn" data-a="g-code-look">${t('joinG')}</button></div>
       <b style="margin-top:6px">${t('myFriends')}</b>
       ${F.length ? F.map((f) => `<div class="row" data-a="cv-open" data-k="dm" data-v="${esc(f.user_id)}" data-n="${esc(f.name)}" data-s="${esc(f.handle ? '@' + f.handle : '')}" role="button" tabindex="0" style="padding:6px 0;cursor:pointer;gap:12px">${avatar(f.avatar, f.name, f.user_id)}<b class="grow">${esc(f.name)}</b></div>`).join('') : `<div class="mut">${t('noFriends')}</div>`}
      </div></div>`;
