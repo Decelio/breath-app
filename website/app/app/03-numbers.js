@@ -9,7 +9,7 @@ function stepsToday() { return native ? (D.steps.date === today() ? D.steps.toda
 // One place computes the numbers that several screens show, so they can never disagree.
 // Asked every five seconds, so each number is worked out only when it is on the screen.
 const LIVE = {
-  stepsToday: () => num(stepsToday()), stepsLeft: () => stepsLeft(), stepsGoal: () => num(D.profile.goalSteps || 6000), stepsKm: () => num(stepsToday() * 0.00075, 1) + ' ' + t('km'),
+  stepsToday: () => num(stepsToday()), stepsLeft: () => stepsLeft(), stepsGoal: () => num(D.profile.goalSteps || 6000), stepsKm: () => num(stepsToday() * 0.00075, 1) + ' ' + t('km'), kcal: () => kcalTxt(dayKcal(today())),
   weekCo2: () => co2Txt(sum(weekActs(), (a) => a.co2 || 0)),
   actSteps: () => num(S.trk ? trkSteps() : 0), streak: () => num(streak()), points: () => num(D.points),
   score: () => num(earth().score), weekKm: () => num(earth().km, 1), totalKm: () => num(sum(D.acts, (a) => a.km), 1),
