@@ -166,7 +166,7 @@ async function film(o) {
   const pad = { left: 30, right: 30, top: o.top / 2 + 24, bottom: o.bottom / 2 + 10 }; let all = null;
   const wait = (ms) => new Promise((r) => { let d = false; const e = () => { if (!d) { d = true; r(); } }; m.once('idle', e); setTimeout(e, ms); });
   return { canvas: () => m.getCanvas(), project: (la, lo) => { const q = m.project([lo, la]); return [q.x * 2, q.y * 2]; }, close,
-    at: async (c, ms) => { if (c.out > 0 && !all) { const q = m.cameraForBounds(bb, { padding: { left: 60, right: 60, top: 50, bottom: 40 }, maxZoom: 16, bearing: c.br, pitch: 0 }); all = q ? { lo: q.center.lng, la: q.center.lat, z: q.zoom - 0.35, br: c.br } : { lo: c.lo, la: c.la, z: c.zoom, br: c.br }; }
+    at: async (c, ms) => { if (c.out > 0 && !all) { const q = m.cameraForBounds(bb, { padding: { left: 60, right: 60, top: 50, bottom: 40 }, maxZoom: 16, bearing: c.br, pitch: 0 }); all = q ? { lo: q.center.lng, la: q.center.lat, z: q.zoom - 0.75, br: c.br } : { lo: c.lo, la: c.la, z: c.zoom, br: c.br }; }
       const u = c.out || 0, mix = (a, b) => a + (b - a) * u; m.jumpTo({ center: all ? [mix(c.lo, all.lo), mix(c.la, all.la)] : [c.lo, c.la], zoom: all ? mix(c.zoom, all.z) : c.zoom, bearing: all ? mix(c.br, all.br) : c.br, pitch: 58 - 20 * u, padding: pad });
       const f = Math.min(0.9999, Math.max(0.0002, c.f)), on = (id, col) => m.setPaintProperty(id, 'line-gradient', c.f >= 1 ? ['step', ['line-progress'], col, 0.99995, col] : ['step', ['line-progress'], col, f, 'rgba(0,0,0,0)']); on('w1', o.casing); on('w2', o.color);
       m.redraw(); if (!m.areTilesLoaded()) { await wait(ms); m.redraw(); } if (!ok) { for (let k = 0; k < 40 && !ok; k++) await wait(500); if (!ok) throw new Error('no_map'); m.redraw(); } } };
