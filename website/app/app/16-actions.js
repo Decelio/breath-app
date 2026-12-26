@@ -368,13 +368,13 @@ const A = {
   'detail-close': () => { S.detail = null; S.actName = false; S.mapBig = false; S.actPics = null; render(true); },
   'detail-share': () => openSa(S.detail),
   'send-act': (el) => { const a = findAct(el.dataset.v); if (!a) return; const id = a.id; S.share = null; shareSeq++; shareCard(actCard(a), () => openShare(id)); },
-  'share-day': (el) => { const k = el.dataset.v, L = D.acts.filter((a) => dk(a.ts) === k); if (!L.length) { const c = dayCard(k); if (Cloud.enabled && D.cloud.uid) shareCard(c, () => shareOutSummary(c)); else shareOutSummary(c); return; }
+  'share-day': (el) => { const k = el.dataset.v, L = onDay(k); if (!L.length) { const c = dayCard(k); if (Cloud.enabled && D.cloud.uid) shareCard(c, () => shareOutSummary(c)); else shareOutSummary(c); return; }
     openSa(combineActs(L, L.length > 1 ? new Date(k + 'T12:00:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : '').id); },
   'share-week': () => { const L = rangeActs('week'); if (!L.length) { toast(t('histNone')); return; } openSa(combineActs(L, t('cardWeekTitle')).id); },
   'h-met': (el) => { S.hMet = el.dataset.v; render(true); }, 'h-bar': (el) => { S.hBar = S.hBar === el.dataset.v ? '' : el.dataset.v; render(true); },
   'h-sel': () => { S.hSel = S.hSel ? null : {}; S.hDay = {}; S.hBar = ''; render(true); },
   'h-tog': (el) => { const v = el.dataset.v; if (S.hSel[v]) delete S.hSel[v]; else S.hSel[v] = 1; render(true); },
-  'h-day': (el) => { const L = D.acts.filter((a) => dk(a.ts) === el.dataset.v && (S.histKind === 'all' || a.kind === S.histKind)), on = L.length ? L.every((a) => S.hSel[a.id]) : !!(S.hDay || {})[el.dataset.v]; S.hDay = S.hDay || {}; if (on) delete S.hDay[el.dataset.v]; else S.hDay[el.dataset.v] = 1; L.forEach((a) => { if (on) delete S.hSel[a.id]; else S.hSel[a.id] = 1; }); render(true); },
+  'h-day': (el) => { const L = onDay(el.dataset.v).filter((a) => (S.histKind === 'all' || a.kind === S.histKind)), on = L.length ? L.every((a) => S.hSel[a.id]) : !!(S.hDay || {})[el.dataset.v]; S.hDay = S.hDay || {}; if (on) delete S.hDay[el.dataset.v]; else S.hDay[el.dataset.v] = 1; L.forEach((a) => { if (on) delete S.hSel[a.id]; else S.hSel[a.id] = 1; }); render(true); },
   'h-map': () => { if (!Object.keys(S.hSel).length) return; Object.assign(MR(), { ids: S.hSel, r: 'sel', bar: -1, mode: '' }); S.hSel = null; S.insTab = 'mapTab'; render(); },
   'mr-r': (el) => { const m = MR(), v = el.dataset.v; if (v === 'own' && !m.from) { m.from = daysAgo(30); m.to = today(); } m.r = v; m.bar = -1; render(true); },
   'mr-mode': (el) => { MR().mode = el.dataset.v; render(true); }, 'mr-met': (el) => { MR().met = el.dataset.v; render(true); }, 'mr-bar': (el) => { const m = MR(), v = +el.dataset.v; m.bar = m.bar === v ? -1 : v; render(true); },
@@ -396,7 +396,7 @@ const A = {
     if (Cloud.enabled) { try { await cloudSync(); } catch (e) {} if (D.cloud.code) { shareText(tf('beGuardianLink', { link: joinLink('g') })); return; } }
     shareText(tf('beGuardianText', { url: DOWNLOAD_URL })); },
   'ch-join': () => { const n = new Date(), ym = n.getFullYear() + '-' + n.getMonth(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
-  skin: (el) => pickSkin(el.dataset.v), 'look-add': () => lookIn.click(), 'look-name': () => lookName2(), 'look-nav': (el) => lookSet('nav', el.dataset.v), 'look-del': () => lookDel(), 'look-mot': (el) => lookSet('mot', el.dataset.v), 'look-still': () => lookSet('still', !(skinNow() || {}).still), 'look-reset': () => lookReset(), 'look-flip': () => { const x = myLook(D.settings.skin); if (x) { x.ed = Object.assign({}, x.ed, { m: !(x.ed || {}).m }); save(); render(true); } },
+  skin: (el) => pickSkin(el.dataset.v), 'look-move': () => { D.settings.skinStill = !D.settings.skinStill; save(); render(true); }, 'look-name': () => lookName2(), 'look-nav': (el) => lookSet('nav', el.dataset.v), 'look-del': () => lookDel(), 'look-mot': (el) => lookSet('mot', el.dataset.v), 'look-still': () => lookSet('still', !(skinNow() || {}).still), 'look-reset': () => lookReset(), 'look-flip': () => { const x = myLook(D.settings.skin); if (x) { x.ed = Object.assign({}, x.ed, { m: !(x.ed || {}).m }); save(); render(true); } },
   theme: (el) => { D.settings.theme = el.dataset.v; D.settings.skin = ''; save(); render(true); },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
   remind: async () => { D.settings.remind = !D.settings.remind; save(); const ok = await scheduleReminders(true); if (D.settings.remind && !ok && native) toast(t('notifDenied')); render(true); },

@@ -4,8 +4,8 @@
 // values from Project Settings -> API below. Leave them empty to stay offline.
 window.BREATH_CONFIG = {
   webApp: true,
-  version: '1.0.37',
-  guide: '1.0.37',    // the guide in the app (gNew, GUIDE) was brought up to date for this version; the static test wants it equal to version
+  version: '1.0.38',
+  guide: '1.0.38',    // the guide in the app (gNew, GUIDE) was brought up to date for this version; the static test wants it equal to version
   schema: '1.0.35',   // the server version this app needs (supabase/schema.sql); unchanged when an app update needs nothing new on the server
   supabaseUrl: 'https://kcvobqnjzsuxlgthzsxq.supabase.co',
   supabaseAnonKey: 'sb_publishable_US9aXEF4Lyx5RhIhZAzfMw_Ul-ZhIDC',  // the publishable ("anon public") key (safe to ship: data is protected by row-level security)

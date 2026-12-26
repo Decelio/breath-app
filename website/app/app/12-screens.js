@@ -89,14 +89,14 @@ const homeNotice = () => [
 ].reduce((h, f) => h || f(), '');
 const M_ART = { walk1: 'stop', half: 'stop', goal: 'stop', bike: 'bike', cheer: 'heart', breathe: 'air', report: 'fix' };
 // ---------- a little more than usual (1.0.28, coach.js) ----------
-const upMin = (k, ride) => sum(D.acts.filter((a) => dk(a.ts) === k && (ride ? isRide(a.kind) : FOOT[a.kind])), (a) => (a.secs || 0) / 60);
+const upMin = (k, ride) => sum(onDay(k).filter((a) => (ride ? isRide(a.kind) : FOOT[a.kind])), (a) => (a.secs || 0) / 60);
 // shift 1 = the plan for tomorrow (for the reminder), where today already counts as yesterday
 function upPlan(shift) { shift = shift || 0; const L = [...Array(21)].map((_, i) => daysAgo(i + 1 - shift)), foot = L.map((k) => upMin(k, false)), bike = L.map((k) => upMin(k, true)), ride = sum(bike, (x) => x) > sum(foot, (x) => x);
   const p = Coach.plan(ride ? bike : foot), n = Math.floor(Date.now() / 864e5) + shift + (S.upN || 0), W = ride ? UP_RIDE : UP_WALK; return Object.assign(p, { ride, kind: ride ? 'bike' : 'walk', done: shift ? 0 : upMin(today(), ride), way: W[n % W.length], more: Math.max(0, p.goal - p.usual) }); }
 const UP_WALK = ['stop', 'long', 'next', 'turn', 'errand'], UP_RIDE = ['rlong', 'rerrand', 'rpark'];
 const upTitle = (p) => p.why === 'up' ? tf(p.ride ? 'upRide' : 'upWalk', { n: num(p.goal), u: num(p.usual) }) : tf('up_' + p.why, { n: num(p.goal), u: num(p.usual) });
 const upWay = (p) => tf('upw_' + p.way, { m: num(p.more || 5), h: num(Math.max(1, Math.round((p.more || 5) / 2))) });
-function checkUp() { const k = today(); if (D.upDay === k || !D.acts.some((a) => dk(a.ts) === k)) return; const p = upPlan(); if (p.done < p.goal) return; D.upDay = k; addPoints(5); save(); toast(tf('upDone', { n: num(p.goal) })); haptic('success'); }
+function checkUp() { const k = today(); if (D.upDay === k || !onDay(k).length) return; const p = upPlan(); if (p.done < p.goal) return; D.upDay = k; addPoints(5); save(); toast(tf('upDone', { n: num(p.goal) })); haptic('success'); }
 function vUp() { const p = upPlan(), left = Math.max(0, Math.ceil(p.goal - p.done)), W = (p.ride ? UP_RIDE : UP_WALK);
   return sheet('up-x', `<h3 style="font-size:21px;line-height:1.5">${upTitle(p)}</h3>
   <div class="upbar" aria-hidden="true"><i style="width:${Math.min(100, p.done / p.goal * 100)}%"></i>${p.usual && p.usual < p.goal ? `<u style="inset-inline-start:${p.usual / p.goal * 100}%"></u>` : ''}</div>
@@ -192,10 +192,10 @@ function vInsights() { const k = S.insTab, V = { history: vHistory, ranks: vRank
 }
 // ---------- many activities together (1.0.27): one map, a colour for each, thicker where you often go, and bars for the range ----------
 const MR = () => S.mr || (S.mr = { r: 'month', mode: '', met: 'km', ids: null, from: '', to: '', bar: -1 });
-function multiActs() { const m = MR(), n = new Date(); n.setHours(0, 0, 0, 0); let L, from, to = Date.now();
+function multiActs() { const m = MR(), n = new Date(dayStart(0)); let L, from, to = Date.now();
   if (m.r === 'sel' && m.ids) { L = D.acts.filter((a) => m.ids[a.id]); from = Math.min(...L.map((a) => a.ts)); to = Math.max(...L.map((a) => a.ts)); if (!L.length) from = to; }
   else { const c = (x, end) => new Date(x + (end ? 'T23:59:59' : 'T00:00:00')).getTime();
-    from = m.r === 'week' ? n.getTime() - 6 * 864e5 : m.r === 'month' ? new Date(n.getFullYear(), n.getMonth(), 1).getTime() : m.r === 'm3' ? new Date(n.getFullYear(), n.getMonth() - 2, 1).getTime() : m.r === 'own' && m.from ? c(m.from) : D.acts.length ? Math.min(...D.acts.map((a) => a.ts)) : n.getTime();
+    from = m.r === 'week' ? dayStart(6) : m.r === 'month' ? new Date(n.getFullYear(), n.getMonth(), 1).getTime() : m.r === 'm3' ? new Date(n.getFullYear(), n.getMonth() - 2, 1).getTime() : m.r === 'own' && m.from ? c(m.from) : D.acts.length ? Math.min(...D.acts.map((a) => a.ts)) : n.getTime();
     if (m.r === 'own' && m.to) to = c(m.to, true); if (to < from) [from, to] = [c(m.to), c(m.from, true)];
     L = D.acts.filter((a) => a.ts >= from && a.ts <= to && (S.mapKind === 'all' || a.kind === S.mapKind)); }
   return { L: L.slice().sort((x, y) => x.ts - y.ts), from, to }; }
@@ -236,14 +236,14 @@ function vMapTab() {
 // The chart above the list while choosing (owner, 2026-12-24: it was hidden under the map): one bar for each chosen day, also days with steps only
 const pickedDays = () => [...new Set(Object.keys(S.hDay || {}).concat(D.acts.filter((a) => S.hSel[a.id]).map((a) => dk(a.ts))))].sort();
 function vPickBars() { const K = pickedDays(), met = S.hMet || 'km', M = ['km', 'time', 'steps', 'acts'], fd = (k, o) => new Date(k + 'T12:00').toLocaleDateString(LOC(), o || { day: 'numeric', month: 'short' });
-  const rows = K.map((k) => { const L = D.acts.filter((a) => S.hSel[a.id] && dk(a.ts) === k), parts = met === 'steps' ? [['walk', k === today() ? stepsToday() : D.stepHist[k] || 0]] : KIND_IDS.map((q) => [q, sum(L.filter((a) => a.kind === q), MET[met])]).filter((x) => x[1] > 0); return { k, parts, v: sum(parts, (x) => x[1]) }; });
+  const rows = K.map((k) => { const L = onDay(k).filter((a) => S.hSel[a.id]), parts = met === 'steps' ? [['walk', k === today() ? stepsToday() : D.stepHist[k] || 0]] : KIND_IDS.map((q) => [q, sum(L.filter((a) => a.kind === q), MET[met])]).filter((x) => x[1] > 0); return { k, parts, v: sum(parts, (x) => x[1]) }; });
   const mx = Math.max(...rows.map((x) => x.v), 0), tot = sum(rows, (x) => x.v), hit = rows.find((x) => x.k === S.hBar), best = rows.reduce((a, b) => (!a || b.v > a.v ? b : a), null), show = hit || best;
   return `<div class="card col hpick" style="gap:8px"><div class="hrow">${M.map((k) => `<button class="chip${met === k ? ' on' : ''}" data-a="h-met" data-v="${k}" style="flex:none;min-height:40px;padding:0 13px">${t({ km: 'km', time: 'time', steps: 'steps', acts: 'pActs' }[k])}</button>`).join('')}</div>
    ${K.length ? `<div class="mut" role="status">${mx ? `${fd(show.k, { weekday: 'long', day: 'numeric', month: 'long' })}: <b>${metTxt(met, show.v)}</b>` : t('hNoVal')}</div><div class="rbars" style="height:104px">${rows.map((x) => `<div role="button" tabindex="0" data-a="h-bar" data-v="${x.k}" class="${S.hBar === x.k ? 'on' : ''}" aria-label="${esc(fd(x.k) + ': ' + metTxt(met, x.v))}"><div style="height:${mx ? (x.v / mx * 100).toFixed(1) : 0}%">${x.parts.slice().reverse().map(([q, v]) => `<i style="flex:${v};background:${met === 'steps' ? 'var(--green)' : Routes.kindOf(q)}"></i>`).join('')}</div></div>`).join('')}</div>
    <div class="row between mut" style="font-size:12px"><span>${fd(K[0])}</span>${K.length > 1 ? `<span>${fd(K[K.length - 1])}</span>` : ''}</div><div class="row between"><span class="mut">${tf('hDaysN', { n: num(K.length) })}</span><b>${metTxt(met, tot)}${K.length > 1 && met !== 'acts' ? ` · ${tf('hAvg', { v: metTxt(met, met === 'km' ? tot / K.length : Math.round(tot / K.length)) })}` : ''}</b></div>` : `<div class="mut">${t('hPickDays')}</div>`}</div>`; }
 // Every activity, day by day, with a kind filter; tap one for its route, sharing or deleting.
 // History by day (1.0.17): a month calendar — steps and km on every day — and a page for any day you tap.
-function dayData(k) { const acts = D.acts.filter((a) => dk(a.ts) === k).sort((x, y) => x.ts - y.ts), real = acts.filter((a) => !a.est);
+function dayData(k) { const acts = onDay(k).sort((x, y) => x.ts - y.ts), real = acts.filter((a) => !a.est);
   const steps = k === today() ? stepsToday() : (D.stepHist && D.stepHist[k]) || 0;
   return { k, acts, steps, km: sum(real, (a) => a.km), co2: sum(real, (a) => a.co2 || 0), pts: Math.round(sum(real, (a) => a.km * (PTS_PER_KM[a.kind] || 1))), secs: sum(acts, (a) => a.secs || 0) }; }
 // Persian: the solar calendar (month and week as in Iran, from Saturday), unless Settings says otherwise. Everyone else: the usual one, from Monday.
@@ -291,7 +291,7 @@ function vHistory() {
   const earth = `<div class="card col c-green" style="gap:12px;background:linear-gradient(135deg,var(--green-t),var(--card))"><div class="row" style="gap:10px">${Nafi('cheer', 56, level())}<div class="grow"><b style="font-size:17px">${t('earthGift')}</b><div class="mut">${t('earthGiftHint')}</div></div></div>
     <div class="g3" style="gap:8px">${[[num(co2M, 1), t('co2Month')], [num(co2All, 1), t('co2All')], [num(sum(real, (a) => a.km), 0), t('kmAll')]].map(([v, l]) => `<div class="tint col" style="gap:2px;align-items:center;padding:12px 6px;background:var(--card)"><b style="font-size:20px;color:var(--green-d)">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`).join('')}</div>
     ${co2All > 0 ? `<div class="mut" style="font-size:13px">${tf('treesEq', { n: num(Math.max(0, co2All / 0.06), 0) })}</div>` : ''}${co2Open()}</div>`;
-  const tk = today(), mine = D.acts.filter((a) => dk(a.ts) === tk).sort((x, y) => y.ts - x.ts), nSel = S.hSel ? Object.keys(S.hSel).length : 0;
+  const tk = today(), mine = onDay(tk).sort((x, y) => y.ts - x.ts), nSel = S.hSel ? Object.keys(S.hSel).length : 0;
   const pick = D.acts.length ? `<button class="btn sm ${S.hSel ? '' : 'soft'}" data-a="h-sel" aria-pressed="${!!S.hSel}">${ic(S.hSel ? 'x' : 'list', 18)}${t(S.hSel ? 'cancel' : 'hSelect')}</button>` : '';
   // Today, the days before it one tap away, any day through the calendar (owner, 2026-12-24)
   const dName = (k) => k === daysAgo(1) ? t('yesterday') : new Date(k + 'T12:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }), old = {}; if (S.hOld) D.acts.forEach((a) => { const k = dk(a.ts); if (k < tk && a.ts > Date.now() - S.hOld * 864e5) (old[k] = old[k] || []).push(a); });
@@ -326,7 +326,7 @@ function vRanks() {
 }
 function vPatterns() {
   const cells = []; let mx = 0;
-  const val = (k) => { const da = D.acts.filter((a) => dk(a.ts) === k), inActs = sum(da, (a) => a.steps || 0); return sum(da, actPts) + Math.max(0, (D.stepHist[k] || 0) - inActs) * 0.00075 * PTS_PER_KM.walk; };
+  const val = (k) => { const da = onDay(k), inActs = sum(da, (a) => a.steps || 0); return sum(da, actPts) + Math.max(0, (D.stepHist[k] || 0) - inActs) * 0.00075 * PTS_PER_KM.walk; };
   for (let i = 83; i >= 0; i--) { const v = val(daysAgo(i)); mx = Math.max(mx, v); cells.push(v); }
   const lvl = (v) => (v <= 0 ? 0 : v < mx * 0.25 ? 1 : v < mx * 0.5 ? 2 : v < mx * 0.75 ? 3 : 4), shade = ['var(--line)', 'var(--purple-t)', 'var(--purple)', 'var(--purple)', 'var(--purple-d)'];
   const cols = []; for (let c = 0; c < 12; c++) cols.push(cells.slice(c * 7, c * 7 + 7));
