@@ -19,7 +19,7 @@ Status: agreed 2026-12-24 and built in 1.0.34 (order, step 1). His words: no sup
 2. Only measured activities count, and only the server counts them. Missions, breathing, sharing and estimated walks keep growing the sapling but fill no cup: the phone alone could be tricked.
 3. Counting starts on the day of the release. An activity deleted later takes its part back, never below zero.
 4. The sapling, its level and the rankings stay as they are. On the screens where "points" is a reward, the cup is shown instead.
-5. A cup does not expire while no cafe takes part.
+5. Cups are kept: they add up from day to day and stay until they are used (his wish, 2026-12-26). The page shows what each day added (cofDays, counted on the phone like coffee_points on the server).
 
 ## QR
 - Shows only a random one-time code (no name, no e-mail, no account number). Made by the server, valid 5 minutes, a new one each time.

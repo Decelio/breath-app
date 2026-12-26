@@ -469,7 +469,7 @@ def cloud_flow(p, lang):
     if pg.locator('[data-a=g-invite]').count(): pg.locator('[data-a=g-invite]').first.click(); pg.wait_for_timeout(300)
     if not any(c[1].endswith('/rpc/group_invite') for c in calls): fail(f'{tag} invite not sent')
     pg.click('[data-a=g-chat]'); pg.wait_for_timeout(500); check(pg, tag + ' group chat')
-    pg.fill('#cvIn', 'Ciao a tutti'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+    pg.fill('#cvIn', 'Ciao a tutti'); pg.click('[data-a=cv-send]'); pg.wait_for_timeout(700)
     if 'Ciao a tutti' not in pg.inner_text('.tg-body'): fail(f'{tag} chat message not shown after sending')
     pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
 
@@ -566,7 +566,7 @@ def cloud_flow(p, lang):
     if not state['dm'] or 'Walk at 8' not in pg.inner_text('.tg-body'): fail(f'{tag} direct message not sent or not shown')
     pg.locator('.tg-b').last.click(button='right'); pg.wait_for_timeout(200); pg.click('[data-a=cv-reply]'); pg.wait_for_timeout(200)
     if pg.locator('.tg-reply').count() != 1: fail(f'{tag} reply bar not shown')
-    pg.fill('#cvIn', 'Yes, 8 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+    pg.fill('#cvIn', 'Yes, 8 is fine'); pg.click('[data-a=cv-send]'); pg.wait_for_timeout(700)
     if state['dm'][-1].get('reply_to') != [m['id'] for m in state['dm'][:-1] if 'Walk at 8' in (m['body'] or '')][-1] or pg.locator('.tg-q').count() < 1: fail(f'{tag} reply not sent with its quote')
     check(pg, tag + ' messages')
     # a plain tap does nothing (the menu needs a long press / right click, like Telegram)
@@ -598,7 +598,7 @@ def cloud_flow(p, lang):
     else:
         pg.click('[data-a=cv-edit]'); pg.wait_for_timeout(200)
         if pg.input_value('#cvIn') != 'Yes, 8 is fine': fail(f'{tag} edit did not put the text back in the box')
-        pg.fill('#cvIn', 'Yes, 8:15 is fine'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+        pg.fill('#cvIn', 'Yes, 8:15 is fine'); pg.click('[data-a=cv-send]'); pg.wait_for_timeout(500)
         if state['dm'][-1]['body'] != 'Yes, 8:15 is fine': fail(f'{tag} edit not saved')
         if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'edited') not in pg.inner_text('.tg-body'): fail(f'{tag} edited mark missing')
     pg.click('#cvStk'); check(pg, tag + ' stickers'); pg.click('[data-a=cv-stk][data-v=bravo]'); pg.wait_for_timeout(600)

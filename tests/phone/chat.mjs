@@ -19,6 +19,8 @@ check('the app opens and answers', await connect()); say('WebView ' + await js('
 await js("const D=B.D;D.profile.onboarded=true;D.profile.name='هادی';D.profile.age='25-34';D.lang='fa';D.settings.askedNotif=true;D.starterHidden=true;D.guideSeen=1;D.settings.ttOff=true;B.save();location.reload()"); await wait(5000); await connect(); shot('01-home');
 
 adb('shell settings put secure show_ime_with_hard_keyboard 1');
+// a busy emulator shows "Pixel Launcher isn't responding" above everything: close it before touching anything
+for (let i = 0; i < 8; i++) { if (!/Application Not Responding/.test(adb('shell dumpsys window windows'))) break; adb('shell am force-stop com.google.android.apps.nexuslauncher'); adb('shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'); await wait(4000); } start(); await wait(3000);
 await js(`const M=[{id:'m1',mine:false,body:'سلام، امروز راه می‌روی؟',created_at:new Date(Date.now()-6e4).toISOString(),read:false,kind:'text'}];window.__M=M;let n=0;
   Cloud.dmThread2=async(id,after)=>M.filter((m)=>!after||m.created_at>after).map((m)=>({...m}));Cloud.dmPost=async(id,body)=>{const m={id:'s'+(++n),mine:true,body,created_at:new Date().toISOString(),read:false,kind:'text'};setTimeout(()=>M.push(m),700);return m.id;};
   Cloud.reactionsOf=async()=>[];Cloud.dmChats=async()=>[];Cloud.notifs=async()=>[];B.D.cloud.uid='me';Chat.open('dm','a','سارا')`); await wait(5000); shot('chat-1');

@@ -7,8 +7,10 @@ Faults in the chat, reported by the owner. Nothing to do on the server.
 - On a phone Enter makes a new line and the green button sends; with a real keyboard Enter still sends.
 - A sent message stays visible until the server's copy arrives; quick messages one after the other all stay.
 - A message that was read leaves the bell, also when it was read on another phone.
+- History: nothing under 200 m is saved by itself, nothing under 50 m by hand (unless it has a photo). Old ones leave the list once and stay in D.tiny; steps are untouched. The calendar shows no "0.0".
+- Virtual coffee: cups were always kept on the server; the page now says so, shows what each day added and works without a net (last count).
 - tests/e2e_chat.py; tests/phone/chat.mjs with the real Android keyboard (branch phone/chat<n>).
-Moved or removed: nothing.
+Moved or removed: activities under 200 m (automatic) and under 50 m (by hand) are no longer in the list.
 
 ## 1.0.39 (2026-12-26)
 Owner: run supabase/schema.sql (1.0.39) and redeploy the push function (texts for promises).
