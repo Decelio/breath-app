@@ -1,10 +1,11 @@
 # 1.0.40: his four faults in writing a post (2026-12-26): it jumps to the top, it closes without asking, the route disappears behind many photos, "Edit" cannot move photos. Run: python3 tests/e2e_post.py [folder for pictures]
-import io, json, pathlib, sys
-from PIL import Image
+import json, pathlib, struct, sys, zlib
 OUTDIR = sys.argv[1] if len(sys.argv) > 1 else ''
 exec(pathlib.Path(__file__).with_name('e2e_plan.py').read_text(encoding='utf8').split('\nwith sync_playwright() as p:')[0]); OUT = OUTDIR
 DB = {}
-def pic(i): f = io.BytesIO(); Image.new('RGB', (400, 500), (30 * i % 255, 90, 200 - 20 * i)).save(f, 'JPEG'); return {'name': f'{i}.jpg', 'mimeType': 'image/jpeg', 'buffer': f.getvalue()}
+def pic(i):   # a picture of one colour, written by hand: the build server has no Pillow
+    k = lambda n, d: struct.pack('>I', len(d)) + n + d + struct.pack('>I', zlib.crc32(n + d)); row = b'\0' + bytes((30 * i % 255, 90, 200 - 20 * i)) * 400
+    return {'name': f'{i}.png', 'mimeType': 'image/png', 'buffer': b'\x89PNG\r\n\x1a\n' + k(b'IHDR', struct.pack('>IIBBBBB', 400, 500, 8, 2, 0, 0, 0)) + k(b'IDAT', zlib.compress(row * 500)) + k(b'IEND', b'')}
 R0 = [[45.05 + i * .0004, 7.66 + i * .0003, 1.4] for i in range(80)]
 def server(route):
     u = route.request.url; st = 200; body = []; J = json.loads(route.request.post_data or '{}') if route.request.method == 'POST' and 'rpc/' in u else {}
