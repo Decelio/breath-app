@@ -2,5 +2,7 @@
 Rule (2026-12-26, his words: "you do not answer some of my sentences; this must never happen again"): before every report, split ALL his messages since the last one into single sentences. Every question gets an answer in the report itself, also when nothing was built; writing it only in a file does not count. What stays open is listed here until he has the answer.
 | Asked | What | State |
 |---|---|---|
-| 2026-12-26 11:36 | Find friends in the contacts | issue 18, his decision on the order open |
+| 2026-12-26 11:36 and 20:45 | Find friends in the contacts | built in 1.0.42 (numbers are not checked by SMS) |
+| 2026-12-26 20:45 | A film of the way, a 3D view, a question before leaving | built in 1.0.42 |
+| 2026-12-26 20:45 | Explain the six-week plan | docs/six-weeks.md, his yes to the plan is open |
 | 2026-12-26 18:45 | Pages on Instagram, LinkedIn, X | pictures and texts given; he has to sign up himself (password, code) |

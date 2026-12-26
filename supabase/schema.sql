@@ -3796,6 +3796,43 @@ begin
 end $$;
 grant execute on function public.post_arrange(uuid, text[], int) to authenticated;
 
+-- =====================================================================
+-- 1.0.42: friends from the contacts (owner, 2026-12-26)
+--  * the phone sends SHA-256 fingerprints of the numbers, never the names; they are compared and not stored
+--  * only adults who said yes ("people who have my number may find me") can be found, only by adults, never across a block
+--  * a number belongs to one account; it is written by the person and not checked by SMS, so finding is only a suggestion: friendship still needs a yes
+--  * 5000 numbers a day for each account, so nobody can try out numbers one after the other
+-- =====================================================================
+create table if not exists public.phone_finds (user_id uuid primary key references public.profiles(id) on delete cascade, hash text not null unique check (hash ~ '^[0-9a-f]{64}$'));
+create table if not exists public.contact_asks (user_id uuid not null references public.profiles(id) on delete cascade, day date not null default current_date, n int not null default 0, primary key (user_id, day));
+alter table public.phone_finds enable row level security; alter table public.contact_asks enable row level security;   -- no rules: only the two functions below
+revoke all on public.phone_finds, public.contact_asks from anon, authenticated;
+create or replace function public.set_phone_find(number text) returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); h text;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  if number is null then delete from phone_finds where user_id = me; return; end if;
+  if not is_adult(me) then raise exception 'adults_only'; end if;
+  if number !~ '^\+[0-9]{8,15}$' then raise exception 'bad_number'; end if;
+  h := encode(sha256(convert_to(number, 'UTF8')), 'hex');
+  if exists (select 1 from phone_finds f where f.hash = h and f.user_id <> me) then raise exception 'number_taken'; end if;
+  insert into phone_finds(user_id, hash) values (me, h) on conflict (user_id) do update set hash = excluded.hash;
+end $$;
+create or replace function public.phone_find_on() returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from phone_finds where user_id = auth.uid()) $$;
+create or replace function public.contacts_find(hashes text[]) returns table(h text, user_id uuid, name text, handle text, relation text) language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); k int := coalesce(array_length(hashes, 1), 0); total int;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  if not is_adult(me) then raise exception 'adults_only'; end if;
+  if k = 0 then return; end if; if k > 1000 then raise exception 'too_many'; end if;
+  delete from contact_asks c where c.user_id = me and c.day < current_date;
+  insert into contact_asks as c (user_id, n) values (me, k) on conflict on constraint contact_asks_pkey do update set n = c.n + excluded.n returning c.n into total;
+  if total > 5000 then raise exception 'too_many_tries'; end if;
+  return query select f.hash, p.id, coalesce(p.display_name, 'Friend'), p.handle, person_rel(me, p.id) from phone_finds f join profiles p on p.id = f.user_id
+    where f.hash = any (hashes) and f.user_id <> me and is_adult(f.user_id) and not blocked_between(me, f.user_id) order by p.display_name limit 200;
+end $$;
+grant execute on function public.set_phone_find(text), public.phone_find_on(), public.contacts_find(text[]) to authenticated;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -3820,7 +3857,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.40' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.42' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

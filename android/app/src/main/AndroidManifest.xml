@@ -92,6 +92,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 1.0.42: "find friends in my contacts", asked only after a tap on that button -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Health Connect: Breath only reads steps. Strip the plugin's other health permissions. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.WRITE_STEPS" tools:node="remove" />

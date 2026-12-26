@@ -19,7 +19,7 @@ jobs:
           - { name: 'planner, account, groups, people', run: 'python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py && python tests/e2e_coffee.py' }
           - { name: 'trips, health, looks', run: 'python tests/e2e_trips.py && python tests/e2e_health.py && python tests/e2e_skins.py' }
           - { name: 'social and sharing', run: 'python tests/e2e_social.py' }
-          - { name: 'guardians and the fixed map', run: 'python tests/e2e_guard.py && python tests/e2e_map.py && python tests/e2e_chat.py && python tests/e2e_post.py' }
+          - { name: 'guardians and the fixed map', run: 'python tests/e2e_guard.py && python tests/e2e_map.py && python tests/e2e_chat.py && python tests/e2e_post.py && python tests/e2e_film.py' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

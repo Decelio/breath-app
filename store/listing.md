@@ -119,6 +119,7 @@ Geen advertenties. Geen verkoop van gegevens. Je activiteiten blijven op je tele
 | Health & fitness: steps / activity | Yes. Daily step totals and activity summaries (kind, km, time, CO₂) | No | App functionality | Yes |
 | Personal info: name, user ID (Breath ID) | Yes | No | App functionality, account | Name optional |
 | Personal info: phone number | Only if the user adds it for friends | No | App functionality | Yes |
+| Contacts | From 1.0.42, only after a tap and the Android permission: SHA-256 codes of the numbers, compared once, not stored ("processed ephemerally"); names are not sent. Needs the declaration for READ_CONTACTS if Google asks for it: core use = finding friends who already use the app | No | App functionality | Yes |
 | Photos | Profile photos, photos in posts and chats, report photos the user chooses to send | No | App functionality | Yes |
 | Audio: voice messages | Only voice notes the user sends in a chat. Voice commands are handled by the phone's speech service and not stored | No | App functionality | Yes |
 | Messages: other in-app messages | Direct and group messages, stickers, poll votes | No | App functionality | Yes |

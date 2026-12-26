@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.42 (2026-12-26, not released yet)
+Server: run schema.sql 1.0.42 (contacts).
+- Sharing: two films for one activity, "the line grows" and "a flight over your route" (3D). Made on the phone (www/film.js, app/07b-film.js, BMap.film), mp4, 1080 wide, with the kilometres and time counting up. Only the private part of a route is shown.
+- Back on the first page asks before Breath closes.
+- Friends from the contacts (Social, People): only after a tap and Android's question; numbers go to the server as codes and are not stored; found are only adults who switched it on (off by default).
+Moved or removed: nothing. "Copy" is hidden while a film is in front, because phones cannot paste films.
+
 ## 1.0.41 (2026-12-26)
 Nothing new on the server (schema 1.0.40).
 - Chat: pull a message to the left to answer it, like Telegram. It existed, but a finger that moved a little up or down made the phone scroll and the answer was lost.

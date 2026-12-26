@@ -196,7 +196,7 @@ window.Cloud = (() => {
     removeAct: async (id) => { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); save(); await session(); return call('/rest/v1/activities?client_id=eq.' + encodeURIComponent(String(id)), { method: 'DELETE', prefer: 'return=minimal' }); },
     circle: () => rpc('my_circle'),
     setHandle: async (h) => { const v = await rpc('set_handle', { h }); D.cloud.handle = v; save(); return v; },
-    search: (q) => rpc('search_people', { q }),
+    search: (q) => rpc('search_people', { q }), contactsFind: (hashes) => rpc('contacts_find', { hashes }), setPhoneFind: (number) => rpc('set_phone_find', { number }), phoneFindOn: () => rpc('phone_find_on', {}),
     request: (to, kind) => rpc('send_request', { to_user: to, kind }),
     answer: (id, accept) => rpc('answer_request', { id, accept }),
     cancelReq: (id) => rpc('cancel_request', { id }),

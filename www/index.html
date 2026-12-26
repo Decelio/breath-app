@@ -355,6 +355,7 @@ input[type=range]{width:100%;height:40px;accent-color:var(--green-d)}
 .sh-car{flex:1 1 0;min-height:180px;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center;padding-inline:max(24px,calc(50vw - 24vh));container-type:size}.sh-car::-webkit-scrollbar{display:none}
 .sh-card{flex:none;scroll-snap-align:center;height:min(100cqh,calc(78vw*1.25));aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:#1D2C24;display:flex;align-items:center;justify-content:center;position:relative}.sh-car.story .sh-card:not(.clear){height:min(100cqh,calc(78vw*1.777));aspect-ratio:9/16}.sh-card img{width:100%;height:100%;display:block;object-fit:contain}.sh-card img:not([src]){visibility:hidden}
 .sh-card.wait{background:linear-gradient(100deg,#1D2C24 30%,#2A3E33 50%,#1D2C24 70%) 0 0/200% 100%;animation:shw 1.3s linear infinite}@keyframes shw{to{background-position:-200% 0}}.sh-card.clear{background:repeating-conic-gradient(#33463B 0 25%,#3E5347 0 50%) 0 0/24px 24px}
+.sh-card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.sh-play,.sh-make{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,26,18,.32);color:#fff;font-weight:800;font-size:16px}.sh-play svg{width:74px;height:74px;padding:20px 17px 20px 23px;border-radius:50%;background:rgba(255,255,255,.94);color:#1F7A4B;box-sizing:border-box}.sh-play span{text-shadow:0 1px 8px rgba(0,0,0,.7)}.sh-play:disabled{opacity:.5}.sh-make{background:rgba(10,26,18,.66)}.sh-make b{font-size:34px}.sh-make i{width:62%;height:8px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}.sh-make u{display:block;height:100%;background:#CFE8C4}
 .sh-add{display:flex;flex-direction:column;align-items:center;gap:10px;color:#CFE8C4;border:2px dashed rgba(207,232,196,.4);border-radius:18px;padding:34px 26px}
 .sh-dots{display:flex;justify-content:center;gap:6px;padding:12px 0 2px}.sh-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.28)}.sh-dots i.on{background:#fff;width:20px;border-radius:4px}.sh-note{text-align:center;font-size:13.5px;color:#BBD0C1;min-height:22px;padding:2px 20px}
 .sh-tray{padding:8px 16px;display:flex;flex-direction:column;gap:8px}.studio .txt{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)}.studio .mut{color:#BBD0C1}.studio .swt.on{border-color:#fff}
@@ -463,6 +464,7 @@ input[type=range]{width:100%;height:40px;accent-color:var(--green-d)}
 <script src="planner.js"></script>
 <script src="fusion.js"></script>
 <script src="path.js"></script>
+<script src="film.js"></script>
 <script src="health.js"></script>
 <script src="app/01-core.js"></script>
 <script src="app/02-store.js"></script>
@@ -472,6 +474,7 @@ input[type=range]{width:100%;height:40px;accent-color:var(--green-d)}
 <script src="app/05-recorder.js"></script>
 <script src="app/06-maps.js"></script>
 <script src="app/07-share.js"></script>
+<script src="app/07b-film.js"></script>
 <script src="app/08-detect.js"></script>
 <script src="app/09-voice-ui.js"></script>
 <script src="app/10-social-data.js"></script>
@@ -491,6 +494,7 @@ input[type=range]{width:100%;height:40px;accent-color:var(--green-d)}
 <script src="app/16c-coffee.js"></script>
 <script src="app/16d-promise.js"></script>
 <script src="app/16e-post.js"></script>
+<script src="app/16f-contacts.js"></script>
 <script src="app/17-start.js"></script>
 <script src="chat.js"></script>
 <script src="tree.js"></script>

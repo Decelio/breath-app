@@ -1,0 +1,72 @@
+# 1.0.42: a way as a film (line and 3D flight), the question before the app closes, friends from the contacts. Run: python3 tests/e2e_film.py [folder for pictures and films]
+import base64, json, pathlib, re, sys
+OUTDIR = sys.argv[1] if len(sys.argv) > 1 else ''
+exec(pathlib.Path(__file__).with_name('e2e_plan.py').read_text(encoding='utf8').split('\nwith sync_playwright() as p:')[0]); OUT = OUTDIR
+DB = {}
+WAY = [[45.0628, 7.6936], [45.0600, 7.6908], [45.0571, 7.6881], [45.0540, 7.6862], [45.0512, 7.6858], [45.0498, 7.6835], [45.0520, 7.6822], [45.0550, 7.6835], [45.0580, 7.6858]]
+R0 = [[a[0] + (b[0] - a[0]) * k / 14, a[1] + (b[1] - a[1]) * k / 14, 1.4] for a, b in zip(WAY, WAY[1:]) for k in range(14)]
+def server(route):
+    u = route.request.url; st = 200; body = []; J = json.loads(route.request.post_data or '{}') if route.request.method == 'POST' and 'rpc/' in u else {}
+    if '/auth/' in u: body = {'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': 'me'}}
+    elif 'breath_schema' in u: body = '9.9.9'
+    elif 'rpc/contacts_find' in u:
+        DB['asked'].append(J['hashes'])
+        if DB.get('st'): st, body = DB['st']
+        else: body = [{'h': h, 'user_id': 'u' + str(i), 'name': 'Mina <b>', 'handle': 'mina', 'relation': 'none'} for i, h in enumerate(J['hashes']) if h in DB['known']]
+    elif 'rpc/set_phone_find' in u: DB['find'].append(J['number']); body = None
+    elif 'rpc/phone_find_on' in u: body = bool(DB['find'] and DB['find'][-1])
+    route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
+def tiles(route):   # the map without its pictures: the camera, the line and the numbers are what is tested here
+    u = route.request.url; H = {'access-control-allow-origin': '*'}
+    if u.endswith('/planet'): return route.fulfill(status=200, content_type='application/json', headers=H, body=json.dumps({'tilejson': '3.0.0', 'tiles': ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf'], 'minzoom': 0, 'maxzoom': 14}))
+    route.fulfill(status=200, content_type='application/x-protobuf', headers=H, body=b'')
+def boxes(b, a=0, z=None):
+    z = len(b) if z is None else z; o = []
+    while a < z: n = int.from_bytes(b[a:a + 4], 'big'); o.append((b[a + 4:a + 8].decode(), a, n)); a += n
+    return o
+INIT = """window.BreathMaps = true; const real = window.plug;"""
+with sync_playwright() as p:
+    for lang in ['fa', 'en']:
+        errs = []; tag = f'[{lang}]'; DB.clear(); DB.update(asked=[], find=[], known=['b' * 64])
+        b, pg = new_page(p, errs, server); pg.set_viewport_size({'width': 380, 'height': 760}); pg.context.route(re.compile('tiles.openfreemap.org'), tiles); onboard(pg, lang); J = pg.evaluate; w = pg.wait_for_timeout; shot = lambda n: pg.screenshot(path=f'{OUT}/film-{lang}-{n}.png') if OUT else None
+        J("(r) => { window.BreathMaps = true; const D = BreathTest.D; D.profile.age = '25-34'; D.settings.privTrim = 0; D.acts = [{ id: 'w1', kind: 'walk', km: 3.2, secs: 2400, co2: .5, ts: Date.now() - 36e5, steps: 4000, pts: r }]; BreathTest.save(); FILM.live.s = 1.2; FILM.live.tail = .3; FILM.fly.s = 1.2; FILM.fly.tail = .8; }", R0)
+        # the studio offers both films, each with a still picture and a button; sending waits for the film
+        J("openShare('w1')"); pg.wait_for_function("Object.keys(S.share.img).length >= 6", timeout=90000); ks = J("shareTpls(findAct('w1'))"); ok(ks[:4] == ['map', 'live', 'fly', 'map3'], f'{tag} cards: {ks}')
+        go = lambda k: (J("(k) => { document.querySelector(`.sh-card[data-k=\"${k}\"]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); }", k), w(500))
+        for k in ['live', 'fly']:
+            go(k); ok(J("S.share.tpl") == k, f'{tag} the card {k} is not in front: {J("S.share.tpl")}'); ok(pg.locator('#shGo [data-pic]').first.is_disabled(), f'{tag} {k}: can be sent before it is made'); ok(not pg.locator('#shGo [data-v=copy]').is_visible(), f'{tag} {k}: copy is offered for a film')
+            check(pg, f'{tag} {k} card'); shot(k + '-card'); pg.click(f'[data-a=film-go][data-v={k}]'); w(250); ok(pg.locator('[data-a=film-stop]').count() == 1, f'{tag} {k}: no progress'); shot(k + '-make')
+            pg.wait_for_function("(k) => !S.share.mk", arg=k, timeout=240000); v = J("(k) => (S.share.vid || {})[k] || null", k); ok(v, f'{tag} {k}: no film ({J("S.filmErr || document.body.innerText.slice(-80)")})')
+            if not v: continue
+            w(600); q = J("() => { const v = document.querySelector('.sh-card[data-k=' + S.share.tpl + '] video'); return v && [v.videoWidth, v.videoHeight, v.duration, v.error && v.error.message]; }"); fr = J(f"FILM.{k}"); ok(q and q[0] == 1080 and q[1] == 1344 and abs(q[2] - fr['s'] - fr['tail']) < .1, f'{tag} {k}: the film is {q}')
+            ok(not pg.locator('#shGo [data-pic]').first.is_disabled(), f'{tag} {k}: a finished film cannot be sent'); check(pg, f'{tag} {k} film'); shot(k + '-done')
+            raw = base64.b64decode(J("async (k) => { const u = new Uint8Array(await (await fetch(S.share.vid[k].url)).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 9e3) s += String.fromCharCode(...u.subarray(i, i + 9e3)); return btoa(s); }", k)); B = boxes(raw); ok([x[0] for x in B] == ['ftyp', 'moov', 'mdat'] and B[-1][1] + B[-1][2] == len(raw), f'{tag} {k}: boxes {B}')
+            if OUT: pathlib.Path(f'{OUT}/{lang}-{k}.mp4').write_bytes(raw)
+        with pg.expect_download() as d: J("navigator.canShare = undefined; navigator.share = undefined; sendShare('save')")
+        ok(d.value.suggested_filename.endswith('.mp4'), f'{tag} saved as {d.value.suggested_filename}')
+        # another colour or another size makes an old film wrong: it goes; closing stops the work
+        J("BreathTest.A['sh-fmt']({ dataset: { v: 'story' } })"); w(200); ok(not J("Object.keys(S.share.vid).length"), f'{tag} an old film stays after the size changed'); go('live'); J("filmMake('live')"); w(200); J("BreathTest.A['sh-close']()"); w(1500); ok(J("S.share") is None and pg.locator('video').count() == 0, f'{tag} the studio does not close')
+        # a phone without an encoder says so and keeps the pictures
+        J("openShare('w1')"); pg.wait_for_function("S.share.img.live", timeout=90000); go('live'); J("window.VE = VideoEncoder; VideoEncoder.isConfigSupported = async () => ({ supported: false }); filmMake('live')"); w(1500); ok(J("S.share.mk == null && !(S.share.vid || {}).live") and J("(document.querySelector('.toast') || document.body).innerText.includes(t('vidNo'))"), f'{tag} no word about a missing encoder'); J("BreathTest.A['sh-close']()")
+        ok(J("(() => { const e = D.profile.age; D.profile.age = '13-17'; const r = shareTpls(findAct('w1')); D.profile.age = e; return r; })()")[0] not in ('map', 'live', 'fly'), f'{tag} a map film for somebody under 18')
+        # back on the first page asks
+        J("S.detail = null; BreathTest.S.screen = 'home'; NAV.length = 0; BreathTest.render()"); r = J("BreathTest.goBack()"); w(100); ok(r == 'ask' and pg.locator('[data-a=exit-go]').is_visible(), f'{tag} back on Home: {r}'); check(pg, tag + ' leave?'); shot('exit'); ok(J("BreathTest.goBack()") == 'closed' and pg.locator('[data-a=exit-go]').count() == 0, f'{tag} back does not close the question')
+        J("BreathTest.goBack()"); w(60); pg.click('[data-a=exit-stay]'); ok(not J("S.exit"), f'{tag} Stay does not stay')
+        # contacts: not in the browser copy; on a phone only after a tap, without names on the way
+        J("BreathTest.S.screen = 'together'; BreathTest.S.togTab = 'people'; BreathTest.render()"); w(300); ok(pg.locator('[data-a=con-open]').count() == 0, f'{tag} contacts in the browser copy')
+    # the phone's side invented: the plugin is a const, so the page is loaded once more with it
+        pg.context.add_init_script("window.__con = { deny: false, n: 0 }; window.__BreathContacts = { read: async () => { __con.n++; if (__con.deny) throw new Error('denied'); return { list: [{ n: 'مینا خانه', h: 'b'.repeat(64) }, { n: 'Ali', h: 'c'.repeat(64) }] }; }, normal: async ({ number }) => { if (!/^\\+/.test(number)) throw new Error('bad_number'); return { number: number.replace(/[^0-9+]/g, '') }; } };")
+        pg.context.route(re.compile(r'app/16f-contacts\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=pathlib.Path('www/app/16f-contacts.js').read_text(encoding='utf8').replace("plug('BreathContacts')", 'window.__BreathContacts')))
+        pg.reload(); w(900); J("BreathTest.D.cloud.uid = BreathTest.D.cloud.uid || 'me'; BreathTest.D.settings.phoneFind = false; BreathTest.S.screen = 'together'; BreathTest.S.togTab = 'people'; BreathTest.render()"); w(300); ok(pg.locator('[data-a=con-open]').count() == 1, f'{tag} no way to the contacts'); shot('people')
+        pg.click('[data-a=con-open]'); w(150); ok(J("__con.n") == 0 and not DB['asked'], f'{tag} contacts read before the tap'); check(pg, tag + ' contacts why'); shot('con-1')
+        J("__con.deny = true"); pg.click('[data-a=con-go]'); w(300); ok(pg.locator('[data-a=con-set]').count() == 1 and not DB['asked'], f'{tag} no help after "no"'); check(pg, tag + ' contacts denied')
+        J("__con.deny = false"); pg.click('[data-a=con-go]'); w(500); ok(DB['asked'] == [['b' * 64, 'c' * 64]], f'{tag} sent to the server: {DB["asked"]}'); ok(pg.locator('.ov [data-a=ppl-open]').count() == 1 and 'مینا خانه' in pg.locator('.ov .card').inner_text() and pg.locator('.ov b b').count() == 0, f'{tag} the found friend is not shown right'); check(pg, tag + ' contacts found'); shot('con-2')
+        ok('مینا خانه' not in J("JSON.stringify(BreathTest.D)") and 'مینا خانه' not in J("JSON.stringify(Object.entries(localStorage))"), f'{tag} a contact is stored')
+        J("BreathTest.D.profile.phone = ''"); pg.click('[data-a=con-me]'); w(200); ok(pg.locator('#conNum').count() == 1, f'{tag} no field for the number'); check(pg, tag + ' my number'); shot('con-3'); pg.fill('#conNum', '333 123 4567'); pg.click('[data-a=con-num]'); w(200); ok(not DB['find'], f'{tag} a number without a country went out'); pg.fill('#conNum', '+39 333 123 4567'); pg.click('[data-a=con-num]'); w(400); ok(DB['find'] == ['+393331234567'] and J("BreathTest.D.settings.phoneFind") is True, f'{tag} my number: {DB["find"]}')
+        pg.click('[data-a=con-me]'); w(300); ok(DB['find'][-1] is None and J("BreathTest.D.settings.phoneFind") is False, f'{tag} it cannot be switched off')
+        DB['st'] = (400, {'message': 'too_many_tries'}); J("S.con.st = 'ask'; BreathTest.A['con-go']()"); w(400); ok(J("S.con.err") == 'conMany', f'{tag} too many: {J("S.con.err")}'); DB['st'] = (404, {'code': 'PGRST202', 'message': 'Could not find the function'}); J("BreathTest.A['con-go']()"); w(400); ok(J("S.con.err") == 'serverOldHint', f'{tag} old server: {J("S.con.err")}'); DB['st'] = None
+        J("BreathTest.goBack()"); ok(J("S.con") is None, f'{tag} back does not close the contacts'); J("BreathTest.D.profile.age = '13-17'; BreathTest.render()"); ok(pg.locator('[data-a=con-open]').count() == 0, f'{tag} contacts for somebody under 18')
+        PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if '404' not in e and '400' not in e); b.close()
+for x in PROBLEMS: print(x)
+print(f'{len(PROBLEMS)} problem(s)' if PROBLEMS else 'film, exit and contacts checks passed')
+sys.exit(1 if PROBLEMS else 0)

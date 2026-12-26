@@ -103,7 +103,7 @@ public class SystemPlugin extends Plugin {
     public void shareTo(PluginCall call) {
         try {
             Uri uri = shareUri(call);
-            Intent i = new Intent(Intent.ACTION_SEND).setType("image/png").setPackage(call.getString("pkg"))
+            Intent i = new Intent(Intent.ACTION_SEND).setType(call.getString("mime", "image/png")).setPackage(call.getString("pkg"))
                 .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, call.getString("text", ""))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             i.setClipData(ClipData.newRawUri("Breath", uri));
@@ -129,12 +129,14 @@ public class SystemPlugin extends Plugin {
         Uri item = null;
         try {
             File f = cacheFile(call);
+            String mime = call.getString("mime", "image/png");
+            boolean film = mime.startsWith("video/");
             ContentValues v = new ContentValues();
             v.put(MediaStore.Images.Media.DISPLAY_NAME, call.getString("name", "Breath.png"));
-            v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-            v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Breath");
+            v.put(MediaStore.Images.Media.MIME_TYPE, mime);
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, (film ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/Breath");
             v.put(MediaStore.Images.Media.IS_PENDING, 1);
-            item = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            item = cr.insert(film ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
             if (item == null) throw new IllegalStateException("no_item");
             try (InputStream in = new FileInputStream(f); OutputStream out = cr.openOutputStream(item)) {
                 if (out == null) throw new IllegalStateException("no_stream");
