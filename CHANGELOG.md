@@ -3,8 +3,9 @@
 ## 1.0.44 (2026-12-27)
 Server: nothing to do (schema stays 1.0.42).
 - Fixed: when a friend is your Guardian and you guard him too, the two labels covered his name in Social > People (his picture). They stand under the name now; a long name is shortened.
+- Fixed: the trees of the week now fit the steps. A ride counted as steps and made a full tree on a day with few; the height went in jumps and hardly changed above 8,000. Now the height follows the steps evenly up to 14,000, and the fruit too.
 - "1 days left" is "1 day left".
-Moved or removed: the two labels moved from beside the name to under it.
+Moved or removed: the two labels moved from beside the name to under it; rides no longer make the tree of a day taller (they stay on the page of the day).
 
 ## 1.0.43 (2026-12-27)
 Server: nothing to do (schema stays 1.0.42).
