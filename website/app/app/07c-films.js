@@ -1,7 +1,7 @@
 // Several ways as one film (1.0.43, his wish of 2026-12-27): days in their order, a colour for each type, and what a thick line means.
 // One scene for each place (ways far from each other do not share a map). In a scene every activity is drawn after the one before it, with its type and day on top;
 // a way that is used again gets thicker; the numbers add up; the end says which colour is which type, how thick is how often, and marks the way used most.
-const MANY = { places: 5, min: 7, max: 18, each: 0.7, hold: 0.5, tail: 2.8, fade: 0.35, slow: 350 };
+const MANY = { places: 5, min: 7, max: 18, each: 0.7, hold: 0.5, tail: 2.8, fade: 0.35, slow: 350, slow1: 700 };
 const listMode = (a) => (Object.keys(a.by || {}).length > 1 ? 'kind' : 'act');
 const topTxt = (T) => tf('tkTop', { n: num(T.n), m: T.m >= 950 ? num(T.m / 1000, 1) + ' ' + t('km') : num(Math.round(T.m / 50) * 50) + ' ' + t('uM') });
 const thickW = (max) => (max < 3 ? [1, 2].slice(0, Math.max(1, max)) : max < 5 ? [1, 2, max] : [1, 3, max >= 8 ? 8 : max]);   // from 8 times on a line grows no more
@@ -25,7 +25,7 @@ function manyPlan(a, fps) { const by = new Map(actPriv(a).byAct.map((q) => [q.id
   return { scenes, n: f, mode, places: all, A }; }
 // the sum of everything the film has shown so far; activities without a route, or of a place that is left out, are added at the end
 function manySum(a, seen, act, u, end) { if (end) return a; const o = { km: 0, secs: 0, gain: 0, co2: 0, steps: 0 }; for (const q of seen.concat([act])) for (const w in o) o[w] += (+q[w] || 0) * (q === act ? u : 1); return Object.assign({}, a, { km: Math.max(0.001, o.km), secs: Math.max(1, o.secs), gain: Math.max(1, Math.round(o.gain)), co2: Math.max(1e-6, o.co2), steps: Math.max(1, Math.round(o.steps)) }); }
-async function filmMany(a, s, k, F, gone, onp, keep) {
+async function filmMany(a, s, k, F, gone, onp, keep, calm) {
   const G = await filmStage(a, s, k), { W, H, x, c, story, T, keys } = G, fps = F.fps, P = manyPlan(a, fps), multi = s.col === 'multi', one = SHARE_COL[s.col] || SHARE_COL.orange, casing = s.col === 'white' ? 'rgba(23,35,26,.7)' : '#fff', top = story ? 230 : 40, last = P.scenes.length - 1, yp = story ? 214 : 70;
   if (!P.scenes.length) throw new Error('no_map'); const color = (q) => (multi ? q.col : one), LW = 15;
   const pill = (q, sc, si) => { const px = 30, rtl = D.lang === 'fa', s1 = [t(KINDS[q.kind] ? q.kind : 'walk'), new Date(q.act.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })].concat(P.scenes.length > 1 ? [tf('tkPlace', { i: num(si + 1), n: num(P.scenes.length) })] : []).join(' · '); x.save(); x.font = cFont(800, px); const w = Math.min(W - 60, x.measureText(s1).width + 92), l = (W - w) / 2; x.fillStyle = 'rgba(255,255,255,.93)'; rr(x, l, yp - 34, w, 68, 34); x.fill(); const dx = rtl ? l + w - 38 : l + 38; x.fillStyle = color(q); x.beginPath(); x.arc(dx, yp, 13, 0, 7); x.fill(); x.fillStyle = '#1C3A2B'; x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.fillText(s1, rtl ? dx - 28 : dx + 28, yp + 10, w - 86); x.restore(); };
@@ -38,7 +38,7 @@ async function filmMany(a, s, k, F, gone, onp, keep) {
     P.scenes.forEach((sc, i) => { const b0 = -35 + i * 40; views[i] = { b0, cam: M.fit(sc.pts, [b0, b0 + 35, b0 + 70]) }; });
     const J = P.scenes.flatMap((sc, i) => [0, 0.35, 0.7, 1].map((u) => [i, u])); for (let j = 0; j < J.length && !gone(); j++) { const v = views[J[j][0]]; await M.look(v.cam, v.b0 + 70 * J[j][1], 3000); onp((j + 1) / J.length * 0.12);
       // a slow phone: how long does one turn of the camera take? Too long: it stands still, one picture of the map for each place, and the film is made in the time of the flat one
-      if (j === 3) { const t0 = performance.now(), px = document.createElement('canvas').getContext('2d'); for (const u of [0.95, 0.9]) { await M.look(v.cam, v.b0 + 70 * u, 700); px.drawImage(M.canvas(), 0, 0, 1, 1); px.getImageData(0, 0, 1, 1); } S.filmMs = Math.round((performance.now() - t0) / 2); if (S.filmMs > MANY.slow) { spin = 0; break; } } }
+      if (j === 3) { const t0 = performance.now(), px = document.createElement('canvas').getContext('2d'); for (const u of [0.95, 0.9]) { await M.look(v.cam, v.b0 + 70 * u, 700); px.drawImage(M.canvas(), 0, 0, 1, 1); px.getImageData(0, 0, 1, 1); } S.filmMs = Math.round((performance.now() - t0) / 2); if (calm || S.filmMs > MANY.slow) { spin = 0; break; } } }
     if (!spin) for (let i = 0; i <= last && !gone(); i++) { const v = views[i]; await M.look(v.cam, v.b0 + 35, 4000); const im = document.createElement('canvas'); im.width = W; im.height = H; im.getContext('2d').drawImage(M.canvas(), 0, 0, W, H); v.im = im; v.still = v.b0 + 35; } }
   // flat map: everything that is finished is painted once for each activity
   const done = document.createElement('canvas'); done.width = W; done.height = H; let dk1 = ''; const back = (sc, si, n) => { const id = si + ':' + n; if (dk1 !== id) { dk1 = id; const q = done.getContext('2d'); q.drawImage(views[si].im, 0, 0); paint(q, sc.lines(n).lines, sc, views[si].pr); } return done; };
