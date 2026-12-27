@@ -114,13 +114,15 @@ function vIdea() {
   const m = missionsToday().find((x) => !x.done && x.id !== 'half' && x.id !== 'goal');
   return m ? card(m.id, t('m_' + m.id)) : `<div class="idea"><i>${Scene.art('done')}</i><span><small>${t('ideaT')}</small><b>${t('ideaDone')}</b></span></div>`;
 }
+// The tree of a day shows the same number as its page: the steps. Only where the phone counted none, recorded walks stand in for them. A ride made a full tree on a day with few steps (his report of 2026-12-27).
+const treeSteps = (k, st) => st || Math.round(sum(onDay(k).filter((a) => !isRide(a.kind)), (a) => a.steps || a.km * 1300));
 function vGarden() {
   const now = new Date(), wd = wkDay(now);
   return `<div class="col" style="gap:4px"><div class="row between"><div class="row" style="gap:6px"><h3>${t('gardenT')}</h3>${ib('week')}</div><button class="icon" data-a="share-week" aria-label="${t('shareWeek')}" style="width:44px;height:44px;background:none;color:var(--green-d)">${ic('share', 19)}</button></div><div class="garden">${[...Array(7)].map((_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i - wd, 12), k = dk(d.getTime()), nm = d.toLocaleDateString(LOC(), { weekday: 'narrow' });
     if (i > wd) return `<div>${Nafi.day(null)}<span>${nm}</span></div>`;
     const st = i === wd ? stepsToday() : D.stepHist[k] || 0;
-    return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Nafi.day(Math.max(st, Math.round(dayKm(k) * 1300)))}<span>${nm}</span></button>`; }).join('')}</div></div>`;
+    return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Nafi.day(treeSteps(k, st))}<span>${nm}</span></button>`; }).join('')}</div></div>`;
 }
 function vHome() {
   const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), sk = skinHome(Scene.when(h, isDark())), k = sk.k;
@@ -368,7 +370,7 @@ function vWeekRace() {
   let rows = Cloud.enabled && S.week && S.week.length ? S.week.map((x) => ({ name: x.is_me ? t('you') : x.name, steps: x.is_me ? Math.max(me, +x.steps) : +x.steps, me: x.is_me })) : [{ name: t('you'), steps: me, me: true }];
   rows.sort((a, b) => b.steps - a.steps); const mx = Math.max(1, ...rows.map((r) => r.steps));
   const medal = ['var(--sun)', 'var(--sky)', 'var(--pink)'];
-  return `<div class="card col c-green"><div class="row between" style="flex-wrap:wrap;gap:6px"><div class="row" style="gap:6px"><h3>${t('weekRace')}</h3>${ib('race')}</div><span class="pill" style="white-space:nowrap;flex-shrink:0">${tf('daysLeft', { n: num(left) })}</span></div>
+  return `<div class="card col c-green"><div class="row between" style="flex-wrap:wrap;gap:6px"><div class="row" style="gap:6px"><h3>${t('weekRace')}</h3>${ib('race')}</div><span class="pill" style="white-space:nowrap;flex-shrink:0">${tf(left === 1 ? 'dayLeft1' : 'daysLeft', { n: num(left) })}</span></div>
    <div class="col" style="gap:10px">${rows.slice(0, 8).map((r, i) => `<div class="row" style="gap:10px"><div class="av sm" style="background:${medal[i] || 'var(--green)'}">${num(i + 1)}</div><div class="grow"><div class="row between"><b>${esc(r.name)}</b><span class="mut" style="font-weight:700">${num(r.steps)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3, r.steps / mx * 100)}%;background:${r.me ? 'linear-gradient(90deg,var(--green),var(--green-d))' : 'linear-gradient(90deg,var(--sky),var(--sky-d))'}"></i></div></div></div>`).join('')}</div>
    ${rows.length < 2 ? `<p class="mut" style="margin:0">${t(Cloud.enabled ? 'weekRaceAdd' : 'weekRaceSoon')}</p><button class="btn" data-a="${Cloud.enabled ? 'chx-new' : 'invite'}">${ic(Cloud.enabled ? 'flag' : 'share', 18)}${t('challengeFriend')}</button>` : `<button class="btn soft" data-a="race-share">${ic('share', 18)}${t('shareRace')}</button>`}</div>`;
 }
