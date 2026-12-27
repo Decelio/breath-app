@@ -295,7 +295,7 @@ const A = {
   'h-lost': () => { S.meSub = 'steps'; S.stepDiag = null; go('me'); S.meSub = 'steps'; render(); loadStepDiag(); },
   'h-open': (el) => { const k = el.dataset.v; S.hOpen = Object.assign({}, S.hOpen, { [k]: !(S.hOpen || {})[k] }); render(true); },
   'in-save': (el) => { const f = D.inbox.find((x) => x.id === el.dataset.v); if (!f) return; D.inbox = D.inbox.filter((x) => x !== f); saveDetected(f); checkMissions(); checkBadges(); toast(t('detectedSaved')); haptic('success'); render(true); },
-  'in-drop': (el) => { D.inbox = D.inbox.filter((x) => x.id !== el.dataset.v); save(); render(true); },
+  'in-drop': (el) => { D.inbox = D.inbox.filter((x) => x.id !== el.dataset.v); D.autoDel = (D.autoDel || []).concat(el.dataset.v).slice(-60); save(); render(true); },
   'in-all': () => { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); save(); toast(t('detectedSaved')); render(true); },
   'goal-set': (el) => { D.profile.goalSteps = +el.dataset.v; setTimeout(pushWidget, 0); D.goalHint = el.dataset.w; save(); toast(t('goalUpdated')); render(true); },
   'goal-keep': (el) => { D.goalHint = el.dataset.w; save(); render(true); },

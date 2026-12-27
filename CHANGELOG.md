@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.47 (draft, not released)
+- Fixed: walks and rides noticed by the phone could be saved too long. A ride with a short stop was recorded in two parts and the second part was added once more (7.5 km became 11.5); a few steps before a ride took the ride's route (6.5 km became 13). Every recording now belongs to one way (tracksOf in 08-detect, the same in WayFinder.java for the Guardian).
+- Fixed: the same way could be saved twice when the app started and came back at the same moment; with "save by itself" off, a waiting way could grow each time the app was opened, and one that was put away could return.
+- Fixed: a way that began the very moment the one before it ended could be lost.
+- Not changed: activities that were saved too long before this version stay as they are.
+Moved or removed: nothing by these fixes (the new Guardian page of this draft waits for his answer).
+
 ## 1.0.46 (2026-12-27, not released yet)
 A ride was missing on the owner's phone. What was wrong in the app and is mended:
 - A lost start or end signal of Android could swallow the ride after it, and a guessed walk lying over a ride made it disappear. One kind now ends the one before it (autoPieces in 08-detect, the same in WayFinder.java; tests/detect.test.js).

@@ -41,6 +41,14 @@ public class WayFinderTest {
         long h = 3600_000L; assertTrue(AutoDetectPlugin.askAgain(T, 0, true, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, false, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, true, T - h - 5000)); assertTrue(AutoDetectPlugin.askAgain(T, T - 13 * h, true, 0)); assertFalse(AutoDetectPlugin.askAgain(T, T - h, true, T - 2 * h));
     }
     @Test public void aRecordingAlone() { assertEquals(1, WayFinder.find(new ArrayList<>(), Arrays.asList(new WayFinder.Way("run", T, T + 20 * MIN, 3, false)), 0).size()); }
+    private static WayFinder.Way rec(String k, long a, long b, double km) { return new WayFinder.Way(k, T + a * MIN, T + b * MIN, km, false); }
+    private static String far(List<WayFinder.Way> w) { StringBuilder b = new StringBuilder(); for (WayFinder.Way x : w) b.append(x.kind).append((x.from - T) / MIN).append('-').append((x.to - T) / MIN).append(' ').append(String.format(java.util.Locale.US, "%.1f", x.km)).append(x.est ? "~ " : " "); return b.toString().trim(); }
+    @Test public void severalRecordingsOfOneWay() {
+        assertEquals("bike0-30 7.0", far(WayFinder.find(Arrays.asList(e("bike", 1, 0), e("bike", 0, 12), e("bike", 1, 14), e("bike", 0, 30)), Arrays.asList(rec("bike", 0, 12, 3), rec("bike", 14, 30, 4)), 0)));   // a stop of two minutes
+        assertEquals("bike4-30 6.5", far(WayFinder.find(Arrays.asList(e("walk", 1, 0), e("walk", 0, 4), e("bike", 1, 4), e("bike", 0, 30)), Arrays.asList(rec("walk", 0, 4, .3), rec("bike", 4, 30, 6.5)), 0)));   // a few steps to the bike
+        assertEquals("walk0-10 0.8 bike10-30 5.0", far(WayFinder.find(Arrays.asList(e("walk", 1, 0), e("walk", 0, 10), e("bike", 1, 10), e("bike", 0, 30)), Arrays.asList(rec("bike", 10, 30, 5), rec("walk", 0, 10, .8)), 0)));   // each its own
+    }
+    @Test public void aStartTheMomentTheOneBeforeEnds() { assertEquals("run20-34 2.2~", far(WayFinder.find(Arrays.asList(e("bike", 1, 0), e("bike", 0, 20), e("run", 1, 20), e("run", 0, 34)), NONE, T + 20 * MIN))); }
     @Test public void length() {
         List<String> L = new ArrayList<>(); for (int i = 0; i <= 100; i++) L.add((T + i * 3000L) + "," + String.format(java.util.Locale.US, "%.6f", 45 + i * 0.0001) + ",7.600000,5.0,3.7");   // 11.1 m every 3 s
         assertEquals(1.112, WayFinder.km(L, "bike"), 0.01);

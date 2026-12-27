@@ -27,7 +27,7 @@ final class WayFinder {
 
     /** Start and stop events (any order) after `seen`, and the measured recordings: what has ended, at least five minutes long. */
     static List<Way> find(List<Event> events, List<Way> tracks, long seen) {
-        List<Event> ev = new ArrayList<>(); for (Event e : events) if (e.t > seen && (speed(e.kind) > 0 || "vehicle".equals(e.kind))) ev.add(e);
+        List<Event> ev = new ArrayList<>(); for (Event e : events) if (e.t >= seen && (speed(e.kind) > 0 || "vehicle".equals(e.kind))) ev.add(e);
         Collections.sort(ev, (a, b) -> Long.compare(a.t, b.t));
         List<Way> seg = new ArrayList<>(); java.util.Map<String, long[]> open = new java.util.HashMap<>();   // kind -> { start, where another kind began (0 = none) }
         long end = 0;
@@ -54,15 +54,23 @@ final class WayFinder {
             }
             out.addAll(part);
         }
-        List<Way> res = new ArrayList<>(); List<Way> used = new ArrayList<>();
-        for (Way w : out) {
-            if (speed(w.kind) == 0 || w.to - w.from < SHORT || w.to - w.from > 600 * 60000L) continue;
-            w.km = speed(w.kind) * w.secs() / 3600d;
-            for (Way t : tracks) {
-                if (used.contains(t) || t.from > w.to + GAP || t.to < w.from - GAP) continue; used.add(t);
-                if (t.km >= 0.1 && Math.min(w.to, t.to) - Math.max(w.from, t.from) >= 0.6 * (w.to - w.from)) { w.km = t.km; w.est = false; }
+        List<Way> res = new ArrayList<>();
+        for (Way w : out) if (speed(w.kind) > 0 && w.to - w.from >= SHORT && w.to - w.from <= 600 * 60000L) { w.km = speed(w.kind) * w.secs() / 3600d; res.add(w); }
+        // one way can have several recordings (a new one starts after every stop); each belongs to one way only: tracksOf() in 08-detect.js
+        java.util.Map<Way, List<Way>> by = new java.util.HashMap<>(); List<Way> used = new ArrayList<>();
+        for (Way t : tracks) {
+            Way best = null; long most = Long.MIN_VALUE;
+            for (Way w : res) {
+                boolean same = w.kind.equals(t.kind); long ov = Math.min(w.to, t.to) - Math.max(w.from, t.from), v = ov + (same ? 1_000_000_000L : 0);
+                if ((same ? ov >= -GAP : ov > 0 && ov >= (t.to - t.from) / 2) && v > most) { most = v; best = w; }
             }
-            res.add(w);
+            if (best == null) continue;
+            used.add(t); List<Way> l = by.get(best); if (l == null) by.put(best, l = new ArrayList<>()); l.add(t);
+        }
+        for (Way w : res) {
+            List<Way> l = by.get(w); if (l == null) continue; double km = 0; long over = 0;
+            for (Way t : l) { km += t.km; over += Math.max(0, Math.min(w.to, t.to) - Math.max(w.from, t.from)); }
+            if (km >= 0.1 && over >= 0.6 * (w.to - w.from)) { w.km = km; w.est = false; }
         }
         for (Way t : tracks) if (!used.contains(t) && t.to > seen && t.km >= 0.3 && t.to - t.from >= SHORT) res.add(t);
         return res;

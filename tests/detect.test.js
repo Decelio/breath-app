@@ -20,4 +20,5 @@ r = f.autoPieces([e('bike', 0, 381)], 0); if (r.lost.length !== 1) { bad++; cons
 let x = 7; const rnd = () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648;
 for (let n = 0; n < 3000; n++) { let t = 0; const ev = []; for (let i = 0; i < 12; i++) { const k = ['walk', 'bike', 'run', 'vehicle'][Math.floor(rnd() * 4)], d = 2 + rnd() * 50; if (rnd() > .2) ev.push(e(k, 1, t)); if (rnd() > .2) ev.push(e(k, 0, t + d)); t += d + rnd() * 90; }
   const L = f.autoSegments(ev, 0, []).found.sort((a, b) => a.ts - b.ts); for (let i = 1; i < L.length; i++) if (L[i].ts < L[i - 1].ts + L[i - 1].secs * 1000 - 1) { bad++; console.log('FAIL overlap', n, say({ found: L })); break; } if (bad > 5) break; }
-console.log(bad ? bad + ' detection check(s) failed' : 'detection checks passed'); process.exit(bad ? 1 : 0);
+console.log(bad ? bad + ' detection check(s) failed' : 'detection checks passed'); if (bad) process.exit(1);
+require('./detect-pull.test.js');   // the same with the recorded routes; it ends the run
