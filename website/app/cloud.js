@@ -196,7 +196,7 @@ window.Cloud = (() => {
     removeAct: async (id) => { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); save(); await session(); return call('/rest/v1/activities?client_id=eq.' + encodeURIComponent(String(id)), { method: 'DELETE', prefer: 'return=minimal' }); },
     circle: () => rpc('my_circle'),
     setHandle: async (h) => { const v = await rpc('set_handle', { h }); D.cloud.handle = v; save(); return v; },
-    search: (q) => rpc('search_people', { q }),
+    search: (q) => rpc('search_people', { q }), contactsFind: (hashes) => rpc('contacts_find', { hashes }), setPhoneFind: (number) => rpc('set_phone_find', { number }), phoneFindOn: () => rpc('phone_find_on', {}),
     request: (to, kind) => rpc('send_request', { to_user: to, kind }),
     answer: (id, accept) => rpc('answer_request', { id, accept }),
     cancelReq: (id) => rpc('cancel_request', { id }),
@@ -241,6 +241,7 @@ window.Cloud = (() => {
     mentions: (q, w) => rpc('mention_suggest', Object.assign({ q }, w || {})),
     react: (chat, msg, emoji) => rpc('msg_react', { chat, msg, emoji }),
     reactionsOf: (chat, ids) => rpc('msg_reactions_of', { chat, ids }),
+    dmPin: (other, msg) => rpc('dm_pin', { other, msg }), dmPinned: async (other) => ((await rpc('dm_pinned', { other })) || [])[0] || null,
     groupPin: (gid, msg) => rpc('group_pin', { gid, msg }),
     groupPinned: async (gid) => ((await rpc('group_pinned', { gid })) || [])[0] || null,
     // Tiny Tree's AI answers: the "assistant" Edge Function (signed-in users, daily limit kept on the server)

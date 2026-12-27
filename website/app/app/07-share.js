@@ -26,7 +26,7 @@ const SHARE_COL = { multi: '', orange: '#FC6A2C', green: '#1FA35B', white: '#FFF
 const MAP_ST = { std: 1, light: 1, dark: 1, topo: 1 };
 const CLEAR = { sticker: 1, route: 1 };
 function shareTpls(a) { const seg = actPriv(a).segs.length > 0, mp = seg && mapsOn() && !isYoung();
-  return [].concat(mp ? ['map', 'map3', 'night'] : [], seg ? ['poster'] : ['meadow', 'poster'], ['photo'], seg ? ['meadow'] : [], ['sticker'], seg ? ['route'] : []); }
+  return [].concat(mp ? ['map', ...(canFilm(a) ? ['live', 'fly'] : []), 'map3', 'night'] : [], seg ? ['poster'] : ['meadow', 'poster'], ['photo'], seg ? ['meadow'] : [], ['sticker'], seg ? ['route'] : []); }
 function shareOpts() { const o = D.settings.share || {};
   return { fmt: o.fmt === 'story' ? 'story' : 'post', st: Object.assign({ km: true, time: true, pace: true, gain: false, co2: false, pts: false, steps: false }, o.v === 21 ? o.st : null), map: MAP_ST[o.map] && o.map !== 'dark' ? o.map : 'std', col: o.col in SHARE_COL ? o.col : 'orange', gift: o.gift !== false, photo: null, img: {}, pv: {}, note: {}, title: null, tool: '', f0: 0, f1: 1 }; }
 // value, unit and a short name, so the picture stays airy
@@ -98,6 +98,7 @@ const treeImg = (mood, z) => Nafi.canvas(mood, z, level());
 let logoIm = null;
 const sharePal = { deep: '#12382A', paper: '#F4EFE0', ink: '#1C3A2B', leaf: '#CFE8C4' };
 async function drawShare(a, o) {
+  if (FILM[o.tpl]) return Object.assign(await drawShare(a, Object.assign({}, o, { tpl: FILM[o.tpl].base })), { tpl: o.tpl });   // the still picture behind a film
   const tpl = o.tpl, clear = !!CLEAR[tpl], story = o.fmt === 'story' && !clear, W = 1080, H = story ? 1920 : 1350, rtl = D.lang === 'fa';
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.textBaseline = 'alphabetic';
   try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f, 'aب۱'))); } catch (e) {}
@@ -155,7 +156,7 @@ function statRow1(x, v, u, y, px, ink) { x.font = cFont(900, px); const vw = x.m
 const canvasUrl = (c, png) => new Promise((ok) => c.toBlob((b) => ok(b ? URL.createObjectURL(b) : null), png ? 'image/png' : 'image/jpeg', 0.93));
 // the screen shows a half-size copy, so eight pictures don't fill the phone's memory
 const smallUrl = (c, png) => { const q = document.createElement('canvas'); q.width = c.width / 2; q.height = c.height / 2; const x = q.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, q.width, q.height); return canvasUrl(q, png); };
-const freeShare = (s, k) => { for (const m of [s.img, s.pv || {}]) { if (m[k]) URL.revokeObjectURL(m[k]); delete m[k]; } };
+const freeShare = (s, k) => { for (const m of [s.img, s.pv || {}]) { if (m[k]) URL.revokeObjectURL(m[k]); delete m[k]; } if (s.vid && s.vid[k]) { URL.revokeObjectURL(s.vid[k].url); delete s.vid[k]; } if (s.mk) s.mk.stop = true; };
 const urlData = async (u) => new Promise(async (ok, no) => { try { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(await (await fetch(u)).blob()); } catch (e) { no(e); } });
 let shareSeq = 0;
 async function openShare(id) { const a = findAct(id); if (!a) return; const o = shareOpts();
@@ -165,10 +166,10 @@ async function openShare(id) { const a = findAct(id); if (!a) return; const o = 
 const openSa = openShare;
 // Draw the picture on screen first, then its neighbours, one after the other.
 async function paintShare() { const s = S.share; if (!s) return; const a = findAct(s.id), seq = ++shareSeq; if (!a) return; const L = shareTpls(a), i = Math.max(0, L.indexOf(s.tpl)), order = [L[i], L[i + 1], L[i - 1], ...L].filter((k, j, q) => k && q.indexOf(k) === j);
-  for (const k of order) { if (seq !== shareSeq || S.share !== s) return; if (s.img[k] || (k === 'photo' && !s.photo)) continue; let r, u = null, pv = null; try { r = await drawShare(a, Object.assign({}, s, { tpl: k })); u = await canvasUrl(r.canvas, r.png); pv = await smallUrl(r.canvas, r.png); r.canvas.width = r.canvas.height = 1; } catch (e) { r = { note: 'shareErr' }; }
+  for (const k of order) { if (seq !== shareSeq || S.share !== s) return; if (s.img[k] || (k === 'photo' && !s.photo)) continue; let r, u = null, pv = null; const tw = k in FILM ? FILM[k].base : Object.keys(FILM).find((q) => FILM[q].base === k); if (tw && s.img[tw]) { try { [u, pv] = await Promise.all([s.img[tw], s.pv[tw]].map(async (q) => URL.createObjectURL(await (await fetch(q)).blob()))); r = { note: s.note[tw] }; } catch (e) { u = null; } } if (!u) try { r = await drawShare(a, Object.assign({}, s, { tpl: k })); u = await canvasUrl(r.canvas, r.png); pv = await smallUrl(r.canvas, r.png); r.canvas.width = r.canvas.height = 1; } catch (e) { r = { note: 'shareErr' }; }
     if (seq !== shareSeq || S.share !== s) return; if (u) { s.img[k] = u; s.pv[k] = pv || u; } s.note[k] = r.note || ''; const im = document.querySelector(`#shCar [data-k="${k}"] img`); if (im && u) { im.src = s.pv[k]; im.parentElement.classList.remove('wait'); } if (k === s.tpl) shState(); } }
-function shState() { const s = S.share; if (!s) return; const ok = !!s.img[s.tpl], n = document.getElementById('shNote'); if (n) n.textContent = s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl);
-  document.querySelectorAll('#shGo [data-pic]').forEach((b) => { b.disabled = !ok; }); document.querySelectorAll('#shDots i').forEach((d) => d.classList.toggle('on', d.dataset.k === s.tpl)); }
+function shState() { const s = S.share; if (!s) return; const ok = filmReady(s), n = document.getElementById('shNote'); if (n) n.textContent = s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl);
+  document.querySelectorAll('#shGo [data-pic]').forEach((b) => { b.disabled = !ok; }); const cp = document.querySelector('#shGo [data-v=copy]'); if (cp) cp.style.display = FILM[s.tpl] ? 'none' : ''; document.querySelectorAll('#shDots i').forEach((d) => d.classList.toggle('on', d.dataset.k === s.tpl)); }
 function shRedo(only) { const s = S.share; saveShareOpts(); (only || Object.keys(s.img)).forEach((k) => { freeShare(s, k); }); render(true); shSnap(s.tpl); paintShare(); }
 function shSnap(k) { const c = document.getElementById('shCar'), el = c && c.querySelector(`[data-k="${k}"]`); if (el) { c.dataset.lock = '1'; el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); setTimeout(() => { delete c.dataset.lock; }, 120); } }
 document.addEventListener('scroll', (e) => { const c = e.target; if (!c || c.id !== 'shCar' || c.dataset.lock || !S.share) return; clearTimeout(c._t); c._t = setTimeout(() => { const s = S.share; if (!s || !c.isConnected) return; const m = c.getBoundingClientRect(), mid = m.left + m.width / 2; let best = null, bd = 1e9; [...c.children].forEach((el) => { const r = el.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = el; } });
@@ -189,16 +190,16 @@ onePic.addEventListener('change', async () => { const fs = [...(onePic.files || 
 function keepBody() { const b = document.getElementById('postBody'); if (b && S.posting) S.posting.body = b.value; }
 function saveShareOpts() { const s = S.share; D.settings.share = { v: 21, tpl: s.tpl, fmt: s.fmt, st: s.st, map: s.map, col: s.col === 'multi' ? (D.settings.share || {}).col || 'orange' : s.col, gift: s.gift }; save(); }
 async function sendShare(to) {
-  const s = S.share; if (!s || !s.img[s.tpl]) return; const a = findAct(s.id); if (!a) return; saveShareOpts(); let src = s.img[s.tpl]; const png = !!CLEAR[s.tpl], ext = png ? 'png' : 'jpg', mime = png ? 'image/png' : 'image/jpeg';
-  if (to === 'ig' && !png && s.fmt !== 'story') { toast(t('shMaking')); try { const r = await drawShare(a, Object.assign({}, s, { fmt: 'story' })); src = await canvasUrl(r.canvas, false) || src; } catch (e) {} }   // a story fills the whole screen
+  const s = S.share; if (!s || !filmReady(s)) return; const a = findAct(s.id); if (!a) return; saveShareOpts(); const vid = !!FILM[s.tpl]; let src = vid ? s.vid[s.tpl].url : s.img[s.tpl]; const png = !!CLEAR[s.tpl], ext = vid ? 'mp4' : png ? 'png' : 'jpg', mime = vid ? 'video/mp4' : png ? 'image/png' : 'image/jpeg';
+  if (to === 'ig' && !png && !vid && s.fmt !== 'story') { toast(t('shMaking')); try { const r = await drawShare(a, Object.assign({}, s, { fmt: 'story' })); src = await canvasUrl(r.canvas, false) || src; } catch (e) {} }   // a story fills the whole screen
   const data = native ? await urlData(src) : null, file = 'breath-share.' + ext;
   const text = (a.commute ? tf('shareTextCommute', { km: num(a.km, 1) }) : tf('shareText', { km: num(a.km, 2) })) + ' decelio.com';
   const done = () => { const k = today(); D.shareDays = D.shareDays || {}; if (!D.shareDays[k]) { D.shareDays[k] = 1; addPoints(3); toast(tf('sharedPts', { n: num(3) })); } save(); };
   if (native && FS && Sys && to && to !== 'more' && !(IOS && (to === 'ig' || to === 'wa'))) {   // straight to one app, the gallery or the clipboard
     try { const w = await FS.writeFile({ path: file, data: data.split(',')[1], directory: 'CACHE' });
-      if (to === 'save') { await Sys.saveImage({ uri: w.uri, name: 'Breath-' + today() + '-' + Date.now() % 1e5 + '.' + ext }); toast(t('shSaved')); }
+      if (to === 'save') { await Sys.saveImage({ uri: w.uri, mime, name: 'Breath-' + today() + '-' + Date.now() % 1e5 + '.' + ext }); toast(t(vid ? 'vidSaved' : 'shSaved')); }
       else if (to === 'copy') { await Sys.copyImage({ uri: w.uri }); toast(t('shCopied')); }
-      else await Sys.shareTo({ uri: w.uri, text, pkg: to === 'wa' ? 'com.whatsapp' : 'com.instagram.android' });
+      else await Sys.shareTo({ uri: w.uri, mime, text, pkg: to === 'wa' ? 'com.whatsapp' : 'com.instagram.android' });
       done(); return; } catch (e) { if (to !== 'save') toast(t('shNoApp')); }   // not installed or not possible: the phone's own share sheet
   }
   if (!native && to === 'copy') { try { const blob = await (await fetch(src)).blob(); await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]); toast(t('shCopied')); done(); } catch (e) { toast(t('shareErr')); } return; }
