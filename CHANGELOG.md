@@ -4,6 +4,7 @@
 Server: nothing to do (schema stays 1.0.42).
 - Films of several activities (www/app/07c-films.js): days in their order, a colour for each type, its day on top, sums that grow, a scene for each place that is far from the others (at most 5; the one with the most activities last), both flat and 3D.
 - A thick line has a meaning everywhere: samples with their number (once, 3 times, 6 times), the way used most marked on the pictures and films and written under the map with its length.
+- Fixed: on a phone with weak graphics the 3D film of one way (1.0.42) could freeze the app. The app now measures the phone first; a slow one gets the 3D map with a camera that stands still (emulator without graphics chip: no answer for 45 minutes before, 30 to 80 seconds after).
 - Fixed: with four types of activity the label on shared pictures ran out of the picture.
 Moved or removed: nothing.
 
