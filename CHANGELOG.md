@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.44 (2026-12-27)
+Server: nothing to do (schema stays 1.0.42).
+- Fixed: when a friend is your Guardian and you guard him too, the two labels covered his name in Social > People (his picture). They stand under the name now; a long name is shortened.
+- "1 days left" is "1 day left".
+Moved or removed: the two labels moved from beside the name to under it.
+
 ## 1.0.43 (2026-12-27)
 Server: nothing to do (schema stays 1.0.42).
 - One in ten (www/app/16h-ten.js, his idea): how often do you go by car in a week? One tenth of that is the aim for four weeks; a ring counts the trips with the answer "by car"; when it is reached, two in ten. Home > CO2 of this week > One in ten; a bar in the row "The Earth" of this week. The number stays on the phone. On the site: a section under the mission with three measured numbers and their sources (docs/ten-percent.md).
