@@ -11,4 +11,4 @@ jobs:
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: curl -sSL -o new.apk "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Breath.apk" && "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs -v new.apk | head -12
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none, script: 'bash tests/phone/update.sh new.apk 1.0.43 1.0.38 1.0.33 && DUAL=1 bash tests/phone/update.sh new.apk 1.0.43' }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none, script: 'bash tests/phone/detect.sh new.apk 1.0.44' }
