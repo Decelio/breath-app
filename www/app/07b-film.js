@@ -2,7 +2,7 @@
 // Only the private route is ever shown (actPriv: start, end and zones are cut). S.share.vid = { live|fly: { url, size } }, S.share.mk = { k, p, stop } while one is made.
 const FILM = { live: { base: 'map', fps: 30, s: 7, tail: 1.8 }, fly: { base: 'map3', fps: 24, s: 9, tail: 2.6 } };
 const PCT = () => (D.lang === 'fa' ? '٪' : '%');
-const canFilm = (a) => !a.list && typeof VideoEncoder !== 'undefined';
+const canFilm = (a) => typeof VideoEncoder !== 'undefined';
 const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), clamp1 = (x, a, b) => Math.max(a, Math.min(b, x));
 // the route as one line with the metres walked so far; at(f) = the place after the share f of the way
 function filmPath(segs) { let P = segs.flat().map((p) => ({ la: p[0], lo: p[1] })); const k = Math.ceil(P.length / 1600); if (k > 1) P = P.filter((p, i) => i % k === 0 || i === P.length - 1);
@@ -21,10 +21,11 @@ async function filmMake(k) { const s = S.share, a = s && findAct(s.id), F = FILM
   finally { if (film) film.close(); if (s.mk === mk) s.mk = null; if (S.share === s) { render(true); shSnap(s.tpl); } } }
 // the number of this moment under the title: kilometres, time and climb grow, the pace stays
 function filmNums(a, keys, f) { return keys.map((k) => k === 'pace' ? shareParts(a, { pace: true })[0] : shareParts(Object.assign({}, a, { km: k === 'km' ? Math.max(0.001, a.km * f) : a.km, secs: Math.max(1, a.secs * f), gain: Math.max(1, Math.round((a.gain || 0) * f)), co2: Math.max(1e-6, (a.co2 || 0) * f), steps: Math.max(1, Math.round((a.steps || 0) * f)) }), { [k]: true })[0]).filter(Boolean); }
-async function filmDraw(a, s, k, segs, F, gone, onp, keep) {
+// what one film and a film of many ways share: the canvas, the letters, the shadow with title and name, the moving point
+async function filmStage(a, s, k) {
   const W = 1080, H = s.fmt === 'story' ? 1920 : 1344, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), story = s.fmt === 'story';
   try { await Promise.all(['900 60px Nunito', '700 30px Nunito', '900 60px Vazirmatn', '700 30px Vazirmatn'].map((f) => document.fonts.load(f, 'aب۱'))); } catch (e) { /* the phone's letters */ }
-  logoIm = logoIm || await loadImg('logo.png', 3000, true); const R = filmPath(segs), fps = F.fps, run = Math.round(F.s * fps), n = run + Math.round(F.tail * fps), col = SHARE_COL[s.col] || SHARE_COL.orange;
+  logoIm = logoIm || await loadImg('logo.png', 3000, true); 
   let keys = SHARE_ST.filter((q) => s.st[q] && shareParts(a, { [q]: true }).length).slice(0, 3); if (!keys.length) keys = ['km'];
   const px = story ? 88 : 78, foot = story ? 250 : 74, y0 = H - foot - 44 - statH(keys.length, px), T = y0 - 170;
   // everything that stands still, drawn once
@@ -33,7 +34,11 @@ async function filmDraw(a, s, k, segs, F, gone, onp, keep) {
     cText(q, actWhen(a), 72, y0 - 112, 700, 32, 'rgba(255,255,255,.8)', 'start', W - 144); cText(q, (s.title == null ? actTitle(a) : s.title).trim(), 72, y0 - 34, 900, story ? 68 : 60, '#fff', 'start', W - 144);
     q.font = cFont(900, 42); q.direction = 'ltr'; const bw = q.measureText('Breath').width, l = rtl ? 72 : W - 72 - bw - 66, by = H - foot - 6; if (logoIm) { q.save(); rr(q, l, by - 41, 52, 52, 15); q.clip(); q.drawImage(logoIm, l, by - 41, 52, 52); q.restore(); } q.textAlign = 'left'; q.fillStyle = '#fff'; q.fillText('Breath', l + 66, by);
     q.font = '600 18px sans-serif'; q.textAlign = 'center'; q.fillStyle = 'rgba(255,255,255,.62)'; q.fillText('OpenFreeMap · © OpenStreetMap', W / 2, H - (story ? 200 : 20)); }
-  const dot = (p, i) => { const b = 1 + 0.12 * Math.sin(i / fps * 5); x.beginPath(); x.arc(p[0], p[1], 34 * b, 0, 7); x.fillStyle = 'rgba(31,157,91,.25)'; x.fill(); x.beginPath(); x.arc(p[0], p[1], 21, 0, 7); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.arc(p[0], p[1], 14, 0, 7); x.fillStyle = '#1F9D5B'; x.fill(); };
+  const dot = (p, i, cl) => { const b = 1 + 0.12 * Math.sin(i / FILM[k].fps * 5); x.beginPath(); x.arc(p[0], p[1], 34 * b, 0, 7); x.globalAlpha = 0.25; x.fillStyle = cl || '#1F9D5B'; x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(p[0], p[1], 21, 0, 7); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.arc(p[0], p[1], 14, 0, 7); x.fillStyle = cl || '#1F9D5B'; x.fill(); };
+  return { W, H, c, x, story, keys, px, y0, T, still, dot }; }
+async function filmDraw(a, s, k, segs, F, gone, onp, keep) {
+  if (a.list) return filmMany(a, s, k, F, gone, onp, keep);
+  const { W, H, c, x, story, keys, px, y0, T, still, dot } = await filmStage(a, s, k), R = filmPath(segs), fps = F.fps, run = Math.round(F.s * fps), n = run + Math.round(F.tail * fps), col = SHARE_COL[s.col] || SHARE_COL.orange;
   const front = (f) => { x.drawImage(still, 0, 0); statRow(x, filmNums(a, keys, f), y0 + 8, px, '#fff', 'rgba(255,255,255,.8)'); };
   let draw;
   if (k === 'live') { const top = story ? 230 : 40, B = await BMap.snap({ w: W, h: H, look: s.map === 'topo' ? 'topo' : s.map, segs: [R.P.map((p) => [p.la, p.lo])], pts: R.P.map((p) => [p.la, p.lo]), box: { x: 0, y: top, w: W, h: T - top - 70 }, pad: 80 }); if (!B) throw new Error('no_map'); const Q = B.segs[0];

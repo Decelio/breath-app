@@ -161,15 +161,19 @@ async function film(o) {
   const bb = bounds(o.pts.map((p) => [p.la, p.lo])), m = new G.Map({ container: box, style: styleOf(o.look, true), center: [o.pts[0].lo, o.pts[0].la], zoom: 15, attributionControl: false, interactive: false, fadeDuration: 0, pixelRatio: 2, maxPitch: 70, canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true } });
   let ok = false; m.on('sourcedata', (e) => { if (e.sourceId === 'o' && e.tile) ok = true; }); const close = () => { try { m.remove(); } catch (e) { /* already gone */ } box.remove(); };
   if (!await new Promise((r) => { m.once('style.load', () => r(true)); setTimeout(() => r(false), 12000); })) { close(); return null; }
-  m.addSource('way', { type: 'geojson', lineMetrics: true, data: LN(o.pts.map((p) => [p.lo, p.la])) }); const J = { 'line-cap': 'round', 'line-join': 'round' }, G0 = (c) => ['step', ['line-progress'], c, 0.0001, 'rgba(0,0,0,0)'];
-  m.addLayer({ id: 'w0', type: 'line', source: 'way', layout: J, paint: { 'line-color': '#17231A', 'line-opacity': 0.22, 'line-width': 6 } }); m.addLayer({ id: 'w1', type: 'line', source: 'way', layout: J, paint: { 'line-gradient': G0(o.casing), 'line-width': 13 } }); m.addLayer({ id: 'w2', type: 'line', source: 'way', layout: J, paint: { 'line-gradient': G0(o.color), 'line-width': 8 } });
+  if (!o.free) { m.addSource('way', { type: 'geojson', lineMetrics: true, data: LN(o.pts.map((p) => [p.lo, p.la])) }); const J = { 'line-cap': 'round', 'line-join': 'round' }, G0 = (c) => ['step', ['line-progress'], c, 0.0001, 'rgba(0,0,0,0)'];
+  m.addLayer({ id: 'w0', type: 'line', source: 'way', layout: J, paint: { 'line-color': '#17231A', 'line-opacity': 0.22, 'line-width': 6 } }); m.addLayer({ id: 'w1', type: 'line', source: 'way', layout: J, paint: { 'line-gradient': G0(o.casing), 'line-width': 13 } }); m.addLayer({ id: 'w2', type: 'line', source: 'way', layout: J, paint: { 'line-gradient': G0(o.color), 'line-width': 8 } }); }
   const pad = { left: 30, right: 30, top: o.top / 2 + 24, bottom: o.bottom / 2 + 10 }; let all = null;
   const wait = (ms) => new Promise((r) => { let d = false; const e = () => { if (!d) { d = true; r(); } }; m.once('idle', e); setTimeout(e, ms); });
-  return { canvas: () => m.getCanvas(), project: (la, lo) => { const q = m.project([lo, la]); return [q.x * 2, q.y * 2]; }, close,
+  // for a film of many ways (07c-films.js): fit() = a camera from which the whole place is seen at each of these bearings, look() = stand there
+  const settled = async (ms) => { m.redraw(); if (!m.areTilesLoaded()) { await wait(ms); m.redraw(); } if (!ok) { for (let k = 0; k < 40 && !ok; k++) await wait(500); if (!ok) throw new Error('no_map'); m.redraw(); } };
+  const fit = (P, brs) => { const q = brs.map((b) => m.cameraForBounds(bounds(P), { padding: { left: 50, right: 50, top: 40, bottom: 40 }, maxZoom: 16.2, bearing: b, pitch: 0 })).filter(Boolean); if (!q.length) return { lo: P[0][1], la: P[0][0], z: 14 }; return { lo: q[0].center.lng, la: q[0].center.lat, z: Math.min(...q.map((c) => c.zoom)) - 0.2 }; };
+  const look = async (c, b, ms) => { m.jumpTo({ center: [c.lo, c.la], zoom: c.z, bearing: b, pitch: 50, padding: pad }); await settled(ms); };
+  return { fit, look, canvas: () => m.getCanvas(), project: (la, lo) => { const q = m.project([lo, la]); return [q.x * 2, q.y * 2]; }, close,
     at: async (c, ms) => { if (c.out > 0 && !all) { const q = m.cameraForBounds(bb, { padding: { left: 60, right: 60, top: 50, bottom: 40 }, maxZoom: 16, bearing: c.br, pitch: 0 }); all = q ? { lo: q.center.lng, la: q.center.lat, z: q.zoom - 0.75, br: c.br } : { lo: c.lo, la: c.la, z: c.zoom, br: c.br }; }
       const u = c.out || 0, mix = (a, b) => a + (b - a) * u; m.jumpTo({ center: all ? [mix(c.lo, all.lo), mix(c.la, all.la)] : [c.lo, c.la], zoom: all ? mix(c.zoom, all.z) : c.zoom, bearing: all ? mix(c.br, all.br) : c.br, pitch: 58 - 20 * u, padding: pad });
       const f = Math.min(0.9999, Math.max(0.0002, c.f)), on = (id, col) => m.setPaintProperty(id, 'line-gradient', c.f >= 1 ? ['step', ['line-progress'], col, 0.99995, col] : ['step', ['line-progress'], col, f, 'rgba(0,0,0,0)']); on('w1', o.casing); on('w2', o.color);
-      m.redraw(); if (!m.areTilesLoaded()) { await wait(ms); m.redraw(); } if (!ok) { for (let k = 0; k < 40 && !ok; k++) await wait(500); if (!ok) throw new Error('no_map'); m.redraw(); } } };
+      await settled(ms); } };
 }
 
 // ---------- small map pictures for cards, kept on the phone ----------

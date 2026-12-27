@@ -205,7 +205,7 @@ const kindRow = (L) => kindsIn(L).map((k) => { const q = L.filter((a) => a.kind 
 const kindPills = (rows) => `<div class="kpl">${rows.map((r) => `<span><i style="background:${Routes.kindOf(r.k)}"></i>${ic((KINDS[r.k] || KINDS.walk).ic, 16)}${t(KINDS[r.k] ? r.k : 'walk')} <b>${num(r.km, 1)} ${t('km')}</b></span>`).join('')}</div>`;
 let multiMemo = null;
 function multiData() { const m = MR(), { L, from, to } = multiActs(), W = L.filter((a) => a.pts && a.pts.length > 1), mode = mrMode(L), key = [mode, W.length, L.length, W.map((a) => a.id).join('')].join('|');
-  if (!multiMemo || multiMemo.key !== key) { const P = Routes.passes(W.map((a) => ({ id: a.id, kind: a.kind, segs: [a.pts] })), mode); multiMemo = { key, mode, lines: P.lines, max: P.max, col: {} }; const c = mode === 'kind' ? Routes.kindColors(W) : Routes.colors(W.length); W.forEach((a, i) => { multiMemo.col[a.id] = c[i]; }); if (mode === 'kind') L.forEach((a) => { if (!multiMemo.col[a.id]) multiMemo.col[a.id] = Routes.kindOf(a.kind); }); }
+  if (!multiMemo || multiMemo.key !== key) { const P = Routes.passes(W.map((a) => ({ id: a.id, kind: a.kind, segs: [a.pts] })), mode); multiMemo = { key, mode, lines: P.lines, max: P.max, top: P.top, col: {} }; const c = mode === 'kind' ? Routes.kindColors(W) : Routes.colors(W.length); W.forEach((a, i) => { multiMemo.col[a.id] = c[i]; }); if (mode === 'kind') L.forEach((a) => { if (!multiMemo.col[a.id]) multiMemo.col[a.id] = Routes.kindOf(a.kind); }); }
   return Object.assign({ L, W, from, to }, multiMemo); }
 const MET = { km: (a) => a.km, time: (a) => (a.secs || 0) / 60, acts: () => 1 };
 const metTxt = (k, v) => k === 'km' ? num(v, 1) + ' ' + t('km') : k === 'time' ? num(Math.round(v)) + ' ' + t('uMin') : k === 'steps' ? num(v) + ' ' + t('steps') : num(v) + ' ' + t('pActs');
@@ -216,6 +216,9 @@ function vRangeBars(M) { const m = MR(), B = Routes.bins(M.L, M.from, M.to, MET[
    <div class="rbars">${B.bins.map((b, i) => `<div role="button" tabindex="0" data-a="mr-bar" data-v="${i}" aria-label="${esc(say(b))}" class="${m.bar === i ? 'on' : ''}"><div style="height:${B.max ? (b.sum / B.max * 100).toFixed(1) : 0}%">${b.parts.slice().reverse().map(([id, v]) => `<i style="flex:${v};background:${M.mode !== 'heat' && M.col[id] || 'var(--green)'}"></i>`).join('')}</div></div>`).join('')}</div>
    <div class="row between mut" style="font-size:12px"><span>${n ? f(B.bins[0]) : ''}</span>${n > 6 ? `<span>${f(B.bins[n >> 1])}</span>` : ''}${n > 1 ? `<span>${f(B.bins[n - 1])}</span>` : ''}</div>
    <div class="g3" style="gap:8px">${[[num(sum(M.L, (a) => a.km), 1), t('km')], [num(M.L.length), t('pActs')], [num(sum(M.L, (a) => a.co2 || 0), 1), t('co2Kg')]].map(([v, l]) => `<div class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:19px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`).join('')}</div></div>`; }
+// what a thick line says (his wish of 2026-12-27): samples with their number, and the way used most in words
+function vThick(M) { if (!M.W.length) return ''; if (!(M.max > 1)) return `<div class="mut" style="font-size:13.5px">${t('tkNone')}</div>`; const T = M.top;
+  return `<div class="tint c-green col" style="gap:8px"><b>${t('thickHint')}</b>${M.mode === 'heat' ? '' : `<div class="row wrap" style="gap:14px">${thickW(M.max).map((n) => `<span class="row" style="gap:7px;font-weight:700"><i style="width:34px;height:${(3 + (Routes.wide(n) - 1) * 3.4).toFixed(1)}px;border-radius:9px;background:var(--green);display:block"></i>${thickN(n)}</span>`).join('')}</div>`}${T ? `<div style="line-height:1.7">${topTxt(T)}</div>` : ''}</div>`; }
 function vMapTab() {
   const m = MR(), M = multiData(), few = M.W.length <= 8, d = (a) => new Date(a.ts).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
   const bar = (c, a, b) => `<div class="col" style="gap:4px"><div style="height:12px;border-radius:9px;background:linear-gradient(${D.lang === 'fa' ? 270 : 90}deg,${c.join(',')})"></div><div class="row between mut" style="font-size:12.5px"><span>${a}</span><span>${b}</span></div></div>`;
@@ -227,7 +230,7 @@ function vMapTab() {
   ${m.r === 'sel' ? '' : `<div class="hrow">${['all'].concat(KIND_IDS.filter((k) => D.acts.some((a) => a.kind === k) || S.mapKind === k)).map((k) => `<button class="chip${S.mapKind === k ? ' on' : ''}" data-a="map-kind" data-v="${k}" style="flex:none;min-height:40px">${k === 'all' ? t('allKinds') : t(k)}</button>`).join('')}</div>`}
   ${m.r === 'sel' ? vRangeBars(M) : ''}<div class="seg" role="tablist">${(kindsIn(M.L).length > 1 ? ['kind', 'act', 'heat'] : ['act', 'heat']).map((k) => `<button class="${M.mode === k ? 'on' : ''}" data-a="mr-mode" data-v="${k}">${t('mode_' + k)}</button>`).join('')}</div>
   <div class="map" id="allMap" style="height:380px"></div>${legend}
-  ${M.W.length ? `<div class="mut" style="font-size:13.5px">${t('thickHint')}</div>` : ''}
+  ${vThick(M)}
   ${m.r === 'sel' ? '' : vRangeBars(M)}
   ${M.L.length > 1 ? `<button class="btn" data-a="mr-share">${ic('share', 18)}${t('shareTogether')}</button>` : ''}
   ${M.L.length ? `<div class="card col" style="padding:6px 16px;gap:0">${M.L.slice(few ? -8 : -12).reverse().map(row).join('')}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t(D.acts.length ? 'histNone' : 'mapEmpty')}</div></div>`}`;

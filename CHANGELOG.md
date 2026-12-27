@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.43 (2026-12-27, not released yet)
+Server: nothing to do (schema stays 1.0.42).
+- Films of several activities (www/app/07c-films.js): days in their order, a colour for each type, its day on top, sums that grow, a scene for each place that is far from the others (at most 5; the one with the most activities last), both flat and 3D.
+- A thick line has a meaning everywhere: samples with their number (once, 3 times, 6 times), the way used most marked on the pictures and films and written under the map with its length.
+- Fixed: with four types of activity the label on shared pictures ran out of the picture.
+Moved or removed: nothing.
+
 ## 1.0.42 (2026-12-27)
 Server: run schema.sql 1.0.42 (contacts).
 - Sharing: two films for one activity, "the line grows" and "a flight over your route" (3D). Made on the phone (www/film.js, app/07b-film.js, BMap.film), mp4, 1080 wide, with the kilometres and time counting up. Only the private part of a route is shown.
