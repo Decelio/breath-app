@@ -6,8 +6,29 @@ on:
   pull_request:
   workflow_dispatch:
 
+# How a release goes (1.0.43, "your releases are too slow"): the last commit of work/<version> runs everything below, also the update on an emulator.
+# release/<version> with the SAME commit then only looks at that result, checks signature and number again and publishes the very APK that was tested: about a minute.
+# Without such a result everything runs here, tests and app side by side. Nothing is published that did not pass all of it.
 jobs:
+  ready:
+    name: Was this very commit tested already?
+    if: startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    permissions: { actions: read }
+    outputs: { run: '${{ steps.f.outputs.run }}' }
+    steps:
+      - id: f
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          R=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=50" -q "[.workflow_runs[]|select(.name==\"Breath CI\" and (.head_branch|startswith(\"work/\")) and .status==\"completed\")][0].id")
+          OK=no; if [ -n "$R" ] && [ "$R" != null ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$R/jobs?per_page=50" -q '.jobs[]|"\(.conclusion) \(.name)"' | grep -v "Live server check\|Was this very\|Publish" | tee jobs.txt
+            [ "$(grep -c '^success Tests' jobs.txt)" -ge 6 ] && grep -q '^success Database' jobs.txt && grep -q '^success Android' jobs.txt && ! grep -qv '^success' jobs.txt && OK=yes; fi
+          echo "$OK $R"; if [ $OK = yes ]; then echo "run=$R" >> "$GITHUB_OUTPUT"; fi
+
   test:
+    needs: [ready]
+    if: ${{ !cancelled() && needs.ready.outputs.run == '' }}
     name: Tests (${{ matrix.part.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30   # a stuck browser fails fast instead of blocking the build
@@ -15,7 +36,8 @@ jobs:
       fail-fast: false
       matrix:
         part:   # side by side, so that a release does not wait for one long line of tests
-          - { name: 'screens', run: 'python tests/e2e.py && python tests/e2e_store.py && python tests/e2e_cloud.py' }
+          - { name: 'screens', run: 'python tests/e2e.py' }
+          - { name: 'store pictures and cloud', run: 'python tests/e2e_store.py && python tests/e2e_cloud.py' }
           - { name: 'planner, account, groups, people', run: 'python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py && python tests/e2e_coffee.py' }
           - { name: 'trips, health, looks', run: 'python tests/e2e_trips.py && python tests/e2e_health.py && python tests/e2e_skins.py' }
           - { name: 'social and sharing', run: 'python tests/e2e_social.py' }
@@ -27,7 +49,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Static checks (syntax, translations, buttons, GPS accuracy)
-        run: for t in static voice routes coach soil planner fusion trend garden path health; do node tests/$t.test.js || exit 1; done
+        run: for t in static voice routes coach soil planner fusion trend garden path health sapling; do node tests/$t.test.js || exit 1; done
       - name: Install Playwright
         run: |
           pip install playwright==1.48.0
@@ -36,6 +58,8 @@ jobs:
         run: ${{ matrix.part.run }}
 
   database:
+    needs: [ready]
+    if: ${{ !cancelled() && needs.ready.outputs.run == '' }}
     name: Database rules (Postgres 16)
     runs-on: ubuntu-latest
     services:
@@ -73,9 +97,10 @@ jobs:
 
   android:
     name: Android (unit tests, lint, APK)
-    needs: [test, database]
+    needs: [ready]
+    if: ${{ !cancelled() && needs.ready.outputs.run == '' }}
     runs-on: ubuntu-latest
-    permissions: { contents: write }   # needed to publish the APK as a GitHub release
+    permissions: { contents: read }
     env:
       KS: ${{ secrets.BREATH_KEYSTORE_BASE64 }}
       BREATH_KEY_PASSWORD: ${{ secrets.BREATH_KEY_PASSWORD }}
@@ -122,7 +147,7 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
       # The owner's rule: a new version must install over the old one. Same signature, higher number, and really installed over the last release; otherwise nothing is published.
       - name: Same signature and a higher number than the last release
-        if: startsWith(github.ref, 'refs/heads/release/')
+        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/work/')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           B="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"; N=Breath-new.apk
@@ -136,13 +161,36 @@ jobs:
           c() { "$B/aapt2" dump badging "$1" | grep -o "versionCode='[0-9]*'" | grep -o '[0-9]*'; }; echo "$(c last.apk) -> $(c "$N")"; [ "$(c "$N")" -gt "$(c last.apk)" ]
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Install it over the last release on an emulator, data kept
-        if: startsWith(github.ref, 'refs/heads/release/')
+        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/work/')
         uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none, script: 'bash tests/phone/update.sh Breath-new.apk $LAST' }
+
+  publish:
+    name: Publish
+    needs: [ready, test, database, android]
+    # only when everything passed: here, or for the same commit on the work branch
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/heads/release/') && needs.ready.result == 'success' && (needs.ready.outputs.run != '' || (needs.test.result == 'success' && needs.database.result == 'success' && needs.android.result == 'success')) }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    env: { GH_TOKEN: '${{ github.token }}', RUN: '${{ needs.ready.outputs.run }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tested APK
+        run: gh run download "${RUN:-$GITHUB_RUN_ID}" -n Breath-APK -D apk && cp "$(find apk -name Breath-new.apk | head -1)" Breath-new.apk
+      - name: Same signature, higher number, right version (once more, on what is really published)
+        run: |
+          B="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"; N=Breath-new.apk
+          # Signed by the private key now (Android 9 and newer), with the first key as its predecessor in the lineage and as the signer for Android 8. Any of the three missing = it would not install over the old app.
+          OLD=0ad06ae7c62f52e4057bd4e4f19ae30dbdfc28c6516bd1d13a99300f4a6e8930; NEW=87a97cfbbeea3feaae7390ad10153afbfef8a5bff3620b1ca7fb523b8de3428e
+          "$B/apksigner" verify --print-certs --min-sdk-version 28 "$N" | tee now.txt; grep -qi $NEW now.txt
+          "$B/apksigner" lineage --in "$N" --print-certs | tee line.txt; grep -qi $OLD line.txt; grep -qi $NEW line.txt
+          "$B/apksigner" verify --print-certs --min-sdk-version 26 --max-sdk-version 27 "$N" | tee eight.txt; grep -qi $OLD eight.txt
+          V=$(node -p "require('./package.json').version"); L=$(gh release list --limit 20 --exclude-pre-releases --json tagName -q '.[].tagName' | grep -v "^v$V$" | sort -V | tail -1); echo "LAST=${L#v}" >> "$GITHUB_ENV"
+          curl -fsSL -o last.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$L/Breath-${L#v}.apk"
+          c() { "$B/aapt2" dump badging "$1" | grep -o "versionCode='[0-9]*'" | grep -o '[0-9]*'; }; echo "$(c last.apk) -> $(c "$N")"; [ "$(c "$N")" -gt "$(c last.apk)" ]
+          "$B/aapt2" dump badging "$N" | grep -q "versionName='$V'"
       # A direct .apk link that opens on the phone (artifacts above always download as .zip).
-      - name: Publish the APK as a GitHub release (release/* branches)
-        if: startsWith(github.ref, 'refs/heads/release/')
-        env: { GH_TOKEN: '${{ github.token }}' }
+      - name: Publish the APK as a GitHub release
         run: |
           V=$(node -p "require('./package.json').version")
           cp Breath-new.apk "Breath-$V.apk"

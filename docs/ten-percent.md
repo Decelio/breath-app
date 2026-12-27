@@ -1,4 +1,4 @@
-# One way in ten (his idea, 2026-12-27; outline sent, waits for his yes)
+# One way in ten (his idea, 2026-12-27; his yes at 11:30, built in 1.0.43; the second step, one KILOMETRE in ten, is not built)
 Idea: 10% of the ways people drive become walking or cycling, little by little. What would it change? Only numbers with a source go on the site.
 
 | What | Measured | Use |
