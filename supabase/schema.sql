@@ -3574,8 +3574,12 @@ begin
 end $$;
 grant execute on function public.coffee_mine(), public.coffee_code() to authenticated;
 
+-- 1.0.45: the key of a phone for handing in steps while the app is closed (functions further down)
+create table if not exists public.bg_keys (user_id uuid not null references auth.users(id) on delete cascade, dev text not null check (length(dev) between 6 and 40), hash text not null unique, ways jsonb not null default '[]'::jsonb, seen timestamptz, primary key (user_id, dev));
+alter table public.bg_keys enable row level security; revoke all on public.bg_keys from anon, authenticated;
 create or replace function public.delete_my_data() returns void
 language sql security definer set search_path = public as $$
+  delete from bg_keys where user_id = auth.uid();
   delete from push_tokens where user_id = auth.uid();
   delete from notifications where user_id = auth.uid() or actor = auth.uid();
   delete from dm_messages where sender = auth.uid() or recipient = auth.uid();
@@ -3850,15 +3854,67 @@ create or replace function public.dm_pinned(other uuid) returns table(id uuid, b
 $$;
 grant execute on function public.dm_pin(uuid, uuid), public.dm_pinned(uuid) to authenticated;
 
+-- ---------- 1.0.45: a Guardian sees the day also while the app is closed (the owner, 2026-12-27) ----------
+-- The phone counts in the background, but it could tell the server only when Breath was opened. Now every phone gets a key of its own for one thing:
+-- handing in the steps of the last days and the rides Android noticed. The key reads nothing. The server keeps only its fingerprint.
+create or replace function public.bg_key(dev text) returns text language plpgsql security definer set search_path = public as $$
+declare k text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  if auth.uid() is null or bg_key.dev is null or length(bg_key.dev) not between 6 and 40 then raise exception 'bad_request'; end if;
+  if (select count(*) from bg_keys b where b.user_id = auth.uid() and b.dev <> bg_key.dev) >= 8 then delete from bg_keys b where b.user_id = auth.uid() and b.dev = (select o.dev from bg_keys o where o.user_id = auth.uid() order by o.seen nulls first limit 1); end if;
+  insert into bg_keys(user_id, dev, hash) values (auth.uid(), bg_key.dev, encode(sha256(convert_to(k, 'UTF8')), 'hex')) on conflict on constraint bg_keys_pkey do update set hash = excluded.hash;
+  return k;
+end $$;
+-- false = this key is not known (any more); the phone then forgets it. ways = [{k: kind, s: seconds, km, t: start in ms, e: estimated}], the whole list each time.
+create or replace function public.bg_put(k text, days jsonb, ways jsonb default '[]'::jsonb) returns boolean language plpgsql security definer set search_path = public as $$
+declare b bg_keys; r record; n int; w jsonb;
+begin
+  if k is null or length(k) <> 64 or pg_column_size(days) > 2000 or pg_column_size(ways) > 6000 or jsonb_typeof(days) <> 'object' or jsonb_typeof(ways) <> 'array' then return false; end if;
+  select * into b from bg_keys x where x.hash = encode(sha256(convert_to(k, 'UTF8')), 'hex'); if b.user_id is null then return false; end if;
+  for r in select key::date as d, value::numeric as v from jsonb_each_text(days) limit 10 loop
+    continue when r.d < current_date - 8 or r.d > current_date + 1; n := least(100000, greatest(0, round(r.v)))::int;
+    -- the app may know more than the counter (a watch): what this phone has said before is never made smaller here
+    insert into daily_steps as x (user_id, day, steps, devs) values (b.user_id, r.d, n, jsonb_build_object(b.dev, n))
+      on conflict (user_id, day) do update set updated_at = now(), devs = x.devs || jsonb_build_object(b.dev, greatest(n, coalesce((x.devs ->> b.dev)::int, 0))), steps = greatest(x.steps, n);
+  end loop;
+  select coalesce(jsonb_agg(jsonb_build_object('kind', z.kd, 'km', z.km, 'seconds', z.s, 'started_at', z.st, 'estimated', z.e) order by z.st), '[]'::jsonb) into w from (
+    select q ->> 'k' as kd, round((q ->> 'km')::numeric, 2) as km, (q ->> 's')::int as s, to_timestamp((q ->> 't')::numeric / 1000) as st, coalesce((q ->> 'e')::boolean, false) as e from jsonb_array_elements(ways) q limit 20) z
+    where z.kd in ('walk', 'run', 'bike') and z.km between 0.1 and 200 and z.s between 60 and 43200 and z.st between now() - interval '3 days' and now() + interval '10 minutes'
+      and z.km / (z.s / 3600.0) <= case z.kd when 'walk' then 12 when 'run' then 25 else 45 end;
+  update bg_keys x set ways = w, seen = now() where x.user_id = b.user_id and x.dev = b.dev;
+  return true;
+end $$;
+-- what a phone noticed is only for the days around it: after three days it is wiped, also when that phone never answers again
+create or replace function public.bg_tidy() returns void language sql security definer set search_path = public as $$ update bg_keys set ways = '[]'::jsonb where ways <> '[]'::jsonb and seen < now() - interval '3 days'; $$;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then perform cron.schedule('breath-tidy', '50 4 * * *', 'select public.bg_tidy()'); end if;
+exception when others then raise notice 'pg_cron is not ready: old entries go with the next hand-in'; end $$;
+-- What a Guardian sees of single days: the steps (only after the person said yes) and what a phone noticed but has not handed in yet. No place, no route, no weight.
+create or replace function public.guard_days(uid uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare p profiles; s jsonb; w jsonb; a timestamptz;
+begin
+  select * into p from profiles where id = guard_days.uid;
+  if auth.uid() is null or p.id is null or not is_guardian_of(auth.uid(), p.id) or blocked_between(auth.uid(), p.id) then raise exception 'not_guardian'; end if;
+  if p.stats_vis <> 'friends' or not coalesce(p.share_km, true) then return jsonb_build_object('ok', false); end if;
+  if p.guard_full then select coalesce(jsonb_object_agg(d.day, d.steps), '{}'::jsonb), max(d.updated_at) into s, a from daily_steps d where d.user_id = p.id and d.day > current_date - 15; end if;
+  select coalesce(jsonb_agg(q.x), '[]'::jsonb) into w from (select distinct on (z.x ->> 'kind', date_trunc('hour', (z.x ->> 'started_at')::timestamptz)) z.x from bg_keys b, jsonb_array_elements(b.ways) z(x) where b.user_id = p.id and (z.x ->> 'started_at')::timestamptz > now() - interval '3 days'
+      and not exists (select 1 from activities c where c.user_id = p.id and c.started_at < (z.x ->> 'started_at')::timestamptz + make_interval(secs => (z.x ->> 'seconds')::int) and c.started_at + make_interval(secs => c.seconds) > (z.x ->> 'started_at')::timestamptz)) q;
+  return jsonb_build_object('ok', true, 'full', p.guard_full, 'kcal', p.guard_full and not is_minor(p.id), 'steps', s, 'ways', w,
+    'at', case when coalesce(p.share_last, true) then greatest(a, (select max(b.seen) from bg_keys b where b.user_id = p.id)) end);
+end $$;
+grant execute on function public.bg_key(text), public.guard_days(uuid) to authenticated;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close', 'bg_tidy') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
+-- the one thing a phone may do with its own key while the app is closed; without a known key it does nothing
+grant execute on function public.bg_put(text, jsonb, jsonb) to anon, authenticated;
 -- kept for people with an account: used by the rules of tables and of the photo storage
 grant execute on function public.can_read_media(text), public.can_read_post_media(text), public.kind_points(text), public.new_invite_code(), public.dm_read_at() to authenticated;
 -- "who is asking" is worked out once per question instead of once per row
@@ -3874,7 +3930,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.42' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.45' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

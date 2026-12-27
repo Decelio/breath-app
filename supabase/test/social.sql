@@ -829,12 +829,27 @@ select t.as_user('00000000-0000-0000-0000-000000004201'); select t.ok((select co
 select t.as_user('00000000-0000-0000-0000-000000004203'); select t.ok((select count(*) = 0 from dm_pinned('00000000-0000-0000-0000-000000004205')), 'nobody else sees it'); select t.fails($$select dm_pin('00000000-0000-0000-0000-000000004205', '00000000-0000-0000-0001-000000004201')$$, 'not_found');
 select t.as_user('00000000-0000-0000-0000-000000004201'); select dm_delete('00000000-0000-0000-0001-000000004201'); select t.ok((select count(*) = 0 from dm_pinned('00000000-0000-0000-0000-000000004205')), 'gone with the message');
 reset role;
+-- 1.0.45: steps and rides handed in while the app is closed; what a Guardian sees of a day
+reset role; insert into auth.users(id) select ('00000000-0000-0000-0000-00000000450' || i)::uuid from generate_series(1, 3) i on conflict do nothing;
+insert into profiles(id, display_name, age_band) select ('00000000-0000-0000-0000-00000000450' || i)::uuid, 'Bg' || i, '25-34' from generate_series(1, 3) i on conflict (id) do update set age_band = excluded.age_band;
+insert into circle_links(supporter, member) values ('00000000-0000-0000-0000-000000004502', '00000000-0000-0000-0000-000000004501') on conflict do nothing;
+create temp table k45(k text); grant all on k45 to anon, authenticated; set role authenticated; select t.as_user('00000000-0000-0000-0000-000000004501'); insert into k45 select bg_key('dev-aaaa1'); select t.fails($$select * from bg_keys$$, 'permission denied');
+select steps_put('dev-aaaa1', jsonb_build_object(current_date, 3000)); reset role; set role anon;
+select t.ok(not bg_put(repeat('a', 64), '{}'::jsonb), 'an unknown key does nothing'); select t.fails($$select bg_key('dev-aaaa1')$$, 'permission denied'); select t.fails($$select guard_days('00000000-0000-0000-0000-000000004501')$$, 'permission denied');
+select t.ok(bg_put((select k from k45), jsonb_build_object(current_date, 2000, current_date - 40, 900), jsonb_build_array(jsonb_build_object('k', 'bike', 's', 1800, 'km', 9, 't', extract(epoch from now() - interval '2 hours') * 1000), jsonb_build_object('k', 'bike', 's', 60, 'km', 90, 't', extract(epoch from now()) * 1000), jsonb_build_object('k', 'plane', 's', 600, 'km', 1, 't', extract(epoch from now()) * 1000))), 'the key hands in'); reset role;
+select t.ok((select count(*) = 1 and max(steps) = 3000 from daily_steps where user_id = '00000000-0000-0000-0000-000000004501'), 'never smaller, no old day'); set role anon; select bg_put((select k from k45), jsonb_build_object(current_date, 5200), '[]'::jsonb || jsonb_build_array(jsonb_build_object('k', 'bike', 's', 1800, 'km', 9, 't', extract(epoch from now() - interval '2 hours') * 1000))); reset role; set role authenticated;
+select t.as_user('00000000-0000-0000-0000-000000004502'); create temp table g45 as select guard_days('00000000-0000-0000-0000-000000004501') as j; select t.ok((select (j ->> 'ok')::boolean and j ->> 'steps' is null and not (j ->> 'kcal')::boolean and jsonb_array_length(j -> 'ways') = 1 and (j -> 'ways' -> 0 ->> 'km')::numeric = 9 from g45), 'the ride is seen, steps only after a yes');
+select t.as_user('00000000-0000-0000-0000-000000004503'); select t.fails($$select guard_days('00000000-0000-0000-0000-000000004501')$$, 'not_guardian');
+select t.as_user('00000000-0000-0000-0000-000000004501'); select set_guard_full(true); insert into activities(client_id, kind, km, seconds, started_at) values ('a45', 'bike', 9.1, 1790, now() - interval '119 minutes');
+select t.as_user('00000000-0000-0000-0000-000000004502'); select t.ok((select (j -> 'steps' ->> current_date::text)::int = 5200 and (j ->> 'kcal')::boolean and jsonb_array_length(j -> 'ways') = 0 and j ->> 'at' is not null from (select guard_days('00000000-0000-0000-0000-000000004501') as j) q), 'steps after a yes; the ride is not counted twice');
+reset role; update profiles set age_band = '13-17' where id = '00000000-0000-0000-0000-000000004501'; set role authenticated; select t.as_user('00000000-0000-0000-0000-000000004502'); select t.ok(not (guard_days('00000000-0000-0000-0000-000000004501') ->> 'kcal')::boolean, 'no calories of a minor');
+select t.as_user('00000000-0000-0000-0000-000000004501'); select delete_my_data(); reset role; select t.ok((select count(*) = 0 from bg_keys), 'the key goes with the account'); set role anon; select t.ok(not bg_put((select k from k45), '{}'::jsonb), 'and hands in nothing more'); reset role; set role authenticated;
 select 'SOCIAL_RULES_OK' as result;
 -- 1.0.29: without an account only the version number may be asked, and nobody can ask who is friends with whom or who blocked whom
 reset role;
 do $$ declare bad text; begin
   select string_agg(p.oid::regprocedure::text, ', ') into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname <> 'breath_schema' and has_function_privilege('anon', p.oid, 'execute') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+    where n.nspname = 'public' and p.proname not in ('breath_schema', 'bg_put') and has_function_privilege('anon', p.oid, 'execute') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
   if bad is not null then raise exception 'anon can call: %', bad; end if;
   if has_function_privilege('authenticated', 'public.are_friends(uuid, uuid)', 'execute') or has_function_privilege('authenticated', 'public.blocked_between(uuid, uuid)', 'execute') then raise exception 'friend graph is open'; end if;
 end $$;

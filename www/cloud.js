@@ -226,7 +226,7 @@ window.Cloud = (() => {
     postMediaDelete: async (path) => { await session(); await fetch(base + '/storage/v1/object/post-media/' + path, { method: 'DELETE', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } }); },
     notifs: () => rpc('my_notifications'),
     notifsRead: () => rpc('notifications_read'),
-    nudge: (who) => rpc('nudge', { who }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
+    nudge: (who) => rpc('nudge', { who }), guardDays: (uid) => rpc('guard_days', { uid }), bgKey: () => rpc('bg_key', { dev: device() }), where: () => ({ url: base, anon: key }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
     promises: () => rpc('my_promises'), promiseGive: (guardian, kind, target) => rpc('promise_give', { guardian, kind, target }), promiseDrop: (pid) => rpc('promise_drop', { pid }), promiseHeard: (pid) => rpc('promise_heard', { pid }), promiseAsk: (who) => rpc('promise_ask', { who }),
     dmSend: (who, body) => rpc('dm_send', { who, body }),
     dmThread: (who, after) => rpc('dm_thread', { who, after: after || null }),

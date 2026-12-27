@@ -1,7 +1,15 @@
 # Changelog
 
-## 1.0.45 (27 December 2026, not released yet)
-Found by testing everything once: English texts said "Together" where the tab is called Social (invitation, tip, join page); the name sent to the map servers still said 1.0.37; a dead link at the foot of breath.html; privacy page: what a shared picture shows, and One in ten. Two phone tests corrected (pull to answer, water reminder), new test tests/monkey.py (random taps).
+## 1.0.45 (2026-12-27)
+Server: run schema 1.0.45 (steps of a closed app, the day of a Guardian).
+- The tree of the day and the rings in History follow everything of the day, not steps alone: a ride, a run, a hike count as many steps as use the same energy (dayMore/dayAll in 12d-health). 9 km by bike is about 5,000. The page of the day says how much came on top.
+- Guardian: the day in numbers (steps, by bike, calories for an average weight), and "last news". Steps and calories only after the person's yes; none of the calories under 18.
+- Fixed: a Guardian saw nothing until the other person opened Breath. The phone hands in steps, and the ways Android noticed, in the background (HandIn.java, WayFinder.java; bg_key, bg_put, guard_days).
+- Chat: reactions open when a message is held, not at a touch. Two quick taps are still a heart.
+- Fixed: a chat could start or jump to the top. The box counts from its end now.
+- Watch: steps are read day by day (a watch that writes every minute pushed today out of the answer), days from the watch are no longer lost when the phone counted less, a refusal is shown, and Health Connect lists which app sends steps and when.
+- Found by testing everything once: English texts said "Together" where the tab is called Social; the name sent to the map servers still said 1.0.37; a dead link at the foot of breath.html; the privacy page about shared pictures and One in ten. New test tests/monkey.py.
+Moved or removed: one tap on a message no longer opens the menu (holding does).
 
 ## 1.0.44 (2026-12-27)
 Server: nothing to do (schema stays 1.0.42).

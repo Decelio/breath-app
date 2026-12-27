@@ -572,13 +572,15 @@ def cloud_flow(p, lang):
     pg.fill('#cvIn', 'Yes, 8 is fine'); pg.click('[data-a=cv-send]'); pg.wait_for_timeout(700)
     if state['dm'][-1].get('reply_to') != [m['id'] for m in state['dm'][:-1] if 'Walk at 8' in (m['body'] or '')][-1] or pg.locator('.tg-q').count() < 1: fail(f'{tag} reply not sent with its quote')
     check(pg, tag + ' messages')
-    # 1.0.42 (his wish of 2026-12-26): one tap opens reactions and options
-    pg.locator('.tg-b').first.click(); pg.wait_for_timeout(200)
-    if not pg.locator('.tg-menu [data-a=cv-reply]').count(): fail(f'{tag} a tap did not open the message menu')
+    # 1.0.42 (his wish of 2026-12-27): holding opens reactions and options
+    pg.locator('.tg-b').first.click(); pg.wait_for_timeout(400)
+    if pg.locator('.tg-menu').count(): fail(f'{tag} one tap opened the message menu')
+    pg.locator('.tg-b').first.click(button='right'); pg.wait_for_timeout(200)
+    if not pg.locator('.tg-menu [data-a=cv-reply]').count(): fail(f'{tag} holding did not open the message menu')
     else: pg.wait_for_timeout(300); pg.click('button[data-a=cv-unmenu]')
     if pg.locator('button[data-a=cv-info-x]').count(): pg.click('button[data-a=cv-info-x]'); pg.wait_for_timeout(150)
     # 1.0.18: tap my own message → message info; reactions from the menu; search in the chat
-    pg.locator('.tg-row.me .tg-b .tg-m').last.click(); pg.wait_for_timeout(400); pg.click('.tg-menu [data-a=cv-minfo]'); pg.wait_for_timeout(500)
+    pg.locator('.tg-row.me .tg-b .tg-m').last.click(button='right'); pg.wait_for_timeout(400); pg.click('.tg-menu [data-a=cv-minfo]'); pg.wait_for_timeout(500)
     if pg.locator('button[data-a=cv-info-x]').count() < 1: fail(f'{tag} tapping my message did not open message info')
     else:
         if 'Ana' not in pg.inner_text('.tg-menu'): fail(f'{tag} message info does not say who has seen it')

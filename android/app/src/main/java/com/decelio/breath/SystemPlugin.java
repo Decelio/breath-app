@@ -75,6 +75,13 @@ public class SystemPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Steps go to the server also while the app is closed (HandIn). Without a key: no more. */
+    @PluginMethod
+    public void setHandIn(PluginCall call) {
+        HandIn.set(getContext(), call.getString("url"), call.getString("anon"), call.getString("key"), (long) call.getData().optDouble("seen", 0d), Boolean.TRUE.equals(call.getBoolean("ways", false)));
+        call.resolve();
+    }
+
     /** From the page a tapped reminder opens: later (mins), or not before `until`. */
     @PluginMethod
     public void snoozeReminder(PluginCall call) {

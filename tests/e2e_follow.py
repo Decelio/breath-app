@@ -20,6 +20,8 @@ class Server:
         elif f == 'person_follow': s.rel = 'none' if not b['on_'] else 'follow' if s.pub or b['uid'] == 'u7x' else 'sent'; out = s.rel
         elif f == 'profile_view': out = [{'user_id': b['uid'], 'name': 'Mina', 'handle': 'mina', 'friend': s.rel == 'friend', 'guards_me': False, 'i_guard': s.guard, 'linked': True, 'week_km': 5, 'total_km': 50, 'total_pts': 300, 'total_co2': 4, 'activities': 9, 'active_days_30': 7}] if s.guard or s.rel == 'friend' else []
         elif f == 'guard_garden': out = s.gg
+        elif f == 'guard_days': out = getattr(s, 'gd', None) or {'ok': False}
+        elif f == 'friend_activities': out = []
         elif f == 'group_follow': out = None
         route.fulfill(status=st, content_type='application/json', headers=H, body=json.dumps(out))
 # every window that lies over a page, opened the way back_checks does
@@ -47,6 +49,13 @@ with sync_playwright() as p:
         # a Guardian: the garden over time and a word that fits
         S = lambda a, km, full=True, **k: dict(dict(days=7, full=full, active=a, quiet=7 - a, km=km, run=min(a, 3), goal=None, hit=None), **k)
         SV.guard = True; SV.rel = 'friend'; SV.gg = {'ok': True, 'full': False, 'week': {'now': S(5, 10.4), 'before': S(3, 6)}, 'month': {'now': S(18, 40), 'before': S(0, 0, False)}, 'gap': 0, 'today': False}; J("BreathTest.goBack()"); pg.locator('[data-a=ppl-open]').first.click(); w(500); ok(pg.locator('.ggt').count() == 0, f'{tag} the garden is open before the tap'); pg.click('[data-a=p-open]'); w(80)
+        # 1.0.45: the day of somebody I guard, from a phone on which nobody opened Breath
+        import datetime as dt
+        iso = dt.date.today().isoformat(); at = dt.datetime.now().astimezone().replace(hour=0, minute=1).isoformat(); SV.gd = {'ok': True, 'full': True, 'kcal': True, 'steps': {iso: 2000}, 'ways': [{'kind': 'bike', 'km': 9, 'seconds': 2160, 'started_at': at, 'estimated': True}], 'at': dt.datetime.now().astimezone().isoformat()}
+        def day_open(): J("BreathTest.S.gg = null; BreathTest.goBack()"); pg.locator('[data-a=ppl-open]').first.click(); w(500); pg.click('[data-a=p-open]'); w(120)
+        day_open(); check(pg, tag + ' the day'); T1 = pg.inner_text('#gDay').translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٫٬', '0123456789.,')); ok('2,000' in T1 and '9' in T1 and any(x in T1 for x in ['220', '210', '230']), f'{tag} the day of a friend: {T1!r}'); pg.screenshot(path=f'/tmp/gday-{lang}.png')
+        SV.gd = dict(SV.gd, full=False, kcal=False, steps=None); day_open(); check(pg, tag + ' the day without a yes'); T1 = pg.inner_text('#gDay'); ok('kcal' not in T1 and 'کالری' not in T1.split('\n')[-3] and pg.locator('#gDay [data-a=gg-ask]').count() == 1, f'{tag} steps without a yes: {T1!r}'); SV.gd = None
+        J("BreathTest.S.gg = null; BreathTest.goBack()"); pg.locator('[data-a=ppl-open]').first.click(); w(450); pg.click('[data-a=p-open]'); w(80)
         ok(pg.locator('.ggt tbody tr').count() == 4 and '+2' in pg.inner_text('.ggt').replace('۲', '2'), f'{tag} garden: {pg.inner_text(".ggt") if pg.locator(".ggt").count() else None}'); one = pg.input_value('#ggWord'); ok('Mina' in one and one == Tx('gm_up1').replace('{name}', 'Mina'), f'{tag} word: {one}'); check(pg, tag + ' garden'); pg.locator('.ggt').scroll_into_view_if_needed(); shot(5)
         pg.click('[data-a=gg-other]'); w(50); ok(pg.input_value('#ggWord') == Tx('gm_up2').replace('{name}', 'Mina'), f'{tag} another word'); pg.fill('#ggWord', 'My own <b>words</b>'); pg.click('[data-a=gg-span][data-v=month]'); w(50); ok(pg.input_value('#ggWord') == 'My own <b>words</b>' and Tx('ggNoWas') in pg.inner_text('.ov'), f'{tag} month, or my words are lost'); check(pg, tag + ' month')
         pg.click('[data-a=gg-send]'); w(300); d = [q for f, q in SV.calls if f == 'dm_post']; ok(d and d[-1]['who'] == 'u7' and d[-1]['body'] == 'My own <b>words</b>', f'{tag} sent: {d}'); ok(Tx('ggSent') in pg.inner_text('.ov'), f'{tag} not said that it was sent'); pg.click('[data-a=gg-ask]'); w(300); ok([q for f, q in SV.calls if f == 'dm_post'][-1]['body'] == Tx('ggAskMsg'), f'{tag} asking')
