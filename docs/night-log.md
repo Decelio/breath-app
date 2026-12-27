@@ -10,7 +10,7 @@ Theme: the sapling that walks on Home, right and lighter.
 - tests/e2e_guard.py was red every night from 0:00 to 0:50, with the old code too: its walk of "today" began 50 minutes ago, so yesterday. The app was right; the test now begins it today.
 - Seen, not changed: promDone (16d-promise) counts for a promise also a walk up to 1 hour 12 minutes after its last day (864e5 * 1.05). To be compared with how the server counts.
 - Looked into, nothing to do: the slow start with a long history that was open since 2026-12-25. Processor slowed 6 times: first page after 154 ms with 1,400 activities and 153 ms with none, everything quiet after 551 and 469 ms.
-- Open: most of what is left on Home is the browser putting together 60 pictures a second. 30 would about halve it, but the walk would look less smooth: the owner decides. No Android or server change, so no emulator run and no database tests.
+- Open: most of what is left on Home is the browser putting together 60 pictures a second. 30 would about halve it, but the walk would look less smooth. Decided by the owner on 2026-12-27: it stays at 60. No Android or server change, so no emulator run and no database tests.
 
 ## 2026-12-25 (branch work/1.0.38)
 Theme: counting days, right and fast.

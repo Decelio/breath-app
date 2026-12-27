@@ -55,7 +55,7 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 - **Every sentence of his gets an answer** (2026-12-26: "به هیچ وجه تکرار نشه"): go through his messages sentence by sentence before reporting; docs/questions.md holds what is still open.
 - **Every report has a part "not done, and why"** (2026-12-24): go through ALL his messages since the last report, name everything that is not finished and the reason. Never leave him to ask.
 - Mission text on the site = his own words of 2026-12-25 ("برای میراث طبیعت به کمک و تغییر نیاز داریم"); "ده دقیقه زودتر راه بیفت" he called bad. Do not rewrite it.
-- Moving figures: natural, from real motion data; he called the bending belly of 1.0.35 a clown's joke (2026-12-25).
+- Moving figures: natural, from real motion data; he called the bending belly of 1.0.35 a clown's joke (2026-12-25). The sapling on Home keeps 60 pictures a second, also if 30 would save battery (his decision, 2026-12-27).
 - When he has to paste or change something, write the direct link of the exact page next to it.
 - People (2026-12-24): one thing, not two. **Friend** = sees my page; **Friend and Guardian** = also sees my activities. No separate "follow" for people (groups are still followed). Never show activities to a plain friend.
 - A Guardian compares weeks and months and sends a word that fits the person; never only a repeated "go and move". A quiet day is never blamed.
