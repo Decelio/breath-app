@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.45 (27 December 2026, not released yet)
+Found by testing everything once: English texts said "Together" where the tab is called Social (invitation, tip, join page); the name sent to the map servers still said 1.0.37; a dead link at the foot of breath.html; privacy page: what a shared picture shows, and One in ten. Two phone tests corrected (pull to answer, water reminder), new test tests/monkey.py (random taps).
+
 ## 1.0.44 (2026-12-27)
 Server: nothing to do (schema stays 1.0.42).
 - Fixed: when a friend is your Guardian and you guard him too, the two labels covered his name in Social > People (his picture). They stand under the name now; a long name is shortened.

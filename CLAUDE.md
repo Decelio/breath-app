@@ -66,7 +66,7 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 - A new name, a moved or a removed feature = say it in the outline and wait for his yes.
 
 ## Start here in a new chat (written 2026-12-24, night)
-Everything is on branch `release/1.0.43` (main is ancient). Released: APK 1.0.43 (private signature since 1.0.35), site 1.0.43 (branch `site`), unsigned Breath.ipa (prerelease `iphone`).
+Everything is on branch `release/1.0.44`, newest work on `work/1.0.45` (main is ancient). Released: APK 1.0.44 (private signature since 1.0.35), site 1.0.44 (branch `site`), unsigned Breath.ipa (prerelease `iphone`).
 - **Ideas and plans** (his wish 2026-12-25): GitHub issues with the labels بعدی / ایده / کنار گذاشته; add new wishes there. The repo is public: nothing about money, investors or premium in it.
 - **Free, ads, paid parts (his words, 2026-12-26: "a very bad tone, neither say we show no ads nor say it is free")**: say NOTHING about free of charge, price, ads or paid parts, not even "for now", in the app, on the site, in the store or by the assistant (static test). Not selling data stays a promise; the legal lines in privacy.html stay.
 - **Name (2026-12-26)**: Breath / نفس stays, do not propose another one. Hashtags, keywords and pages for later: docs/social.md.

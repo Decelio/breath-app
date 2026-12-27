@@ -54,6 +54,8 @@ for (const [k, d, v, a] of [['walk', 1000, 1.4, 8], ['walk', 1500, 1.3, 15], ['r
     gv = R('android/app/build.gradle').match(/versionName\s+"([^"]+)"/)[1], sv = (R('supabase/schema.sql').match(/breath_schema\(\)[^$]*\$\$\s*select\s*'([^']+)'/) || [])[1];
   // the owner, 2026-12-24: whenever something changes, its guide changes too
   const gu = (R('www/config.js').match(/guide:\s*'([^']+)'/) || [])[1]; ok(gu === v, `the guide is for ${gu}, the app is ${v}: update gNew and the guide sections (i18n), the "i" texts, then config.guide`);
+  ok(R('capacitor.config.json').includes('BreathApp/' + v + ' ') && JSON.parse(R('package-lock.json')).version === v, 'the name sent to the map servers or package-lock.json has an old version');
+  ok(!/(→|in|to) Together\b(?! we)/.test(R('www/i18n.js') + R('website/join.html')), 'the tab is called Social, a text still says Together');
   ok(v === cv && v === gv && cs === sv, `versions differ: package.json ${v}, config.js ${cv}, build.gradle ${gv}, schema.sql ${sv} (config schema ${cs})`); }
 // the owner, 2026-12-26: nowhere "free (for now)" or "no ads"; the legal page and a Google app that is free are not meant
 { const W2 = path.join(W, '..', 'website'), bad = /free for now|free at the moment|is (it|Breath) free|it is free|no ads|رایگان|تبلیغی/i;
