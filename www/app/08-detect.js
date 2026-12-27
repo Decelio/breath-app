@@ -79,7 +79,7 @@ function trackToAct(tr) {
     else out.push([la, lo, 0]);
     prev = p;
   }
-  return { km, pts: simplify(out), secs: Math.max(60, ((tr.end || 0) - (tr.start || 0)) / 1000) };
+  return { km, n: out.length, pts: simplify(out), secs: Math.max(60, ((tr.end || 0) - (tr.start || 0)) / 1000) };
 }
 function autoKm(f) { if (f.gps) return f.km; if (f.kmMix) return f.kmMix; return f.hcSteps > 0 && STRIDE[f.kind] ? f.hcSteps * (STRIDE[f.kind] * (D.profile.sex === 'f' ? 0.93 : 1)) / 1000 : AUTO_SPEED[f.kind] * f.secs / 3600; }
 // Steps in a time window from Health Connect (watch or phone), to estimate distance better than a fixed speed.
@@ -109,7 +109,7 @@ async function pullOnce() {
   const used = new Set(), mine = tracksOf(r.found, tracks), within = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
   mine.forEach((L, f) => { L.forEach((tr) => used.add(tr.name));
     const en = f.ts + f.secs * 1000, first = L[0], end = Math.max(...L.map((x) => x.end)), g = trackToAct({ kind: f.kind, start: first.start, end, pts: [].concat(...L.map((x) => x.pts || [])) });   // over a stop the straight line counts
-    if (g.km < 0.1 || g.pts.length <= 3) return;
+    if (g.km < 0.1 || g.n <= 3) return;   /* n = before simplifying: a straight road leaves only two points */
     const st = Math.max(f.ts, first.start), en2 = Math.min(en, end), cover = sum(L, (x) => within(x.start, x.end, f.ts, en)) / Math.max(1, en - f.ts);
     if (cover >= 0.6) Object.assign(f, { gps: true, km: g.km, pts: g.pts, ts: st, secs: Math.max(60, (en2 - st) / 1000) });   // time and distance of the same, measured part
     else Object.assign(f, { pts: g.pts, half: true }); });
@@ -122,7 +122,7 @@ async function pullOnce() {
   for (const f of r.found) {
     if (f.kind !== 'bike' && !f.gps) { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
     const fe = f.ts + f.secs * 1000, same = D.inbox.find((x) => x.kind === f.kind && within(f.ts, fe, x.ts, x.ts + x.secs * 1000) > 1000);   // told again, while something before it has no end yet: only what came after is new
-    if (same) { const more = fe - same.ts - same.secs * 1000; if (more > 60e3) { const k0 = autoKm(same); if (same.gps || same.half || same.hcSteps) Object.assign(same, { gps: false, half: true, kmMix: k0 + AUTO_SPEED[f.kind] * more / 36e5 }); same.secs += more / 1000; } continue; }
+    if (same) { const more = fe - same.ts - same.secs * 1000; if (more > AUTO_GAP) { const k0 = autoKm(same); if (same.gps || same.half || same.hcSteps) Object.assign(same, { gps: false, half: true, kmMix: k0 + AUTO_SPEED[f.kind] * more / 36e5 }); same.secs += more / 1000; } continue; }
     const prev = D.inbox.find((x) => x.kind === f.kind && f.ts - (x.ts + x.secs * 1000) < AUTO_GAP && f.ts >= x.ts);   // continues one already waiting
     if (prev) { const k0 = autoKm(prev), k1 = autoKm(f); prev.secs = (fe - prev.ts) / 1000; prev.commute = prev.commute || f.commute; const all = prev.gps && f.gps; prev.pts = (prev.pts || []).concat(f.pts || []); if (all) prev.km = k0 + k1; else if (prev.gps || f.gps || prev.half || f.half) { prev.gps = false; prev.half = true; prev.kmMix = k0 + k1; }   /* partly measured: the distance is an estimate, the map stays */ if (f.hcSteps) prev.hcSteps = (prev.hcSteps || 0) + f.hcSteps; }
     else if (autoKm(f) >= TINY_AUTO && !D.inbox.some((x) => x.id === f.id)) D.inbox.push(f);   // a few steps around the house are steps, not a walk

@@ -5,8 +5,8 @@ const cut = (s, a, b) => s.slice(s.indexOf(a), b ? s.indexOf(b, s.indexOf(a)) : 
 function phone(ev, tracks, set) {
   const D = { acts: [], inbox: [], autoSeen: 0, profile: {}, settings: Object.assign({ auto: true, autoSave: true, autoGps: true }, set) }, S = { screen: '' }, wait = () => new Promise((r) => setTimeout(r, 1)), T = tracks.slice();
   const AutoDet = { getEvents: async () => { await wait(); return { events: ev.slice() }; }, getTracks: async () => { await wait(); return { tracks: T.slice() }; }, deleteTrack: async ({ name }) => { const i = T.findIndex((x) => x.name === name); if (i >= 0) T.splice(i, 1); }, clearTracksBefore: async () => {}, clearBefore: async () => {} };
-  const app = new Function('D', 'S', 'AutoDet', `const Health = null, TINY_AUTO = .2, KMH_CAP = { walk: 12, run: 25, bike: 45 }, PTS_PER_KM = { walk: 1, run: 1, bike: 1 }, Cloud = {}, window = {}, sum = (a, f) => a.reduce((s, x) => s + f(x), 0), save = () => {}, render = save, keepRoutes = save, addPoints = save, checkMissions = save, checkBadges = save, simplify = (p) => p;
-    ${cut(rec, 'const STRIDE', '\n')}\n${cut(rec, 'function hav', '\nfunction')}\n${cut(src, 'const AUTO_SPEED')}\nreturn { pullAuto, saveDetected, autoKm, drop: (v) => (${cut(at('16-actions.js'), "'in-drop': ", '\n').slice(11).replace(/,$/, '')})({ dataset: { v } }) };`)(D, S, AutoDet);
+  const app = new Function('D', 'S', 'AutoDet', `const Health = null, TINY_AUTO = .2, KMH_CAP = { walk: 12, run: 25, bike: 45 }, PTS_PER_KM = { walk: 1, run: 1, bike: 1 }, Cloud = {}, window = {}, sum = (a, f) => a.reduce((s, x) => s + f(x), 0), save = () => {}, render = save, keepRoutes = save, addPoints = save, checkMissions = save, checkBadges = save;
+    ${cut(rec, 'const STRIDE', '\n')}\n${cut(rec, 'function hav', '\nfunction')}\n${cut(rec, 'function simplify', '\nconst recording')}\n${cut(src, 'const AUTO_SPEED')}\nreturn { pullAuto, saveDetected, autoKm, drop: (v) => (${cut(at('16-actions.js'), "'in-drop': ", '\n').slice(11).replace(/,$/, '')})({ dataset: { v } }) };`)(D, S, AutoDet);
   return Object.assign(app, { D, ev, T });
 }
 const T0 = Date.now() - 6 * 36e5, m = 6e4, e = (k, on, x) => ({ k, e: on, t: T0 + x * m });
@@ -24,6 +24,7 @@ let bad = 0; const is = (name, got, want) => { if (got !== want) { bad++; consol
   // the bus never told its end, so the phone reports the same walk again each time the app opens
   const bus = [e('vehicle', 1, 0), e('walk', 1, 20), e('walk', 0, 28)], open3 = async () => { await p.pullAuto(); await p.pullAuto(); await p.pullAuto(); };
   p = phone(bus, [track('walk', 20, 28, 5)], { autoSave: false }); await open3(); is('waiting for a yes, the app opened three times', say(p.D.inbox), 'walk 20-28 0.7km');
+  p = phone([e('vehicle', 1, 0), e('walk', 1, 20), e('walk', 0, 30)], [track('walk', 20, 28, 5)], { autoSave: false }); await open3(); is('the recording ends two minutes before the signal', say(p.D.inbox), 'walk 20-28 0.7km');
   p = phone(bus, [track('walk', 20, 28, 5)]); await open3(); is('saved by itself, the app opened three times', say(p.D.acts), 'walk 20-28 0.7km');
   p = phone(bus.slice(), [track('walk', 20, 28, 5)], { autoSave: false }); await p.pullAuto(); p.ev.push(e('walk', 1, 29), e('walk', 0, 37)); p.T.push(track('walk', 29, 37, 5)); await open3(); is('waiting, and the walk went on', say(p.D.inbox), 'walk 20-37 1.4km~');
   p = phone(bus, [], { autoSave: false }); await p.pullAuto(); p.drop('a' + (T0 + 20 * m)); await p.pullAuto(); is('a walk that was put away stays away', say(p.D.inbox), '');

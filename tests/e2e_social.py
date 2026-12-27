@@ -334,6 +334,7 @@ def cloud_flow(p, lang):
             uid = json.loads(body_in)['uid']
             body = [] if uid not in ('p-ana', 'p-kid') else [{'user_id': uid, 'name': 'Ana' if uid == 'p-ana' else 'Kid', 'handle': 'ana.k', 'avatar': AV, 'phone': '+39 333 1234567' if uid == 'p-ana' else None, 'friend': True,
                      'guards_me': uid == 'p-ana', 'i_guard': uid == 'p-kid' or bool(state.get('gana')), 'linked': True, 'week_km': 14.2, 'total_km': 321.5, 'total_pts': 4100, 'total_co2': 55.3, 'activities': 88, 'active_days_30': 19, 'since': None}]
+        elif path.endswith('/rpc/guard_days'): body = {'ok': True, 'full': False, 'kcal': False, 'steps': None, 'ways': [], 'at': None} if state.get('gana') else {'ok': False}
         elif path.endswith('/rpc/friend_activities'):
             now = _dt.datetime.now(_dt.timezone.utc)
             body = [] if json.loads(body_in)['uid'] != 'p-ana' else [{'id': 'fa1', 'kind': 'walk', 'km': 3.2, 'seconds': 2400, 'co2_kg': 0.55, 'estimated': False, 'started_at': (now - _dt.timedelta(hours=2)).isoformat()},
@@ -619,7 +620,7 @@ def cloud_flow(p, lang):
     if 'See you at 8' not in pg.inner_text('body') or 'Turin commuters' not in pg.inner_text('body'): fail(f'{tag} chats list does not show the conversation and the group')
     else: check(pg, tag + ' chats list')
     tog(pg, 'people'); pg.wait_for_timeout(300)
-    pg.click('[data-a=ppl-open][data-v=p-kid]'); pg.wait_for_timeout(600); pg.click('[data-a=p-open]'); pg.wait_for_timeout(100); check(pg, tag + ' guardian tools')
+    pg.click('[data-a=ppl-open][data-v=p-kid]'); pg.wait_for_timeout(600); pg.click('[data-a=p-open]'); pg.wait_for_timeout(100); pg.click('[data-a=gl-all]'); pg.wait_for_timeout(100); check(pg, tag + ' guardian tools')
     if pg.locator('a[href^="tel:"]').count(): fail(f'{tag} call button shown without a shared number')
     pg.click('[data-a=nudge]'); pg.wait_for_timeout(400)
     if state['nudges'] != 1 or pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'nudgeSent') not in pg.inner_text('body'): fail(f'{tag} nudge not sent')

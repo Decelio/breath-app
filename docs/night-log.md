@@ -1,6 +1,16 @@
 # Night log
 What the nightly runs changed, measured and left open. Newest first, the last 10 nights.
 
+## 2026-12-27 (branch work/1.0.47)
+Theme: walks and rides the phone notices by itself (with "record the route" on): each one once, with its own length.
+- Defects, all in pullAuto (08-detect.js), all older than 1.0.46: (1) the phone starts a new recording after every stop; only the first one near was used and the rest was added as a way of its own: a ride of 7.5 km with two minutes at a light became 11.5 km; (2) a few steps to the bike took the route of the ride: 6.5 -> 13 km; (3) start and "back again" at the same moment saved a way twice; (4) with "save by itself" off, a waiting way grew each time the app was opened while an earlier kind had no end yet, and one that was put away came back; (5) a waiting way that went on was counted partly twice (time changed before the length was worked out); (6) a start at the very moment of the last end was not read; (7) the route of a very straight way was thrown away, because its points were counted after simplifying.
+- WayFinder.java (what a Guardian sees with the app closed) had 1, 2 and 6 in a milder form: it guessed although it had measured. Same rules now.
+- Measured on 400 made-up days with stops, lost recordings and the app opened at any moment (not real walks): kilometres in the app against the true ones, saved by itself: +39% -> -3%; waiting for a yes: +16% -> -3%. Days more than 10% too long: 316 and 175 -> 0. Days more than 10% too short: 3 and 9 -> 12 (pieces under five minutes do not count, that is the rule).
+- Test: tests/detect-pull.test.js runs the real pullAuto in node, with fixed cases and made-up days; WayFinderTest.java has two new tests. Both failed before.
+- Emulator (branch phone/night1227, the one run of the night): the ride with a stop is one ride, nothing twice after opening again, the Android tests pass. Its two FAIL lines are defect 7, found by that run and mended after it, so THE LAST FIX WAS NOT ON A PHONE: next time push phone/detect<n> and expect ALL GOOD.
+- e2e_follow and e2e_social were red on this branch because of the draft of the Guardian page; they follow the new page now.
+- Open: activities saved too long before stay so. They could be found (an automatic one whose estimate is far above speed x time), but changing somebody's history needs the owner's word. promDone (see 2026-12-26) still not compared with the server. No server change, so no database tests.
+
 ## 2026-12-26 (branch work/1.0.42)
 Theme: the sapling that walks on Home, right and lighter.
 - Defect: www/nafi-live.js measures whether the phone keeps up. While a window was in front, or Home was scrolled down, it looked only every 0.4 s and counted that as slowness: after about ten seconds the sapling walked with half its pictures until the app was started again (30 instead of 60 a second); on a phone that is slow already it could stop altogether. The pause is no longer measured.
