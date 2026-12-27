@@ -22,6 +22,17 @@
     if (a.goal != null && n(a.goal) >= 70) return 'near';
     return act >= 4 ? 'steady' : 'small';
   }
-  root.Garden = { rows, mood, MOODS };
+  // 1.0.47: how is today, beside what is usual for this person? days[0] = today, then back in time: { m: active minutes }. Only his own days are compared, never other people.
+  // usual = the middle one of his active days. A day that is not over is judged by the hour: at noon nobody has done his day yet.
+  const LOOKS = ['new', 'up', 'same', 'early', 'calm', 'still', 'back'];
+  function look(days, hour) {
+    const L = (days || []).map((d) => Math.max(0, n(d.m) || 0)), past = L.slice(1), act = past.filter((x) => x >= 5).sort((a, b) => a - b), t = L[0] || 0;
+    if (act.length < 4) return { s: 'new', usual: null, now: t, run: 0, week: null };
+    const h = act.length >> 1, usual = act.length % 2 ? act[h] : (act[h - 1] + act[h]) / 2, low = usual * 0.35; let run = 0; while (run < past.length && past[run] < low) run++;
+    const f = Math.min(1, Math.max(0, (hour - 7) / 14)), avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, first = past.reduce((x, v, i) => (v > 0 ? i : x), 0), w = first >= 12 ? [avg(past.slice(0, 7)), avg(past.slice(7, 14))] : null;
+    const s = run >= 2 ? (t >= low ? 'back' : 'still') : t >= usual * 1.25 ? 'up' : t >= usual * 0.75 ? 'same' : hour < 16 || t >= usual * f * 0.75 ? 'early' : 'calm';
+    return { s, usual, now: t, run, week: !w ? null : w[0] > w[1] * 1.2 + 3 ? 'up' : w[0] < w[1] * 0.8 - 3 ? 'less' : 'same' };
+  }
+  root.Garden = { rows, mood, MOODS, look, LOOKS };
   if (typeof module !== 'undefined') module.exports = root.Garden;
 })(typeof window !== 'undefined' ? window : globalThis);
