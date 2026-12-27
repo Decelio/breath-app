@@ -290,6 +290,10 @@ const A = {
     toast(t(v === 'off' ? 'ltOffOk' : v === 'day' ? 'ltDayOk' : 'ltOk')); render(true); },
   life: () => { S.why = null; S.later = null; S.life = 1; render(true); }, 'life-x': () => { S.life = null; render(true); }, 'dry-ok': () => { D.dryOk = daysAgo(1); save(); render(true); },
   'life-set': (el) => { const v = +el.dataset.v; setRest(v, dryRun()); D.dryOk = daysAgo(1); updateSoil(); S.life = null; toast(t(v ? 'restHome' : 'lifeDone')); render(true); },
+  'det-add': async (el) => { const g = (detPieces() || { L: [] }).L.find((x) => String(x.st) === el.dataset.v); if (!g || detTaken(g)) return; saveDetected({ id: 'a' + g.st, kind: g.k === 'vehicle' ? 'bike' : g.k, ts: g.st, secs: (g.en - g.st) / 1000 }); checkMissions(); checkBadges(); toast(t('detectedSaved')); haptic('success'); render(true); },
+  'det-bike': (el) => A['det-add'](el), 'det-on': async () => { D.settings.auto = true; save(); const ok = await startAuto(true); if (!ok) toast(t('autoDenied')); await loadDet(); render(true); },
+  'h-lost': () => { S.meSub = 'steps'; S.stepDiag = null; go('me'); S.meSub = 'steps'; render(); loadStepDiag(); },
+  'h-open': (el) => { const k = el.dataset.v; S.hOpen = Object.assign({}, S.hOpen, { [k]: !(S.hOpen || {})[k] }); render(true); },
   'in-save': (el) => { const f = D.inbox.find((x) => x.id === el.dataset.v); if (!f) return; D.inbox = D.inbox.filter((x) => x !== f); saveDetected(f); checkMissions(); checkBadges(); toast(t('detectedSaved')); haptic('success'); render(true); },
   'in-drop': (el) => { D.inbox = D.inbox.filter((x) => x.id !== el.dataset.v); save(); render(true); },
   'in-all': () => { D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); save(); toast(t('detectedSaved')); render(true); },
@@ -389,7 +393,7 @@ const A = {
   'ch-share': (el) => { const c = (Array.isArray(S.chs) ? S.chs : []).concat(Array.isArray(S.gChs) ? S.gChs : []).find((x) => x.id === el.dataset.v) || {}; const card = { t: 'ch', id: el.dataset.v, n: c.title || '', d: Date.parse(c.meet_at || c.ends_at || '') || Date.now(), k: c.kind || '' };
     shareCard(card, () => shareText(cardText(card) + ' 🌿 decelio.com/breath.html')); },
 
-  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; const gone = D.acts.find((x) => x.id === id); ((gone && gone.photos) || []).forEach((k) => Pics.del(k)); D.acts = D.acts.filter((x) => x.id !== id); if (Cloud.enabled) Cloud.dropAct(id); Pics.del('r' + id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
+  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; const gone = D.acts.find((x) => x.id === id); ((gone && gone.photos) || []).forEach((k) => Pics.del(k)); D.acts = D.acts.filter((x) => x.id !== id); if (/^[at]\d{12,}$/.test(id)) D.autoDel = (D.autoDel || []).concat(id).slice(-60); if (Cloud.enabled) Cloud.dropAct(id); Pics.del('r' + id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; MR().bar = -1; render(true); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': async () => { D.profile.offer = true; save();

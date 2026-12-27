@@ -21,22 +21,42 @@ final class WayFinder {
     static final class Event { final String kind; final boolean on; final long t; Event(String kind, boolean on, long t) { this.kind = kind; this.on = on; this.t = t; } }
 
     static double speed(String k) { return "bike".equals(k) ? 15 : "run".equals(k) ? 9.5 : "walk".equals(k) ? 4.8 : 0; }   // km an hour, when nothing was measured
+    private static int rank(String k) { return "bike".equals(k) ? 3 : "run".equals(k) ? 2 : "walk".equals(k) ? 1 : 9; }
+    private static void add(List<Way> l, String k, long a, long b) { if (b > a) l.add(new Way(k, a, b, 0, true)); }
     private static double cap(String k) { return ("bike".equals(k) ? 45 : "run".equals(k) ? 25 : 12) * 1.3 / 3.6; }
 
     /** Start and stop events (any order) after `seen`, and the measured recordings: what has ended, at least five minutes long. */
     static List<Way> find(List<Event> events, List<Way> tracks, long seen) {
-        List<Event> ev = new ArrayList<>(); for (Event e : events) if (e.t > seen && speed(e.kind) > 0) ev.add(e);
+        List<Event> ev = new ArrayList<>(); for (Event e : events) if (e.t > seen && (speed(e.kind) > 0 || "vehicle".equals(e.kind))) ev.add(e);
         Collections.sort(ev, (a, b) -> Long.compare(a.t, b.t));
-        List<Way> out = new ArrayList<>(); java.util.Map<String, Long> open = new java.util.HashMap<>(); java.util.Map<String, Integer> last = new java.util.HashMap<>();
+        List<Way> seg = new ArrayList<>(); java.util.Map<String, long[]> open = new java.util.HashMap<>();   // kind -> { start, where another kind began (0 = none) }
+        long end = 0;
         for (Event e : ev) {
-            if (e.on) { if (!open.containsKey(e.kind)) open.put(e.kind, e.t); continue; }
-            Long st = open.remove(e.kind); if (st == null) continue;
-            Integer i = last.get(e.kind); Way p = i == null ? null : out.get(i);
-            if (p != null && st - p.to < GAP) out.set(i, new Way(e.kind, p.from, Math.max(p.to, e.t), 0, true)); else { out.add(new Way(e.kind, st, e.t, 0, true)); last.put(e.kind, out.size() - 1); }
+            end = e.t; long[] o = open.get(e.kind);
+            if (e.on) {
+                for (java.util.Map.Entry<String, long[]> x : open.entrySet()) if (!x.getKey().equals(e.kind) && x.getValue()[1] == 0) x.getValue()[1] = e.t;
+                if (o == null || o[1] > 0 || e.t - o[0] > 3 * 3600000L) { if (o != null && o[1] > 0) add(seg, e.kind, o[0], o[1]); open.put(e.kind, new long[] { e.t, 0 }); }   // its end was lost
+            } else if (o != null) { add(seg, e.kind, o[0], o[1] > 0 && e.t - o[0] > 6 * 3600000L ? o[1] : e.t); open.remove(e.kind); }
+        }
+        for (java.util.Map.Entry<String, long[]> x : open.entrySet()) if (x.getValue()[1] > 0 && end - x.getValue()[1] > 10 * 60000L) add(seg, x.getKey(), x.getValue()[0], x.getValue()[1]);
+        Collections.sort(seg, (a, b) -> Long.compare(a.from, b.from));
+        List<Way> mer = new ArrayList<>(); java.util.Map<String, Integer> last = new java.util.HashMap<>();
+        for (Way g : seg) {
+            Integer i = last.get(g.kind); Way p = i == null ? null : mer.get(i);
+            if (p != null && g.from - p.to < GAP) mer.set(i, new Way(g.kind, p.from, Math.max(p.to, g.to), 0, true)); else { mer.add(g); last.put(g.kind, mer.size() - 1); }
+        }
+        List<Way> out = new ArrayList<>();   // a ride inside a "walk" is a ride
+        for (Way g : mer) {
+            List<Way> part = new ArrayList<>(); part.add(g);
+            for (Way h : mer) if (rank(h.kind) > rank(g.kind) && h.to - h.from >= SHORT) {
+                List<Way> q = new ArrayList<>(); for (Way x : part) if (h.to <= x.from || h.from >= x.to) q.add(x); else { add(q, x.kind, x.from, h.from); add(q, x.kind, h.to, x.to); }
+                part = q;
+            }
+            out.addAll(part);
         }
         List<Way> res = new ArrayList<>(); List<Way> used = new ArrayList<>();
         for (Way w : out) {
-            if (w.to - w.from < SHORT || w.to - w.from > 600 * 60000L) continue;
+            if (speed(w.kind) == 0 || w.to - w.from < SHORT || w.to - w.from > 600 * 60000L) continue;
             w.km = speed(w.kind) * w.secs() / 3600d;
             for (Way t : tracks) {
                 if (used.contains(t) || t.from > w.to + GAP || t.to < w.from - GAP) continue; used.add(t);

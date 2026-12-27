@@ -25,6 +25,11 @@ public class StepWorker extends Worker {
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("breath_steps", ExistingPeriodicWorkPolicy.KEEP, req);
     }
 
+    /** Once more in a few minutes, besides the regular runs. */
+    static void soon(Context ctx, int minutes) {
+        WorkManager.getInstance(ctx).enqueueUniqueWork("breath_soon", androidx.work.ExistingWorkPolicy.REPLACE, new androidx.work.OneTimeWorkRequest.Builder(StepWorker.class).setInitialDelay(minutes, TimeUnit.MINUTES).build());
+    }
+
     /** Read the counter once (blocks up to 8 s). Returns -1 if unavailable. */
     static float readOnce(Context ctx) { return read(ctx, new long[1]); }
     /** The same, and when the last step was taken (nanoseconds since the phone started). */
@@ -54,6 +59,7 @@ public class StepWorker extends Worker {
         try {
             long[] stamp = new long[1]; float v = read(getApplicationContext(), stamp);
             if (v >= 0) StepStore.record(getApplicationContext(), v, stamp[0], System.currentTimeMillis());
+            AutoDetectPlugin.keepAsking(getApplicationContext(), System.currentTimeMillis());
             MoveReminder.check(getApplicationContext(), v, System.currentTimeMillis());
             StepsWidget.update(getApplicationContext(), true);
             HandIn.run(getApplicationContext(), System.currentTimeMillis());

@@ -29,6 +29,17 @@ public class WayFinderTest {
         assertTrue(WayFinder.find(Arrays.asList(e("bike", 1, 0)), NONE, 0).isEmpty());                           // still going
         assertTrue(WayFinder.find(Arrays.asList(e("bike", 1, 0), e("bike", 0, 30)), NONE, T + 31 * MIN).isEmpty()); // the app has it already
     }
+    private static String text(WayFinder.Event... e) { StringBuilder b = new StringBuilder(); for (WayFinder.Way w : WayFinder.find(Arrays.asList(e), NONE, 0)) b.append(w.kind).append((w.from - T) / MIN).append('-').append((w.to - T) / MIN).append(' '); return b.toString().trim(); }
+    @Test public void lostEnds() {
+        assertEquals("walk340-345 bike345-381", text(e("walk", 1, 0), e("walk", 1, 340), e("bike", 1, 345), e("bike", 0, 381)));
+        assertEquals("bike345-382 walk382-400", text(e("bike", 1, 345), e("walk", 1, 382), e("walk", 0, 400)));
+        assertEquals("walk0-345 bike345-381", text(e("walk", 1, 0), e("bike", 1, 345), e("bike", 0, 381), e("walk", 0, 383)));
+        assertEquals("walk0-30", text(e("walk", 1, 0), e("walk", 1, 12), e("walk", 0, 30)));   // asked again in the middle
+        assertEquals("", text(e("bike", 0, 381)));
+    }
+    @Test public void askAgain() {
+        long h = 3600_000L; assertTrue(AutoDetectPlugin.askAgain(T, 0, true, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, false, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, true, T - h - 5000)); assertTrue(AutoDetectPlugin.askAgain(T, T - 13 * h, true, 0)); assertFalse(AutoDetectPlugin.askAgain(T, T - h, true, T - 2 * h));
+    }
     @Test public void aRecordingAlone() { assertEquals(1, WayFinder.find(new ArrayList<>(), Arrays.asList(new WayFinder.Way("run", T, T + 20 * MIN, 3, false)), 0).size()); }
     @Test public void length() {
         List<String> L = new ArrayList<>(); for (int i = 0; i <= 100; i++) L.add((T + i * 3000L) + "," + String.format(java.util.Locale.US, "%.6f", 45 + i * 0.0001) + ",7.600000,5.0,3.7");   // 11.1 m every 3 s

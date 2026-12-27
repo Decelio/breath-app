@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.46 (2026-12-27, not released yet)
+A ride was missing on the owner's phone. What was wrong in the app and is mended:
+- A lost start or end signal of Android could swallow the ride after it, and a guessed walk lying over a ride made it disappear. One kind now ends the one before it (autoPieces in 08-detect, the same in WayFinder.java; tests/detect.test.js).
+- After an update Android forgets Breath. BootReceiver asks again (as before), now waits for the answer, and StepWorker asks once more two minutes later, when a request failed, and every twelve hours.
+- History > "Is a walk or ride missing?": what the phone noticed in two days, what could not be used, "It was my bike" for a ride taken for a car.
+- History: one line for each kind of activity in a day, the single ways after a tap.
+Moved or removed: the single ways of a day lie one tap deeper when there are several of one kind.
+
 ## 1.0.45 (2026-12-27)
 Server: run schema 1.0.45 (steps of a closed app, the day of a Guardian).
 - The tree of the day and the rings in History follow everything of the day, not steps alone: a ride, a run, a hike count as many steps as use the same energy (dayMore/dayAll in 12d-health). 9 km by bike is about 5,000. The page of the day says how much came on top.

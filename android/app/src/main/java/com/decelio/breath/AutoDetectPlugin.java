@@ -71,12 +71,41 @@ public class AutoDetectPlugin extends Plugin {
     private void register(PluginCall call) {
         try {
             requestUpdates(getContext())
+                .addOnCompleteListener(r -> note(getContext(), r))
                 .addOnSuccessListener(v -> { prefs(getContext()).edit().putBoolean("enabled", true).apply(); JSObject r = new JSObject(); r.put("started", true); call.resolve(r); })
                 .addOnFailureListener(e -> call.reject(e.getMessage()));
         } catch (SecurityException e) { call.reject("Permission denied"); }
     }
 
     static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(AutoDetectReceiver.PREFS, Context.MODE_PRIVATE); }
+
+    /** What became of our last request, for StepWorker and for the page "Step check". */
+    static void note(Context ctx, com.google.android.gms.tasks.Task<Void> r) {
+        Exception e = r.isSuccessful() ? null : r.getException();
+        prefs(ctx).edit().putLong("askAt", System.currentTimeMillis()).putBoolean("askOk", r.isSuccessful()).putString("askErr", e == null ? "" : String.valueOf(e.getMessage())).apply();
+    }
+
+    static long updatedAt(Context ctx) { try { return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).lastUpdateTime; } catch (Exception e) { return 0; } }
+
+    /** Google's service forgets us when Breath is updated, and it may do so a moment after we asked. So: once more when the last request failed, was made around an update, or is half a day old. */
+    static boolean askAgain(long now, long at, boolean ok, long updated) { return at <= 0 || at > now || !ok || at < updated + 90_000L || now - at > 12 * 3600_000L; }
+
+    /** Blocks; called by StepWorker about every quarter of an hour. */
+    static void keepAsking(Context ctx, long now) {
+        SharedPreferences sp = prefs(ctx);
+        if (!sp.getBoolean("enabled", false) || AutoTrackService.running || !askAgain(now, sp.getLong("askAt", 0), sp.getBoolean("askOk", false), updatedAt(ctx))) return;
+        com.google.android.gms.tasks.Task<Void> r = requestUpdates(ctx);
+        try { Tasks.await(r, 20, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) { }
+        if (r.isComplete()) note(ctx, r);
+    }
+
+    /** For the page that shows what the phone noticed. */
+    @PluginMethod
+    public void state(PluginCall call) {
+        SharedPreferences sp = prefs(getContext()); JSObject r = new JSObject();
+        r.put("enabled", sp.getBoolean("enabled", false)); r.put("askAt", sp.getLong("askAt", 0)); r.put("askOk", sp.getBoolean("askOk", false)); r.put("askErr", sp.getString("askErr", ""));
+        r.put("updated", updatedAt(getContext())); r.put("refused", sp.getString("refused", "")); call.resolve(r);
+    }
 
     /** Android forgets transition requests after a reboot or an app update, so BootReceiver calls this again. */
     @SuppressLint("MissingPermission")   // checked just below for Android 10+; older versions grant it at install

@@ -43,6 +43,7 @@ public class AutoTrackService extends Service {
     static final String CHANNEL = "breath_autotrack";
     static final String DIR = "autotrack";
     static final int NOTIF_ID = 4711;
+    static volatile boolean running;
     private static final long MAX_MS = 4 * 60 * 60 * 1000L, IDLE_MS = 12 * 60 * 1000L;
 
     private FusedLocationProviderClient client;
@@ -61,7 +62,7 @@ public class AutoTrackService extends Service {
     static void begin(Context ctx, String kind) {
         if (!AutoDetectPlugin.prefs(ctx).getBoolean("gps", false) || !allowed(ctx) || RouteService.running) return;   // already being recorded by hand
         try { ContextCompat.startForegroundService(ctx, new Intent(ctx, AutoTrackService.class).setAction("start").putExtra("kind", kind)); }
-        catch (Exception ignored) { }   // Android may refuse in rare cases (battery saver); the activity is then saved as an estimate
+        catch (Exception e) { AutoDetectPlugin.prefs(ctx).edit().putString("refused", System.currentTimeMillis() + " " + e.getClass().getSimpleName()).apply(); }   // Android may refuse in rare cases (battery saver); the activity is then saved as an estimate
     }
 
     static void end(Context ctx, String kind) {
@@ -100,7 +101,7 @@ public class AutoTrackService extends Service {
         };
         LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000).setMinUpdateIntervalMillis(2000).setMinUpdateDistanceMeters(3).build();
         try { client.requestLocationUpdates(req, callback, Looper.getMainLooper()); } catch (SecurityException e) { current = null; return false; }
-        handler.postDelayed(watchdog, 60_000);
+        handler.postDelayed(watchdog, 60_000); running = true;
         return true;
     }
 
@@ -129,7 +130,7 @@ public class AutoTrackService extends Service {
             if (current.length() > 0) current.renameTo(new File(current.getParentFile(), "done_" + start + "_" + System.currentTimeMillis() + "_" + kind + ".csv"));
             else current.delete();
         }
-        current = null; client = null; callback = null;
+        current = null; client = null; callback = null; running = false;
         if (stopService) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
