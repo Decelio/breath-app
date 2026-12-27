@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.42 (2026-12-26, not released yet)
+## 1.0.42 (2026-12-27)
 Server: run schema.sql 1.0.42 (contacts).
 - Sharing: two films for one activity, "the line grows" and "a flight over your route" (3D). Made on the phone (www/film.js, app/07b-film.js, BMap.film), mp4, 1080 wide, with the kilometres and time counting up. Only the private part of a route is shown.
 - Back on the first page asks before Breath closes.
