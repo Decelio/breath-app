@@ -53,7 +53,7 @@ function vWeek() { const W = weekActs(), min = Math.round(sum(W, Fit.minutes)), 
   const row = (a, v, i, c, h, b, s, x) => `<button class="wkr" data-a="${a}" data-v="${v}"><i class="c-${c}">${ic(i, 22)}</i><span class="grow"><em>${h}</em><b>${b}</b><small>${s}</small>${x || ''}</span>${ic('chev', 18)}</button>`;
   return `<div class="card wk3"><div class="row between"><h3>${t('wkT')}</h3>${ib('trips')}</div>
    ${row('wk-body', '', 'pulse', 'pink', t('wkBody'), Y ? tf('wkMin', { a: num(min), b: num(Fit.WEEK) }) : tf('wkMinK', { a: num(min), b: num(Fit.WEEK), k: kcalTxt(kc) }), t('rt_' + r.state))}
-   ${row(q ? 'tr-ask' : 'why', 'co2', 'leaf', 'green', t('wkEarth'), n === 1 ? t('wkTrip1') : tf('wkTrips', { n: num(n) }), q ? tf(q === 1 ? 'trQ1' : 'trQ', { n: num(q) }) : g > 0 ? tf('trCo2', { g: co2Txt(g) }) : t('trNone'))}
+   ${row(q ? 'tr-ask' : 'why', 'co2', 'leaf', 'green', t('wkEarth'), n === 1 ? t('wkTrip1') : tf('wkTrips', { n: num(n) }), q ? tf(q === 1 ? 'trQ1' : 'trQ', { n: num(q) }) : g > 0 ? tf('trCo2', { g: co2Txt(g) }) : t('trNone'), tenBar())}
    ${G ? row('wk-guard', '', 'shield', 'purple', t('wkGuard'), G.b, G.s, G.p ? promBar(G.p) : '') : ''}</div>`; }
 const guardGo = () => { S.info = null; S.person = null; go('together'); S.togTab = 'guard'; render(true); loadProm(true); };
 function promErr(e) { const m = String((e && e.message) || ''); return e && e.network ? 'netErr' : m.includes('promise_open') ? 'prE_open' : m.includes('not_guardian') ? 'prE_guard' : m.includes('too_many') ? 'prE_many' : e && e.status === 404 ? 'serverOldT' : 'cloudErr'; }
