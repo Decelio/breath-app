@@ -42,7 +42,7 @@ Object.assign(ICON, {   // Tabler Icons (MIT)
 .tg-card-r{display:flex;justify-content:space-around;gap:6px;padding:10px 6px}
 .tg-card-r span{display:flex;flex-direction:column;align-items:center}.tg-card-r b{font-size:17px}.tg-card-r small{font-size:11px;color:var(--mut)}
 .tg-av.lg{width:54px;height:54px;font-size:22px}
-.tg-body{flex:1;touch-action:pan-y;overflow-y:auto;overflow-x:hidden;padding:10px 10px 8px;display:flex;flex-direction:column;gap:2px;direction:ltr}   /* mine right, theirs left in every language, like Telegram */
+.tg-body{flex:1;min-height:0;touch-action:pan-y;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;display:flex;flex-direction:column-reverse;direction:ltr}.tg-rows{flex:1 0 auto;padding:10px 10px 8px;display:flex;flex-direction:column;gap:2px}   /* mine right, theirs left in every language, like Telegram */
 .tg-day{align-self:center;background:rgba(56,92,60,.46);color:#fff;font-size:13px;font-weight:700;border-radius:999px;padding:4px 12px;margin:10px 0 6px;}
 .tg-row{display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;transition:transform .15s;position:relative}
 .tg-row.me{justify-content:flex-end}.tg-row.first{margin-top:6px}
@@ -233,7 +233,7 @@ window.Chat = (() => {
   async function loadReacts(c) { if (!c || !Array.isArray(c.msgs)) return; loadPolls(c); const ids = c.msgs.filter((m) => !m.pending && !m.local).slice(-200).map((m) => m.id); if (!ids.length) return;
     try { const r = await Cloud.reactionsOf(c.k === 'dm' ? 'dm' : 'g', ids); if (S.cv !== c) return; const map = {}; (r || []).forEach((x) => { (map[x.msg_id] = map[x.msg_id] || []).push(x); });
       if (JSON.stringify(map) !== JSON.stringify(c.reacts || {})) { c.reacts = map; render(true); } } catch (e) { /* older server: no reactions */ } }
-  function jump(id) { const q = () => document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(id) + '"]'); let el = q(); if (!el && S.cv && Array.isArray(S.cv.msgs)) { const i = S.cv.msgs.findIndex((m) => m.id === id), b = document.getElementById('cvBox'); if (i >= 0 && b) { stick = false; const h = b.scrollHeight, y = b.scrollTop; S.cv.lim = S.cv.msgs.length - i + 20; fillBox(b); pics(b); b.scrollTop = y + b.scrollHeight - h; el = q(); } } if (!el) { toast(t('msgOld')); return; } stick = false;
+  function jump(id) { const q = () => document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(id) + '"]'); let el = q(); if (!el && S.cv && Array.isArray(S.cv.msgs)) { const i = S.cv.msgs.findIndex((m) => m.id === id), b = document.getElementById('cvBox'); if (i >= 0 && b) { stick = false; S.cv.lim = S.cv.msgs.length - i + 20; fillBox(b); pics(b); el = q(); } } if (!el) { toast(t('msgOld')); return; } stick = false;
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
   async function openInfo(id) { const c = S.cv; if (!c) return; c.menu = null; c.info = { id, rows: null }; render(true);
     try { const r = await Cloud.msgInfo(c.k === 'dm' ? 'dm' : 'g', id); if (S.cv === c && c.info && c.info.id === id) { c.info.rows = r || []; render(true); } }
@@ -410,12 +410,16 @@ window.Chat = (() => {
     if (c.msgs == null) return [{ k: 'load', h: `<div class="tg-day">${t('loading')}</div>` }]; if (c.msgs === 'error') return [{ k: 'err', h: `<div class="tg-day">${t('cloudErr')}</div>` }];
     if (!M.length) return [{ k: 'none', h: `<div class="tg-day" style="margin:auto">${c.k === 'dm' ? tf('dmEmpty', { name: esc(c.name) }) : t('chatEmpty')}</div>` }];
     for (let i = from; i < M.length; i++) { const m = M[i], p = M[i - 1], d = dayKey(m.created_at); if (i === from || dayKey(p.created_at) !== d) L.push({ k: 'd' + d, h: `<div class="tg-day">${esc(dayLabel(m.created_at))}</div>` }); L.push({ k: m.id, h: bubble(m, p, M[i + 1]) }); } return L; }
-  function fillBox(b) { const L = rowsOf(S.cv), have = new Map(), tp = document.createElement('template'), want = new Set(L.map((r) => r.k)); [...b.children].forEach((e) => { if (e._k != null && want.has(e._k) && !have.has(e._k)) have.set(e._k, e); else e.remove(); });
+  function fillBox(q) { const b = q.firstElementChild, L = rowsOf(S.cv), have = new Map(), tp = document.createElement('template'), want = new Set(L.map((r) => r.k)); [...b.children].forEach((e) => { if (e._k != null && want.has(e._k) && !have.has(e._k)) have.set(e._k, e); else e.remove(); });
     const make = (r) => { tp.innerHTML = r.h; const e = tp.content.firstElementChild; e._k = r.k; e._h = r.h; return e; }; let at = b.firstElementChild;
     L.forEach((r) => { let e = have.get(r.k); if (!e) e = make(r); else if (e._h !== r.h) { morph(e, make(r)); e._h = r.h; } if (e === at) at = at.nextElementSibling; else b.insertBefore(e, at); }); }
-  function older(b) { const c = S.cv; if (!c || !Array.isArray(c.msgs) || (c.lim || ROWS) >= c.msgs.length) return false; const h = b.scrollHeight, y = b.scrollTop; c.lim = (c.lim || ROWS) + 80; fillBox(b); pics(b); b.scrollTop = y + b.scrollHeight - h; return true; }
+  function older(b) { const c = S.cv; if (!c || !Array.isArray(c.msgs) || (c.lim || ROWS) >= c.msgs.length) return false; c.lim = (c.lim || ROWS) + 80; fillBox(b); pics(b); return true; }
   function pics(b) { b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media; if (p.startsWith('local-')) return;
-      Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; if (stick) b.scrollTop = b.scrollHeight; }).catch(() => { img.alt = t('mediaErr'); }); }); }
+      Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; }).catch(() => { img.alt = t('mediaErr'); }); }); }
+  // 1.0.45 ("sometimes the chat goes and loads from the top"): the box counts from its END (column-reverse, scrollTop 0 = the newest message, negative = further up).
+  // Older messages, pictures that arrive late, the keyboard or a box drawn anew can no longer throw anybody to the top. Somebody who reads further up keeps the message he is looking at.
+  function held(b) { const T = b.getBoundingClientRect().top; for (const e of b.firstElementChild.children) { const r = e.getBoundingClientRect(); if (r.bottom > T + 4 && e.dataset.mid) return { id: e.dataset.mid, y: r.top - T }; } return null; }
+  function hold(b, a) { const e = a && b.querySelector('.tg-row[data-mid="' + CSS.escape(a.id) + '"]'); if (!e) return; const d = e.getBoundingClientRect().top - b.getBoundingClientRect().top - a.y; if (Math.abs(d) >= 1) b.scrollTop += d; }
   function vChat() {
     const c = S.cv, M = Array.isArray(c.msgs) ? c.msgs : [];
     const R = c.reply, mm = c.menu && M.find((x) => x.id === c.menu), vm = c.view && M.find((x) => x.id === c.view);
@@ -430,7 +434,7 @@ window.Chat = (() => {
        ${c.search.trim().length > 1 ? `<div class="tg-found">${(() => { const q = c.search.trim().toLowerCase(), F = M.filter((m) => m.kind === 'text' && noCard(m.body).toLowerCase().includes(q)).slice(-30).reverse();
          return F.length ? F.map((m) => `<button data-a="cv-jump" data-v="${esc(m.id)}"><b>${esc(m.mine ? t('you') : (c.k === 'g' ? m.name : c.name))}</b><span dir="auto">${esc(noCard(m.body).slice(0, 90))}</span><small>${hhmm(m.created_at)}</small></button>`).join('') : `<div class="mut" style="padding:12px">${t('searchNone')}</div>`; })()}</div>` : ''}` : ''}
      ${c.pin ? `<button class="tg-pin" data-a="cv-jump" data-v="${esc(c.pin.id)}">${ic('tack', 18)}<span class="grow" style="min-width:0"><b>${t('pinnedMsg')}</b><span dir="auto">${esc(c.pin.body ? noCard(c.pin.body) : preview(c.pin.kind, ''))}</span></span></button>` : ''}
-     <div class="tg-body" id="cvBox"></div><button class="tg-end" id="cvEnd" data-a="cv-end" aria-label="${t('toEnd')}" hidden>${ic('toend', 22)}</button>
+     <div class="tg-body" id="cvBox"><div class="tg-rows" id="cvRows"></div></div><button class="tg-end" id="cvEnd" data-a="cv-end" aria-label="${t('toEnd')}" hidden>${ic('toend', 22)}</button>
      <div class="tg-in"><div class="tg-pill">${c.edit ? `<div class="tg-reply">${ic('pencil', 20)}<div class="grow"><span><b>${t('editing')}</b><small dir="auto">${esc(c.edit.body || '')}</small></span></div><button class="tg-ic" data-a="cv-unedit" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      ${R ? `<div class="tg-reply">${ic('reply', 20)}<div class="grow" style="--c:${colBy(R.mine, c.k === 'g' ? R.author : c.id)}">${quoteIn(R.kind || 'text', R.body, R.id, R.mine ? t('you') : R.name || c.name)}</div><button class="tg-ic" data-a="cv-unreply" aria-label="${t('cancel')}">${ic('x', 18)}</button></div>` : ''}
      <div class="tg-line">${c.rec
@@ -463,10 +467,10 @@ window.Chat = (() => {
   }
   // after each render: keep the thread at the bottom, fetch pictures, restore the send/mic button
   function after() {
-    const b = document.getElementById('cvBox'); if (!b) return; fillBox(b);
-    if (stick) b.scrollTop = b.scrollHeight;
-    const endB = () => { const e = document.getElementById('cvEnd'); if (e) e.hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 260; }; endB();
-    b.onscroll = () => { if (b._t) return; b._t = 1; requestAnimationFrame(() => { b._t = 0; stick = b.scrollHeight - b.scrollTop - b.clientHeight < 80; endB(); if (b.scrollTop < 700) older(b); }); };
+    const b = document.getElementById('cvBox'); if (!b) return; const was = held(b); fillBox(b); if (stick) b.scrollTop = 0; else hold(b, was); b._a = held(b);
+    const endB = () => { const e = document.getElementById('cvEnd'); if (e) e.hidden = -b.scrollTop < 260; }; endB();
+    b.onscroll = () => { if (b._t) return; b._t = 1; requestAnimationFrame(() => { b._t = 0; stick = -b.scrollTop < 80; b._a = held(b); endB(); if (b.scrollHeight + b.scrollTop - b.clientHeight < 700) older(b); }); };
+    if (!b._ro && window.ResizeObserver) { b._ro = new ResizeObserver(() => { if (!b.isConnected) { b._ro.disconnect(); return; } if (stick) b.scrollTop = 0; else hold(b, b._a); }); b._ro.observe(b.firstElementChild); }
     pics(b);
     const i = document.getElementById('cvIn'); if (i && !i.dataset.on) { i.dataset.on = '1'; if (!i.value && !S.cv.edit && drafts[key(S.cv)]) i.value = drafts[key(S.cv)]; }
     // a tap on the button must not take the focus from the text box: the keyboard would close
@@ -477,8 +481,11 @@ window.Chat = (() => {
     const has = !!i.value.trim() || !!(S.cv && S.cv.edit), a = has ? 'cv-send' : 'cv-mic'; if (g.dataset.a !== a || !g.dataset.on) { g.dataset.on = '1'; g.dataset.a = a; g.setAttribute('aria-label', t(has ? 'send' : 'recordVoice')); g.innerHTML = ic(has ? 'send' : 'mic', has ? 21 : 22); }
     const sig = i.value + '|' + i.clientWidth; if (i._sig === sig) return; i._sig = sig; i.style.height = 'auto'; i.style.height = Math.min(132, i.scrollHeight) + 'px'; }
   // swipe a message sideways to reply (like Telegram)
-  let tapId = '', tapAt = 0;
-  document.addEventListener('click', (e) => { if (!tapAt || !S.cv || S.cv.menu !== tapId || Date.now() - tapAt > 320 || !e.target.closest || !e.target.closest('.tg-menu')) return; e.preventDefault(); e.stopImmediatePropagation(); tapAt = 0; A['cv-react']({ dataset: { v: tapId, e: '❤️' } }); const b2 = document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(tapId) + '"]'); if (b2) b2.classList.add('beat'); }, true);
+  // His wish of 2026-12-27: reactions come when a message is held, not at a touch. Two quick taps are still a heart. The finger that opened the menu must not press something in it when it leaves.
+  let tapId = '', tapAt = 0, holdOn = false, holdUp = 0;
+  document.addEventListener('touchend', () => { if (holdOn) { holdOn = false; holdUp = Date.now(); } }, true); document.addEventListener('touchcancel', () => { holdOn = false; }, true);
+  document.addEventListener('click', (e) => { if (Date.now() - holdUp < 350 && S.cv && S.cv.menu) { holdUp = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  const heart = (id) => { A['cv-react']({ dataset: { v: id, e: '❤️' } }); const b2 = document.querySelector('#cvBox .tg-b[data-mid="' + CSS.escape(id) + '"]'); if (b2) b2.classList.add('beat'); };
   // To the left = answer (1.0.41, his wish of 2026-12-26: like Telegram). The first centimetre decides: sideways the message follows the finger and the page stays, up or down the page scrolls.
   // The state lives outside, so a drawing in the background cannot lose a finger that is on its way.
   const SW = { x0: null, y0: 0, row: null, dx: 0, dir: '', hit: false, hold: null }, SW_GO = 52, SWB = new WeakSet();
@@ -487,12 +494,12 @@ window.Chat = (() => {
     const menuFor = (id) => { if (!S.cv || !id) return; haptic('medium'); S.cv.menu = id; render(true); };
     if (SWB.has(box)) return; SWB.add(box); const on = (t, f) => box.addEventListener(t, f, { passive: t !== 'touchmove' });
     on('touchstart', (e) => { swOff(false); const row = e.touches.length === 1 && e.target.closest('.tg-row'); if (!row || !row.dataset.mid) return; SW.row = row; SW.x0 = e.touches[0].clientX; SW.y0 = e.touches[0].clientY;
-      if (!e.target.closest('[data-a]')) SW.hold = setTimeout(() => { swOff(false); menuFor(row.dataset.mid); }, 450); });
+      SW.hold = setTimeout(() => { swOff(false); holdOn = true; menuFor(row.dataset.mid); }, 420); });
     box.onclick = (e) => { const q = e.target.closest('.tg-q[data-q]'); if (q) { jump(q.dataset.q); return; }
       if (e.target.closest('[data-a], a, img')) return; const b2 = e.target.closest('.tg-b'); if (!b2 || !S.cv) return; const m = (S.cv.msgs || []).find((x) => x.id === b2.dataset.mid);
       if (!m || m.pending) return; const now = Date.now();
-      tapId = m.id; tapAt = now; menuFor(m.id); };   // one tap = reactions and everything else (his wish of 2026-12-26); a second tap at once = a heart, caught below
-    box.oncontextmenu = (e) => { const r2 = e.target.closest('.tg-row'); if (r2) { e.preventDefault(); menuFor(r2.dataset.mid); } };   // mouse: right click; phones: long press
+      if (tapId === m.id && now - tapAt < 320) { tapAt = 0; heart(m.id); } else { tapId = m.id; tapAt = now; } };
+    box.oncontextmenu = (e) => { const r2 = e.target.closest('.tg-row'); if (r2) { e.preventDefault(); if (S.cv && S.cv.menu !== r2.dataset.mid) menuFor(r2.dataset.mid); } };   // mouse: right click; phones: long press
     box.onkeydown = (e) => { const b2 = e.target.closest && e.target.closest('.tg-b'); if (b2 && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu')) { e.preventDefault(); menuFor(b2.dataset.mid); } };
     on('touchmove', (e) => { if (SW.x0 == null || !SW.row) return; if (e.touches.length > 1) return swOff(false); const mx = e.touches[0].clientX - SW.x0, my = e.touches[0].clientY - SW.y0;
       if (!SW.dir) { if (Math.hypot(mx, my) < 9) return; clearTimeout(SW.hold); SW.hold = null; if (mx < 0 && -mx > Math.abs(my)) SW.dir = 'x'; else return swOff(false); }
@@ -562,7 +569,7 @@ window.Chat = (() => {
     'cv-vote': async (el) => { const id = el.dataset.v, o = +el.dataset.o, V = ((S.polls || {})[id] || []).map((x) => Object.assign({}, x)), my = V.find((x) => x.mine), off = my && my.opt === o; if (my) { my.n = +my.n - 1; my.mine = false; } if (!off) { const h = V.find((x) => x.opt === o); if (h) { h.n = +h.n + 1; h.mine = true; } else V.push({ msg_id: id, opt: o, n: 1, mine: true }); }
       S.polls = Object.assign({}, S.polls, { [id]: V.filter((x) => +x.n > 0) }); haptic('light'); render(true); try { await Cloud.pollVote(id, off ? null : o); } catch (e) { toast(t('cloudErr')); loadPolls(S.cv || {}); } },
     'cv-speed': () => { const r = S.cvRate || 1; S.cvRate = r === 1 ? 1.5 : r === 1.5 ? 2 : 1; if (audio) audio.playbackRate = S.cvRate; render(true); },
-    'cv-end': () => { const b = document.getElementById('cvBox'); if (b) b.scrollTo({ top: b.scrollHeight, behavior: 'smooth' }); },
+    'cv-end': () => { const b = document.getElementById('cvBox'); if (b) b.scrollTo({ top: 0, behavior: 'smooth' }); },
     'cv-open': (el) => { S.cvNew = false; const k = el.dataset.k === 'g' ? 'g' : 'dm', x = k === 'dm' ? (Array.isArray(S.dmchats) ? S.dmchats : []).find((d) => d.other === el.dataset.v) || (Array.isArray(S.friends) ? S.friends : []).find((f) => f.user_id === el.dataset.v) : null;
       open(k, el.dataset.v, el.dataset.n, { sub: el.dataset.s || '', avatar: x && x.avatar }); },
     'cv-close': () => close(),

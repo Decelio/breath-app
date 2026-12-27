@@ -24,9 +24,14 @@ async function cloudSync() {
       ...(D.cloud.photoSent !== pk ? { avatar: await smallAvatar(mainPhoto()) } : {}) });
     if (D.cloud.photoSent !== pk) { D.cloud.photoSent = pk; save(); }
     await Cloud.flush(); await syncReports(); syncGallery(); syncNotify(); syncGuardFull(); twinJoin(); statPing(); Cloud.flushCars().catch(() => {}); Cloud.flushDels().catch(() => {});
-    const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {});
+    const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {}); await handIn();
   } catch (e) { /* stays queued, retried next time */ }
 }
+// The phone hands in steps, and rides it noticed, also while Breath is closed (HandIn.java): it gets a key for just that, one for each account.
+async function handIn() { if (!native || IOS || !Sys || !Sys.setHandIn) return; const C = D.cloud;
+  try { if (!C.uid) { await Sys.setHandIn({}); return; }
+    if (!C.bg || C.bg.uid !== C.uid || Date.now() - (C.bg.at || 0) > 7 * 864e5) { const k = await Cloud.bgKey(); C.bg = { uid: C.uid, k, at: Date.now() }; save(); }   // a new one each week
+    await Sys.setHandIn(Object.assign(Cloud.where(), { key: C.bg.k, seen: D.autoSeen || 0, ways: !!(D.settings.auto && D.settings.autoSave) })); } catch (e) { /* an older server: steps go when the app opens, as before */ } }
 // My page's gallery: larger copies of my photos, seen by the people who may see my photo. Under-18s only share the small one.
 let galBusy = false;
 async function syncGallery() { if (!Cloud.enabled || !D.cloud.uid || galBusy || !D.profile.onboarded) return; galBusy = true;

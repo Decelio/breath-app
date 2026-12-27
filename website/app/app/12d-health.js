@@ -3,6 +3,11 @@
 const bodyKg = () => (D.body && D.body.kg) || 0, kgUse = () => bodyKg() || 70, kcalTxt = (v) => '≈ ' + num(v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
 const actKcal = (a) => Fit.kcal(a, kgUse());
 function dayKcal(k) { const L = onDay(k); return sum(L, actKcal) + Fit.stepKcal(daySteps(k) - sum(L, (a) => a.steps || 0), kgUse()); }
+// Everything a day held, told in steps (his wish of 2026-12-27: the tree and the ring grow with rides too). The measure is energy: a way counts as many steps as cost the same.
+// 9 km by bike is about 5,300 steps. The weight falls out of it, and steps already counted are not counted twice.
+const STEP_K = Fit.stepKcal(1, 70);
+function dayMore(k) { const st = daySteps(k); return Math.round(sum(onDay(k), (a) => Math.max(0, Fit.kcal(a, 70) / STEP_K - (FOOT[a.kind] ? a.steps || (st ? a.km * 1300 : 0) : 0)))); }
+const dayAll = (k) => daySteps(k) + dayMore(k);
 function healthWeeks() { const m = monday(Date.now()), o = []; for (let w = 8; w >= 0; w--) { const f = new Date(m.getFullYear(), m.getMonth(), m.getDate() - w * 7).getTime(), e = new Date(m.getFullYear(), m.getMonth(), m.getDate() - w * 7 + 7).getTime(); o.push(sum(D.acts.filter((a) => a.ts >= f && a.ts < e), Fit.minutes)); } return o; }
 function avgSteps() { const L = []; for (let i = 1; i <= 14; i++) { const k = daysAgo(i), n = daySteps(k); if (n > 0 && !restDay(k)) L.push(n); } return L.length < 3 ? null : sum(L, (x) => x) / L.length; }
 function steady() { let on = 0, all = 0; for (let i = 0; i < 30; i++) { const k = daysAgo(i); if (restDay(k) && !activeDay(k)) continue; if (!i && !activeDay(k)) continue; all++; if (activeDay(k)) on++; } return { on, all }; }

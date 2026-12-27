@@ -114,15 +114,13 @@ function vIdea() {
   const m = missionsToday().find((x) => !x.done && x.id !== 'half' && x.id !== 'goal');
   return m ? card(m.id, t('m_' + m.id)) : `<div class="idea"><i>${Scene.art('done')}</i><span><small>${t('ideaT')}</small><b>${t('ideaDone')}</b></span></div>`;
 }
-// The tree of a day shows the same number as its page: the steps. Only where the phone counted none, recorded walks stand in for them. A ride made a full tree on a day with few steps (his report of 2026-12-27).
-const treeSteps = (k, st) => st || Math.round(sum(onDay(k).filter((a) => !isRide(a.kind)), (a) => a.steps || a.km * 1300));
 function vGarden() {
   const now = new Date(), wd = wkDay(now);
   return `<div class="col" style="gap:4px"><div class="row between"><div class="row" style="gap:6px"><h3>${t('gardenT')}</h3>${ib('week')}</div><button class="icon" data-a="share-week" aria-label="${t('shareWeek')}" style="width:44px;height:44px;background:none;color:var(--green-d)">${ic('share', 19)}</button></div><div class="garden">${[...Array(7)].map((_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i - wd, 12), k = dk(d.getTime()), nm = d.toLocaleDateString(LOC(), { weekday: 'narrow' });
     if (i > wd) return `<div>${Nafi.day(null)}<span>${nm}</span></div>`;
     const st = i === wd ? stepsToday() : D.stepHist[k] || 0;
-    return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Nafi.day(treeSteps(k, st))}<span>${nm}</span></button>`; }).join('')}</div></div>`;
+    return `<button class="${i === wd ? 'on' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(st)}">${Nafi.day(dayAll(k))}<span>${nm}</span></button>`; }).join('')}</div></div>`;
 }
 function vHome() {
   const P = D.profile, st = stepsToday(), goal = P.goalSteps || 6000, pct = Math.min(1, st / goal), R = 112, C = 2 * Math.PI * R, h = new Date().getHours(), sk = skinHome(Scene.when(h, isDark())), k = sk.k;
@@ -261,7 +259,7 @@ function vCalendar() {
   const M = monthOf(S.calM || 0), first = wkDay(M.first), goal = D.profile.goalSteps || 6000, tk = today();
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (jalali() ? 6 : 1) + i, 12).toLocaleDateString(LOC(), { weekday: 'narrow' }));
   const cells = []; for (let i = 0; i < first; i++) cells.push('<span></span>');
-  for (let d = 1; d <= M.n; d++) { const day = plusDays(M.first, d - 1), k = dk(day.getTime()), x = dayData(k), fut = k > tk, f = Math.min(1, x.steps / goal);
+  for (let d = 1; d <= M.n; d++) { const day = plusDays(M.first, d - 1), k = dk(day.getTime()), x = dayData(k), fut = k > tk, f = Math.min(1, (x.steps + (x.acts.length ? dayMore(k) : 0)) / goal);
     const ring = x.steps || x.acts.length ? `background:conic-gradient(var(--green) ${Math.round(f * 360)}deg, var(--line) 0)` : '';
     cells.push(fut ? `<span class="cal-d" style="opacity:.35"><b>${num(d)}</b></span>`
       : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${((v) => v >= 0.05 ? num(v, 1) : '')(x.km || sum(x.acts, (a) => a.km))}</em></button>`); }
@@ -270,16 +268,16 @@ function vCalendar() {
     <button class="icon" data-a="cal-m" data-v="1" aria-label="${t('nextMonth')}" ${(S.calM || 0) >= 0 ? 'disabled style="opacity:.3"' : ''}><span style="display:inline-block;transform:scaleX(-1)">${ic('back', 18)}</span></button></div>
     <div class="cal">${wd.map((w) => `<span class="cal-w">${w}</span>`).join('')}${cells.join('')}</div><div class="mut" style="font-size:13px">${t('calHint')}</div></div>`;
 }
-function vDay() { const k = S.day, x = dayData(k), d = new Date(k + 'T12:00:00'), goal = D.profile.goalSteps || 6000, tk = today();
+function vDay() { const k = S.day, x = dayData(k), d = new Date(k + 'T12:00:00'), goal = D.profile.goalSteps || 6000, tk = today(), more = dayMore(k), all = x.steps + more;
   const prev = dk(d.getTime() - 864e5), next = dk(d.getTime() + 864e5);
   const tile = (v, l) => `<div class="tint col" style="gap:2px;align-items:center;padding:12px 6px"><b style="font-size:20px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`;
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-purple" style="background:transparent">
    <div class="row between"><button class="icon" data-a="day-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button>
     <div style="text-align:center"><h2 style="font-size:20px">${d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</h2>${k === tk ? `<span class="pill c-green">${t('today')}</span>` : ''}</div><span style="width:48px"></span></div>
    <div class="row" style="gap:8px"><button class="btn soft grow" data-a="day-open" data-v="${prev}">${ic('back', 16)} ${t('prevDay')}</button>${next <= tk ? `<button class="btn soft grow" data-a="day-open" data-v="${next}">${t('nextDay')} <span style="display:inline-block;transform:scaleX(-1)">${ic('back', 16)}</span></button>` : ''}</div>
-   <div class="card col" style="align-items:center;gap:6px">${Nafi(x.steps >= goal ? 'cheer' : x.steps || x.acts.length ? 'happy' : 'calm', 84, level())}
-    <div style="font-size:34px;font-weight:900">${num(x.steps)}</div><div class="mut">${t('steps')} · ${num(Math.min(100, Math.round(x.steps / goal * 100)))}% ${t('ofGoal')}</div>
-    <div class="bar" style="width:100%"><i style="width:${Math.min(100, x.steps / goal * 100)}%"></i></div></div>
+   <div class="card col" style="align-items:center;gap:6px">${Nafi(all >= goal ? 'cheer' : x.steps || x.acts.length ? 'happy' : 'calm', 84, level())}
+    <div style="font-size:34px;font-weight:900">${num(x.steps)}</div><div class="mut">${t('steps')} · ${num(Math.min(100, Math.round(all / goal * 100)))}% ${t('ofGoal')}</div>${more >= 100 ? `<div style="font-weight:700;text-align:center;line-height:1.6">${tf('dayMoreT', { n: num(Math.round(more / 100) * 100) })}</div>` : ''}
+    <div class="bar" style="width:100%"><i style="width:${Math.min(100, all / goal * 100)}%"></i></div></div>
    <div class="${isYoung() ? 'g3' : 'g2'}" style="gap:8px">${tile(num(x.km, 1), t('km'))}${isYoung() ? '' : tile(kcalTxt(dayKcal(k)), t('hlKcal'))}${tile(num(x.co2, 2), t('co2Kg'))}${tile(num(x.pts), t('greenPoints'))}</div>
    ${x.acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${x.acts.map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 56, level())}<div class="mut grow">${t('dayNone')}</div></div>`}
    ${x.acts.length || x.steps ? `<button class="btn" data-a="share-day" data-v="${k}">${ic('share', 18)}${t('shareDay')}</button>` : ''}</div></div>`;

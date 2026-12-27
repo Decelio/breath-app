@@ -91,7 +91,7 @@ const A = {
     S.pplBusy = true; render(true);
     try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } S.pplBusy = false; render(true); const q = document.getElementById('pplQ'); if (q) q.value = S.pplQ; },
   'cloud-new-q': () => { S.newSure = true; render(true); },
-  'cloud-new': async () => { S.newSure = false; Cloud.startOver(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); checkServer(); setupPush(true); toast(t('done')); },
+  'cloud-new': async () => { S.newSure = false; Cloud.startOver(); await handIn(); S.friends = S.reqs = S.feedList = S.groups = S.chs = null; await cloudSync(); loadPeople(); checkServer(); setupPush(true); toast(t('done')); },
   'ppl-open': (el) => { openPerson(el.dataset.v, el.dataset.n); },
   'av-zoom': (el) => { S.avZoom = { i: +(el.dataset.v || 0) }; render(true); const b = document.getElementById('avCar'); if (b) { const x = b.children[S.avZoom.i]; if (x) x.scrollIntoView({ inline: 'start', block: 'nearest' }); } },
   'av-zoom-close': () => { S.avZoom = null; render(true); },
@@ -334,7 +334,7 @@ const A = {
   autonotify: () => { D.settings.autoNotify = !D.settings.autoNotify; save(); scheduleReminders(false); render(true); },
   fusion: () => { D.settings.fusion = !D.settings.fusion; save(); if (!D.settings.fusion && MotionP && S.motionOn) { MotionP.stop().catch(() => {}); S.motionOn = false; S.motion = null; } else if (D.settings.fusion && S.trk) startMotion(); render(true); },
   hc: async () => { S.hcHelp = false; await connectHealth(); render(true); },
-  'hc-help': async () => { S.hcAvail = await healthAvailable(); S.hcHelp = true; render(true); },
+  'hc-help': async () => { S.hcAvail = await healthAvailable(); S.hcHelp = true; render(true); if (D.settings.health) { await syncDaily(); if (S.hcHelp) render(true); } },
   'hc-close': () => { S.hcHelp = false; render(true); },
   'hc-get': () => { S.hcHelp = false; render(true); openLink('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'); },
   'hc-no': () => { D.hcDismissed = true; save(); render(true); },
