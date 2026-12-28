@@ -11,6 +11,7 @@ Server: nothing to do (schema stays 1.0.45).
 - Watch: the sheet of Health Connect checks the whole way of the steps (WatchApps.java: is the app of the watch here, does this version know Health Connect, may it write steps; then Breath's own permission and the last steps) with a button for each repair, and says how to prove that the watch itself is read.
 - The 3D city is drawn like a city (cityLayers/cityImage in map.js): walls with windows, coloured roofs, shadows, trees, signs with the names of known places. Also on the map of a finished way and of all ways (button 3D, D.settings.map3d), to be turned with two fingers; not while recording.
 - All Persian texts of the app, the site, the store and the push messages in everyday spoken Persian (his wish of 2026-12-28); his own mission text on the site is unchanged.
+- Fixed: the first visit to Social could stay on "Loading" until one went to another tab and back (his report of 2026-12-28). A question to the server that gets no answer in 3 seconds is asked once more (ask in cloud.js), Social opens with the last posts and chats (soc-last, only on the phone), they are fetched 2.5 s after the start, and a failure has a button "Try again". Test: tests/e2e_first.py.
 Moved or removed: nothing.
 
 ## 1.0.46 (2026-12-28)

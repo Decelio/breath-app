@@ -20,7 +20,7 @@ function goBack() {
 const NAV = [];   // where the person came from: the phone's back button returns there
 function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.screen && ['home', 'insights', 'together', 'me'].includes(S.screen)) { NAV.push({ s: S.screen, m: S.meSub, tg: S.togTab, it: S.insTab }); if (NAV.length > 20) NAV.shift(); } if (screen === 'home') NAV.length = 0; if (window.Tree && D.profile.onboarded) setTimeout(() => Tree.greet(screen), 900); if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
-  if (screen === 'together' && Cloud.enabled) { checkServer(); loadCoffee(); Chat.loadChats(); loadPeople(); loadFeed(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
+  if (screen === 'together' && Cloud.enabled) { loadFeed(); Chat.loadChats(); checkServer(); loadCoffee(); loadPeople(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'home' || screen === 'together') loadProm();
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadRk();
 }
@@ -178,7 +178,12 @@ async function peopleReq(id, kind) { if (S.gForm) S.gForm = null;
   if (S.found) S.found = await Cloud.search(S.pplQ).catch(() => S.found); refreshPeople();
 }
 async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} render(true); }
-async function loadFeed() { if (!Cloud.enabled) return; if (S.feedList == null) S.feedList = 'loading'; try { S.feedList = await Cloud.feed(null); S.ends = {}; loadFaces((S.feedList || []).flatMap((x) => [x.author, x.orig && x.orig.author])); } catch (e) { S.feedList = 'error'; } if (S.screen === 'together') render(true); }
+async function loadFeed() { if (!Cloud.enabled) return; await socLast(); if (!Array.isArray(S.feedList)) { const was = S.feedList; S.feedList = 'loading'; if (was === 'error' && S.screen === 'together') render(true); }
+  try { S.feedList = await Cloud.feed(null) || []; S.feedOld = false; S.ends = {}; socKeep(); loadFaces(S.feedList.flatMap((x) => [x.author, x.orig && x.orig.author])); } catch (e) { if (!Array.isArray(S.feedList)) S.feedList = 'error'; } if (S.screen === 'together') render(true); }
+// Social opens with what was there last time (1.0.47), the new things follow. Kept on this phone only, for this account only; "delete everything" takes it away with the pictures.
+let socRead = null, socTm = 0;
+const socLast = () => socRead || (socRead = (async () => { try { const x = await Pics.get('soc-last'); if (!x || x.uid !== D.cloud.uid) return; let n = 0; if (!Array.isArray(S.feedList) && x.feed) { S.feedList = x.feed; S.feedOld = true; n = 1; } if (!Array.isArray(S.dmchats) && x.dm) { S.dmchats = x.dm; S.gchats = S.gchats || x.g || []; n = 1; } if (n && S.screen === 'together') render(true); } catch (e) { /* the server has it */ } })());
+function socKeep() { clearTimeout(socTm); socTm = setTimeout(() => { if (D.cloud.uid) Pics.put('soc-last', { uid: D.cloud.uid, feed: Array.isArray(S.feedList) && !S.feedOld ? S.feedList.slice(0, 20) : null, dm: Array.isArray(S.dmchats) ? S.dmchats.slice(0, 40) : null, g: Array.isArray(S.gchats) ? S.gchats.slice(0, 40) : null }); }, 1500); }
 async function loadGroups() { if (!Cloud.enabled) return; try { const [g, i] = await Promise.all([Cloud.myGroups(), Cloud.groupInvites()]); S.groups = g || []; S.gInvites = i || []; } catch (e) {} if (S.screen === 'together') render(true); }
 async function loadGroupTab() { const id = S.group; if (!id) return;
   try { if (S.gTab === 'feed') { S.gFeed = 'loading'; render(true); S.gFeed = await Cloud.feed(id); loadFaces((S.gFeed || []).map((x) => x.author)); }

@@ -52,6 +52,7 @@ const A = {
   'crop-x': () => cropEnd(null), 'crop-ok': () => cropEnd(cropCut()), 'crop-ar': (el) => { S.crop.ar = +el.dataset.v; S.crop.z = 1; S.crop.x = S.crop.y = 0; render(true); },
   'post-photo-crop': async (el) => { keepBody(); const P = S.posting, u0 = P.photos[+el.dataset.v], O = P.orig = P.orig || new Map(), o = O.get(u0) || u0, u = await cropAsk(o, 0.8, [0.8, 1, 1.5]), i = P.photos.indexOf(u0); if (u && S.posting === P && i >= 0) { O.set(u, o); P.photos[i] = u; P.touch = true; } render(true); },
   'post-map': () => { keepBody(); S.posting.noMap = !S.posting.noMap; S.posting.touch = true; render(true); },
+  'feed-again': (el) => { if (el.dataset.v) loadGroupTab(); else loadFeed(); }, 'chats-again': () => { S.dmchats = null; render(true); Chat.loadChats(); },
   'map-3d': () => { D.settings.map3d = !D.settings.map3d; save(); if (D.settings.map3d) toast(t('map3dH')); render(true); },
   'map-look': () => { if (D.settings.map3d && !(BMap.cur && BMap.cur.key === 'track')) { D.settings.map3d = false; save(); render(true); return; } const k = Object.keys(MAP_ST), n = k[(k.indexOf(D.settings.mapLook || 'std') + 1) % k.length]; D.settings.mapLook = n; save(); toast(t('ms_' + n)); render(true); },
   'sh-photo': () => pickPhoto('share'),

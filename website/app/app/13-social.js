@@ -76,8 +76,8 @@ function vRings(L) { const at0 = Date.now() - 2 * 864e5, seen = new Set(), add =
 function vFeed(gid) {
   const L = gid ? S.gFeed : S.feedList;
   if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
-  if (L === 'loading' || L == null) return `<div class="card mut">${t('loading')}</div>`;
-  if (L === 'error') return `<div class="card mut">${t('cloudErr')}</div>`;
+  if (L === 'loading' || L == null) return `<div class="col" role="status" aria-label="${t('loading')}" style="gap:12px"><div class="skel" style="height:84px"></div><div class="skel" style="height:280px"></div></div>`;
+  if (L === 'error') return `<div class="card col"><div class="mut">${t('cloudErr')}</div><button class="btn soft" data-a="feed-again" data-v="${esc(gid || '')}">${t('cofRetry')}</button></div>`;
   return `${!gid ? vRings(L) : Cloud.enabled ? `<button class="newp" data-a="new-post" data-v="${esc(gid || '')}">${face(D.cloud.uid, D.profile.name)}<span class="grow">${t('newPostH')}</span><i>${ic('plus', 22)}</i></button>` : ''}${gid || (L && L.length) ? '' : `<div class="card row c-green">${Nafi('wave', 56, level())}<div class="grow mut">${t('feedHint')}</div></div>`}
    ${L.length ? L.map((p) => postCard(p)).join('') + moreBtn(L, gid ? 'group' : 'feed') : `<div class="card mut">${t(gid ? 'groupFeedEmpty' : 'feedEmpty')}</div>${gid || isYoung() ? '' : `<button class="btn soft" data-a="tog-tab" data-v="pages">${ic('globe', 18)}${t('tog_pages')}</button>`}`}`;
 }

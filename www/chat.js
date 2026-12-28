@@ -4,7 +4,7 @@
 // Loaded after www/app/*.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { morph, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText, cardMap, fillCards, chatSeen: seen } = window.BreathApp;
+const { morph, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText, cardMap, fillCards, socKeep, chatSeen: seen } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {   // Tabler Icons (MIT)
@@ -248,7 +248,7 @@ window.Chat = (() => {
   const muted = (k, id) => !!(S.mutes && S.mutes[chatKey(k, id)]);
   async function loadChats() {
     if (!Cloud.enabled) return;
-    try { const [d, g, m] = await Promise.all([Cloud.dmChats(), Cloud.groupChats(), Cloud.myMutes().catch(() => [])]); S.dmchats = d || []; S.gchats = g || []; S.mutes = {}; (m || []).forEach((x) => { S.mutes[x.chat] = x.until || true; }); } catch (e) { if (!Array.isArray(S.dmchats)) S.dmchats = 'error'; }
+    try { const [d, g, m] = await Promise.all([Cloud.dmChats(), Cloud.groupChats(), Cloud.myMutes().catch(() => [])]); S.dmchats = d || []; S.gchats = g || []; S.mutes = {}; (m || []).forEach((x) => { S.mutes[x.chat] = x.until || true; }); socKeep(); } catch (e) { if (!Array.isArray(S.dmchats)) S.dmchats = 'error'; }
     if (S.screen === 'together') render(true);
   }
   const unreadTotal = () => (Array.isArray(S.dmchats) ? S.dmchats : []).reduce((a, x) => a + (+x.unread || 0), 0) + (Array.isArray(S.gchats) ? S.gchats : []).reduce((a, x) => a + (+x.unread || 0), 0);
@@ -520,7 +520,7 @@ window.Chat = (() => {
       .filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
     return `<div class="card col tg-list" style="gap:0;padding:10px 10px 4px">
       <input id="chatQ" class="txt" style="margin-bottom:6px" placeholder="${t('searchChats')}" aria-label="${t('searchChats')}" value="${esc(S.chatQ || '')}">
-      ${S.dmchats == null ? `<div class="mut" style="padding:12px">${t('loading')}</div>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
+      ${S.dmchats == null ? `<div role="status" aria-label="${t('loading')}"><div class="skel"></div><div class="skel"></div></div>` : S.dmchats === 'error' ? `<div class="mut" style="padding:12px">${t('cloudErr')}</div><button class="btn sm soft" data-a="chats-again">${t('cofRetry')}</button>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
         ${r.k === 'g' ? `<div class="tg-av lg" style="background:${colorOf(r.id)}">${ic('users', 24)}</div>` : avatar(r.av, r.name, r.id, 'lg')}
         <div class="mid"><div class="top"><b>${esc(r.name)}${muted(r.k, r.id) ? ` <span style="color:var(--mut)" aria-label="${t('muted')}">${ic('bellOff', 14)}</span>` : ''}</b><small>${r.mine && r.k === 'dm' ? `<span style="color:#34A853">${r.read ? '✓✓' : '✓'}</span> ` : ''}${esc(listTime(r.at))}</small></div>
          <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.k === 'g' && r.un && (Array.isArray(S.notifs) ? S.notifs : []).some((n) => n.type === 'mention_g' && n.ref === r.id && !n.read) ? '<b class="un at2" aria-hidden="true">@</b>' : ''}${r.un ? `<b class="un" style="${muted(r.k, r.id) ? 'background:#9AA5B1' : ''}">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t('chatsNone')}</p>`}
