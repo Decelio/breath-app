@@ -8,12 +8,12 @@ window.Cloud = (() => {
 
   function init(data, saver) { D = data; save = saver; }
 
-  async function call(path, { method = 'GET', body, auth = true, bearer, prefer } = {}) {
+  async function call(path, { method = 'GET', body, auth = true, bearer, prefer, ms } = {}) {
     const h = { apikey: key, 'Content-Type': 'application/json' };
     if (auth) h.Authorization = 'Bearer ' + D.cloud.token; else if (bearer) h.Authorization = 'Bearer ' + bearer;
     if (prefer) h.Prefer = prefer;
     // Never wait forever: a stalled connection used to leave buttons and search "stuck".
-    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), 15000);
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), ms || 15000);
     let r, txt;
     try { r = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl ? ctl.signal : undefined }); txt = await r.text(); }
     catch (e) { const err = new Error('network'); err.network = true; throw err; }
@@ -158,6 +158,11 @@ window.Cloud = (() => {
     media.set(path, job); job.catch(() => media.delete(path)); return job;
   }
 
+  // The first question after the phone has slept or changed its network can go into a dead connection and wait there (1.0.47: "Loading" stayed until one left the page and came back,
+  // because that asked again). Questions that only read are asked once more after 3 seconds; the first answer counts. An answer that says no is an answer, only silence is asked again.
+  const ask = (fn) => new Promise((ok, no) => { let open = 0, tries = 0, over = false, tm = 0; const end = (f, v) => { if (!over) { over = true; clearTimeout(tm); f(v); } };
+    const go = () => { if (over || tries > 1) return; tries++; open++; fn().then((v) => end(ok, v), (e) => { open--; if (!e.network) end(no, e); else if (tries < 2) { clearTimeout(tm); go(); } else if (!open) end(no, e); }); };
+    tm = setTimeout(go, 3000); go(); });
   const rpc = async (name, args = {}) => { await session(); return call('/rest/v1/rpc/' + name, { method: 'POST', body: args }); };
 
   // Problem reports: photo goes to the private "report-photos" bucket, the report row to "reports".
@@ -254,12 +259,12 @@ window.Cloud = (() => {
     dmEdit: (id, body) => rpc('dm_edit', { id, body }),
     groupEdit: (id, body) => rpc('group_edit', { id, body }),
     acceptInviter: async (code) => { const n = await rpc('accept_inviter', { code }); if (!n) throw new Error('not_found'); return n; },
-    dmChats: () => rpc('dm_chats'),
+    dmChats: () => ask(() => rpc('dm_chats')),
     groupPost: (id, body, reply_to, kind, media, secs) => rpc('group_post', { id, body: body || '', reply_to: reply_to || null, kind: kind || 'text', media: media || null, secs: secs == null ? null : Math.round(secs) }),
     groupChat2: (gid, after) => rpc('group_chat2', { gid, after: after || null }),
     groupLink: (gid) => rpc('group_link', { gid }),
     groupRead: (gid) => rpc('group_read', { gid }),
-    groupChats: () => rpc('group_chats'),
+    groupChats: () => ask(() => rpc('group_chats')),
     groupLinkNew: (gid) => rpc('group_link_new', { gid }),
     groupByCode: async (code) => (await rpc('group_by_code', { code }))[0] || null,
     groupJoinCode: (code) => rpc('group_join_code', { code }),
@@ -268,7 +273,7 @@ window.Cloud = (() => {
     block: (other) => rpc('block_user', { other }),
     unblock: (other) => rpc('unblock_user', { other }),
     // feed and groups
-    feed: (grp, before) => rpc('feed2', { grp: grp || null, before: before || null }).catch((e) => { if (e.status === 404) return rpc('feed', { grp: grp || null, before: before || null }); throw e; }),
+    feed: (grp, before) => ask(() => rpc('feed2', { grp: grp || null, before: before || null })).catch((e) => { if (e.status === 404) return rpc('feed', { grp: grp || null, before: before || null }); throw e; }),
     post: (o) => rpc('post_new', { p: o }),
     postDelete: (id) => rpc('post_delete', { id }),
     cheerPost: (id) => rpc('post_cheer', { id }),

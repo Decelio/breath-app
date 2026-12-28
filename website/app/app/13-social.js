@@ -24,7 +24,7 @@ const VIS_IC = { me: 'lock', friends: 'users', public: 'globe' };
 const okRoute = (r) => Array.isArray(r) && r.length;
 function pStats(p) { const X = p.extra || {}, it = (i, v) => `<span>${ic(i, 15)}${v}</span>`; return `<div class="pst">${X.n > 1 ? it('list', tf('cardActsN', { n: num(X.n) })) : ''}${it(KINDS[p.kind].ic, (p.estimated ? '≈ ' : '') + num(+p.km, 2) + ' ' + t('km'))}${it('clock', clock(p.seconds || 0))}${+p.co2_kg > 0 ? it('leaf', num(+p.co2_kg, 2) + ' kg CO₂') : ''}${+X.gain > 0 ? it('mountain', num(X.gain) + ' m') : ''}</div>`; }
 function pMedia(p) { const K = KINDS[p.kind], X = p.extra || {}, rt = okRoute(p.route), ph = Array.isArray(p.photos) && p.photos.length ? p.photos : p.photo ? [p.photo] : [], id = esc(p.id), ar = ph.length ? Math.max(0.8, Math.min(1.91, +X.ar || 0.8)) : 1;
-  const sl = slidesOf(ph.length, rt, X.ra).map((x) => x === 'm' ? rMap(p.route, p.kind, X.nomap, X.sk) : pmImg(ph[x], tf('photoOf', { n: p.name })));
+  const sl = slidesOf(ph.length, rt, X.ra).map((x) => x === 'm' ? (!X.nomap && MV_OF[X.mv] && mvMap(p.route, p.kind, MV_OF[X.mv], X.sk)) || rMap(p.route, p.kind, X.nomap, X.sk) : pmImg(ph[x], tf('photoOf', { n: p.name })));
   if (!sl.length) return K ? `<div class="pmw flat k-${p.kind}" data-dt="${id}">${ic(K.ic, 74)}</div>${bigStats(p)}` : '';
   return `<div class="pmw" data-dt="${id}" style="--ar:${ar}">${sl.length > 1 ? `<div class="car">${sl.map((x) => `<div class="csl">${x}</div>`).join('')}</div><div class="cdots">${sl.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><em class="cnum">${num(1)}/${num(sl.length)}</em>` : sl[0]}</div>${K ? bigStats(p) : ''}`; }
 // The three numbers that matter, large, like the cards of sport apps
@@ -35,7 +35,7 @@ function bigStats(p) { const X = p.extra || {}, e = p.estimated ? '≈ ' : '', L
 const rmQ = new Map();
 const rmOpt = (kind, sk) => ({ w: 800, h: 800, look: 'std', color: sk ? 'm' + JSON.stringify(sk) : KIND_HEX[kind] || '#2F7D4F', pad: 120 });
 function rMap(route, kind, plain, sk) { sk = Array.isArray(sk) && sk.length === route.length ? sk : null; const o = rmOpt(kind, sk); if (plain || !mapsOn() || isYoung()) return postSvg(route, kind, 0, 0, sk); const u = BMap.cardKey(route, o); if (u) return `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`;
-  const k = 'r' + rmQ.size + '_' + Date.now() % 1e6; rmQ.set(k, { route, o, sk }); return `<div class="rmh" data-rm="${k}">${postSvg(route, kind, 0, 0, sk)}</div>`; }
+  const k = 'r' + keyOf([route, o]); rmQ.set(k, { route, o, sk }); return `<div class="rmh" data-rm="${k}">${postSvg(route, kind, 0, 0, sk)}</div>`; }
 function fillCards() { if (!mapsOn()) return; document.querySelectorAll('[data-rm]').forEach((el) => { const q = rmQ.get(el.dataset.rm); if (!q || el.dataset.go) return; el.dataset.go = '1';
   const many = q.sk && postLines(q.route, q.sk);
   BMap.card(q.route, many ? Object.assign({ segs: many.map((l) => l.seg) }, q.o) : q.o, (x, segs) => paintLine(x, segs, many ? { w: 13, casing: '#fff', cw: 7, meta: many } : { w: 11, color: q.o.color, casing: '#fff', cw: 9, ends: true })).then((u) => { rmQ.delete(el.dataset.rm); if (u) document.querySelectorAll(`[data-rm="${el.dataset.rm}"]`).forEach((n) => { n.innerHTML = `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`; }); }).catch(() => {}); }); }
@@ -76,8 +76,8 @@ function vRings(L) { const at0 = Date.now() - 2 * 864e5, seen = new Set(), add =
 function vFeed(gid) {
   const L = gid ? S.gFeed : S.feedList;
   if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
-  if (L === 'loading' || L == null) return `<div class="card mut">${t('loading')}</div>`;
-  if (L === 'error') return `<div class="card mut">${t('cloudErr')}</div>`;
+  if (L === 'loading' || L == null) return `<div class="col" role="status" aria-label="${t('loading')}" style="gap:12px"><div class="skel" style="height:84px"></div><div class="skel" style="height:280px"></div></div>`;
+  if (L === 'error') return `<div class="card col"><div class="mut">${t('cloudErr')}</div><button class="btn soft" data-a="feed-again" data-v="${esc(gid || '')}">${t('cofRetry')}</button></div>`;
   return `${!gid ? vRings(L) : Cloud.enabled ? `<button class="newp" data-a="new-post" data-v="${esc(gid || '')}">${face(D.cloud.uid, D.profile.name)}<span class="grow">${t('newPostH')}</span><i>${ic('plus', 22)}</i></button>` : ''}${gid || (L && L.length) ? '' : `<div class="card row c-green">${Nafi('wave', 56, level())}<div class="grow mut">${t('feedHint')}</div></div>`}
    ${L.length ? L.map((p) => postCard(p)).join('') + moreBtn(L, gid ? 'group' : 'feed') : `<div class="card mut">${t(gid ? 'groupFeedEmpty' : 'feedEmpty')}</div>${gid || isYoung() ? '' : `<button class="btn soft" data-a="tog-tab" data-v="pages">${ic('globe', 18)}${t('tog_pages')}</button>`}`}`;
 }
@@ -108,7 +108,7 @@ function vPosting() {
   return `<div class="ov" data-ask="1" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-green" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:12px;max-height:92%;overflow-y:auto">
    <h3>${t(o ? 'reshareT' : 'postTitle')}</h3>
    ${o ? `<div class="porig" style="margin:0">${pMedia(o)}<div class="pb"><b>${esc(o.name)}</b> ${esc(o.body || '')}</div></div>` : `
-   ${P.photos.length || r ? `<div class="car">${slidesOf(P.photos.length, r, P.ra).map((i) => { if (i === 'm') return `<div class="csl">${rMap(r, a.kind, P.noMap, postSk(a))}</div>`; const u = P.photos[i]; return `<div class="csl"><img class="pm" src="${u}" alt=""><button class="icon cx" data-a="post-photo-x" data-v="${i}" aria-label="${t('remove')}">${ic('x', 16)}</button><button class="icon cx l" data-a="post-photo-crop" data-v="${i}" aria-label="${t('cropT')}">${ic('crop', 18)}</button></div>`; }).join('')}</div>` : ''}
+   ${P.photos.length || r ? `<div class="car">${slidesOf(P.photos.length, r, P.ra).map((i) => { if (i === 'm') return `<div class="csl">${(!P.noMap && MV_OF[P.mv] && mvMap(r, a.kind, P.mv, postSk(a))) || rMap(r, a.kind, P.noMap, postSk(a))}</div>`; const u = P.photos[i]; return `<div class="csl"><img class="pm" src="${u}" alt=""><button class="icon cx" data-a="post-photo-x" data-v="${i}" aria-label="${t('remove')}">${ic('x', 16)}</button><button class="icon cx l" data-a="post-photo-crop" data-v="${i}" aria-label="${t('cropT')}">${ic('crop', 18)}</button></div>`; }).join('')}</div>` : ''}
    ${vStrip('post')}
    ${a ? `<div class="row" style="gap:8px;flex-wrap:wrap"><b>${esc(actName(a))} · ${approx(a)}${num(a.km, 2)} ${t('km')}</b><span class="mut">${clock(a.secs)}</span></div>${a.list && Object.keys(a.by).length > 1 ? kindPills(kindRow(a.list)) : ''}` : ''}
    ${isYoung() ? '' : `<div class="row" style="gap:8px"><button class="btn sm soft" data-a="post-photo" ${P.photos.length > 5 ? 'disabled' : ''}>${ic('photo', 18)}${t('postAddPhoto')}${P.photos.length ? ' (' + num(P.photos.length) + '/' + num(6) + ')' : ''}</button></div>`}
