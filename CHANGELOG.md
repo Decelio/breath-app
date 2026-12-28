@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.47
+Server: nothing to do (schema stays 1.0.45).
+- Fixed: a moving map shared to my page or a chat of Breath arrived as a still one, because both threw the film away. The post (extra.mv) and the card in a chat (mv, r) now carry the route and the kind, and the phone of the reader draws the map and lets the line grow over it (07d-moving.js, BMap.scene). No video is stored on the server. Inside Breath the 3D map stands still while the line moves; the real flight is in the film for other apps.
+- A card in a chat shows its map (same cut route as a post). Older versions show the numbers as before.
+- A tap on Instagram, WhatsApp, save … before the film is made: it is made and then goes out (filmThen); before, the buttons were dead.
+- New film "through the city": low over the streets, buildings in clear colours, never further away than zoom 14.9; long ways get up to 18 s (FILM.city, PAL.city). For one activity.
+- Every bar chart has a scale (roundTop, scaled in 12-screens): the Guardian page, the range and the chosen days in History, the weeks of the health page, the hours of the day.
+- Fixed: the Guardian page named two different "usual" days (85 in the sentence, 101 below). One calculation now.
+- Watch: the sheet of Health Connect says how to prove that the watch itself is read.
+Moved or removed: nothing.
+
 ## 1.0.46 (2026-12-28)
 Server: nothing to do (schema stays 1.0.45).
 A ride was missing on the owner's phone. What was wrong in the app and is mended:

@@ -1,5 +1,6 @@
 # 1.0.42: a way as a film (line and 3D flight), the question before the app closes, friends from the contacts. Run: python3 tests/e2e_film.py [folder for pictures and films]
 import base64, json, pathlib, re, sys
+sys.path.insert(0, str(pathlib.Path(__file__).parent)); from tiles import tile
 OUTDIR = sys.argv[1] if len(sys.argv) > 1 else ''
 exec(pathlib.Path(__file__).with_name('e2e_plan.py').read_text(encoding='utf8').split('\nwith sync_playwright() as p:')[0]); OUT = OUTDIR
 DB = {}
@@ -16,10 +17,10 @@ def server(route):
     elif 'rpc/set_phone_find' in u: DB['find'].append(J['number']); body = None
     elif 'rpc/phone_find_on' in u: body = bool(DB['find'] and DB['find'][-1])
     route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
-def tiles(route):   # the map without its pictures: the camera, the line and the numbers are what is tested here
+def tiles(route):   # an invented city (tests/tiles.py)
     u = route.request.url; H = {'access-control-allow-origin': '*'}
     if u.endswith('/planet'): return route.fulfill(status=200, content_type='application/json', headers=H, body=json.dumps({'tilejson': '3.0.0', 'tiles': ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf'], 'minzoom': 0, 'maxzoom': 14}))
-    route.fulfill(status=200, content_type='application/x-protobuf', headers=H, body=b'')
+    route.fulfill(status=200, content_type='application/x-protobuf', headers=H, body=tile(*map(int, re.findall(r'/t/(\d+)/(\d+)/(\d+)', u)[0])) if '/t/' in u else b'')
 def boxes(b, a=0, z=None):
     z = len(b) if z is None else z; o = []
     while a < z: n = int.from_bytes(b[a:a + 4], 'big'); o.append((b[a + 4:a + 8].decode(), a, n)); a += n
@@ -29,12 +30,12 @@ with sync_playwright() as p:
     for lang in ['fa', 'en']:
         errs = []; tag = f'[{lang}]'; DB.clear(); DB.update(asked=[], find=[], known=['b' * 64])
         b, pg = new_page(p, errs, server); pg.set_viewport_size({'width': 380, 'height': 760}); pg.context.route(re.compile('tiles.openfreemap.org'), tiles); onboard(pg, lang); J = pg.evaluate; w = pg.wait_for_timeout; shot = lambda n: pg.screenshot(path=f'{OUT}/film-{lang}-{n}.png') if OUT else None
-        J("(r) => { window.BreathMaps = true; const D = BreathTest.D; D.profile.age = '25-34'; D.settings.privTrim = 0; D.acts = [{ id: 'w1', kind: 'walk', km: 3.2, secs: 2400, co2: .5, ts: Date.now() - 36e5, steps: 4000, pts: r }]; BreathTest.save(); MANY.slow1 = MANY.slow = 1e9; FILM.live.s = 1.2; FILM.live.tail = .3; FILM.fly.s = 1.2; FILM.fly.tail = .8; }", R0)
+        J("(r) => { window.BreathMaps = true; const D = BreathTest.D; D.profile.age = '25-34'; D.settings.privTrim = 0; D.acts = [{ id: 'w1', kind: 'walk', km: 3.2, secs: 2400, co2: .5, ts: Date.now() - 36e5, steps: 4000, pts: r }]; BreathTest.save(); MANY.slow1 = MANY.slow = 1e9; FILM.live.s = 1.2; FILM.live.tail = .3; FILM.fly.s = 1.2; FILM.fly.tail = .8; Object.assign(FILM.city, { s: 1.2, max: 1.2, tail: .5 }); }", R0)
         # the studio offers both films, each with a still picture and a button; sending waits for the film
-        J("openShare('w1')"); pg.wait_for_function("Object.keys(S.share.img).length >= 6", timeout=90000); ks = J("shareTpls(findAct('w1'))"); ok(ks[:4] == ['map', 'live', 'fly', 'map3'], f'{tag} cards: {ks}')
+        J("openShare('w1')"); pg.wait_for_function("Object.keys(S.share.img).length >= 7", timeout=90000); ks = J("shareTpls(findAct('w1'))"); ok(ks[:5] == ['map', 'live', 'fly', 'city', 'map3'], f'{tag} cards: {ks}')
         go = lambda k: (J("(k) => { document.querySelector(`.sh-card[data-k=\"${k}\"]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); }", k), w(500))
-        for k in ['live', 'fly']:
-            go(k); ok(J("S.share.tpl") == k, f'{tag} the card {k} is not in front: {J("S.share.tpl")}'); ok(pg.locator('#shGo [data-pic]').first.is_disabled(), f'{tag} {k}: can be sent before it is made'); ok(not pg.locator('#shGo [data-v=copy]').is_visible(), f'{tag} {k}: copy is offered for a film')
+        for k in ['live', 'fly', 'city']:
+            go(k); ok(J("S.share.tpl") == k, f'{tag} the card {k} is not in front: {J("S.share.tpl")}'); ok(not pg.locator('#shGo [data-v=save]').is_disabled(), f'{tag} {k}: the buttons must work before the film is made'); ok(not pg.locator('#shGo [data-v=copy]').is_visible(), f'{tag} {k}: copy is offered for a film')
             check(pg, f'{tag} {k} card'); shot(k + '-card'); pg.click(f'[data-a=film-go][data-v={k}]'); w(250); ok(pg.locator('[data-a=film-stop]').count() == 1, f'{tag} {k}: no progress'); shot(k + '-make')
             pg.wait_for_function("(k) => !S.share.mk", arg=k, timeout=240000); v = J("(k) => (S.share.vid || {})[k] || null", k); ok(v, f'{tag} {k}: no film ({J("S.filmErr || document.body.innerText.slice(-80)")})')
             if not v: continue
@@ -42,6 +43,18 @@ with sync_playwright() as p:
             ok(not pg.locator('#shGo [data-pic]').first.is_disabled(), f'{tag} {k}: a finished film cannot be sent'); check(pg, f'{tag} {k} film'); shot(k + '-done')
             raw = base64.b64decode(J("async (k) => { const u = new Uint8Array(await (await fetch(S.share.vid[k].url)).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 9e3) s += String.fromCharCode(...u.subarray(i, i + 9e3)); return btoa(s); }", k)); B = boxes(raw); ok([x[0] for x in B] == ['ftyp', 'moov', 'mdat'] and B[-1][1] + B[-1][2] == len(raw), f'{tag} {k}: boxes {B}')
             if OUT: pathlib.Path(f'{OUT}/{lang}-{k}.mp4').write_bytes(raw)
+        # 1.0.47: a tap on a place before the film is there makes the film, never a still picture; on the phone it goes out by itself
+        J("() => { const s = S.share; URL.revokeObjectURL(s.vid.live.url); delete s.vid.live; window.__sent = []; window.__ss = window.sendShare; }"); go('live'); pg.click('#shGo [data-v=save]'); w(200); ok(J("!!S.share.mk && S.share.after === 'save'"), f'{tag} a tap before the film does not make it'); pg.wait_for_function("() => !S.share.mk", timeout=240000); ok(J("!!S.share.vid.live && !S.share.after"), f'{tag} the film after a tap: {J("S.filmErr")}')
+        # inside Breath: my page and a chat get the moving map too
+        for k, mv in [('live', 'live'), ('city', 'fly'), ('map', '')]:
+            go(k); ok(J("S.share.tpl") == k, f'{tag} {k} is not in front'); J("BreathTest.A['sh-to']({ dataset: { v: 'page' } })"); w(300); ok((J("(S.posting || {}).mv") or '') == mv, f'{tag} post from {k}: {J("(S.posting || {}).mv")}')
+            if mv: pg.wait_for_function("() => document.querySelectorAll('.csl .mvl path').length >= 3 && document.querySelector('.csl .mvl animateMotion')", timeout=60000); check(pg, f'{tag} post {k}'); shot('post-' + k)
+            ok(J("(m) => { const h = pMedia({ id: 'x', name: 'A', kind: 'walk', km: 3, route: postRoute(findAct('w1')), extra: { mv: m } }), n = pMedia({ id: 'x', name: 'A', kind: 'walk', km: 3, route: postRoute(findAct('w1')), extra: { mv: m, nomap: 1 } }); return h.includes('mvm') === !!m && !n.includes('mvm'); }", mv), f'{tag} the post of others: {k}')
+            J("S.posting = null; BreathTest.render()"); c = J("(k) => { const c = wayCard(findAct('w1'), k); return [c.mv || '', (routeOf(c.r) || []).flat().length, JSON.stringify(c).length, c.r]; }", k); ok(c[0] == mv and c[1] > 5 and c[2] <= 600 and '@' not in c[3], f'{tag} card of {k}: {c}')
+            J("openShare('w1')"); pg.wait_for_function("Object.keys(S.share.img).length >= 7", timeout=90000)
+        far = J("(() => { const a = findAct('w1'), r = postRoute(a), c = wayCard(a, 'live'), q = routeOf(c.r).flat(); let m = 0; for (const p of q) m = Math.max(m, Math.min(...r.flat().map((z) => hav({ la: p[0], lo: p[1] }, { la: z[0], lo: z[1] })))); return m; })()"); ok(far < 12, f'{tag} the card draws another way: {far} m')
+        ok(J("wayCard(findAct('w1'), 'poster').r === undefined && cardMap({ t: 'act', k: 'walk', r: '<img src=x>' }) === '' && !cardMap({ t: 'act', k: 'walk', r: 5 })"), f'{tag} a card without a map')
+        J("(() => { const c = wayCard(findAct('w1'), 'live'); window.Chat.share('x', c); })()"); w(1500); ok(pg.locator('.tg-map .mvl').count() == 1, f'{tag} the card in the share sheet does not move'); check(pg, f'{tag} chat card'); shot('chat-card'); J("S.shareTxt = null; S.shareCard = null; BreathTest.render()"); J("openShare('w1')"); pg.wait_for_function("Object.keys(S.share.img).length >= 7", timeout=90000); go('live'); J("filmMake('live')"); pg.wait_for_function("() => !S.share.mk", timeout=240000)
         with pg.expect_download() as d: J("navigator.canShare = undefined; navigator.share = undefined; sendShare('save')")
         ok(d.value.suggested_filename.endswith('.mp4'), f'{tag} saved as {d.value.suggested_filename}')
         # 1.0.43: several days and types in one film: a scene for each place, sums that only grow, the way used most

@@ -4,7 +4,7 @@
 // Loaded after www/app/*.js and uses its helpers (S, D, t, tf, esc, ic, render, toast, Cloud …).
 {   // block scope: the names below stay private to this file
 /* global Cloud */
-const { morph, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText, chatSeen: seen } = window.BreathApp;
+const { morph, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, face, loadFaces, loadGroups, loadGroupTab, plug, onLink, openLink, shareText, KINDS, cardText, cardMap, fillCards, chatSeen: seen } = window.BreathApp;
 const Sys = plug('BreathSystem');
 
 Object.assign(ICON, {   // Tabler Icons (MIT)
@@ -184,7 +184,7 @@ window.Chat = (() => {
     const rows = c.t === 'act' ? [[n(c.km, 1), t('km')], [n(Math.max(1, Math.round((+c.s || 0) / 60))), 'min'], [n(c.c, 2), 'kg CO₂']]
       : c.t === 'day' ? [[n(c.st), t('steps')], [n(c.km, 1), t('km')], [n(c.c, 2), 'kg CO₂']]
       : c.t === 'week' || c.t === 'sum' ? [[n(c.km, 1), t('km')], [n(c.t === 'sum' ? c.m : c.n), t('cardActs')], [n(c.c, 2), 'kg CO₂']] : [];
-    return `<span class="tg-card" ${c.t === 'ch' ? 'data-a="cv-card-ch" role="button" tabindex="0"' : ''}><span class="tg-card-h" style="background:${bg}">${ic(icon, 18)}<b dir="auto">${title}</b></span>
+    return `<span class="tg-card" ${c.t === 'ch' ? 'data-a="cv-card-ch" role="button" tabindex="0"' : ''}>${cardMap(c)}<span class="tg-card-h" style="background:${bg}">${ic(icon, 18)}<b dir="auto">${title}</b></span>
       ${rows.length ? `<span class="tg-card-r">${rows.map((r) => `<span><b>${r[0]}</b><small>${r[1]}</small></span>`).join('')}</span>` : `<span class="tg-card-r" style="padding:10px 12px">${esc(t('cardChOpen'))}</span>`}</span>`; }
   // web addresses in messages become tappable; Breath invite links (decelio.com/join…) open right here in the app
   const linkify = (txt) => String(txt || '').split(/(https?:\/\/[^\s<>"']+)/).map((x, i) => { if (!(i % 2)) return window.Mention ? Mention.text(x) : esc(x); const u = esc(x), raw = x; return `<span role="link" tabindex="0" class="tg-link" data-a="cv-link" data-v="${esc(raw)}" style="color:#1D73D2;text-decoration:underline;overflow-wrap:anywhere;cursor:pointer">${u}</span>`; }).join('');
@@ -413,7 +413,7 @@ window.Chat = (() => {
   function fillBox(q) { const b = q.firstElementChild, L = rowsOf(S.cv), have = new Map(), tp = document.createElement('template'), want = new Set(L.map((r) => r.k)); [...b.children].forEach((e) => { if (e._k != null && want.has(e._k) && !have.has(e._k)) have.set(e._k, e); else e.remove(); });
     const make = (r) => { tp.innerHTML = r.h; const e = tp.content.firstElementChild; e._k = r.k; e._h = r.h; return e; }; let at = b.firstElementChild;
     L.forEach((r) => { let e = have.get(r.k); if (!e) e = make(r); else if (e._h !== r.h) { morph(e, make(r)); e._h = r.h; } if (e === at) at = at.nextElementSibling; else b.insertBefore(e, at); }); }
-  function older(b) { const c = S.cv; if (!c || !Array.isArray(c.msgs) || (c.lim || ROWS) >= c.msgs.length) return false; c.lim = (c.lim || ROWS) + 80; fillBox(b); pics(b); return true; }
+  function older(b) { const c = S.cv; if (!c || !Array.isArray(c.msgs) || (c.lim || ROWS) >= c.msgs.length) return false; c.lim = (c.lim || ROWS) + 80; fillBox(b); pics(b); fillCards(); return true; }
   function pics(b) { b.querySelectorAll('img[data-media]:not([src])').forEach((img) => { const p = img.dataset.media; if (p.startsWith('local-')) return;
       Cloud.mediaUrl(p).then((u) => { urls.set(p, u); img.src = u; }).catch(() => { img.alt = t('mediaErr'); }); }); }
   // 1.0.45 ("sometimes the chat goes and loads from the top"): the box counts from its END (column-reverse, scrollTop 0 = the newest message, negative = further up).
@@ -467,7 +467,7 @@ window.Chat = (() => {
   }
   // after each render: keep the thread at the bottom, fetch pictures, restore the send/mic button
   function after() {
-    const b = document.getElementById('cvBox'); if (!b) return; const was = held(b); fillBox(b); if (stick) b.scrollTop = 0; else hold(b, was); b._a = held(b);
+    const b = document.getElementById('cvBox'); if (!b) return; const was = held(b); fillBox(b); if (stick) b.scrollTop = 0; else hold(b, was); b._a = held(b); fillCards();
     const endB = () => { const e = document.getElementById('cvEnd'); if (e) e.hidden = -b.scrollTop < 260; }; endB();
     b.onscroll = () => { if (b._t) return; b._t = 1; requestAnimationFrame(() => { b._t = 0; stick = -b.scrollTop < 80; b._a = held(b); endB(); if (b.scrollHeight + b.scrollTop - b.clientHeight < 700) older(b); }); };
     if (!b._ro && window.ResizeObserver) { b._ro = new ResizeObserver(() => { if (!b.isConnected) { b._ro.disconnect(); return; } if (stick) b.scrollTop = 0; else hold(b, b._a); }); b._ro.observe(b.firstElementChild); }

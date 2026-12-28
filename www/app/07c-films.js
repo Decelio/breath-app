@@ -45,7 +45,7 @@ async function filmMany(a, s, k, F, gone, onp, keep, calm) {
   const hold = document.createElement('canvas'); hold.width = W; hold.height = H; let heldFor = -1;
   const draw = async (i) => { const si = P.scenes.findIndex((q) => i < q.f1), sc = P.scenes[si < 0 ? last : si], sj = si < 0 ? last : si, v = views[sj]; if (sj > 0 && heldFor !== sj) { hold.getContext('2d').drawImage(c, 0, 0); heldFor = sj; }
     let j = sc.L.findIndex((q) => i < q.f0 + q.n); const fin = j < 0; if (fin) j = sc.L.length - 1; const q = sc.L[j], u = fin ? 1 : clamp1((i - q.f0) / (q.n * 0.9), 0, 1), n = fin ? sc.L.length : j, end = fin && sj === last, ek = fin ? ease((i - q.f0 - q.n) / (fps * 0.4)) : 0; let pr = v.pr;
-    if (k === 'fly' && !spin && dk1.split(':')[0] !== String(sj)) await M.look(v.cam, v.still, 700);   // project() must know this place
+    if (k !== 'live' && !spin && dk1.split(':')[0] !== String(sj)) await M.look(v.cam, v.still, 700);   // project() must know this place
     if (k === 'live' || !spin) { if (!v.pr) v.pr = M.project; pr = v.pr; x.drawImage(back(sc, sj, n), 0, 0); } else { await M.look(v.cam, v.b0 + 70 * (i - sc.f0) / Math.max(1, sc.f1 - sc.f0), 700); x.drawImage(M.canvas(), 0, 0, W, H); pr = M.project; paint(x, sc.lines(n).lines, sc, pr); }
     if (!fin && i >= q.f0) { const h = q.P.at(u), G1 = []; let left = h.i + 1; for (const sg of q.cutP) { if (left <= 0) break; G1.push(sg.slice(0, left)); left -= sg.length; } const p = pr(h.la, h.lo), S1 = G1.map((g) => g.map((z) => pr(z.la, z.lo))); if (S1.length) S1[S1.length - 1].push(p); paintLine(x, S1, { w: 11, color: color(q), casing, cw: 8 }); G.dot(p, i, color(q)); }
     const T1 = sc.lines(n), m1 = T1.top; if (fin && m1) topMark(x, pr(m1.at[0], m1.at[1]), m1.n, ek);
