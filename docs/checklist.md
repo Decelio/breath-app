@@ -21,8 +21,27 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 - The last fix of the ride recording (27 December) was checked by tests, not on the emulator: push phone/detect<n>.
 - Forest league (1), sapling to personalise (2), one complete look.
 
-## He was asked, no answer yet
-1. Photo of the Health Connect check (his watch). 2. "Is a walk or ride missing?" for the ride of 27 December. 3. May Breath read the workouts of a watch, not only steps? 4. Shall old ways that were saved too long be corrected? 5. The walk together after quiet days ("rescuer"), now without a coffee. 6. "Step check" of both Dual copies. 7. Picture of the map faults. 8. Licence (AGPL proposed). 9. worker text into Cloudflare. 10. push function again. 11. Three ways of known length. 12. Name and address for privacy.html. 13. Is he moderator? 14. Home animation at 30 pictures a second to save battery? 15. How many people liked the coffee, and how old? 16. Did Gemini get pictures of other artists as a model? 17. Google Play account: does it exist?
+## Decided on 2026-12-28, 18:28
+- Workouts of a watch: read them too (new Health Connect permission READ_EXERCISE; explain it in the app and in the Play form; the same way must not count twice).
+- Old ways that were saved too long: correct them, but ask the person first (show old and new length).
+- The walk together after quiet days ("rescuer"): yes, without a coffee, after the six-week test.
+- The sapling on Home stays as smooth as it is.
+- Licence: open source is fine for him. AGPL-3.0 for the code; name, logo and all pictures are NOT under it. Add LICENSE and a line in README after he has seen the points in the chat.
+- worker text and push function are pasted (checked: assetlinks.json on decelio.com has both keys).
+- He sees no problem with the rights to the pictures of the looks; his decision.
 
-## Set aside or removed, by his word
-Real coffee and cafes near Polito; own pictures as a look; Italian, German, Dutch (later/); calls; video in chats; satellite map; shields for days in a row (now the water in the soil); separate "follow" for people; drawn looks; the figure of the water reminder.
+## Found in his two pictures of History (the copies in Dual)
+- They do not agree on any day (22 Dec: 16.6 against 1.9 km; 26 Dec: nothing against 4.3 km).
+- The card above counts measured ways only (2 km in the Persian copy), the calendar shows an estimate when nothing was measured. So nearly all ways of the Persian copy are guesses without a route: find out why that copy gets no place in the background (permission "all the time", battery limits, second profile), and mark an estimate in the calendar with ≈.
+- The month of the card begins on the 1st of the Gregorian month, the calendar under it is Persian: the same month for both.
+- The title says "۱۴۰۵ دی"; it must be "دی ۱۴۰۵".
+- "Is a walk or ride missing?" shows nothing for the ride of 27 December: Android told Breath nothing at all. Look at battery limits, not at the arithmetic.
+- Watch: Samsung Health may read everything ("Allow all") and Breath may read steps. Permissions are not the fault. Next: does Health Connect hold steps written by Samsung Health?
+
+## Still open with him
+1. Health Connect > Data and access > Activity > Steps: is there an entry of Samsung Health? 2. Picture of the map faults. 3. Three ways of known length. 4. Play developer account (his Google account is not one). 5. Moderator: SQL given on 2026-12-28. 6. Whom are we made for first: he spoke with people of 33 to 38, the looks aim at teenagers.
+
+## Words (his, 2026-12-28)
+"کنار گذاشته" = we decided to take it out because it was no use. "بعداً" = we want it, it only waits. Issues carry these labels.
+- **بعداً**: Italian, German, Dutch (only so that releases are faster; later/); real coffee; satellite map; calls; video in chats.
+- **کنار گذاشته**: own pictures as a look; shields for days in a row (now the water in the soil); separate "follow" for people; the looks Claude drew; the thirsty sapling in the water reminder.
