@@ -27,31 +27,45 @@ function sendReport() {
 // ---------- automatic detection ----------
 const AUTO_SPEED = { walk: 4.8, run: 9.5, bike: 15 };   // km/h used to estimate distance when no step data exists
 const AUTO_GAP = 3 * 60e3, AUTO_NEAR = 6 * 60e3;       // merge pieces split by a short stop; "near" a bus/tram/car ride
-// Turn Android's start/stop events into activities. Pure function so it can be tested.
-// - pieces of the same activity split by a short stop (traffic light, shop) are merged
+// Turn Android's start/stop events into activities. Pure functions so they can be tested.
+// - one kind at a time: another kind that starts ends the one before it, when Android never told us its end (1.0.46: a lost end swallowed the ride after it)
+// - pieces of the same activity split by a short stop (traffic light, shop) are merged; a ride inside a "walk" is a ride
 // - a walk or ride right before/after a vehicle trip is marked as part of a commute
+// - a start at the very moment "seen" is a new one: Android gives the end of one kind and the start of the next the same time
 // - "seen" never moves past an activity that is still going, so its end isn't lost
+// WayFinder.java follows the same rules.
+function autoPieces(events, seen) {
+  const ev = (events || []).filter((e) => e.t >= seen && (AUTO_SPEED[e.k] || e.k === 'vehicle')).sort((a, b) => a.t - b.t), open = {}, segs = [], lost = [], put = (k, st, en) => { if (en > st) segs.push({ k, st, en }); };
+  for (const e of ev) { const o = open[e.k];
+    if (e.e === 1) { for (const k in open) if (k !== e.k && !open[k].cut) open[k].cut = e.t;
+      if (!o) open[e.k] = { t: e.t }; else if (o.cut || e.t - o.t > 3 * 36e5) { if (o.cut) put(e.k, o.t, o.cut); open[e.k] = { t: e.t }; } }   // the end before it is lost; asked again in the middle of a walk, it only says "still walking"
+    else if (o) { put(e.k, o.t, o.cut && e.t - o.t > 6 * 36e5 ? o.cut : e.t); delete open[e.k]; } else lost.push({ k: e.k, t: e.t }); }
+  const end = ev.length ? ev[ev.length - 1].t : 0; for (const k in open) if (open[k].cut && end - open[k].cut > 10 * 60e3) { put(k, open[k].t, open[k].cut); delete open[k]; }
+  segs.sort((a, b) => a.st - b.st); const L = [];
+  for (const g of segs) { const p = L.filter((m) => m.k === g.k).pop();
+    if (p && g.st - p.en < AUTO_GAP) p.en = Math.max(p.en, g.en); else L.push(Object.assign({}, g)); }
+  const RANK = { bike: 3, run: 2, walk: 1 }, out = [];
+  for (const g of L) { let part = [g]; if (RANK[g.k]) for (const h of L) if (RANK[h.k] > RANK[g.k] && h.en - h.st >= 5 * 60e3) part = part.flatMap((q) => autoCut(q, h.st, h.en)); out.push(...part); }
+  return { L: out.sort((a, b) => a.st - b.st), open, lost };
+}
+const autoCut = (g, a, b) => b <= g.st || a >= g.en ? [g] : [{ k: g.k, st: g.st, en: a }, { k: g.k, st: b, en: g.en }].filter((q) => q.en - q.st > 0);
 function autoSegments(events, seen, acts) {
-  const ev = (events || []).filter((e) => e.t > seen).sort((a, b) => a.t - b.t), open = {}, segs = [];
-  for (const e of ev) {
-    if (!AUTO_SPEED[e.k] && e.k !== 'vehicle') continue;
-    if (e.e === 1) { if (!open[e.k]) open[e.k] = e.t; }
-    else if (open[e.k]) { segs.push({ k: e.k, st: open[e.k], en: e.t }); delete open[e.k]; }
-  }
-  const merged = [];
-  for (const g of segs) { const p = merged.filter((m) => m.k === g.k).pop();
-    if (p && g.st - p.en < AUTO_GAP && g.st >= p.st) p.en = Math.max(p.en, g.en); else merged.push(Object.assign({}, g)); }
-  const veh = merged.filter((g) => g.k === 'vehicle');
+  const P = autoPieces(events, seen), merged = P.L, veh = merged.filter((g) => g.k === 'vehicle');
   let last = seen; merged.forEach((g) => { last = Math.max(last, g.en); });
-  const openAt = Object.values(open); if (openAt.length) last = Math.min(last, Math.min(...openAt) - 1);
+  const newest = Math.max(0, ...(events || []).map((e) => e.t)), openAt = Object.values(P.open).map((o) => o.t).filter((x) => newest - x < 12 * 36e5); if (openAt.length) last = Math.min(last, Math.min(...openAt) - 1);
   const found = [];
-  for (const g of merged) {
-    if (g.k === 'vehicle') continue;
-    const mins = (g.en - g.st) / 60000; if (mins < 5 || mins > 600) continue;
-    if ((acts || []).some((a) => a.ts < g.en && (a.end || a.ts + a.secs * 1000) > g.st)) continue;   // you already recorded it
-    const commute = veh.some((v) => (v.st >= g.en - 60e3 && v.st - g.en < AUTO_NEAR) || (g.st >= v.en - 60e3 && g.st - v.en < AUTO_NEAR));
-    found.push({ id: 'a' + g.st, kind: g.k, ts: g.st, secs: (g.en - g.st) / 1000, commute });
-  }
+  for (const g0 of merged) {
+    if (g0.k === 'vehicle') continue;
+    let part = [g0], gone = false;
+    for (const a of acts || []) { const b = a.end || a.ts + a.secs * 1000, ov = Math.min(b, g0.en) - Math.max(a.ts, g0.st); if (ov <= 0) continue;
+      if (g0.k === 'bike' && a.auto && !a.gps && a.kind === 'walk') continue;   // a walk that was only guessed must not swallow a ride
+      if (ov >= 0.5 * (g0.en - g0.st) || a.id === 'a' + g0.st) { gone = true; break; } part = part.flatMap((q) => autoCut(q, a.ts, b)); }   // you already recorded it
+    if (gone) continue;
+    for (const g of part) {
+      const mins = (g.en - g.st) / 60000; if (mins < 5 || mins > 600) continue;
+      const commute = veh.some((v) => (v.st >= g.en - 60e3 && v.st - g.en < AUTO_NEAR) || (g.st >= v.en - 60e3 && g.st - v.en < AUTO_NEAR));
+      found.push({ id: 'a' + g.st, kind: g.k, ts: g.st, secs: (g.en - g.st) / 1000, commute });
+    } }
   return { found, seen: Math.max(seen, last) };
 }
 // A route recorded in the background ([lat, lon, speed, accuracy, time] points) -> measured km and a clean route.
@@ -65,7 +79,7 @@ function trackToAct(tr) {
     else out.push([la, lo, 0]);
     prev = p;
   }
-  return { km, pts: simplify(out), secs: Math.max(60, ((tr.end || 0) - (tr.start || 0)) / 1000) };
+  return { km, n: out.length, pts: simplify(out), secs: Math.max(60, ((tr.end || 0) - (tr.start || 0)) / 1000) };
 }
 function autoKm(f) { if (f.gps) return f.km; if (f.kmMix) return f.kmMix; return f.hcSteps > 0 && STRIDE[f.kind] ? f.hcSteps * (STRIDE[f.kind] * (D.profile.sex === 'f' ? 0.93 : 1)) / 1000 : AUTO_SPEED[f.kind] * f.secs / 3600; }
 // Steps in a time window from Health Connect (watch or phone), to estimate distance better than a fixed speed.
@@ -75,15 +89,30 @@ async function autoSteps(st, en) {
     const d = dedupHourly(r.samples); return Math.round(sum(Object.values(d), (v) => v)); } catch (e) { return 0; }
 }
 async function startAuto(ask) { if (!AutoDet || !D.settings.auto) return false; try { await AutoDet.start({ ask: !!ask }); S.autoOn = true; return true; } catch (e) { S.autoOn = false; return false; } }
-async function pullAuto() {
+// Which way does each recording belong to? The phone starts a new recording after every stop, so one ride can have several (1.0.47: the second one was counted as a ride of its own).
+// Of the same kind: the way it lies over most, or the nearest one within three minutes. Of another kind: only when at least half of it lies inside.
+function tracksOf(found, tracks) {
+  const by = new Map();
+  for (const tr of tracks) { let best = null, most = -Infinity;
+    for (const f of found) { const en = f.ts + f.secs * 1000, ov = Math.min(en, tr.end) - Math.max(f.ts, tr.start), v = ov + (f.kind === tr.kind ? 1e9 : 0);
+      if ((f.kind === tr.kind ? ov >= -AUTO_GAP : ov > 0 && ov >= (tr.end - tr.start) / 2) && v > most) { most = v; best = f; } }
+    if (best) by.set(best, (by.get(best) || []).concat(tr)); }
+  by.forEach((L) => L.sort((a, b) => a.start - b.start)); return by;
+}
+// The app starts and comes back at nearly the same moment: the second question waits for the first one, or everything would be saved twice.
+let pulling = null;
+function pullAuto() { return pulling || (pulling = pullOnce().finally(() => { pulling = null; })); }
+async function pullOnce() {
   if (!AutoDet) return; let ev = []; try { ev = (await AutoDet.getEvents()).events || []; } catch (e) { return; }
-  const r = autoSegments(ev, D.autoSeen, D.acts);
+  const r = autoSegments(ev, D.autoSeen, D.acts), del = new Set(D.autoDel || []); r.found = r.found.filter((f) => !del.has(f.id));
   let tracks = []; if (D.settings.autoGps) { try { tracks = (await AutoDet.getTracks()).tracks || []; } catch (e) { tracks = []; } }
-  const used = new Set(), near = (tr, st, en) => tr.start <= en + 180e3 && tr.end >= st - 180e3;
-  for (const f of r.found) { const tr = tracks.find((x) => !used.has(x.name) && near(x, f.ts, f.ts + f.secs * 1000));
-    if (tr) { const g = trackToAct(tr); used.add(tr.name); if (g.km >= 0.1 && g.pts.length > 3) { const en = f.ts + f.secs * 1000, st = Math.max(f.ts, tr.start), en2 = Math.min(en, tr.end), cover = Math.max(0, en2 - st) / Math.max(1, en - f.ts);
-      if (cover >= 0.6) Object.assign(f, { gps: true, km: g.km, pts: g.pts, ts: st, secs: Math.max(60, (en2 - st) / 1000) });   // time and distance of the same, measured part
-      else Object.assign(f, { pts: g.pts, half: true }); } } }
+  const used = new Set(), mine = tracksOf(r.found, tracks), within = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+  mine.forEach((L, f) => { L.forEach((tr) => used.add(tr.name));
+    const en = f.ts + f.secs * 1000, first = L[0], end = Math.max(...L.map((x) => x.end)), g = trackToAct({ kind: f.kind, start: first.start, end, pts: [].concat(...L.map((x) => x.pts || [])) });   // over a stop the straight line counts
+    if (g.km < 0.1 || g.n <= 3) return;   /* n = before simplifying: a straight road leaves only two points */
+    const st = Math.max(f.ts, first.start), en2 = Math.min(en, end), cover = sum(L, (x) => within(x.start, x.end, f.ts, en)) / Math.max(1, en - f.ts);
+    if (cover >= 0.6) Object.assign(f, { gps: true, km: g.km, pts: g.pts, ts: st, secs: Math.max(60, (en2 - st) / 1000) });   // time and distance of the same, measured part
+    else Object.assign(f, { pts: g.pts, half: true }); });
   // a recording without a matching detection (Android missed the end) still becomes a suggestion
   for (const tr of tracks) { if (used.has(tr.name) || Date.now() - tr.end < 120e3) continue; used.add(tr.name);
     const g = trackToAct(tr), busy = D.acts.concat(D.inbox).some((a) => a.ts < tr.end && (a.end || a.ts + a.secs * 1000) > tr.start);
@@ -92,8 +121,10 @@ async function pullAuto() {
   if (tracks.length) AutoDet.clearTracksBefore({ t: Date.now() - 2 * 864e5 }).catch(() => {});
   for (const f of r.found) {
     if (f.kind !== 'bike' && !f.gps) { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
+    const fe = f.ts + f.secs * 1000, same = D.inbox.find((x) => x.kind === f.kind && within(f.ts, fe, x.ts, x.ts + x.secs * 1000) > 1000);   // told again, while something before it has no end yet: only what came after is new
+    if (same) { const more = fe - same.ts - same.secs * 1000; if (more > AUTO_GAP) { const k0 = autoKm(same); if (same.gps || same.half || same.hcSteps) Object.assign(same, { gps: false, half: true, kmMix: k0 + AUTO_SPEED[f.kind] * more / 36e5 }); same.secs += more / 1000; } continue; }
     const prev = D.inbox.find((x) => x.kind === f.kind && f.ts - (x.ts + x.secs * 1000) < AUTO_GAP && f.ts >= x.ts);   // continues one already waiting
-    if (prev) { prev.secs = (f.ts + f.secs * 1000 - prev.ts) / 1000; prev.commute = prev.commute || f.commute; const k0 = autoKm(prev), k1 = autoKm(f), all = prev.gps && f.gps; prev.pts = (prev.pts || []).concat(f.pts || []); if (all) prev.km = k0 + k1; else if (prev.gps || f.gps || prev.half || f.half) { prev.gps = false; prev.half = true; prev.kmMix = k0 + k1; }   /* partly measured: the distance is an estimate, the map stays */ if (f.hcSteps) prev.hcSteps = (prev.hcSteps || 0) + f.hcSteps; }
+    if (prev) { const k0 = autoKm(prev), k1 = autoKm(f); prev.secs = (fe - prev.ts) / 1000; prev.commute = prev.commute || f.commute; const all = prev.gps && f.gps; prev.pts = (prev.pts || []).concat(f.pts || []); if (all) prev.km = k0 + k1; else if (prev.gps || f.gps || prev.half || f.half) { prev.gps = false; prev.half = true; prev.kmMix = k0 + k1; }   /* partly measured: the distance is an estimate, the map stays */ if (f.hcSteps) prev.hcSteps = (prev.hcSteps || 0) + f.hcSteps; }
     else if (autoKm(f) >= TINY_AUTO && !D.inbox.some((x) => x.id === f.id)) D.inbox.push(f);   // a few steps around the house are steps, not a walk
   }
   D.autoSeen = r.seen;
