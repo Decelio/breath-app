@@ -6,6 +6,8 @@ const PAL = {
   light: { bg: '#F6F6F3', res: '#F1F1ED', wood: '#E1E9DA', grass: '#E9EEE2', park: '#E2EBDA', sand: '#F3F1E8', water: '#D3E1E5', way: '#D3E1E5', b: '#EAEAE5', b3: '#EDEDE8', cas: '#E4E4DE', road: '#FFFFFF', main: '#FFFFFF', mainC: '#DCDCD5', path: '#D9D9D1', rail: '#DDDDD6', txt: '#8A8B82', halo: '#FFFFFF', wtxt: '#8FA9B0' },
   dark:  { bg: '#13201A', res: '#16251E', wood: '#1B3326', grass: '#1A2E23', park: '#1D3829', sand: '#26301F', water: '#0D2B36', way: '#123743', b: '#1C2C24', b3: '#22342B', cas: '#101B16', road: '#2B3F35', main: '#3A5246', mainC: '#101B16', path: '#4C5B45', rail: '#32443A', txt: '#9DB3A5', halo: '#13201A', wtxt: '#5E94A3' }
 };
+// the city (1.0.47): the same map with clear buildings, lit from one side, darker the higher they are
+PAL.city = Object.assign({}, PAL.std, { bg: '#EEF0E4', res: '#E9EADC', b: '#D9BE98', cas: '#C9C3B2', b3: ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6], 0, '#F3DDB8', 12, '#EBC093', 30, '#D99B72', 70, '#B97C66', 160, '#7F93A0'] });
 const NAME = ['coalesce', ['get', 'name:latin'], ['get', 'name_en'], ['get', 'name']];
 const W = (a) => ['interpolate', ['exponential', 1.45], ['zoom'], ...a];
 // Places as on a city map (1.0.32): stops, shops, cafés, pharmacies, schools, sights and house numbers. Only on the map on the screen, not on pictures for sharing.
@@ -20,7 +22,7 @@ function vecStyle(look, d3, places) {
   const MAIN = ['motorway', 'trunk', 'primary'], MID = ['secondary', 'tertiary'], SMALL = ['minor', 'service', 'track', 'busway'], PATH = ['path', 'pedestrian'];
   const fill = (id, layer, cls, color, op) => ({ id, type: 'fill', source: 'o', 'source-layer': layer, ...(cls ? { filter: ['match', ['get', 'class'], cls, true, false] } : {}), paint: { 'fill-color': color, 'fill-opacity': op == null ? 1 : op, 'fill-antialias': true } });
   const lbl = (id, layer, filter, size, o, font) => ({ id, type: 'symbol', source: 'o', 'source-layer': layer, ...(filter ? { filter } : {}), minzoom: (o && o.minzoom) || 0, layout: Object.assign({ 'text-field': NAME, 'text-font': [font || 'Noto Sans Regular'], 'text-size': size, 'text-max-width': 8, 'text-padding': 6 }, (o && o.layout) || {}), paint: Object.assign({ 'text-color': c.txt, 'text-halo-color': c.halo, 'text-halo-width': 1.6 }, (o && o.paint) || {}) });
-  return { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  return { version: 8, ...(look === 'city' ? { light: { anchor: 'viewport', position: [1.3, 215, 32], color: '#FFF7E6', intensity: 0.42 } } : {}), glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: { o: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap' } },
     layers: [{ id: 'bg', type: 'background', paint: { 'background-color': c.bg } },
       fill('res', 'landuse', ['residential', 'suburb', 'neighbourhood'], c.res), fill('sand', 'landcover', ['sand'], c.sand), fill('grass', 'landcover', ['grass', 'farmland', 'wetland'], c.grass), fill('wood', 'landcover', ['wood'], c.wood),
@@ -32,7 +34,7 @@ function vecStyle(look, d3, places) {
       tr('smallC', SMALL, c.cas, [12.5, 0.6, 15, 5, 19, 22], { minzoom: 12.5 }), tr('midC', MID, c.mainC, [9, 0.8, 14, 6.2, 19, 28]), tr('mainC', MAIN, c.mainC, [6, 0.8, 13, 6.2, 19, 34]),
       tr('small', SMALL, c.road, [12.5, 0.4, 15, 3.6, 19, 19], { minzoom: 12.5 }), tr('mid', MID, c.road, [9, 0.5, 14, 4.6, 19, 25]), tr('main', MAIN, c.main, [6, 0.5, 13, 4.6, 19, 31]),
       tr('rail', ['rail', 'transit'], c.rail, [12, 0.6, 16, 2], { minzoom: 12, paint: { 'line-color': c.rail, 'line-width': W([12, 0.6, 16, 2]), 'line-dasharray': [3, 2] } }),
-      ...(d3 ? [{ id: 'b3', type: 'fill-extrusion', source: 'o', 'source-layer': 'building', minzoom: 13.5, paint: { 'fill-extrusion-color': c.b3, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.88 } }] : []),
+      ...(d3 ? [{ id: 'b3', type: 'fill-extrusion', source: 'o', 'source-layer': 'building', minzoom: 13.5, paint: { 'fill-extrusion-color': c.b3, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': look === 'city' ? 1 : 0.88 } }] : []),
       lbl('rn', 'transportation_name', ['match', ['get', 'class'], MAIN.concat(MID, SMALL, PATH), true, false], W([13, 10, 18, 14]), { minzoom: 14.2, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-rotation-alignment': 'map' } }),
       lbl('wn', 'water_name', null, 12, { paint: { 'text-color': c.wtxt } }, 'Noto Sans Italic'), lbl('wl', 'waterway', null, 12, { minzoom: 13, layout: { 'symbol-placement': 'line', 'symbol-spacing': 400 }, paint: { 'text-color': c.wtxt } }, 'Noto Sans Italic'),
       lbl('pn', 'poi', ['all', ['match', ['get', 'class'], ['park', 'garden'], true, false], ['<', ['get', 'rank'], 12]], 11.5, { minzoom: 14, paint: { 'text-color': look === 'dark' ? '#7FB08E' : '#4F8A4C' } }, 'Noto Sans Italic'),
@@ -171,7 +173,7 @@ async function film(o) {
   const look = async (c, b, ms) => { m.jumpTo({ center: [c.lo, c.la], zoom: c.z, bearing: b, pitch: 50, padding: pad }); await settled(ms); };
   return { fit, look, canvas: () => m.getCanvas(), project: (la, lo) => { const q = m.project([lo, la]); return [q.x * 2, q.y * 2]; }, close,
     at: async (c, ms) => { if (c.out > 0 && !all) { const q = m.cameraForBounds(bb, { padding: { left: 60, right: 60, top: 50, bottom: 40 }, maxZoom: 16, bearing: c.br, pitch: 0 }); all = q ? { lo: q.center.lng, la: q.center.lat, z: q.zoom - 0.75, br: c.br } : { lo: c.lo, la: c.la, z: c.zoom, br: c.br }; }
-      const u = c.out || 0, mix = (a, b) => a + (b - a) * u; m.jumpTo({ center: all ? [mix(c.lo, all.lo), mix(c.la, all.la)] : [c.lo, c.la], zoom: all ? mix(c.zoom, all.z) : c.zoom, bearing: all ? mix(c.br, all.br) : c.br, pitch: 58 - 20 * u, padding: pad });
+      const u = c.out || 0, mix = (a, b) => a + (b - a) * u; m.jumpTo({ center: all ? [mix(c.lo, all.lo), mix(c.la, all.la)] : [c.lo, c.la], zoom: all ? mix(c.zoom, all.z) : c.zoom, bearing: all ? mix(c.br, all.br) : c.br, pitch: (c.pitch || 58) - 20 * u, padding: pad });
       const f = Math.min(0.9999, Math.max(0.0002, c.f)), on = (id, col) => m.setPaintProperty(id, 'line-gradient', c.f >= 1 ? ['step', ['line-progress'], col, 0.99995, col] : ['step', ['line-progress'], col, f, 'rgba(0,0,0,0)']); on('w1', o.casing); on('w2', o.color);
       await settled(ms); } };
 }
@@ -190,6 +192,11 @@ async function card(route, o, draw) {
   const x = s.canvas.getContext('2d'); draw(x, s.segs, o.w, o.h);
   const b = await new Promise((ok) => s.canvas.toBlob(ok, 'image/jpeg', 0.86)); if (!b) return null; put(k, b); const u = URL.createObjectURL(b); mem.set(k, u); return u;
 }
+// a map without its line, and where the line lies on it: for a moving map inside Breath (07d-moving.js)
+const scenes = new Map(), sceneKey = (route, o) => hash(JSON.stringify(route) + o.w + 'x' + o.h + o.look + (o.d3 ? '3' : '')) + 'v', sceneNow = (route, o) => scenes.get(sceneKey(route, o)) || null;
+async function scene(route, o) { const k = sceneKey(route, o); if (scenes.has(k)) return scenes.get(k); const keep = (x) => { const z = { u: URL.createObjectURL(x.b), segs: x.segs }; scenes.set(k, z); return z; }; const old = await get(k); if (old && old.b) return keep(old);
+  let br = 0; if (o.d3) { const f = route.flat(), a = f[0]; let q = a, m = 0; for (const p of f) { const d = Math.hypot(p[0] - a[0], (p[1] - a[1]) * Math.cos(a[0] * Math.PI / 180)); if (d > m) { m = d; q = p; } } br = Math.atan2((q[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), q[0] - a[0]) * 180 / Math.PI + 35; }
+  const s = await snap({ w: o.w, h: o.h, look: o.look, d3: o.d3, pitch: o.pitch, bearing: br, pts: route.flat(), segs: route, pad: o.pad, ms: 9000 }); if (!s) return null; const b = await new Promise((ok) => s.canvas.toBlob(ok, 'image/jpeg', 0.86)); if (!b) return null; const x = { b, segs: s.segs.map((l) => l.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10])) }; put(k, x); return keep(x); }
 const cardKey = (route, o) => mem.get(hash(JSON.stringify(route) + o.w + 'x' + o.h + o.look + (o.color || '')) + 'b') || '';
-window.BMap = { center: (la, lo, z) => { if (cur && cur.m) cur.m.jumpTo({ center: [lo, la], zoom: z }); }, fit: () => { if (cur && cur.m) fit(cur); }, show, update, recenter, lift, settle, drop, snap, film, card, cardKey, LOOKS, canGL, get cur() { return cur; }, lastError: '' };
+window.BMap = { center: (la, lo, z) => { if (cur && cur.m) cur.m.jumpTo({ center: [lo, la], zoom: z }); }, fit: () => { if (cur && cur.m) fit(cur); }, show, update, recenter, lift, settle, drop, snap, film, card, cardKey, scene, sceneNow, LOOKS, canGL, get cur() { return cur; }, lastError: '' };
 }

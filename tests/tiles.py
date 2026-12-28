@@ -22,7 +22,7 @@ def _layer(name, feats):   # feats: [(type, points, {key: value})]
             if k not in K: K.append(k)
             if v not in V: V.append(v)
             tg += [K.index(k), V.index(v)]
-        F += _f(2, _f(2, b''.join(map(_v, tg))) + _n(3, ty) + _f(4, _geo(P, ty == 3)))
+        F += _f(2, _n(1, len(F) % 97 + 1) + _f(2, b''.join(map(_v, tg))) + _n(3, ty) + _f(4, _geo(P, ty == 3)))
     return _f(3, _n(15, 2) + _f(1, name.encode()) + F + b''.join(_f(3, k.encode()) for k in K) + b''.join(_f(4, _f(1, v.encode()) if isinstance(v, str) else _n(5, v)) for v in V) + _n(5, 4096))
 def tile(z, x, y):
     if z < 13: return _layer('transportation', [(2, [(0, 2048), (4096, 2048)], {'class': 'primary'})])

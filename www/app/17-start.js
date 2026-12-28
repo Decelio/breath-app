@@ -18,7 +18,7 @@ if (AppP) {
   if (IOS && Notif && Notif.addListener) Notif.addListener('localNotificationActionPerformed', (a) => { let i = +((a && a.notification) || {}).id; if (i > 1000 && i < 2000) i -= 1000; if (i === 101 || (i >= 210 && i <= 217)) onLink('breath://open?care=' + i); });
   AppP.addListener('appUrlOpen', (e) => onLink(e && e.url));
   try { AppP.getLaunchUrl().then((r) => { if (r && r.url) onLink(r.url); }).catch(() => {}); } catch (e) {}
-  AppP.addListener('resume', () => { syncDaily(); pullAuto(); updateSoil(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
+  AppP.addListener('resume', () => { if (S.hcHelp) watchLook().then(syncDaily).then(() => S.hcHelp && render(true)); else syncDaily(); pullAuto(); updateSoil(); refreshLive(); if (S.screen === 'home') render(true); cloudSync(); });
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block

@@ -261,7 +261,7 @@ function render(keepScroll) {
   if (S.screen === 'summary' && S.sum && (S.sum.a.pts || []).length > 1) makeMap('sMap', S.sum.a);
   if (S.detail) { const a = D.acts.find((x) => x.id === S.detail); if (a && a.pts && a.pts.length > 1) makeMap('dMap', a); }
   else if (S.screen === 'insights' && S.insTab === 'mapTab') makeMultiMap('allMap');
-  if (window.BMap) BMap.settle(); fillCards(); fillPics(); if (S.crop) cropMount(); if (S.view) viewMount();
+  if (window.BMap) BMap.settle(); fillCards(); fillMoving(); fillPics(); if (S.crop) cropMount(); if (S.view) viewMount();
   paintBars();
   if (S.screen === 'impact') { const el = document.getElementById('slides'); let x0 = null;
     if (el) { el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });

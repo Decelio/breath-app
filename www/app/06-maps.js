@@ -3,9 +3,10 @@
 // Drawn by map.js (BMap: free vector maps from OpenFreeMap / OpenStreetMap, no key). The web demo and the tests draw a plain route instead.
 const mapsOn = () => (real || window.BreathMaps) && window.BMap && BMap.canGL();
 const mapLook = () => (MAP_ST[D.settings.mapLook] ? D.settings.mapLook : 'std');
+const look3 = () => (D.settings.map3d ? { look: 'city', d3: true } : { look: mapLook() });   // 1.0.47: the city in 3D, for a finished way and for all ways; not while recording (battery)
 function killMap() { if (window.BMap) BMap.lift(); }
 function mapFail(el, svg) { return (k) => { if (!el.isConnected) return; if (k !== 'tiles') el.innerHTML = svg(); if (!el.querySelector('.mapoff')) el.insertAdjacentHTML('beforeend', `<div class="pill mapoff">${t('mapOffline')}</div>`); }; }
-function mapBtns(el, live) { el.insertAdjacentHTML('beforeend', `<div class="mbtns">${live ? `<button class="icon rec" data-a="map-me" aria-label="${t('mapMe')}">${ic('aim', 22)}</button>` : `<button class="icon" data-a="map-big" aria-label="${t('mapBig')}">${ic(S.mapBig ? 'x' : 'expand', 22)}</button>`}<button class="icon" data-a="map-look" aria-label="${t('mapLookBtn')}">${ic('map', 22)}</button></div>`); }
+function mapBtns(el, live) { el.insertAdjacentHTML('beforeend', `<div class="mbtns">${live ? `<button class="icon rec" data-a="map-me" aria-label="${t('mapMe')}">${ic('aim', 22)}</button>` : `<button class="icon" data-a="map-big" aria-label="${t('mapBig')}">${ic(S.mapBig ? 'x' : 'expand', 22)}</button><button class="icon" data-a="map-3d" aria-pressed="${!!D.settings.map3d}" aria-label="${t('map3dBtn')}"><b style="font-size:15px">3D</b></button>`}<button class="icon" data-a="map-look" aria-label="${t('mapLookBtn')}">${ic('map', 22)}</button></div>`); }
 function makeTrackMap() { const el = document.getElementById('tMap'), T = S.trk; if (!el || !T) return; const svg = () => routeSvg(T.pts.map((p) => [p.la, p.lo, p.v]));
   if (!mapsOn()) { el.innerHTML = svg(); return; }
   BMap.show(el, { key: 'track', live: true, look: mapLook(), routes: planLine(T).concat({ segs: trkSegs(T) }), here: T.here, center: T.last, colorOf: speedColor, onfail: mapFail(el, svg) }); if (!el.querySelector('.mbtns')) mapBtns(el, true); }
@@ -13,12 +14,12 @@ function makeMap(id, a) {
   const el = document.getElementById(id), pts = (a && a.pts) || []; if (!el) return; el.classList.toggle('big', !!S.mapBig);
   if (!mapsOn() || pts.length < 2) { el.innerHTML = routeSvg(pts); return; }
   const km = []; let cum = 0, n = 1; for (let i = 1; i < pts.length; i++) { cum += hav({ la: pts[i - 1][0], lo: pts[i - 1][1] }, { la: pts[i][0], lo: pts[i][1] }) / 1000; if (cum >= n && a.km < 60) { if (a.km < 15 || n % 5 === 0) km.push([pts[i][0], pts[i][1], n]); n++; } }
-  BMap.show(el, { key: id + a.id, look: mapLook(), routes: [{ segs: [pts] }], colorOf: speedColor, ends: true, km, onfail: mapFail(el, () => routeSvg(pts)) }); mapBtns(el);
+  BMap.show(el, { key: id + a.id, ...look3(), routes: [{ segs: [pts] }], colorOf: speedColor, ends: true, km, onfail: mapFail(el, () => routeSvg(pts)) }); mapBtns(el);
 }
 function makeMultiMap(id) {
   const el = document.getElementById(id); if (!el) return; el.classList.toggle('big', !!S.mapBig); const M = multiData(), svg = () => linesSvg(M.lines);
   if (!mapsOn() || !M.lines.length) { el.innerHTML = svg(); return; }
-  BMap.show(el, { key: id + M.key, look: mapLook(), routes: M.lines.map((l) => ({ segs: [l.seg], color: l.c, w: l.w })), onfail: mapFail(el, svg) }); mapBtns(el);
+  BMap.show(el, { key: id + M.key, ...look3(), routes: M.lines.map((l) => ({ segs: [l.seg], color: l.c, w: l.w })), onfail: mapFail(el, svg) }); mapBtns(el);
 }
 function linesSvg(L) {
   if (!L.length) return routeSvg([]);

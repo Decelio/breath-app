@@ -738,7 +738,7 @@ def old_server_check(p):
     if not any('lang' not in r for r in saved): fail(f'{tag} the profile was not saved again without the new columns')
     if pg.evaluate("window.BreathTest.D.cloud.handle") != 'ana.k': fail(f'{tag} the Breath ID was lost')
     pg.click('[data-a=nav][data-v=together]'); tog(pg, 'people'); pg.wait_for_timeout(400)
-    if 'سرور نفس باید به‌روز شود' not in pg.inner_text('body'): fail(f'{tag} no "server needs an update" card')
+    if 'سرور نفس باید به‌روز بشه' not in pg.inner_text('body'): fail(f'{tag} no "server needs an update" card')
     else: check(pg, tag + ' card')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 4' not in e and 'ERR_FAILED' not in e); b.close()
 

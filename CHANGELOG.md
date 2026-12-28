@@ -8,7 +8,9 @@ Server: nothing to do (schema stays 1.0.45).
 - New film "through the city": low over the streets, buildings in clear colours, never further away than zoom 14.9; long ways get up to 18 s (FILM.city, PAL.city). For one activity.
 - Every bar chart has a scale (roundTop, scaled in 12-screens): the Guardian page, the range and the chosen days in History, the weeks of the health page, the hours of the day.
 - Fixed: the Guardian page named two different "usual" days (85 in the sentence, 101 below). One calculation now.
-- Watch: the sheet of Health Connect says how to prove that the watch itself is read.
+- Watch: the sheet of Health Connect checks the whole way of the steps (WatchApps.java: is the app of the watch here, does this version know Health Connect, may it write steps; then Breath's own permission and the last steps) with a button for each repair, and says how to prove that the watch itself is read.
+- The 3D city is drawn like a city (cityLayers/cityImage in map.js): walls with windows, coloured roofs, shadows, trees, signs with the names of known places. Also on the map of a finished way and of all ways (button 3D, D.settings.map3d), to be turned with two fingers; not while recording.
+- All Persian texts of the app, the site, the store and the push messages in everyday spoken Persian (his wish of 2026-12-28); his own mission text on the site is unchanged.
 Moved or removed: nothing.
 
 ## 1.0.46 (2026-12-28)

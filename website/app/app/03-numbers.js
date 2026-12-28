@@ -153,7 +153,7 @@ const hcName = (x) => HC_APPS[x.id] || HC_APPS[x.name] || (/^android$|healthdata
 function vHcState() { if (!D.settings.health) return ''; const L = S.hcSrc;
   if (S.hcErr) return `<div class="tint c-sun col" style="gap:8px"><b>${t('hcStop')}</b><div>${t('hcStopH')}</div><button class="btn sm" data-a="hc">${t('hcAgain')}</button><small class="mut" dir="ltr" style="overflow-wrap:anywhere">${esc(S.hcErr)}</small></div>`;
   if (!L) return '<div class="skel"></div>';
-  return `<div class="tint c-green col" style="gap:8px"><b>${t('hcFrom')}</b>${L.length ? L.map((x) => `<div class="row between" style="gap:10px"><span class="grow"><b dir="auto">${esc(hcName(x))}</b><br><small class="mut">${ago(x.at)}</small></span><b>${num(Math.round(x.day))} ${t('steps')}</b></div>`).join('') : `<div>${t('hcEmpty')}</div>`}<div class="mut" style="line-height:1.7">${t('hcNoWatch')}</div></div>`; }
+  return `<div class="tint c-green col" style="gap:8px"><b>${t('hcFrom')}</b>${L.length ? L.map((x) => `<div class="row between" style="gap:10px"><span class="grow"><b dir="auto">${esc(hcName(x))}</b><br><small class="mut">${ago(x.at)}</small></span><b>${num(Math.round(x.day))} ${t('steps')}</b></div>`).join('') : `<div>${t('hcEmpty')}</div>`}<div class="mut" style="line-height:1.7">${t('hcNoWatch')}</div></div>${L.length ? `<div class="tint c-sky" style="line-height:1.7"><b>${t('hcSureT')}</b> ${t('hcSure')}</div>` : ''}`; }
 function pushWidget() { if (!Steps || !Steps.setWidget) return; Steps.setWidget({ goal: D.profile.goalSteps || 6000, title: t('stepsForEarthToday'), sub: t('wSub'), hcToday: S.hcToday || 0 }).catch(() => {}); }
 // Final daily steps = the larger of Breath's own sensor log and Health Connect (never both added).
 async function syncDaily() {

@@ -75,6 +75,13 @@ public class SystemPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The apps of the usual watches on this phone and whether they may write steps into Health Connect. */
+    @PluginMethod
+    public void watchApps(PluginCall call) { call.resolve(WatchApps.list(getContext())); }
+
+    @PluginMethod
+    public void openWatchApp(PluginCall call) { if (WatchApps.open(getContext(), call.getString("id", ""))) call.resolve(); else call.reject("no_app"); }
+
     /** Steps go to the server also while the app is closed (HandIn). Without a key: no more. */
     @PluginMethod
     public void setHandIn(PluginCall call) {

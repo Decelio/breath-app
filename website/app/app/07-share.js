@@ -26,7 +26,7 @@ const SHARE_COL = { multi: '', orange: '#FC6A2C', green: '#1FA35B', white: '#FFF
 const MAP_ST = { std: 1, light: 1, dark: 1, topo: 1 };
 const CLEAR = { sticker: 1, route: 1 };
 function shareTpls(a) { const seg = actPriv(a).segs.length > 0, mp = seg && mapsOn() && !isYoung();
-  return [].concat(mp ? ['map', ...(canFilm(a) ? ['live', 'fly'] : []), 'map3', 'night'] : [], seg ? ['poster'] : ['meadow', 'poster'], ['photo'], seg ? ['meadow'] : [], ['sticker'], seg ? ['route'] : []); }
+  return [].concat(mp ? ['map', ...(canFilm(a) ? ['live', 'fly', ...(a.list ? [] : ['city'])] : []), 'map3', 'night'] : [], seg ? ['poster'] : ['meadow', 'poster'], ['photo'], seg ? ['meadow'] : [], ['sticker'], seg ? ['route'] : []); }
 function shareOpts() { const o = D.settings.share || {};
   return { fmt: o.fmt === 'story' ? 'story' : 'post', st: Object.assign({ km: true, time: true, pace: true, gain: false, co2: false, pts: false, steps: false }, o.v === 21 ? o.st : null), map: MAP_ST[o.map] && o.map !== 'dark' ? o.map : 'std', col: o.col in SHARE_COL ? o.col : 'orange', gift: o.gift !== false, photo: null, img: {}, pv: {}, note: {}, title: null, tool: '', f0: 0, f1: 1 }; }
 // value, unit and a short name, so the picture stays airy
@@ -100,6 +100,8 @@ const sharePal = { deep: '#12382A', paper: '#F4EFE0', ink: '#1C3A2B', leaf: '#CF
 // which colour is which type, as a white label on a picture
 function kindLegend(x, kinds, y) { let px = 27; const W = x.canvas.width, rtl = D.lang === 'fa', tx = kinds.map((r) => t(r.k) + ' ' + num(r.km, 1) + (kinds.length > 3 ? '' : ' ' + t('km'))), meas = (z) => { x.font = cFont(800, z); return tx.map((s) => x.measureText(s).width + 62); }; let w = meas(px); while (w.reduce((p, q) => p + q, 0) + 22 > W - 60 && px > 15) w = meas(--px); const tot = w.reduce((p, q) => p + q, 0) + 22; let X = (W - tot) / 2 + 24;
     x.fillStyle = 'rgba(255,255,255,.93)'; rr(x, (W - tot) / 2, y - 32, tot, 64, 32); x.fill(); (rtl ? kinds.map((r, i) => i).reverse() : kinds.map((r, i) => i)).forEach((i) => { const dx = rtl ? X + w[i] - 36 : X + 9; x.fillStyle = Routes.kindOf(kinds[i].k); x.beginPath(); x.arc(dx, y, 10, 0, 7); x.fill(); x.font = cFont(800, px); x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.fillStyle = '#1C3A2B'; x.fillText(tx[i], rtl ? dx - 20 : dx + 20, y + 9); X += w[i]; }); }
+// the middle of the way, m metres to each side: near enough to see the houses
+function midWay(segs, m) { const R = filmPath(segs), a = R.L / 2 - m, P = R.P.filter((p, i) => R.M[i] >= a && R.M[i] <= R.L / 2 + m).map((p) => [p.la, p.lo]); return P.length > 1 ? P : segs.flat(); }
 async function drawShare(a, o) {
   if (FILM[o.tpl]) return Object.assign(await drawShare(a, Object.assign({}, o, { tpl: FILM[o.tpl].base })), { tpl: o.tpl });   // the still picture behind a film
   const tpl = o.tpl, clear = !!CLEAR[tpl], story = o.fmt === 'story' && !clear, W = 1080, H = story ? 1920 : 1350, rtl = D.lang === 'fa';
@@ -110,7 +112,7 @@ async function drawShare(a, o) {
   const col = SHARE_COL[o.col] === undefined ? SHARE_COL.orange : SHARE_COL[o.col], gift = o.gift && a.co2 > 0 ? tf('shareGift', { g: a.co2 >= 1 ? num(a.co2, 1) + ' ' + t('uKg') : num(Math.round(a.co2 * 1000)) + ' ' + t('uG') }) : '';
   // which colour is which type, on the picture itself
   const kinds = a.list && Object.keys(a.by).length > 1 && o.col === 'multi' && many ? kindRow(a.list) : null;
-  const legend = () => { if (clear || !many) return; const y = story ? (tpl === 'poster' ? 262 : 214) : tpl === 'poster' ? 112 : 70; if (kinds) kindLegend(x, kinds, y); if (tpl === 'map' || tpl === 'map3' || tpl === 'night') thickLegend(x, y + (kinds ? 80 : 0), many0.max, o.col === 'multi' ? '' : col); };
+  const legend = () => { if (clear || !many) return; const y = story ? (tpl === 'poster' ? 262 : 214) : tpl === 'poster' ? 112 : 70; if (kinds) kindLegend(x, kinds, y); if (tpl === 'map' || tpl === 'map3' || tpl === 'city3' || tpl === 'night') thickLegend(x, y + (kinds ? 80 : 0), many0.max, o.col === 'multi' ? '' : col); };
   const out = (note, used) => (legend(), { canvas: c, note: note || (CLEAR[tpl] ? n0 : ''), tpl: used || tpl, png: clear, cut: pr.cut, hidden: pr.hidden });
   const shade = (v, b) => { x.shadowColor = v ? 'rgba(0,0,0,.5)' : 'transparent'; x.shadowBlur = v ? b || 18 : 0; };
   const brand = (X, y, ink, px, al) => { px = px || 44; x.font = cFont(900, px); const w = x.measureText('Breath').width, lz = px * 1.25, tot = w + (logoIm ? lz + px * 0.32 : 0); let l = al === 'center' ? (W - tot) / 2 : al === 'end' ? (rtl ? X : W - X - tot) : rtl ? W - X - tot : X;
@@ -126,10 +128,10 @@ async function drawShare(a, o) {
     if (gift) cText(x, gift, 72, H - foot - 14, 700, 31, sharePal.leaf, 'start', W - 330); brand(72, H - foot - 10, ink, 42, 'end'); return ty - 130; };
   const topOf = () => H - foot - (gift ? 62 : 0) - 44 - sh - 164;
   const fade = (from, a1) => { const g = x.createLinearGradient(0, from - 260, 0, H); g.addColorStop(0, 'rgba(9,32,22,0)'); g.addColorStop(0.36, `rgba(9,32,22,${a1 * 0.78})`); g.addColorStop(1, `rgba(9,32,22,${a1})`); x.fillStyle = g; x.fillRect(0, from - 260, W, H - from + 260); };
-  if (tpl === 'map' || tpl === 'map3' || tpl === 'night') {
-    const d3 = tpl === 'map3', look = tpl === 'night' ? 'dark' : o.map, T = topOf(), top = story ? 230 : 40;
+  if (tpl === 'map' || tpl === 'map3' || tpl === 'city3' || tpl === 'night') {
+    const city = tpl === 'city3', d3 = tpl === 'map3' || city, look = tpl === 'night' ? 'dark' : city ? 'city' : o.map, T = topOf(), top = story ? 230 : 40;
     let br = 0; if (d3 && segs.length) { const f = segs.flat(), p0 = merc(f[0][0], f[0][1]); let far = p0, dm = 0; for (const p of f) { const q = merc(p[0], p[1]), d = Math.hypot(q[0] - p0[0], q[1] - p0[1]); if (d > dm) { dm = d; far = q; } } br = Math.atan2(far[0] - p0[0], -(far[1] - p0[1])) * 180 / Math.PI + 35; }
-    const S1 = segs.length ? await BMap.snap({ w: W, h: H, look, d3, segs: many0 && many0.top ? segs.concat([[many0.top.at, many0.top.at]]) : segs, pts: segs.flat(), box: { x: 0, y: top, w: W, h: T - top }, pad: d3 ? 120 : 84, pitch: d3 ? 56 : 0, bearing: br }) : null;
+    const S1 = segs.length ? await BMap.snap({ w: W, h: H, look, d3, segs: many0 && many0.top ? segs.concat([[many0.top.at, many0.top.at]]) : segs, pts: city ? midWay(segs, 350) : segs.flat(), box: { x: 0, y: top, w: W, h: T - top }, pad: city ? 20 : d3 ? 120 : 84, pitch: city ? 60 : d3 ? 56 : 0, bearing: br }) : null;
     if (!S1) return Object.assign(await drawShare(a, Object.assign({}, o, { tpl: segs.length ? 'poster' : 'meadow' })), { note: segs.length ? 'mapFallback' : n0 });
     const mk = many0 && many0.top ? S1.segs.pop()[0] : null; x.drawImage(S1.canvas, 0, 0); if (look === 'dark') { const v = x.createRadialGradient(W / 2, H * 0.36, 200, W / 2, H * 0.4, H * 0.75); v.addColorStop(0, 'rgba(6,20,14,0)'); v.addColorStop(1, 'rgba(6,20,14,.7)'); x.fillStyle = v; x.fillRect(0, 0, W, H); }
     if (d3) { const g = x.createLinearGradient(0, 0, 0, H * 0.3); g.addColorStop(0, 'rgba(214,232,224,.95)'); g.addColorStop(1, 'rgba(214,232,224,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H * 0.3); }
@@ -170,7 +172,7 @@ const openSa = openShare;
 async function paintShare() { const s = S.share; if (!s) return; const a = findAct(s.id), seq = ++shareSeq; if (!a) return; const L = shareTpls(a), i = Math.max(0, L.indexOf(s.tpl)), order = [L[i], L[i + 1], L[i - 1], ...L].filter((k, j, q) => k && q.indexOf(k) === j);
   for (const k of order) { if (seq !== shareSeq || S.share !== s) return; if (s.img[k] || (k === 'photo' && !s.photo)) continue; let r, u = null, pv = null; const tw = k in FILM ? FILM[k].base : Object.keys(FILM).find((q) => FILM[q].base === k); if (tw && s.img[tw]) { try { [u, pv] = await Promise.all([s.img[tw], s.pv[tw]].map(async (q) => URL.createObjectURL(await (await fetch(q)).blob()))); r = { note: s.note[tw] }; } catch (e) { u = null; } } if (!u) try { r = await drawShare(a, Object.assign({}, s, { tpl: k })); u = await canvasUrl(r.canvas, r.png); pv = await smallUrl(r.canvas, r.png); r.canvas.width = r.canvas.height = 1; } catch (e) { r = { note: 'shareErr' }; }
     if (seq !== shareSeq || S.share !== s) return; if (u) { s.img[k] = u; s.pv[k] = pv || u; } s.note[k] = r.note || ''; const im = document.querySelector(`#shCar [data-k="${k}"] img`); if (im && u) { im.src = s.pv[k]; im.parentElement.classList.remove('wait'); } if (k === s.tpl) shState(); } }
-function shState() { const s = S.share; if (!s) return; const ok = filmReady(s), n = document.getElementById('shNote'); if (n) n.textContent = s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl);
+function shState() { const s = S.share; if (!s) return; const ok = filmReady(s) || filmCan(s), n = document.getElementById('shNote'); if (n) n.textContent = s.note[s.tpl] ? t(s.note[s.tpl]) : CLEAR[s.tpl] ? t('shClearHint') : t('tp_' + s.tpl);
   document.querySelectorAll('#shGo [data-pic]').forEach((b) => { b.disabled = !ok; }); const cp = document.querySelector('#shGo [data-v=copy]'); if (cp) cp.style.display = FILM[s.tpl] ? 'none' : ''; document.querySelectorAll('#shDots i').forEach((d) => d.classList.toggle('on', d.dataset.k === s.tpl)); }
 function shRedo(only) { const s = S.share; saveShareOpts(); (only || Object.keys(s.img)).forEach((k) => { freeShare(s, k); }); render(true); shSnap(s.tpl); paintShare(); }
 function shSnap(k) { const c = document.getElementById('shCar'), el = c && c.querySelector(`[data-k="${k}"]`); if (el) { c.dataset.lock = '1'; el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); setTimeout(() => { delete c.dataset.lock; }, 120); } }
