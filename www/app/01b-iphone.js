@@ -31,7 +31,7 @@ const IOS_TXT = {
 if (IOS) for (const l in IOS_TXT) Object.assign(I18N[l], IOS_TXT[l]);
 if (IOS || WEBAPP) document.documentElement.classList.add('ios');
 // The keyboard: iOS lays it over the page and pushes the page up, so the name above a chat and its way back were gone. Here the app takes the place that is left, like on Android.
-if (IOS && window.visualViewport) { const vv = window.visualViewport; let up = false;
-  const fit = () => { const h = window.innerHeight - vv.height, on = h > 120 && vv.scale < 1.05; if (on !== up) { up = on; document.documentElement.classList.toggle('kb', on); }
+if (IOS && window.visualViewport) { const vv = window.visualViewport; let up = false, full = window.innerHeight;   // full = the height without a keyboard: iOS 26 makes innerHeight smaller too
+  const fit = () => { full = Math.max(full, window.innerHeight); const h = full - vv.height, on = h > 120 && vv.scale < 1.05; if (on !== up) { up = on; document.documentElement.classList.toggle('kb', on); }
     app.style.height = on ? Math.round(vv.height) + 'px' : ''; if (on && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0); };
-  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); window.addEventListener('scroll', fit, { passive: true }); }
