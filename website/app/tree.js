@@ -103,7 +103,7 @@ window.Tree = (() => {
     if (k === 'week') return tf('ta_week', { km: num(s.weekKm, 1), co2: num(s.weekCo2, 2) });
     if (k === 'streak') return tf('ta_streak', { n: num(s.streak) });
     if (k === 'points') return tf('ta_points', { n: num(s.points), lv: num(s.level) });
-    if (k === 'health') return t('ta_health');
+    if (k === 'health') return t('ta_health'); if (k === 'week') return t('ta_week');
     if (k === 'co2') return tf('ta_co2', { co2: num(s.totalCo2, 1) });
     if (k === 'who') return tf('ta_who', { l: t('lv' + s.level) });
     const I = { soil: 'soil', earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges', daily: 'daily', trips: 'trips', ten: 'ten' }[k];
@@ -111,6 +111,7 @@ window.Tree = (() => {
     return ['rest', 'tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
   // words that point to one answer, in all five languages (checked in this order)
   const KNOW = [
+    ['week', ['last week', 'start of the week', 'motivat', 'اول هفته', 'شروع هفته', 'هفته پیش', 'هفتهٔ پیش', 'جمله انگیزشی', 'جملهٔ انگیزشی']],
     ['health', ['calorie', 'kcal', 'health', 'healthy', 'weight', 'کالری', 'سلامت', 'سالم', 'وزنم']],
     ['forgot', ['forgot', 'password', 'رمزم', 'رمز عبور', 'فراموش']], ['daily', ['everyday way', 'commute', 'way to work', 'راه هر روز', 'محل کار', 'دانشگاه']], ['ten', ['one in ten', '10 percent', 'ten percent', 'یکی از ده', 'از هر ده', 'ده درصد', '۱۰ درصد', '10 درصد']], ['trips', ['instead of the car', 'instead of a car', 'به جای ماشین', 'سفر بدون ماشین']],
     ['rest', ['ill', 'sick', 'travel', 'مریض', 'بیمار', 'سفر', 'حالم', 'malat', 'viaggio', 'krank', 'reise', 'ziek', 'op reis']], ['soil', ['missed', 'miss a day', 'streak lost', 'قطره', 'صفر شد', 'یک روز نر', 'یه روز نر', 'جا ماند', 'جا موند', 'persa', 'verpasst', 'gemist']],

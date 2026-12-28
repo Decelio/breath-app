@@ -16,6 +16,10 @@ end $$;
 create or replace function t.as_user(u text) returns void language sql as $$ select set_config('request.uid', u, false) $$;
 grant execute on all functions in schema t to authenticated, anon;
 
+-- 1.0.48: names kept for Breath's own groups
+do $$ declare n text; begin
+  foreach n in array array['Torino-vip', 'VIP Milano', 'torinovip', 'Roma V.I.P.', 'V I P', 'Decelio club', 'تورین وی‌آی‌پی', 'تورین وی آی پی'] loop if not name_reserved(n) then raise exception 'not kept: %', n; end if; end loop;
+  foreach n in array array['Vipiteno walkers', 'Vipassana', 'Turin commuters', 'پیاده‌روی تورین', 'Viva Piemonte'] loop if name_reserved(n) then raise exception 'wrongly kept: %', n; end if; end loop; end $$;
 insert into auth.users values ('00000000-0000-0000-0000-0000000000a1'),('00000000-0000-0000-0000-0000000000b1'),('00000000-0000-0000-0000-0000000000c1'),
   ('00000000-0000-0000-0000-0000000000d1'),('00000000-0000-0000-0000-0000000000e1'),('00000000-0000-0000-0000-0000000000f1'),('00000000-0000-0000-0000-0000000000a9');
 set role authenticated;
@@ -276,6 +280,7 @@ select t.as_user('00000000-0000-0000-0000-0000000000b6');
 select t.ok((select count(*) from feed() where id = (select id from pid)) = 0, 'three people reporting hides the post');
 -- groups: invite-only group, invites only to friends, under-18 joins only by invitation
 select t.as_user('00000000-0000-0000-0000-0000000000b5');
+select t.fails($$select group_create('Torino-vip', null, 'invite')$$, 'name_reserved');
 create temp table gid as select group_create('Turin commuters', 'Walk part of the way', 'invite') as id;
 grant select on gid to authenticated;
 select t.fails($$select group_invite((select id from gid), '00000000-0000-0000-0000-0000000000b9')$$, 'not_friend');

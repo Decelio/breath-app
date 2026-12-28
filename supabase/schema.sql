@@ -3904,6 +3904,19 @@ begin
 end $$;
 grant execute on function public.bg_key(text), public.guard_days(uuid) to authenticated;
 
+-- ---------- 1.0.48: names kept for Breath's own groups: "Torino-vip" and the like, "Decelio" (his wish of 2026-12-28) ----------
+-- A name is only stopped when a group gets it anew; groups that carry one already stay. Vipiteno (a town) and vipassana are fine.
+create or replace function public.name_reserved(n text) returns boolean language sql immutable set search_path = public as $$
+  select coalesce(lower(n) ~ 'v[^[:alnum:]]*i[^[:alnum:]]*p([^a-z]|$)' or lower(n) ~ 'decelio' or replace(replace(replace(replace(n, U&'\200C', ''), ' ', ''), '-', ''), '.', '') ~ '(وی|وي)(آی|ای|آي)(پی|پي)', false);
+$$;
+create or replace function public.group_name_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if (tg_op = 'INSERT' or new.name is distinct from old.name) and name_reserved(new.name) and auth.uid() is not null and not exists (select 1 from moderators m where m.user_id = auth.uid()) then raise exception 'name_reserved'; end if;
+  return new;
+end $$;
+drop trigger if exists group_name_guard on public.groups;
+create trigger group_name_guard before insert or update of name on public.groups for each row execute function public.group_name_guard();
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -3930,7 +3943,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.45' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.48' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

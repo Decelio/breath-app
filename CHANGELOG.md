@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.48 (2026-12-28)
+Server: run supabase/schema.sql (schema 1.0.48).
+- Home, the first three days of a week: one of 60 lines, like from a friend, and under it last week beside this person's own usual week (minutes, or steps when nothing is recorded), what got better, the advice of the World Health Organization (under 18 the one for their age) and one small idea with a button (a promise, or the planner). The cross closes it until next week, a switch in Settings turns it off (www/week.js, www/app/16i-week.js, docs/week-lines.md).
+- No comparison before three full weeks; nothing is held against a week of rest; the card stays away while somebody rests.
+- The same review stands on the page Health.
+- Names like "Torino-vip" and "Decelio" are kept for Breath's own groups (name_reserved, trigger group_name_guard). Groups that already carry one stay.
+Moved or removed: nothing.
+
 ## 1.0.47 (2026-12-28)
 Server: nothing to do (schema stays 1.0.45).
 - Fixed: a moving map shared to my page or a chat of Breath arrived as a still one, because both threw the film away. The post (extra.mv) and the card in a chat (mv, r) now carry the route and the kind, and the phone of the reader draws the map and lets the line grow over it (07d-moving.js, BMap.scene). No video is stored on the server. Inside Breath the 3D map stands still while the line moves; the real flight is in the film for other apps.

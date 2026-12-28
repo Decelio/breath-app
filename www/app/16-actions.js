@@ -200,7 +200,7 @@ const A = {
   'g-new': () => { S.gNew = !S.gNew; render(true); },
   'g-create': async () => { const name = ((document.getElementById('gName') || {}).value || '').trim(); if (name.length < 2) { toast(t('groupName')); return; }
     try { const id = await Cloud.groupCreate(name, (document.getElementById('gAbout') || {}).value || '', (document.getElementById('gVis') || {}).value || 'invite'); S.gNew = false; await loadGroups(); S.group = id; S.gTab = 'members'; loadGroupTab(); toast(t('groupMade')); }
-    catch (e) { toast(t(String(e.message).includes('too_many') ? 'tooManyTries' : 'cloudErr')); } render(true); },
+    catch (e) { toast(t(String(e.message).includes('too_many') ? 'tooManyTries' : String(e.message).includes('name_reserved') ? 'gNameRes' : 'cloudErr')); } render(true); },
   'g-code-look': () => lookGroupCode((document.getElementById('gCode') || {}).value || ''),
   'g-link-share': () => { const c = S.gLink && S.gLink[S.group]; const g = (S.groups || []).find((x) => x.id === S.group); if (c) Chat.share(tf('gLinkShareText', { g: g ? g.name : '', url: groupLinkUrl(c) })); },
   'g-link-copy': async () => { const c = S.gLink && S.gLink[S.group]; try { await navigator.clipboard.writeText(groupLinkUrl(c)); toast(t('copied')); } catch (e) { toast(t('cloudErr')); } },
