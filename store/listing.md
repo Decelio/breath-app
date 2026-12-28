@@ -7,6 +7,12 @@ Files: `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/<lang>-1-hom
 
 ---
 
+## Kept for the day of Google Play (his wish, 2026-12-28)
+- fa: آماده‌ای راهی رو پیاده بری که هیچ‌وقت فکرش رو نمی‌کردی؟
+- en, short description (72 of 80): Ready for a walk you never thought you'd do? Promise a friend and start.
+
+---
+
 ## What people should find us with (decided 2026-12-26, proposal to the owner)
 The first words are what people really type for this kind of app: walking app, step counter, calories; in Persian پیاده‌روی، قدم‌شمار، کالری. "Breath" alone brings breathing and meditation apps, "health" is far too wide, "nature lover" is not a kind of app. The Guardian is the reason to choose us, so it stands in the short description.
 

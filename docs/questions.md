@@ -14,3 +14,5 @@ Rule (2026-12-26, his words: "you do not answer some of my sentences; this must 
 | 2026-12-28 16:02 | Where do the looks stand | answered in the chat; not in this public file |
 | 2026-12-28 16:52 | A card at the start of the week (against my own average, what got better, a small idea) | outline in an issue, waits for his yes |
 | 2026-12-28 16:52 | The sentence of the app: bolder, different, for teenagers and students; coffee was what people liked most | three new sentences proposed, waits for his choice |
+| 2026-12-28 17:09 | A motivating line on Home at the start of the week, one tap removes it; 60 lines | docs/week-lines.md, waits for his choice; the line for Google Play is in store/listing.md |
+| 2026-12-28 17:09 | A real coffee | not now, the cup stays virtual |
