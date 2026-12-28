@@ -27,7 +27,7 @@ async function onEnter(screen) {
 }
 // ---------- phone pushes (Firebase Cloud Messaging) ----------
 // The phone's token goes to Supabase (push_register); the server's "push" function sends to it when the bell gets something new.
-const Push = plug('PushNotifications'), Sys = plug('BreathSystem');
+const Push = plug('PushNotifications'); let Sys = plug('BreathSystem');   // let: the tests put a phone in its place
 const openSettings = (what) => Sys ? Sys.openSettings({ what }).catch(() => toast(t('pd_permHint'))) : toast(t('pd_permHint'));
 // shown in the bell and in Settings when Android blocks Breath's notifications
 const notifOffCard = () => S.pushPerm === 'denied' ? `<div class="tint c-sun col" style="gap:8px" role="status"><b>${ic('bell', 18)} ${t('notifOffT')}</b><div class="mut">${t('notifOffHint')}</div><button class="btn sm" data-a="open-notif-settings">${t('openSettings')}</button></div>` : '';
@@ -96,7 +96,7 @@ function chatSeen(k, id, msgs) { const M = (msgs || []).filter((m) => !m.pending
 async function loadNotifs() {
   if (!Cloud.enabled || !D.profile.onboarded || Cloud.needsNew()) return;
   try { const before = unreadN(), first = !Array.isArray(S.notifs), N = await Cloud.notifs(); S.notifs = await bellList(N || []);
-    const fresh = S.notifs.filter((n) => !n.read);
+    const fresh = S.notifs.filter((n) => !n.read); if (!fresh.length) seenBar();   // all read, perhaps on another phone
     if (!first && fresh.length > before && fresh[0] && !S.bell) { toast(tf(NOTIF_T[fresh[0].type] || 'n_dm', { name: fresh[0].actor_name })); haptic('light'); }
     if (S.cv && fresh.some((n) => n.type === 'dm')) Chat.pull(); if (!first && fresh.length > before && fresh.some((n) => /^promise/.test(n.type))) loadProm(true);
     if (fresh.length > before && S.screen === 'together') Chat.loadChats();
@@ -116,7 +116,10 @@ function vBell() {
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
   </div></div>`;
 }
-async function openBell() { S.bell = true; render(true); await loadNotifs(); render(true); if (unreadN()) Cloud.notifsRead().catch(() => {}); }
+// 1.0.50 (his report): what was seen in Breath leaves the notification bar too. Chats go when the chat is opened (Sys.clearChat), also when it was still open and one comes back to it.
+const seenBar = (what) => { if (Sys && Sys.clearSeen && !document.hidden) Sys.clearSeen({ what: what || 'social' }).catch(() => {}); };
+function seenBack() { if (S.cv && Sys && Sys.clearChat) Sys.clearChat({ chat: (S.cv.k === 'dm' ? 'dm:' : 'g:') + S.cv.id }).catch(() => {}); if (S.bell) openBell(); }
+async function openBell() { S.bell = true; render(true); await loadNotifs(); render(true); seenBar(); if (unreadN()) Cloud.notifsRead().catch(() => {}); }
 function closeBell() { S.bell = false; (Array.isArray(S.notifs) ? S.notifs : []).forEach((n) => { n.read = true; }); render(true); }
 function notifGo(n) {
   closeBell(); const who = n.actor;

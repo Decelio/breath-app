@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.50 (in work, not released)
+Server: nothing to do.
+- Fixed (his report): a request, comment, like or nudge seen in the bell stayed in the notification bar, because only chats were ever cleared there. ChatNotifier.clearSeen + seenBar(): opening the bell, or nothing left unread, clears them; a chat that was still open is cleared when one comes back to it; "you walked ..." goes once Breath has shown the walk. Reminders and a running recording stay.
+- Social: the numbers of likes, comments and reshares beside their icons, like Instagram (his wish); the title of the comments carries their number.
+Moved: the line "N likes" under a post is now the number beside the heart (the same list opens). "Liked by <friend> and N others" stays.
+
 ## 1.0.49 (2026-12-28)
 Server: nothing to do (schema stays 1.0.48).
 - Fixed: when Android ended Breath while it recorded a way by itself, the file kept its name cur_ and nobody read it; the way was saved as an estimate without a route. AutoTrackService.rescue() finishes such files with the time of their last point, one cut-off line no longer loses the whole route, and Android starts the recording again (START_REDELIVER_INTENT). Found while looking for the difference between the two Dual copies; that it is THE reason is not proved yet.

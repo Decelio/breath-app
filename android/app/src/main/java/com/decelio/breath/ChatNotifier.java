@@ -93,6 +93,18 @@ public final class ChatNotifier {
         } catch (Exception ignored) { }
     }
 
+    /** Requests, comments, likes, nudges: Firebase shows them itself while Breath is closed, with the tag "FCM-Notification:<time>". Reminders, recordings and chats are left alone. */
+    static boolean seen(String what, String tag, String channel) {
+        return "detected".equals(what) ? AutoDetectReceiver.CHANNEL.equals(channel) : tag != null && tag.startsWith("FCM-Notification");
+    }
+
+    static void clearSeen(Context c, String what) {
+        try {
+            NotificationManager m = c.getSystemService(NotificationManager.class); if (m == null) return;
+            for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) if (seen(what, s.getTag(), s.getNotification().getChannelId())) m.cancel(s.getTag(), s.getId());
+        } catch (Exception ignored) { }
+    }
+
     private static void ensureChannel(Context c) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager m = c.getSystemService(NotificationManager.class);

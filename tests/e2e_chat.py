@@ -32,6 +32,10 @@ with sync_playwright() as p:
         J("loadNotifs().then(() => BreathTest.render())"); w(500); ids = lambda: J("BreathTest.S.notifs.map((n) => n.id)")
         ok(ids() == ['n1', 'n2', 'n3'], f'{tag} bell before reading (n4 was read on another phone): {ids()}')
         J("Chat.open('dm', 'a', 'Ana')"); w(600); check(pg, tag + ' chat'); ok(ids() == ['n2', 'n3'], f'{tag} a read message stays in the bell: {ids()}'); J("loadNotifs()"); w(400); ok(ids() == ['n2', 'n3'], f'{tag} it comes back after loading: {ids()}')
+        # 1.0.50: seen in the app = gone from the notification bar; nothing is cleared as long as it was not seen
+        J("() => { window.__c = []; Sys = { clearChat: async (x) => { __c.push(x.chat); }, clearSeen: async (x) => { __c.push(x.what); } }; }"); J("loadNotifs()"); w(300); ok(J("window.__c") == [], f'{tag} unread, but cleared: {J("window.__c")}')
+        J("document.dispatchEvent(new Event('visibilitychange'))"); w(200); ok('dm:a' in J("window.__c") and 'social' not in J("window.__c"), f'{tag} coming back to an open chat: {J("window.__c")}')
+        J("window.__c = []; Cloud.notifsRead = async () => {}; openBell()"); w(500); ok('social' in J("window.__c"), f'{tag} the bell leaves the notification bar full: {J("window.__c")}'); J("BreathTest.S.bell = false; Sys = null; BreathTest.S.notifs.forEach((n) => { n.read = false; }); BreathTest.render()"); w(100)
         # the box is the same element through everything, and never loses the focus: that is what closes the keyboard
         pg.click('#cvIn'); J("() => { const i = document.getElementById('cvIn'); window.__i = i; window.__b = 0; i.addEventListener('blur', () => window.__b++); }"); same = lambda what: ok(J("document.getElementById('cvIn') === window.__i && document.activeElement === window.__i && window.__b === 0"), f'{tag} the keyboard jumps: {what} (blur {J("window.__b")})')
         pg.keyboard.type('one'); same('typing'); J("BreathTest.render(true)"); same('drawing'); ok(pg.input_value('#cvIn') == 'one', f'{tag} the text is gone after drawing')

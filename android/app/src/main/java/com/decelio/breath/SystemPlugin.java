@@ -100,6 +100,10 @@ public class SystemPlugin extends Plugin {
     @PluginMethod
     public void clearChat(PluginCall call) { ChatNotifier.clear(getContext(), call.getString("chat")); call.resolve(); }
 
+    /** What was seen inside Breath leaves the notification bar too (1.0.50): "social" = everything the server sent except chats, "detected" = "you walked ...". */
+    @PluginMethod
+    public void clearSeen(PluginCall call) { ChatNotifier.clearSeen(getContext(), call.getString("what", "social")); call.resolve(); }
+
     /** The share picture written by the app: only a file inside Breath's own cache folder is accepted. */
     private File cacheFile(PluginCall call) throws Exception {
         String u = call.getString("uri", "");

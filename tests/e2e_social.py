@@ -404,7 +404,15 @@ def cloud_flow(p, lang):
         pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
         if pg.locator('.cb .at').count() < 1: fail(f'{tag} a mention is not a tappable name')
         if pg.evaluate("window.Mention.text('a@b.com https://x.y/@ana <b> @ana.k.')").count('at-open') != 1: fail(f'{tag} e-mail or link taken for a mention')
-    pg.click('[data-a=post-close]'); pg.click('[data-a=post-likers][data-v=po1]'); pg.wait_for_timeout(300); check(pg, tag + ' likers'); pg.click('button[data-a=likers-x]')
+    pg.click('[data-a=post-close]')
+    # 1.0.50: numbers beside the icons, short when they are large, none for zero
+    pg.evaluate("() => { const p = BreathTest.S.feedList.find((x) => x.id === 'po1'); window.__p = [p.cheers, p.comments, p.reshares, p.liker]; Object.assign(p, { cheers: 1240, comments: 38, reshares: 5, liker: 'Sara' }); BreathTest.render(); }")
+    N = pg.locator('[data-pid=po1] .pn').all_inner_texts()
+    if len(N) != 3 or (N[1:] != ['38', '5'] if lang == 'en' else N[1:] != ['۳۸', '۵']) or len(N[0]) > 8: fail(f'{tag} numbers beside the icons: {N}')
+    check(pg, tag + ' numbers of a post'); pg.locator('[data-pid=po1] .pas').scroll_into_view_if_needed(); pg.screenshot(path=f'/tmp/likes-{lang}.png')
+    pg.evaluate("() => { Object.assign(BreathTest.S.feedList.find((x) => x.id === 'po1'), { cheers: 2, comments: 0, reshares: 0, liker: null }); BreathTest.render(); }")
+    if pg.locator('[data-pid=po1] .pn').count() != 1: fail(f'{tag} a zero is shown')
+    pg.click('.pn[data-a=post-likers][data-v=po1]'); pg.wait_for_timeout(300); check(pg, tag + ' likers'); pg.click('button[data-a=likers-x]')
     pg.click('[data-a=post-menu][data-v=po1]'); pg.click('[data-a=post-report][data-v=po1]'); check(pg, tag + ' report reasons'); pg.click('[data-a=rep-go][data-v=spam]'); pg.wait_for_timeout(300)
     if not any(c[1].endswith('/rpc/report_content') for c in calls): fail(f'{tag} report not sent')
     # --- pages: my own page, going public, a public post with a photo, reshare, follow, moderation
