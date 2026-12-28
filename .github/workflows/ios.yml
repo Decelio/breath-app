@@ -27,6 +27,7 @@ jobs:
           gh release upload iphone /tmp/out/Breath.ipa --clobber
   look:
     continue-on-error: true   # read in the log; a red run would mail the owner
+    strategy: { fail-fast: false, matrix: { dev: [notch, button] } }   # the newest iPhone, and the small one with a home button
     runs-on: macos-15-intel
     timeout-minutes: 120
     permissions:
@@ -38,9 +39,10 @@ jobs:
       - run: npm ci && npm i --no-save @capacitor/ios@7.6.11
       - run: npx cap add ios && ruby ios-src/setup.rb && npx cap sync ios
       - name: Build for the simulator and look at it
+        env: { DEV: "${{ matrix.dev }}" }
         run: bash tests/phone/ios.sh
       - name: Keep the pictures on a side branch
         if: always()
         run: |
-          mkdir -p /tmp/side && cp /tmp/shots/* /tmp/side/ 2>/dev/null || true; cd /tmp/side && git init -q -b ios-results && git add -A && git -c user.name=ci -c user.email=ci@decelio.com commit -qm "iPhone test pictures" --allow-empty
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-results:ios-results-sim
+          mkdir -p /tmp/side && cp /tmp/shots/* /tmp/side/ 2>/dev/null || true; cd /tmp/side && git init -q -b ios-results && git add -A && git -c user.name=ci -c user.email=ci@decelio.com commit -qm "iPhone test pictures $GITHUB_SHA" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-results:ios-results-${{ matrix.dev }}

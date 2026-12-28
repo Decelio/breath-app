@@ -219,7 +219,7 @@ async function loadBoard() { S.board = 'loading'; render(true); try { S.board = 
 
 let barSig = '';
 function paintBars() { if (!Sys || !Sys.bars) return; const cs = getComputedStyle(document.documentElement), hx = (n, f) => { const v = cs.getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : f; }, dk2 = isDark();
-  const c = S.view || S.crop ? '#000000' : S.share ? '#101A15' : S.screen === 'track' && !S.cv ? hx('--card', dk2 ? '#1A231E' : '#FFFFFF') : hx('--bg', dk2 ? '#0E1512' : '#F6F1E6'), d = dk2 || c === '#000000' || c === '#101A15'; if (barSig === c + d) return; barSig = c + d; Sys.bars({ color: c, dark: d }).catch(() => {}); }
+  const c = S.view || S.crop ? '#000000' : S.share ? '#101A15' : S.screen === 'track' && !S.cv ? hx('--card', dk2 ? '#1A231E' : '#FFFFFF') : hx('--bg', dk2 ? '#0E1512' : '#F6F1E6'), d = dk2 || c === '#000000' || c === '#101A15'; if (barSig === c + d + S.screen) return; barSig = c + d + S.screen; if (IOS) { const R = document.documentElement.style; R.setProperty('--bar', S.screen === 'track' ? c : 'transparent'); R.setProperty('--bar-b', S.screen === 'ob' ? 'transparent' : 'var(--card)'); } Sys.bars({ color: c, dark: d }).catch(() => {}); }
 // An open chat stays in the page while everything around it is drawn anew (1.0.40). Before, every tick, message or notice made a new text box:
 // the phone closed and opened the keyboard each time, and a text that was not in focus was lost. The box (#cvIn) and its button (#cvGo) are never touched here.
 function morph(a, b) {
