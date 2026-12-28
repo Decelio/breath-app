@@ -414,6 +414,9 @@ def cloud_flow(p, lang):
     pg.click('[data-a=page-save]'); pg.wait_for_timeout(900)
     if state['page'] != {'pub': True, 'bio': 'On foot in Turin'}: fail(f'{tag} page not saved: {state["page"]}')
     pg.click('[data-a=fl-open][data-v=friends]'); pg.wait_for_timeout(300); check(pg, tag + ' followers'); pg.click('button[data-a=fl-x]'); pg.click('[data-a=ppl-close]')
+    # 1.0.49: the row comes by itself, also when my page was never opened since the start
+    pg.evaluate("() => { const S = BreathTest.S; S.myPage = null; S.meSub = null; S.screen = 'home'; BreathTest.render(); }"); pg.click('nav [data-a=nav][data-v=me]'); pg.wait_for_timeout(500)
+    if pg.locator('[data-a=me-sub][data-v=mod]').count() != 1: fail(f'{tag} the moderator does not see the reports in Settings')
     pg.click('[data-a=me-sub][data-v=mod]'); pg.wait_for_timeout(400); check(pg, tag + ' moderation'); pg.click('[data-a=mod-ask][data-w=remove]'); check(pg, tag + ' moderation reason'); pg.click('[data-a=mod-yes]'); pg.wait_for_timeout(500)
     if not state['mod'] or state['mod'][0]['action'] != 'remove' or not state['mod'][0]['reason']: fail(f'{tag} moderation decision not sent: {state["mod"]}')
     pg.evaluate("(r) => { const T = window.BreathTest; T.D.acts.push({ id: 'pub1', kind: 'walk', km: 3, secs: 2400, co2: 0.5, ts: Date.now(), steps: 4000, pts: r }); T.S.meSub = null; T.S.posting = null; T.S.screen = 'home'; T.S.detail = 'pub1'; T.render(); }", ROUTE)

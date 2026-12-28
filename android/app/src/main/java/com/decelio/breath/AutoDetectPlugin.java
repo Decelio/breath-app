@@ -104,7 +104,13 @@ public class AutoDetectPlugin extends Plugin {
     public void state(PluginCall call) {
         SharedPreferences sp = prefs(getContext()); JSObject r = new JSObject();
         r.put("enabled", sp.getBoolean("enabled", false)); r.put("askAt", sp.getLong("askAt", 0)); r.put("askOk", sp.getBoolean("askOk", false)); r.put("askErr", sp.getString("askErr", ""));
-        r.put("updated", updatedAt(getContext())); r.put("refused", sp.getString("refused", "")); call.resolve(r);
+        r.put("updated", updatedAt(getContext())); r.put("refused", sp.getString("refused", ""));
+        // why does one copy of Breath get no routes and the other does (Dual)? Permission, battery limits, second profile, recordings Android broke off
+        r.put("fine", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+        r.put("always", AutoTrackService.allowed(getContext())); r.put("gps", sp.getBoolean("gps", false)); r.put("user", android.os.Process.myUid() / 100000);
+        r.put("rescued", sp.getInt("rescued", 0)); r.put("rescuedAt", sp.getLong("rescuedAt", 0));
+        if (Build.VERSION.SDK_INT >= 28) { android.app.usage.UsageStatsManager u = (android.app.usage.UsageStatsManager) getContext().getSystemService(Context.USAGE_STATS_SERVICE); if (u != null) r.put("bucket", u.getAppStandbyBucket()); }
+        call.resolve(r);
     }
 
     /** Android forgets transition requests after a reboot or an app update, so BootReceiver calls this again. */
@@ -197,6 +203,7 @@ public class AutoDetectPlugin extends Plugin {
     /** Finished recordings: [{ name, kind, start, end, pts: [[lat, lon, speed, accuracy, time], ...] }] */
     @PluginMethod
     public void getTracks(PluginCall call) {
+        AutoTrackService.rescue(getContext());
         JSArray out = new JSArray();
         File dir = new File(getContext().getFilesDir(), AutoTrackService.DIR);
         File[] files = dir.listFiles((d, n) -> n.startsWith("done_") && n.endsWith(".csv"));
@@ -209,7 +216,7 @@ public class AutoDetectPlugin extends Plugin {
                     String line;
                     while ((line = r.readLine()) != null) {
                         String[] c = line.split(",");
-                        if (c.length < 5) continue;
+                        if (AutoTrackService.lineTime(line) == 0) continue;   // cut off in the middle: one bad line used to lose the whole route
                         JSONArray q = new JSONArray(); q.put(Double.parseDouble(c[1])); q.put(Double.parseDouble(c[2])); q.put(Double.parseDouble(c[4])); q.put(Double.parseDouble(c[3])); q.put(Long.parseLong(c[0]));
                         pts.put(q);
                     }

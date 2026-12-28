@@ -26,7 +26,7 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 - Old ways that were saved too long: correct them, but ask the person first (show old and new length).
 - The walk together after quiet days ("rescuer"): yes, without a coffee, after the six-week test.
 - The sapling on Home stays as smooth as it is.
-- Licence: open source is fine for him. AGPL-3.0 for the code; name, logo and all pictures are NOT under it. Add LICENSE and a line in README after he has seen the points in the chat.
+- Licence: **not open source** (his decision of 2026-12-28, 19:47; it replaces the AGPL yes of the same evening). No LICENSE file. What follows: Transitous (trams, buses, trains) accepts only open-source and non-commercial apps, so the planner needs an own MOTIS server or a paid service before Google Play; and the repo may become private only after the site and the APK have another public home (the Cloudflare worker reads the branch `site`, the download link is a GitHub release).
 - worker text and push function are pasted (checked: assetlinks.json on decelio.com has both keys).
 - He sees no problem with the rights to the pictures of the looks; his decision.
 

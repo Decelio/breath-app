@@ -1,4 +1,4 @@
-# Breath on Google Play: listing pack (1.0.39)
+# Breath on Google Play: listing pack (1.0.49; steps and forms: docs/google-play.md)
 
 Package: `com.decelio.breath` · Developer: Decelio · Website: https://decelio.com · Privacy: https://decelio.com/privacy.html · Contact: contact@decelio.com
 Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (answer the rating questions anew before publishing: adults can post texts and photos, chat and comment)

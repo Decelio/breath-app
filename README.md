@@ -4,7 +4,10 @@ Move more, breathe cleaner — together. Breath is a bilingual (English / فار
 turns walking, running and cycling into a measurable benefit for you and the planet.
 Part of the Decelio ecosystem (decelio.com).
 
-Current version: **1.0.1** — see [CHANGELOG.md](CHANGELOG.md).
+Copyright © 2026 Decelio. All rights reserved. The code can be read here, but it is not open source: no licence to copy, change or redistribute it is given.
+Third-party parts keep their own licences.
+
+Changes: see [CHANGELOG.md](CHANGELOG.md).
 
 ## What's inside
 - `www/` — the whole app (plain HTML/CSS/JS, no build step)

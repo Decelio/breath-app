@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.49 (not released, waits for the owner's yes)
+Server: nothing to do (schema stays 1.0.48).
+- Fixed: when Android ended Breath while it recorded a way by itself, the file kept its name cur_ and nobody read it; the way was saved as an estimate without a route. AutoTrackService.rescue() finishes such files with the time of their last point, one cut-off line no longer loses the whole route, and Android starts the recording again (START_REDELIVER_INTENT). Found while looking for the difference between the two Dual copies; that it is THE reason is not proved yet.
+- "Is a walk or ride missing?" says when ways get no map (route recording off, or location only while open) with a button; the copied report also names permission, profile number, standby and recordings broken off.
+- Fixed: Settings showed the moderator's rows only after "My page" had been opened once.
+- Calendar: "≈" for a day with only estimated kilometres (also on the page of the day), "دی ۱۴۰۵" instead of "۱۴۰۵ دی"; "this month" everywhere on the phone is the month of the calendar on the page.
+- Google Play: website/delete.html (account deletion), docs/google-play.md, a check in CI that the bundle as Play would deliver it installs over the last APK.
+- The code is not open source (his decision of 2026-12-28).
+Moved or removed: nothing.
+
 ## 1.0.48 (2026-12-28)
 Server: run supabase/schema.sql (schema 1.0.48).
 - Home, the first three days of a week: one of 60 lines, like from a friend, and under it last week beside this person's own usual week (minutes, or steps when nothing is recorded), what got better, the advice of the World Health Organization (under 18 the one for their age) and one small idea with a button (a promise, or the planner). The cross closes it until next week, a switch in Settings turns it off (www/week.js, www/app/16i-week.js, docs/week-lines.md).

@@ -67,10 +67,10 @@ final class HandIn {
         seen = Math.max(seen, now - 3 * 86400000L);
         List<WayFinder.Event> ev = new ArrayList<>(); JSONArray a = new JSONArray(sp.getString(AutoDetectReceiver.KEY, "[]"));
         for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) ev.add(new WayFinder.Event(o.optString("k"), o.optInt("e") == 1, o.optLong("t"))); }
-        List<WayFinder.Way> tr = new ArrayList<>(); File[] f = new File(c.getFilesDir(), AutoTrackService.DIR).listFiles((d, n) -> n.startsWith("done_") && n.endsWith(".csv"));
+        AutoTrackService.rescue(c); List<WayFinder.Way> tr = new ArrayList<>(); File[] f = new File(c.getFilesDir(), AutoTrackService.DIR).listFiles((d, n) -> n.startsWith("done_") && n.endsWith(".csv"));
         if (f != null) for (File x : f) try {
             String[] p = x.getName().replace(".csv", "").split("_"); List<String> L = new ArrayList<>();
-            try (BufferedReader r = new BufferedReader(new FileReader(x))) { String l; while ((l = r.readLine()) != null) L.add(l); }
+            try (BufferedReader r = new BufferedReader(new FileReader(x))) { String l; while ((l = r.readLine()) != null) if (AutoTrackService.lineTime(l) > 0) L.add(l); }
             tr.add(new WayFinder.Way(p[3], Long.parseLong(p[1]), Long.parseLong(p[2]), WayFinder.km(L, p[3]), false));
         } catch (Exception ignored) { }
         for (WayFinder.Way w : WayFinder.find(ev, tr, seen)) { if (w.km < 0.2 || out.length() >= 12) continue; JSONObject o = new JSONObject();

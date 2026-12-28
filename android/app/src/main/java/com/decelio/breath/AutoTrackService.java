@@ -44,6 +44,8 @@ public class AutoTrackService extends Service {
     static final String DIR = "autotrack";
     static final int NOTIF_ID = 4711;
     static volatile boolean running;
+    /** Name of the file being written right now; every other cur_ file was left behind when Android ended Breath in the middle of a recording. */
+    static volatile String writing;
     private static final long MAX_MS = 4 * 60 * 60 * 1000L, IDLE_MS = 12 * 60 * 1000L;
 
     private FusedLocationProviderClient client;
@@ -61,7 +63,7 @@ public class AutoTrackService extends Service {
 
     static void begin(Context ctx, String kind) {
         if (!AutoDetectPlugin.prefs(ctx).getBoolean("gps", false) || !allowed(ctx) || RouteService.running) return;   // already being recorded by hand
-        try { ContextCompat.startForegroundService(ctx, new Intent(ctx, AutoTrackService.class).setAction("start").putExtra("kind", kind)); }
+        try { ContextCompat.startForegroundService(ctx, new Intent(ctx, AutoTrackService.class).setAction("start").putExtra("kind", kind).putExtra("at", System.currentTimeMillis())); }
         catch (Exception e) { AutoDetectPlugin.prefs(ctx).edit().putString("refused", System.currentTimeMillis() + " " + e.getClass().getSimpleName()).apply(); }   // Android may refuse in rare cases (battery saver); the activity is then saved as an estimate
     }
 
@@ -75,9 +77,12 @@ public class AutoTrackService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? "stop" : intent.getAction(), k = intent == null ? null : intent.getStringExtra("kind");
         if ("start".equals(action)) {
-            if (current != null && k != null && k.equals(kind)) return START_NOT_STICKY;   // already recording this
+            // Android ended us in the middle and starts us again with the same order (1.0.49): go on in a second file, but not hours later
+            if ((flags & START_FLAG_REDELIVERY) != 0 && System.currentTimeMillis() - intent.getLongExtra("at", 0) > MAX_MS) { if (current == null) stopSelf(); return START_NOT_STICKY; }
+            if (current != null && k != null && k.equals(kind)) return START_REDELIVER_INTENT;   // already recording this
             if (current != null) finish(false);                                            // switched e.g. from walking to cycling
-            if (!startRecording(k)) { stopSelf(); }
+            if (!startRecording(k)) { stopSelf(); return START_NOT_STICKY; }
+            return START_REDELIVER_INTENT;
         } else if (current == null || k == null || k.equals(kind)) {
             finish(true);
         }
@@ -94,13 +99,15 @@ public class AutoTrackService extends Service {
         } catch (Exception e) { return false; }
         kind = k == null ? "walk" : k; start = System.currentTimeMillis(); lastMove = start;
         File dir = new File(getFilesDir(), DIR); if (!dir.exists() && !dir.mkdirs()) return false;
+        rescue(this);
+        writing = "cur_" + start + "_" + kind + ".csv";
         current = new File(dir, "cur_" + start + "_" + kind + ".csv");
         client = LocationServices.getFusedLocationProviderClient(this);
         callback = new LocationCallback() {
             @Override public void onLocationResult(@NonNull LocationResult r) { for (Location l : r.getLocations()) write(l); }
         };
         LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000).setMinUpdateIntervalMillis(2000).setMinUpdateDistanceMeters(3).build();
-        try { client.requestLocationUpdates(req, callback, Looper.getMainLooper()); } catch (SecurityException e) { current = null; return false; }
+        try { client.requestLocationUpdates(req, callback, Looper.getMainLooper()); } catch (SecurityException e) { current = null; writing = null; return false; }
         handler.postDelayed(watchdog, 60_000); running = true;
         return true;
     }
@@ -130,11 +137,43 @@ public class AutoTrackService extends Service {
             if (current.length() > 0) current.renameTo(new File(current.getParentFile(), "done_" + start + "_" + System.currentTimeMillis() + "_" + kind + ".csv"));
             else current.delete();
         }
-        current = null; client = null; callback = null; running = false;
+        current = null; client = null; callback = null; running = false; writing = null;
         if (stopService) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         }
+    }
+
+    /** The time in a line "time,lat,lon,accuracy,speed", or 0 when the line was cut off while it was written. */
+    static long lineTime(String line) {
+        String[] c = line == null ? new String[0] : line.split(",");
+        if (c.length < 5) return 0;
+        try { Double.parseDouble(c[1]); Double.parseDouble(c[2]); Double.parseDouble(c[3]); Double.parseDouble(c[4]); return Long.parseLong(c[0].trim()); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** cur_START_KIND.csv whose last point is at `last` -> done_START_LAST_KIND.csv; null when there is nothing in it worth keeping. */
+    static String doneName(String cur, long last) {
+        String[] p = cur.replace(".csv", "").split("_");
+        if (p.length != 3) return null;
+        try { long st = Long.parseLong(p[1]); return last > st ? "done_" + st + "_" + last + "_" + p[2] + ".csv" : null; } catch (NumberFormatException e) { return null; }
+    }
+
+    /**
+     * 1.0.49: when Android ended Breath during a recording (battery limits, a second copy of the app), its file kept the name cur_ and nobody ever read it:
+     * the walk was then saved as an estimate without a route. Such files are finished here with the time of their last point.
+     */
+    static synchronized int rescue(Context ctx) {
+        File[] files = new File(ctx.getFilesDir(), DIR).listFiles((d, n) -> n.startsWith("cur_") && n.endsWith(".csv"));
+        int n = 0; if (files == null) return 0;
+        for (File f : files) {
+            if (f.getName().equals(writing)) continue;
+            long last = 0;
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) { String l; while ((l = r.readLine()) != null) last = Math.max(last, lineTime(l)); } catch (Exception e) { continue; }
+            String to = doneName(f.getName(), last);
+            if (to == null) f.delete(); else if (f.renameTo(new File(f.getParentFile(), to))) n++;
+        }
+        if (n > 0) { SharedPreferences sp = AutoDetectPlugin.prefs(ctx); sp.edit().putInt("rescued", sp.getInt("rescued", 0) + n).putLong("rescuedAt", System.currentTimeMillis()).apply(); }
+        return n;
     }
 
     @Override public void onDestroy() { if (current != null) finish(false); super.onDestroy(); }
