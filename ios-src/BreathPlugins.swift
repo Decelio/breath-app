@@ -11,6 +11,7 @@ import Photos
 import SafariServices
 import UIKit
 import UserNotifications
+import WebKit
 
 private func dayKey(_ d: Date) -> String { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
 private func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
@@ -20,7 +21,8 @@ class BreathViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         [StepCounterPlugin(), RoutePlugin(), MotionPlugin(), CalendarPlugin(), SystemPlugin()].forEach { bridge?.registerPluginInstance($0) }
         #if DEBUG
-        // CI only: a script from the environment, run after the start (tests/phone/ios.sh)
+        // CI only: BREATH_BOOT runs before the page (an invented server, so that no test ever writes to the real one), BREATH_TEST after the start (tests/phone/ios.sh)
+        if let b = ProcessInfo.processInfo.environment["BREATH_BOOT"], !b.isEmpty { webView?.configuration.userContentController.addUserScript(WKUserScript(source: b, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         if let s = ProcessInfo.processInfo.environment["BREATH_TEST"], !s.isEmpty {
             runTest(s, 90)
         }
@@ -217,17 +219,19 @@ class BreathViewController: CAPBridgeViewController {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "\(1000 + id)", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: Double(mins) * 60, repeats: false)))
         call.resolve()
     }
-    /// Only a picture inside Breath's own cache folder.
-    private func picture(_ call: CAPPluginCall) -> UIImage? {
+    /// Only a picture or a film (1.0.42) inside Breath's own cache folder.
+    private func cached(_ call: CAPPluginCall) -> URL? {
         guard let u = URL(string: call.getString("uri") ?? ""), u.isFileURL, let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first, u.resolvingSymlinksInPath().path.hasPrefix(dir.resolvingSymlinksInPath().path + "/") else { return nil }
-        return UIImage(contentsOfFile: u.path)
+        return FileManager.default.fileExists(atPath: u.path) ? u : nil
     }
+    private func picture(_ call: CAPPluginCall) -> UIImage? { cached(call).flatMap { UIImage(contentsOfFile: $0.path) } }
     @objc func copyImage(_ call: CAPPluginCall) { guard let p = picture(call) else { call.reject("copy_failed"); return }; UIPasteboard.general.image = p; call.resolve() }
     @objc func saveImage(_ call: CAPPluginCall) {
-        guard let p = picture(call) else { call.reject("save_failed"); return }
+        let film = (call.getString("mime") ?? "").hasPrefix("video/"), p = film ? nil : picture(call), v = film ? cached(call) : nil
+        guard p != nil || v != nil else { call.reject("save_failed"); return }
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
             guard s == .authorized || s == .limited else { call.reject("save_failed"); return }
-            PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.creationRequestForAsset(from: p) }) { ok, _ in ok ? call.resolve() : call.reject("save_failed") }
+            PHPhotoLibrary.shared().performChanges({ if let v = v { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: v) } else if let p = p { PHAssetChangeRequest.creationRequestForAsset(from: p) } }) { ok, _ in ok ? call.resolve() : call.reject("save_failed") }
         }
     }
     @objc func openWeb(_ call: CAPPluginCall) {

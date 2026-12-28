@@ -9,7 +9,7 @@ const A = {
   'ob-set': (el) => { obStore(); if (OB[S.ob] === 'you') accRead(); D.profile[el.dataset.f] = el.dataset.n ? +el.dataset.v : el.dataset.v; if (el.dataset.f === 'offer' || el.dataset.f === 'want') D.profile[el.dataset.f] = el.dataset.v === 'y' || el.dataset.v === 'true'; save(); render(true); },
   lang: (el) => { D.lang = el.dataset.v; save(); render(true); scheduleReminders(false); },
   'perm-loc': async () => { if (!Geo) return; try { const p = await Geo.requestPermissions({ permissions: ['location'] }); S.permLoc = p.location === 'granted'; } catch (e) {} render(); },
-  'perm-steps': async () => { const ok = await startSteps(); if (!ok && native) toast(t('steps_' + S.stepsState)); render(true); },
+  'perm-steps': async () => { const was = S.stepsState, ok = await startSteps(); if (!ok && native) toast(t('steps_' + S.stepsState)); if (!ok && IOS && was === 'denied') openSettings('app'); render(true); },
   'perm-notif': async () => { D.settings.remind = true; save(); S.permNotif = await scheduleReminders(true); render(); },
   'plan-open': (el) => planOpen(el.dataset.v), 'plan-x': () => planClose(), 'plan-find': () => planFind(), 'plan-go': () => planStart(),
   'plan-ok': () => { const P = S.plan; D.planOk = 2; save(); P.ask = false; render(true); if (P.mode === 'to' && !P.to) { planType(P.q); const q = document.getElementById('pQ'); if (q) q.focus(); } else planFind(); }, 'plan-no': () => { S.plan = null; render(true); },
