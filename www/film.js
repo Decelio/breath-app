@@ -25,7 +25,7 @@ function mp4(o) {
 const TRY = [['avc1', 'avc1.640028'], ['avc1', 'avc1.4d0028'], ['avc1', 'avc1.42e028'], ['avc1', 'avc1.42001f'], ['vp09', 'vp09.00.40.08']];
 async function pick(w, h, fps) { if (typeof VideoEncoder === 'undefined') return null;
   const Z = [[w, h], [Math.round(w / 1.5 / 16) * 16, Math.round(h / 1.5 / 16) * 16]], L = []; for (const k of ['avc1', 'vp09']) for (const z of Z) for (const x of TRY) if (x[0] === k) L.push([z, x]);   // a smaller H.264 film is better than a big VP9 one: Instagram and older phones do not open VP9
-  for (const [[W, H], [box4, codec]] of L) { const c = { codec, width: W, height: H, framerate: fps, bitrate: Math.round(W * H * fps * 0.14), ...(box4 === 'avc1' ? { avc: { format: 'avc' } } : {}) };
+  for (const [[W, H], [box4, codec]] of L) { const c = { codec, width: W, height: H, framerate: fps, bitrate: Math.round(W * H * fps * (o.q || 0.14)), ...(box4 === 'avc1' ? { avc: { format: 'avc' } } : {}) };
     try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) return { c, box4 }; } catch (e) { /* the next one */ } }
   return null; }
 async function make(o) {

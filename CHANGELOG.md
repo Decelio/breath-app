@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.47
+## 1.0.47 (2026-12-28)
 Server: nothing to do (schema stays 1.0.45).
 - Fixed: a moving map shared to my page or a chat of Breath arrived as a still one, because both threw the film away. The post (extra.mv) and the card in a chat (mv, r) now carry the route and the kind, and the phone of the reader draws the map and lets the line grow over it (07d-moving.js, BMap.scene). No video is stored on the server. Inside Breath the 3D map stands still while the line moves; the real flight is in the film for other apps.
 - A card in a chat shows its map (same cut route as a post). Older versions show the numbers as before.

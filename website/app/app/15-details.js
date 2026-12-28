@@ -99,7 +99,7 @@ function growStory() { const lv = level(), next = LEVELS[lv + 1];
   <div class="tint c-green" style="font-weight:700;text-align:center">${next ? tf('gsNext', { l: t('lv' + (lv + 1)), k: num(Math.max(0.1, (next - D.points) / PTS_PER_KM.walk), 1) }) : t('maxLevel')}</div>`; }
 const guardRows = () => `<div class="col" style="gap:8px"><button class="saopt" data-a="gd-go" data-v="g"><span>${ic('users', 20)}</span><div class="grow"><b>${t('gdAdd')}</b><div class="mut">${t('gdAddH')}</div></div></button><button class="saopt" data-a="gd-go" data-v="s"><span>${ic('leaf', 20)}</span><div class="grow"><b>${t('gdBe')}</b><div class="mut">${t('gdBeH')}</div></div></button></div>`;
 function vHcHelp() { return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-sky" style="border-radius:32px 32px 0 0;padding:24px;max-height:88%;overflow-y:auto">
-  <h3>${ic('heart', 20)} ${t('hcHelpTitle')}</h3>${vHcState()}<p style="margin:0">${t('hcHelpPhone')}</p>
+  <h3>${ic('heart', 20)} ${t('hcHelpTitle')}</h3>${vHcChain()}${vHcState()}<p style="margin:0">${t('hcHelpPhone')}</p>
   <div class="tint col" style="gap:6px"><b>${t('hcHelpWatchT')}</b><div>${t('hcHelpWatch')}</div></div>
   ${D.settings.health && S.hcAvail ? '' : S.hcAvail ? `<button class="btn" data-a="hc">${t('connect')}</button>` : `<p class="mut" style="margin:0">${t('hcHelpMissing')}</p><button class="btn soft" data-a="hc-get">${t('hcGet')}</button>`}
   <button class="btn line" data-a="hc-close">${t('close')}</button></div></div>`; }
