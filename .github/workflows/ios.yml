@@ -5,7 +5,8 @@ on:
 jobs:
   ipa:
     continue-on-error: true   # read in the log; a red run would mail the owner
-    runs-on: macos-15   # Apple chips: faster; when they are all busy try macos-15-intel or macos-26
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel, macos-26] } }   # GitHub often has no Mac free and gives up after 15 minutes: the same build on whichever answers
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     permissions:
       contents: write
