@@ -58,7 +58,7 @@ function vecStyle(look, d3, places) {
 const rasStyle = (url, max, att) => ({ version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { r: { type: 'raster', tiles: url, tileSize: 256, maxzoom: max, attribution: att } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#EFEDE4' } }, { id: 'r', type: 'raster', source: 'r' }] });
 const TOPO = () => rasStyle(['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`), 17, '© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)');
 const OSM = () => rasStyle(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], 19, '© OpenStreetMap contributors');
-const styleOf = (look, d3, places) => look === 'topo' ? TOPO() : vecStyle(look, d3, places);
+const styleOf = (look, d3, places) => { if (look === 'topo') return TOPO(); const s = vecStyle(look, d3, places), no = window.BMap && BMap.skip; if (no) s.layers = s.layers.filter((l) => !no.includes(l.id)); return s; };   // BMap.skip: only for measuring (tests/phone/city.mjs)
 const CREDIT = { topo: '© OpenStreetMap, SRTM · OpenTopoMap', std: 'OpenFreeMap · © OpenStreetMap' };
 const LOOKS = ['std', 'light', 'dark', 'topo'];
 
