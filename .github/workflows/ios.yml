@@ -5,7 +5,7 @@ on:
 jobs:
   ipa:
     continue-on-error: true   # read in the log; a red run would mail the owner
-    runs-on: macos-15-intel
+    runs-on: macos-15   # Apple chips: faster; when they are all busy try macos-15-intel or macos-26
     timeout-minutes: 120
     permissions:
       contents: write
@@ -28,7 +28,7 @@ jobs:
   look:
     continue-on-error: true   # read in the log; a red run would mail the owner
     strategy: { fail-fast: false, matrix: { dev: [notch, button] } }   # the newest iPhone, and the small one with a home button
-    runs-on: macos-15-intel
+    runs-on: macos-15   # Apple chips: faster; when they are all busy try macos-15-intel or macos-26
     timeout-minutes: 120
     permissions:
       contents: write

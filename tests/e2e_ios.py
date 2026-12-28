@@ -54,7 +54,7 @@ with sync_playwright() as p:
             if sub == 'gps': J("BreathDebug.A['gps-page']()")
             look('20-' + sub)
             if sub == 'settings':
-                for a in ('auto', 'autogps', 'autosave', 'autonotify', 'move-on', 'hc', 'hc-help', 'push-check', 'voice'): ok(pg.locator(f'[data-a={a}]').count() == 0, f'{tag} Settings shows "{a}", which the iPhone cannot do')
+                for a in ('nlvl', 'auto', 'autogps', 'autosave', 'autonotify', 'move-on', 'hc', 'hc-help', 'push-check', 'voice'): ok(pg.locator(f'[data-a={a}]').count() == 0, f'{tag} Settings shows "{a}", which the iPhone cannot do')
             if sub == 'gps': ok(pg.locator('[data-a=autogps]').count() == 0, f'{tag} the map check asks for the automatic recording')
         J("(s) => { BreathDebug.go('me'); BreathDebug.S.meSub = 'guide'; BreathDebug.render(); }", 0)
         for k in J("[...document.querySelectorAll('[data-a=g-tog]')].map((x) => x.dataset.v)"): J("(k) => { BreathDebug.A['g-tog']({ dataset: { v: k } }); }", k); w(40); [fail(f'{tag} guide {k}: speaks of Android: {x[:90]}') for x in re.findall(r'[^\n]*(?:Android|اندروید|Health Connect)[^\n]*', pg.inner_text('#app'))]
