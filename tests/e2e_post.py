@@ -36,7 +36,7 @@ with sync_playwright() as p:
         # order: with the buttons, and with the finger
         P = lambda: J("[BreathTest.S.posting.ra, BreathTest.S.posting.photos.length]"); a0 = J("BreathTest.S.posting.photos[0].slice(-60)")
         pg.locator('.pth').nth(0).click(); pg.click('[data-a=st-mv][data-v="1"]'); ok(P()[0] == 1 and first() == 1, f'{tag} the button does not move the route: {P()} {first()}'); shot('3')
-        pg.locator('.pth').nth(0).scroll_into_view_if_needed(); f, g = pg.locator('.pth').nth(0).bounding_box(), pg.locator('.pth').nth(3).bounding_box(); pg.mouse.move(f['x'] + 30, f['y'] + 30); pg.mouse.down(); pg.mouse.move(f['x'] + 60, f['y'] + 34, steps=4); pg.mouse.move(g['x'] + 32, g['y'] + 32, steps=6); shot('4'); pg.mouse.up(); w(120)
+        w(400); J("document.querySelector('.pth').scrollIntoView({ block: 'nearest' })"); w(60); f, g = pg.locator('.pth').nth(0).bounding_box(), pg.locator('.pth').nth(3).bounding_box(); pg.mouse.move(f['x'] + 30, f['y'] + 30); pg.mouse.down(); pg.mouse.move(f['x'] + 60, f['y'] + 34, steps=4); pg.mouse.move(g['x'] + 32, g['y'] + 32, steps=6); shot('4'); pg.mouse.up(); w(120)
         ok(P()[0] == 0 and J("BreathTest.S.posting.photos[2].slice(-60)") == a0, f'{tag} dragging the first photo to the fourth place: {P()}'); ok(Sx('stSel') is None, f'{tag} a drag counts as a tap')
         # leaving asks: beside the window, the back button, Cancel
         pg.mouse.click(180, 8); w(150); ok(Sx('leave') == 'posting' and Sx('posting') is not None, f'{tag} a tap beside closes without a question'); check(pg, tag + ' question'); shot('5'); J("BreathTest.goBack()"); w(80); ok(Sx('leave') is None and body() == 'my way', f'{tag} back from the question must go on writing')
