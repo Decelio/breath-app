@@ -19,3 +19,5 @@ Not measured: how many posts the Persian hashtags and our own two have.
 
 ## Order
 1. Instagram: walks, before and after, the week with a Guardian. 2. TikTok and YouTube Shorts: the same short videos. 3. Telegram channel in Persian. 4. LinkedIn page of Decelio for cities and partners. X and Facebook: only keep the name.
+
+Pages that exist: LinkedIn https://www.linkedin.com/company/breath-app/ (linked at the foot of the site since 2026-12-28).

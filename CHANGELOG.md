@@ -1,20 +1,20 @@
 # Changelog
 
-## 1.0.47 (draft, not released)
-- Fixed: walks and rides noticed by the phone could be saved too long. A ride with a short stop was recorded in two parts and the second part was added once more (7.5 km became 11.5); a few steps before a ride took the ride's route (6.5 km became 13). Every recording now belongs to one way (tracksOf in 08-detect, the same in WayFinder.java for the Guardian).
-- Fixed: the same way could be saved twice when the app started and came back at the same moment; with "save by itself" off, a waiting way could grow each time the app was opened, and one that was put away could return.
-- Fixed: a way that began the very moment the one before it ended could be lost.
-- Fixed: the measured route of a very straight way was thrown away and its length guessed.
-- Not changed: activities that were saved too long before this version stay as they are.
-Moved or removed: nothing by these fixes (the new Guardian page of this draft waits for his answer).
-
-## 1.0.46 (2026-12-27, not released yet)
+## 1.0.46 (2026-12-28)
+Server: nothing to do (schema stays 1.0.45).
 A ride was missing on the owner's phone. What was wrong in the app and is mended:
 - A lost start or end signal of Android could swallow the ride after it, and a guessed walk lying over a ride made it disappear. One kind now ends the one before it (autoPieces in 08-detect, the same in WayFinder.java; tests/detect.test.js).
 - After an update Android forgets Breath. BootReceiver asks again (as before), now waits for the answer, and StepWorker asks once more two minutes later, when a request failed, and every twelve hours.
 - History > "Is a walk or ride missing?": what the phone noticed in two days, what could not be used, "It was my bike" for a ride taken for a car.
 - History: one line for each kind of activity in a day, the single ways after a tap.
-Moved or removed: the single ways of a day lie one tap deeper when there are several of one kind.
+- Fixed: walks and rides noticed by the phone could be saved too long. A ride with a short stop was recorded in two parts and the second part was added once more (7.5 km became 11.5); a few steps before a ride took the ride's route (6.5 km became 13). Every recording now belongs to one way (tracksOf in 08-detect, the same in WayFinder.java for the Guardian).
+- Fixed: the same way could be saved twice when the app started and came back at the same moment; with "save by itself" off, a waiting way could grow each time the app was opened, and one that was put away could return.
+- Fixed: a way that began the very moment the one before it ended could be lost.
+- Fixed: the measured route of a very straight way was thrown away and its length guessed.
+- Not changed: activities that were saved too long before this version stay as they are.
+- Guardian: a new page for somebody one guards (his yes of 2026-12-28): how today is beside this person's own usual days, one suggestion with a button, a chart of 14 days (kind, about how many calories, the usual day as a dashed line), one day with its hours and three numbers, a guide in pictures behind the "i" (vLook, lookGuide, Garden.look). Everything else lies under "All numbers".
+- Site: LinkedIn at the foot of every page.
+Moved or removed: the single ways of a day lie one tap deeper when there are several of one kind. Guardian: the list of single activities is gone, the table of weeks and months and the tools lie under "All numbers", one tap deeper.
 
 ## 1.0.45 (2026-12-27)
 Server: run schema 1.0.45 (steps of a closed app, the day of a Guardian).
