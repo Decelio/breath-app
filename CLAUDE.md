@@ -41,7 +41,7 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 - A Guardian is somebody one takes seriously (his words: "از نگاهبان حساب ببرند"), by a promise one gives freely; never by blame.
 
 ## Agreed with the owner: never change these without asking him first
-- **No iPhone builds any more** (his words, 2026-12-25: he cannot test them, a waste of time): push no ios/<n> branch, make no .ipa, do no iPhone work until he asks. The browser copy decelio.com/app comes out of the site build by itself; spend no extra time on it.
+- **No iPhone builds any more** (his words, 2026-12-25: he cannot test them, a waste of time): push no ios/<n> branch, make no .ipa, do no iPhone work until he asks. **He asked once, on 2026-12-28: the task of that night brings the iPhone version up to date and tests it (branch ios/11 and on); after that the rule holds again.** The browser copy decelio.com/app comes out of the site build by itself; spend no extra time on it.
 (On 2026-12-23 the 1.0.23 redesign silently undid the first one; he was rightly angry. Before any redesign, compare with this list and CHANGELOG.)
 - Bottom bar: Home · History · ● · Social · Settings (خانه · سوابق · ● · اجتماعی · تنظیمات), gear icon for Settings. NOT "Me/من", NOT "Friends/دوستان". Page titles "My activity history" / "Social".
 - Finished missions show a green tick and "Done". Recording never locks the app (mini bar). "Mother Earth thanks you".
@@ -67,6 +67,7 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 - A new name, a moved or a removed feature = say it in the outline and wait for his yes.
 
 ## Start here in a new chat (written 2026-12-24, night)
+- **Read docs/checklist.md first** (2026-12-28): what is open, removed, and what he was asked. The branch work/1.0.49 still carries the version numbers of 1.0.48: raise them (package.json, package-lock.json, capacitor.config.json, config.js, build.gradle) with the first change of the app.
 Released: APK 1.0.48, site 1.0.48 (schema 1.0.48 is run). (main is ancient.) Site 1.0.48 (branch `site`), unsigned Breath.ipa (prerelease `iphone`).
 - **Ideas and plans** (his wish 2026-12-25): GitHub issues with the labels بعدی / ایده / کنار گذاشته; add new wishes there. The repo is public: nothing about money, investors or premium in it.
 - **Free, ads, paid parts (his words, 2026-12-26: "a very bad tone, neither say we show no ads nor say it is free")**: say NOTHING about free of charge, price, ads or paid parts, not even "for now", in the app, on the site, in the store or by the assistant (static test). Not selling data stays a promise; the legal lines in privacy.html stay.
