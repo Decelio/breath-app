@@ -12,3 +12,5 @@ Rule (2026-12-26, his words: "you do not answer some of my sentences; this must 
 | 2026-12-26 18:45 | Pages on Instagram, LinkedIn, X | pictures and texts given; he has to sign up himself (password, code) |
 | 2026-12-28 16:02 | Health notebook with QR, food check, sleep and patterns from watches, elderly project, a review of the goal, advantages over others | discussed; ideas are in the issues; waits for his choice of the one sentence and the order |
 | 2026-12-28 16:02 | Where do the looks stand | answered in the chat; not in this public file |
+| 2026-12-28 16:52 | A card at the start of the week (against my own average, what got better, a small idea) | outline in an issue, waits for his yes |
+| 2026-12-28 16:52 | The sentence of the app: bolder, different, for teenagers and students; coffee was what people liked most | three new sentences proposed, waits for his choice |
