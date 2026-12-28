@@ -47,7 +47,7 @@ const A = {
   'vf-say': (el) => { if (Voice) Voice.cancel().catch(() => {}); if (TTS) TTS.stop().catch(() => {}); doVoice({ do: el.dataset.v }, el.dataset.v); },
   'vf-google': () => { Voice.googleSettings().catch(() => {}); },
   'vf-check': async () => { const r = await voiceReport(); try { await navigator.clipboard.writeText(r); toast(t('copied')); } catch (e) { shareText(r); } },
-  'bg-go': () => { S.bgAsk = false; render(true); autoGpsOn(); }, 'bg-x': () => { S.bgAsk = false; render(true); },
+  'bg-go': () => { S.bgAsk = false; render(true); autoGpsOn().then(loadDet).then(() => { if (S.meSub === 'steps') render(true); }); }, 'bg-x': () => { S.bgAsk = false; render(true); },
   view: (el) => openView(el.dataset.g, +el.dataset.i), 'view-x': () => { S.view = null; render(true); },
   'crop-x': () => cropEnd(null), 'crop-ok': () => cropEnd(cropCut()), 'crop-ar': (el) => { S.crop.ar = +el.dataset.v; S.crop.z = 1; S.crop.x = S.crop.y = 0; render(true); },
   'post-photo-crop': async (el) => { keepBody(); const P = S.posting, u0 = P.photos[+el.dataset.v], O = P.orig = P.orig || new Map(), o = O.get(u0) || u0, u = await cropAsk(o, 0.8, [0.8, 1, 1.5]), i = P.photos.indexOf(u0); if (u && S.posting === P && i >= 0) { O.set(u, o); P.photos[i] = u; P.touch = true; } render(true); },

@@ -21,6 +21,7 @@ const NAV = [];   // where the person came from: the phone's back button returns
 function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.screen && ['home', 'insights', 'together', 'me'].includes(S.screen)) { NAV.push({ s: S.screen, m: S.meSub, tg: S.togTab, it: S.insTab }); if (NAV.length > 20) NAV.shift(); } if (screen === 'home') NAV.length = 0; if (window.Tree && D.profile.onboarded) setTimeout(() => Tree.greet(screen), 900); if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { loadFeed(); Chat.loadChats(); checkServer(); loadCoffee(); loadPeople(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
+  if (screen === 'me' && Cloud.enabled) { const sig = () => (S.myPage ? [S.myPage.moderator, S.myPage.public].join() : ''), was = sig(); loadMyPage().then(() => { if (sig() !== was && S.screen === 'me' && !S.meSub) render(true); }); }   // the moderator's rows hang on it
   if (screen === 'home' || screen === 'together') loadProm();
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadRk();
 }
