@@ -1,6 +1,6 @@
 // settings and everything under it
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, admin: vAdmin, mutual: vMutual, gps: vGps, tools: vTools, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -22,7 +22,7 @@ function vMe() {
    ${row('tools', 'var(--teal)', t('toolsT'))}
    ${row('data', 'var(--mut)', t('yourData'))}
   </div>
-  ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}${row('stat', 'var(--sky-d)', t('srT'))}</div>` : ''}
+  ${S.myPage && S.myPage.moderator ? `<div class="card" id="admCard" style="padding:4px 18px">${row('admin', 'var(--purple-d)', t('admT'))}${row('mod', 'var(--pink-d)', t('modT'))}${row('stat', 'var(--sky-d)', t('srT'))}</div>` : ''}
   <div class="card" style="padding:4px 18px">
    ${row('support', 'var(--pink)', t('support'))}
    ${row('mutual', 'var(--green-d)', t('mutT'))}

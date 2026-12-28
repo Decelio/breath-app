@@ -137,7 +137,8 @@ begin
   return tname;
 end $$;
 
-create or replace function public.my_circle()
+drop function if exists public.my_circle();
+create function public.my_circle()
 returns table(user_id uuid, name text, week_km numeric, last_active timestamptz, role text)
 language sql security definer set search_path = public stable as $$
   with l as (
@@ -344,20 +345,21 @@ begin
 end $$;
 
 -- People I support (role 'member') show only what they chose to share; people who support me (role 'supporter') show no numbers.
-create or replace function public.my_circle()
-returns table(user_id uuid, name text, week_km numeric, last_active timestamptz, role text)
+drop function if exists public.my_circle();   -- 1.0.50: both_ways = we are each other's Guardian; the role alone said only half of it, and the app then told such a person "you have no Guardian"
+create function public.my_circle()
+returns table(user_id uuid, name text, week_km numeric, last_active timestamptz, role text, both_ways boolean)
 language sql security definer set search_path = public stable as $$
   with l as (
     select member as uid, 'member'::text as role from circle_links where supporter = auth.uid()
     union all
     select supporter, 'supporter' from circle_links where member = auth.uid()
-  ), u as (select uid, min(role) as role from l group by uid)
+  ), u as (select uid, min(role) as role, count(distinct role) = 2 as both_ways from l group by uid)
   select u.uid, coalesce(p.display_name, 'Friend'),
     case when u.role = 'member' and coalesce(p.share_km, true)
       then coalesce((select round(sum(a.km), 1) from activities a where a.user_id = u.uid and a.started_at > now() - interval '7 days'), 0) end,
     case when u.role = 'member' and coalesce(p.share_last, true)
       then (select max(a.started_at) from activities a where a.user_id = u.uid) end,
-    u.role
+    u.role, u.both_ways
   from u left join profiles p on p.id = u.uid;
 $$;
 
@@ -3917,6 +3919,79 @@ end $$;
 drop trigger if exists group_name_guard on public.groups;
 create trigger group_name_guard before insert or update of name on public.groups for each row execute function public.group_name_guard();
 
+-- ---------- 1.0.50: the admin panel (his wish of 2026-12-28) ----------
+-- Only for people in the table moderators. Totals, names and dates; never private messages, places, routes, steps or kilometres of one person.
+create table if not exists public.news (
+  id uuid primary key default gen_random_uuid(), author uuid references auth.users(id) on delete set null,
+  fa text check (char_length(fa) <= 400), en text check (char_length(en) <= 400), created_at timestamptz not null default now(), check (coalesce(fa, en) is not null)
+);
+alter table public.news enable row level security;
+revoke all on public.news from anon, authenticated;
+create or replace function public.admin_overview() returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_moderator(auth.uid()) then raise exception 'not_moderator'; end if;
+  return jsonb_build_object(
+    'people', (select count(*) from profiles), 'new7', (select count(*) from profiles where born > now() - interval '7 days'),
+    'today', (select count(*) from profiles where updated_at > now() - interval '24 hours'), 'week', (select count(*) from profiles where updated_at > now() - interval '7 days'),
+    'acts7', (select count(*) from activities where started_at > now() - interval '7 days'), 'km7', (select coalesce(round(sum(km)), 0) from activities where started_at > now() - interval '7 days'),
+    'guarded', (select count(distinct member) from circle_links), 'posts7', (select count(*) from posts where created_at > now() - interval '7 days'),
+    'reports', (select count(*) from (select distinct target, target_id from content_reports where resolved_at is null) q), 'suspended', (select count(*) from suspensions where until > now()),
+    'days', (select jsonb_agg(jsonb_build_object('d', d.d::date, 'n', (select count(*) from profiles where born >= d.d and born < d.d + interval '1 day'), 'a', (select count(distinct user_id) from activities where started_at >= d.d and started_at < d.d + interval '1 day')) order by d.d)
+      from generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') d(d)));
+end $$;
+create or replace function public.admin_people(q text default '') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare w text := lower(ltrim(trim(coalesce(q, '')), '@'));
+begin
+  if not is_moderator(auth.uid()) then raise exception 'not_moderator'; end if;
+  return (select coalesce(jsonb_agg(x.j order by x.o desc), '[]') from (
+    select p.born as o, jsonb_build_object('id', p.id, 'name', coalesce(p.display_name, 'Friend'), 'handle', p.handle, 'born', p.born, 'seen', p.updated_at, 'mod', is_moderator(p.id), 'me', p.id = auth.uid(),
+      'until', (select until from suspensions s where s.user_id = p.id and until > now()), 'removed', (select count(*) from mod_log m where m.author = p.id and m.action <> 'keep')) as j
+    from profiles p where w = '' or strpos(lower(coalesce(p.handle, '')), w) > 0 or strpos(lower(coalesce(p.display_name, '')), w) > 0 order by p.born desc limit 30) x);
+end $$;
+-- days = 0 lifts it. The person is told why; every decision is written down.
+create or replace function public.admin_suspend(uid uuid, days int, reason text default null) returns void language plpgsql security definer set search_path = public as $$
+declare lid uuid; why text := left(trim(coalesce(admin_suspend.reason, '')), 400);
+begin
+  if not is_moderator(auth.uid()) then raise exception 'not_moderator'; end if;
+  if not exists (select 1 from profiles where id = uid) then raise exception 'not_found'; end if;
+  if uid = auth.uid() or is_moderator(uid) then raise exception 'is_moderator'; end if;
+  if days is null or days < 0 or days > 365 then raise exception 'bad_days'; end if;
+  if days > 0 and why = '' then raise exception 'reason_needed'; end if;
+  if days = 0 then delete from suspensions where user_id = uid;
+  else insert into suspensions(user_id, until) values (uid, now() + make_interval(days => days)) on conflict (user_id) do update set until = excluded.until; end if;
+  insert into mod_log(moderator, author, target, target_id, action, reason) values (auth.uid(), uid, 'profile', uid, case when days = 0 then 'keep' else 'suspend' end, nullif(why, '')) returning id into lid;
+  if days > 0 then perform notify(uid, 'mod_removed', null, lid); end if;
+end $$;
+create or replace function public.admin_health() returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare bad int := null; jobs jsonb := null; c push_config;
+begin
+  if not is_moderator(auth.uid()) then raise exception 'not_moderator'; end if;
+  select * into c from push_config where id = 1;
+  begin execute $q$select count(*) from net._http_response where created > now() - interval '24 hours' and (status_code is null or status_code >= 400)$q$ into bad; exception when others then bad := null; end;
+  begin execute $q$select coalesce(jsonb_agg(jsonb_build_object('job', j.jobname, 'ok', r.status = 'succeeded', 'at', r.start_time) order by j.jobname), '[]') from cron.job j
+    left join lateral (select status, start_time from cron.job_run_details d where d.jobid = j.jobid order by start_time desc limit 1) r on true$q$ into jobs; exception when others then jobs := null; end;
+  return jsonb_build_object('server', breath_schema(), 'push_set', c.url is not null and length(coalesce(c.secret, '')) >= 16, 'phones', (select count(*) from push_tokens),
+    'sent', (select count(*) from push_log where at > now() - interval '24 hours' and info like 'queued%'), 'held', (select count(*) from push_log where at > now() - interval '24 hours' and info like 'held%'),
+    'failed', (select count(*) from push_log where at > now() - interval '24 hours' and info not like 'queued%' and info not like 'held%'), 'refused', bad, 'jobs', jobs, 'mb', round(pg_database_size(current_database()) / 1048576.0));
+end $$;
+-- A word to everybody: a card on Home for two weeks, no ringing. Three a day at most.
+create or replace function public.news_send(fa text, en text) returns int language plpgsql security definer set search_path = public as $$
+declare a text := nullif(trim(news_send.fa), ''); b text := nullif(trim(news_send.en), '');
+begin
+  if not is_moderator(auth.uid()) then raise exception 'not_moderator'; end if;
+  if coalesce(a, b) is null then raise exception 'empty'; end if;
+  if (select count(*) from news n where n.created_at > now() - interval '24 hours') >= 3 then raise exception 'too_many'; end if;
+  insert into news(author, fa, en) values (auth.uid(), left(a, 400), left(b, 400));
+  return (select count(*) from profiles);
+end $$;
+create or replace function public.news_drop(nid uuid) returns void language plpgsql security definer set search_path = public as $$
+begin if not is_moderator(auth.uid()) then raise exception 'not_moderator'; end if; delete from news where id = nid; end $$;
+-- the newest one of the last two weeks, but nothing from before somebody joined
+create or replace function public.news_now() returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', n.id, 'fa', n.fa, 'en', n.en, 'at', n.created_at) from news n, profiles p where p.id = auth.uid() and n.created_at > greatest(p.born, now() - interval '14 days') order by n.created_at desc limit 1;
+$$;
+grant execute on function public.my_circle(), public.admin_overview(), public.admin_people(text), public.admin_suspend(uuid, int, text), public.admin_health(), public.news_send(text, text), public.news_drop(uuid), public.news_now() to authenticated;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -3943,7 +4018,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.48' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.50' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

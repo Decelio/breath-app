@@ -22,7 +22,7 @@ function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.scr
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { loadFeed(); Chat.loadChats(); checkServer(); loadCoffee(); loadPeople(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'me' && Cloud.enabled) { const sig = () => (S.myPage ? [S.myPage.moderator, S.myPage.public].join() : ''), was = sig(); loadMyPage().then(() => { if (sig() !== was && S.screen === 'me' && !S.meSub) render(true); }); }   // the moderator's rows hang on it
-  if (screen === 'home' || screen === 'together') loadProm();
+  if (screen === 'home' || screen === 'together') loadProm(); if (screen === 'home') loadNews();
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadRk();
 }
 // ---------- phone pushes (Firebase Cloud Messaging) ----------
@@ -181,7 +181,7 @@ async function peopleReq(id, kind) { if (S.gForm) S.gForm = null;
   catch (e) { const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('not_found') ? 'reqNotFound' : e.network ? 'netErr' : 'cloudErr')); }
   if (S.found) S.found = await Cloud.search(S.pplQ).catch(() => S.found); refreshPeople();
 }
-async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} render(true); }
+async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} await loadProm(true); render(true); }
 async function loadFeed() { if (!Cloud.enabled) return; await socLast(); if (!Array.isArray(S.feedList)) { const was = S.feedList; S.feedList = 'loading'; if (was === 'error' && S.screen === 'together') render(true); }
   try { S.feedList = await Cloud.feed(null) || []; S.feedOld = false; S.ends = {}; socKeep(); loadFaces(S.feedList.flatMap((x) => [x.author, x.orig && x.orig.author])); } catch (e) { if (!Array.isArray(S.feedList)) S.feedList = 'error'; } if (S.screen === 'together') render(true); }
 // Social opens with what was there last time (1.0.47), the new things follow. Kept on this phone only, for this account only; "delete everything" takes it away with the pictures.

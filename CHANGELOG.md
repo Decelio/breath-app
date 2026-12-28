@@ -1,10 +1,14 @@
 # Changelog
 
-## 1.0.50 (in work, not released)
-Server: nothing to do.
+## 1.0.50 (2026-12-28)
+Server: run supabase/schema.sql (schema 1.0.50).
+- Admin panel for moderators (Settings, Admin panel; www/app/16j-admin.js): totals and 14 days, people by name or Breath ID with suspending (7, 30, 365 days, with a reason) and lifting, health of the server and of the notifications, a word to everybody (a card on Home for two weeks, no ringing). admin_overview, admin_people, admin_suspend, admin_health, news_send, news_drop, news_now; tests/e2e_admin.py. No messages, places, routes, steps or kilometres of one person.
+- Fixed: two people who are each other's Guardian were told "you have no Guardian" (my_circle gave only one of the two roles; now both_ways, and the app also asks my_friends, so it is right on the old server too). Guardians added by hand and ones who have not answered are named, and the page says how many there are.
+- My name at the top of "Edit page".
+- The bar while recording: pulled from left to right (or with the button >>) it becomes a small tab at the right edge, so the way back at the top is free.
 - Fixed (his report): a request, comment, like or nudge seen in the bell stayed in the notification bar, because only chats were ever cleared there. ChatNotifier.clearSeen + seenBar(): opening the bell, or nothing left unread, clears them; a chat that was still open is cleared when one comes back to it; "you walked ..." goes once Breath has shown the walk. Reminders and a running recording stay.
 - Social: the numbers of likes, comments and reshares beside their icons, like Instagram (his wish); the title of the comments carries their number.
-Moved: the line "N likes" under a post is now the number beside the heart (the same list opens). "Liked by <friend> and N others" stays.
+Moved: the note about a suspension no longer says "30 days", the date is on the page of the person. The line "N likes" under a post is now the number beside the heart (the same list opens). "Liked by <friend> and N others" stays.
 
 ## 1.0.49 (2026-12-28)
 Server: nothing to do (schema stays 1.0.48).
