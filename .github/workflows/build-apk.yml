@@ -40,7 +40,7 @@ jobs:
           - { name: 'store pictures and cloud', run: 'python tests/e2e_store.py && python tests/e2e_cloud.py' }
           - { name: 'planner, account, groups, people', run: 'python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py && python tests/e2e_coffee.py' }
           - { name: 'trips, health, looks', run: 'python tests/e2e_trips.py && python tests/e2e_health.py && python tests/e2e_skins.py && python tests/e2e_detect.py' }
-          - { name: 'social and sharing', run: 'python tests/e2e_social.py && python tests/e2e_first.py && python tests/e2e_week.py && python tests/e2e_admin.py' }
+          - { name: 'social and sharing', run: 'python tests/e2e_social.py && python tests/e2e_first.py && python tests/e2e_week.py && python tests/e2e_admin.py && python tests/e2e_ios.py' }
           - { name: 'guardians and the fixed map', run: 'python tests/e2e_guard.py && python tests/e2e_map.py && python tests/e2e_chat.py && python tests/e2e_post.py && python tests/e2e_film.py' }
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +49,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Static checks (syntax, translations, buttons, GPS accuracy)
-        run: for t in static voice routes coach soil planner fusion trend garden path health sapling detect detect-pull week; do node tests/$t.test.js || exit 1; done
+        run: for t in static voice routes coach soil planner fusion trend garden path health sapling detect detect-pull week film; do node tests/$t.test.js || exit 1; done
       - name: Install Playwright
         run: |
           pip install playwright==1.48.0

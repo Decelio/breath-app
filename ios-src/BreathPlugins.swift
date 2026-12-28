@@ -22,7 +22,8 @@ class BreathViewController: CAPBridgeViewController {
         [StepCounterPlugin(), RoutePlugin(), MotionPlugin(), CalendarPlugin(), SystemPlugin()].forEach { bridge?.registerPluginInstance($0) }
         #if DEBUG
         // CI only: BREATH_BOOT runs before the page (an invented server, so that no test ever writes to the real one), BREATH_TEST after the start (tests/phone/ios.sh)
-        if let b = ProcessInfo.processInfo.environment["BREATH_BOOT"], !b.isEmpty { webView?.configuration.userContentController.addUserScript(WKUserScript(source: b, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        if let b = ProcessInfo.processInfo.environment["BREATH_BOOT"], !b.isEmpty { webView?.configuration.userContentController.addUserScript(WKUserScript(source: b, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            UNUserNotificationCenter.current().requestAuthorization(options: [.provisional, .alert, .sound]) { _, _ in } }   // quiet notifications need no window that nobody can answer
         if let s = ProcessInfo.processInfo.environment["BREATH_TEST"], !s.isEmpty {
             runTest(s, 90)
         }

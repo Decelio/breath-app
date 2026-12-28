@@ -29,14 +29,16 @@ async function pick(w, h, fps, q) { if (typeof VideoEncoder === 'undefined') ret
     try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) return { c, box4 }; } catch (e) { /* the next one */ } }
   return null; }
 async function make(o) {
-  const P = await pick(o.w, o.h, o.fps, o.q); if (!P) throw new Error('no_encoder'); const W = P.c.width, H = P.c.height, samples = [], steps = []; let step = 1, t1 = 0, made = 0, desc = null, bad = null;
+  const P = await pick(o.w, o.h, o.fps, o.q); if (!P) throw new Error('no_encoder'); const W = P.c.width, H = P.c.height, samples = [], steps = []; let step = 1, t1 = 0, made = 0, desc = null, bad = null, keeps = false;
   const enc = new VideoEncoder({ output: (ch, meta) => { const d = new Uint8Array(ch.byteLength); ch.copyTo(d); samples.push({ data: d, key: ch.type === 'key', n: steps[samples.length] }); const q = meta && meta.decoderConfig && meta.decoderConfig.description; if (q && !desc) desc = q instanceof ArrayBuffer ? new Uint8Array(q.slice(0)) : new Uint8Array(q.buffer.slice(q.byteOffset, q.byteOffset + q.byteLength)); }, error: (e) => { bad = e; } });
   let small = null; if (W !== o.w) { small = document.createElement('canvas'); small.width = W; small.height = H; }
   try { enc.configure(P.c);
     for (let i = 0; i < o.n; i += step) { if (made === 2) t1 = Date.now(); if (made === 10 && Date.now() - t1 > 8 * 110) step = 2;   // a slow phone: half the pictures, the same length
       steps.push(Math.min(step, o.n - i)); made++; if (o.stop && o.stop()) throw new Error('stopped'); if (bad) throw bad; await o.draw(i); if (o.stop && o.stop()) throw new Error('stopped'); let c = o.canvas; if (small) { small.getContext('2d').drawImage(c, 0, 0, W, H); c = small; }
       const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / o.fps), duration: Math.round(step * 1e6 / o.fps) }); enc.encode(f, { keyFrame: made % (o.fps * 2) === 1 }); f.close(); if (o.onp) o.onp(Math.min(1, (i + step) / o.n));
-      const t0 = Date.now(); while (enc.encodeQueueSize > 5 && !bad && Date.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 8)); if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0)); }
+      // The iPhone's encoder hands nothing out before flush(): when nothing at all has come for 1.5 s, it is asked after every sixth picture instead of being waited for
+      const t0 = Date.now(), had = samples.length; while (!keeps && enc.encodeQueueSize > 5 && !bad && Date.now() - t0 < 20000) { await new Promise((r) => setTimeout(r, 8)); if (samples.length === had && Date.now() - t0 > 1500) { keeps = true; t1 += Date.now() - t0; } }
+      if (keeps && made % 6 === 0) await enc.flush(); if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0)); }
     await enc.flush(); } finally { try { enc.close(); } catch (e) { /* closed by its own error */ } }
   if (bad) throw bad; if (!samples.length || (P.box4 === 'avc1' && !desc)) throw new Error('no_encoder');
   return new Blob(mp4({ w: W, h: H, fps: o.fps, codec: P.box4, desc, samples }), { type: 'video/mp4' });

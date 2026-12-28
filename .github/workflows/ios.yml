@@ -28,8 +28,8 @@ jobs:
           gh release upload iphone /tmp/out/Breath.ipa --clobber
   look:
     continue-on-error: true   # read in the log; a red run would mail the owner
-    strategy: { fail-fast: false, matrix: { dev: [notch, button] } }   # the newest iPhone, and the small one with a home button
-    runs-on: macos-15   # Apple chips: faster; when they are all busy try macos-15-intel or macos-26
+    strategy: { fail-fast: false, matrix: { include: [{ dev: notch, os: macos-15-intel }, { dev: button, os: macos-26 }] } }   # a new iPhone, and the small one with a home button
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     permissions:
       contents: write
