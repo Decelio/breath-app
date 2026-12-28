@@ -10,3 +10,5 @@ Rule (2026-12-26, his words: "you do not answer some of my sentences; this must 
 | 2026-12-27 08:20 | Film of several days and types; the thick line must mean something | built in 1.0.43 |
 | 2026-12-26 20:45 | Explain the six-week plan | docs/six-weeks.md, his yes on 2026-12-27 |
 | 2026-12-26 18:45 | Pages on Instagram, LinkedIn, X | pictures and texts given; he has to sign up himself (password, code) |
+| 2026-12-28 16:02 | Health notebook with QR, food check, sleep and patterns from watches, elderly project, a review of the goal, advantages over others | discussed; ideas are in the issues; waits for his choice of the one sentence and the order |
+| 2026-12-28 16:02 | Where do the looks stand | answered in the chat; not in this public file |
