@@ -263,6 +263,11 @@ const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() +
 // first day and number of days of the month, off months from now (off is 0 or less)
 function monthOf(off) { let d = plusDays(new Date(), 0); if (!jalali()) { const a = new Date(d.getFullYear(), d.getMonth() + off, 1, 12); return { first: a, n: new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate() }; }
   d = plusDays(d, 1 - jDay(d)); for (let i = off; i < 0; i++) { d = plusDays(d, -1); d = plusDays(d, 1 - jDay(d)); } const e = plusDays(d, 31); return { first: d, n: 32 - jDay(e) }; }
+// the month a person reads in the calendar is the month every sum on the phone uses (1.0.49: the card above counted from the 1st of the other calendar)
+const monthStart = () => new Date(monthOf(0).first).setHours(0, 0, 0, 0);
+const monthName = (d) => { const p = new Intl.DateTimeFormat(LOC(), { month: 'long', year: 'numeric' }).formatToParts(d), g = (k) => (p.find((x) => x.type === k) || {}).value || ''; return g('month') + ' ' + g('year'); };
+// kilometres of a day: the measured ones; when nothing was measured the estimate, and it says so
+const dayKmTxt = (x) => { const e = !x.km, v = x.km || sum(x.acts, (a) => a.km); return v >= 0.05 ? (e ? '≈ ' : '') + num(v, 1) : ''; };
 function vCalendar() {
   const M = monthOf(S.calM || 0), first = wkDay(M.first), goal = D.profile.goalSteps || 6000, tk = today();
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (jalali() ? 6 : 1) + i, 12).toLocaleDateString(LOC(), { weekday: 'narrow' }));
@@ -270,9 +275,9 @@ function vCalendar() {
   for (let d = 1; d <= M.n; d++) { const day = plusDays(M.first, d - 1), k = dk(day.getTime()), x = dayData(k), fut = k > tk, f = Math.min(1, (x.steps + (x.acts.length ? dayMore(k) : 0)) / goal);
     const ring = x.steps || x.acts.length ? `background:conic-gradient(var(--green) ${Math.round(f * 360)}deg, var(--line) 0)` : '';
     cells.push(fut ? `<span class="cal-d" style="opacity:.35"><b>${num(d)}</b></span>`
-      : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${((v) => v >= 0.05 ? num(v, 1) : '')(x.km || sum(x.acts, (a) => a.km))}</em></button>`); }
+      : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${dayKmTxt(x)}</em></button>`); }
   return `<div class="card col" style="gap:10px"><div class="row between"><button class="icon" data-a="cal-m" data-v="-1" aria-label="${t('prevMonth')}">${ic('back', 18)}</button>
-    <b>${M.first.toLocaleDateString(LOC(), { month: 'long', year: 'numeric' })}</b>
+    <b id="calName">${monthName(M.first)}</b>
     <button class="icon" data-a="cal-m" data-v="1" aria-label="${t('nextMonth')}" ${(S.calM || 0) >= 0 ? 'disabled style="opacity:.3"' : ''}><span style="display:inline-block;transform:scaleX(-1)">${ic('back', 18)}</span></button></div>
     <div class="cal">${wd.map((w) => `<span class="cal-w">${w}</span>`).join('')}${cells.join('')}</div><div class="mut" style="font-size:13px">${t('calHint')}</div></div>`;
 }
@@ -286,7 +291,7 @@ function vDay() { const k = S.day, x = dayData(k), d = new Date(k + 'T12:00:00')
    <div class="card col" style="align-items:center;gap:6px">${Nafi(all >= goal ? 'cheer' : x.steps || x.acts.length ? 'happy' : 'calm', 84, level())}
     <div style="font-size:34px;font-weight:900">${num(x.steps)}</div><div class="mut">${t('steps')} · ${num(Math.min(100, Math.round(all / goal * 100)))}% ${t('ofGoal')}</div>${more >= 100 ? `<div style="font-weight:700;text-align:center;line-height:1.6">${tf('dayMoreT', { n: num(Math.round(more / 100) * 100) })}</div>` : ''}
     <div class="bar" style="width:100%"><i style="width:${Math.min(100, all / goal * 100)}%"></i></div></div>
-   <div class="${isYoung() ? 'g3' : 'g2'}" style="gap:8px">${tile(num(x.km, 1), t('km'))}${isYoung() ? '' : tile(kcalTxt(dayKcal(k)), t('hlKcal'))}${tile(num(x.co2, 2), t('co2Kg'))}${tile(num(x.pts), t('greenPoints'))}</div>
+   <div class="${isYoung() ? 'g3' : 'g2'}" style="gap:8px">${tile(dayKmTxt(x) || num(0), t('km'))}${isYoung() ? '' : tile(kcalTxt(dayKcal(k)), t('hlKcal'))}${tile(num(x.co2, 2), t('co2Kg'))}${tile(num(x.pts), t('greenPoints'))}</div>
    ${x.acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${x.acts.map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 56, level())}<div class="mut grow">${t('dayNone')}</div></div>`}
    ${x.acts.length || x.steps ? `<button class="btn" data-a="share-day" data-v="${k}">${ic('share', 18)}${t('shareDay')}</button>` : ''}</div></div>`;
 }
@@ -296,8 +301,8 @@ function vHistory() {
   const days = []; list.forEach((a) => { const k = dk(a.ts); let d = days.find((x) => x.k === k); if (!d) days.push(d = { k, ts: a.ts, acts: [] }); d.acts.push(a); });
   const older = D.acts.some((a) => a.ts < from) || Object.keys(D.stepHist).some((k) => D.stepHist[k] > 0 && k < dk(from));
   if (S.hSel) { const have = new Set(days.map((d) => d.k)); for (let i = 0; i < S.histDays; i++) { const k = daysAgo(i); if (!have.has(k) && (i ? D.stepHist[k] : stepsToday()) > 0) days.push({ k, ts: new Date(k + 'T12:00').getTime(), acts: [] }); } days.sort((x, y) => (x.k < y.k ? 1 : -1)); }
-  const real = D.acts.filter((a) => !a.est), mFrom = new Date(); mFrom.setDate(1); mFrom.setHours(0, 0, 0, 0);
-  const mon = real.filter((a) => a.ts >= mFrom.getTime()), co2All = sum(real, (a) => a.co2 || 0), co2M = sum(mon, (a) => a.co2 || 0);
+  const real = D.acts.filter((a) => !a.est), mFrom = monthStart();
+  const mon = real.filter((a) => a.ts >= mFrom), co2All = sum(real, (a) => a.co2 || 0), co2M = sum(mon, (a) => a.co2 || 0);
   const earth = `<div class="card col c-green" style="gap:12px;background:linear-gradient(135deg,var(--green-t),var(--card))"><div class="row" style="gap:10px">${Nafi('cheer', 56, level())}<div class="grow"><b style="font-size:17px">${t('earthGift')}</b><div class="mut">${t('earthGiftHint')}</div></div></div>
     <div class="g3" style="gap:8px">${[[num(co2M, 1), t('co2Month')], [num(co2All, 1), t('co2All')], [num(sum(real, (a) => a.km), 0), t('kmAll')]].map(([v, l]) => `<div class="tint col" style="gap:2px;align-items:center;padding:12px 6px;background:var(--card)"><b style="font-size:20px;color:var(--green-d)">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></div>`).join('')}</div>
     ${co2All > 0 ? `<div class="mut" style="font-size:13px">${tf('treesEq', { n: num(Math.max(0, co2All / 0.06), 0) })}</div>` : ''}${co2Open()}</div>`;

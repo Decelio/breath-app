@@ -15,7 +15,7 @@ Risk: Google wants organisation accounts for "health apps, such as medical apps 
 | Form | Answer |
 |---|---|
 | Privacy policy | https://decelio.com/privacy.html |
-| Account deletion | https://decelio.com/delete.html (must be published first) |
+| Account deletion | https://decelio.com/delete.html (published 2026-12-28) |
 | Health apps | Activity and fitness; Health Connect: READ_STEPS only |
 | Background location | text in store/listing.md, a 30 s film from his phone |
 | Contacts | finding friends, only after a tap |

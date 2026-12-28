@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.49 (not released, waits for the owner's yes)
+## 1.0.49 (2026-12-28)
 Server: nothing to do (schema stays 1.0.48).
 - Fixed: when Android ended Breath while it recorded a way by itself, the file kept its name cur_ and nobody read it; the way was saved as an estimate without a route. AutoTrackService.rescue() finishes such files with the time of their last point, one cut-off line no longer loses the whole route, and Android starts the recording again (START_REDELIVER_INTENT). Found while looking for the difference between the two Dual copies; that it is THE reason is not proved yet.
 - "Is a walk or ride missing?" says when ways get no map (route recording off, or location only while open) with a button; the copied report also names permission, profile number, standby and recordings broken off.
