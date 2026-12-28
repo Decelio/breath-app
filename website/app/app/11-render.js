@@ -22,12 +22,12 @@ function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.scr
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { loadFeed(); Chat.loadChats(); checkServer(); loadCoffee(); loadPeople(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'me' && Cloud.enabled) { const sig = () => (S.myPage ? [S.myPage.moderator, S.myPage.public].join() : ''), was = sig(); loadMyPage().then(() => { if (sig() !== was && S.screen === 'me' && !S.meSub) render(true); }); }   // the moderator's rows hang on it
-  if (screen === 'home' || screen === 'together') loadProm();
+  if (screen === 'home' || screen === 'together') loadProm(); if (screen === 'home') loadNews();
   if (screen === 'insights' && Cloud.enabled && S.insTab === 'ranks') loadRk();
 }
 // ---------- phone pushes (Firebase Cloud Messaging) ----------
 // The phone's token goes to Supabase (push_register); the server's "push" function sends to it when the bell gets something new.
-const Push = plug('PushNotifications'), Sys = plug('BreathSystem');
+const Push = plug('PushNotifications'); let Sys = plug('BreathSystem');   // let: the tests put a phone in its place
 const openSettings = (what) => Sys ? Sys.openSettings({ what }).catch(() => toast(t('pd_permHint'))) : toast(t('pd_permHint'));
 // shown in the bell and in Settings when Android blocks Breath's notifications
 const notifOffCard = () => S.pushPerm === 'denied' ? `<div class="tint c-sun col" style="gap:8px" role="status"><b>${ic('bell', 18)} ${t('notifOffT')}</b><div class="mut">${t('notifOffHint')}</div><button class="btn sm" data-a="open-notif-settings">${t('openSettings')}</button></div>` : '';
@@ -96,7 +96,7 @@ function chatSeen(k, id, msgs) { const M = (msgs || []).filter((m) => !m.pending
 async function loadNotifs() {
   if (!Cloud.enabled || !D.profile.onboarded || Cloud.needsNew()) return;
   try { const before = unreadN(), first = !Array.isArray(S.notifs), N = await Cloud.notifs(); S.notifs = await bellList(N || []);
-    const fresh = S.notifs.filter((n) => !n.read);
+    const fresh = S.notifs.filter((n) => !n.read); if (!fresh.length) seenBar();   // all read, perhaps on another phone
     if (!first && fresh.length > before && fresh[0] && !S.bell) { toast(tf(NOTIF_T[fresh[0].type] || 'n_dm', { name: fresh[0].actor_name })); haptic('light'); }
     if (S.cv && fresh.some((n) => n.type === 'dm')) Chat.pull(); if (!first && fresh.length > before && fresh.some((n) => /^promise/.test(n.type))) loadProm(true);
     if (fresh.length > before && S.screen === 'together') Chat.loadChats();
@@ -116,7 +116,10 @@ function vBell() {
      ${n.read ? '' : `<span class="dot" style="background:var(--pink-d)" aria-label="${t('unread')}"></span>`}</div>`).join('') : `<div class="mut">${t('notifsNone')}</div>`}
   </div></div>`;
 }
-async function openBell() { S.bell = true; render(true); await loadNotifs(); render(true); if (unreadN()) Cloud.notifsRead().catch(() => {}); }
+// 1.0.50 (his report): what was seen in Breath leaves the notification bar too. Chats go when the chat is opened (Sys.clearChat), also when it was still open and one comes back to it.
+const seenBar = (what) => { if (Sys && Sys.clearSeen && !document.hidden) Sys.clearSeen({ what: what || 'social' }).catch(() => {}); };
+function seenBack() { if (S.cv && Sys && Sys.clearChat) Sys.clearChat({ chat: (S.cv.k === 'dm' ? 'dm:' : 'g:') + S.cv.id }).catch(() => {}); if (S.bell) openBell(); }
+async function openBell() { S.bell = true; render(true); await loadNotifs(); render(true); seenBar(); if (unreadN()) Cloud.notifsRead().catch(() => {}); }
 function closeBell() { S.bell = false; (Array.isArray(S.notifs) ? S.notifs : []).forEach((n) => { n.read = true; }); render(true); }
 function notifGo(n) {
   closeBell(); const who = n.actor;
@@ -178,7 +181,7 @@ async function peopleReq(id, kind) { if (S.gForm) S.gForm = null;
   catch (e) { const m = String(e.message); toast(t(m.includes('too_many') ? 'tooManyTries' : m.includes('not_found') ? 'reqNotFound' : e.network ? 'netErr' : 'cloudErr')); }
   if (S.found) S.found = await Cloud.search(S.pplQ).catch(() => S.found); refreshPeople();
 }
-async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} render(true); }
+async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} await loadProm(true); render(true); }
 async function loadFeed() { if (!Cloud.enabled) return; await socLast(); if (!Array.isArray(S.feedList)) { const was = S.feedList; S.feedList = 'loading'; if (was === 'error' && S.screen === 'together') render(true); }
   try { S.feedList = await Cloud.feed(null) || []; S.feedOld = false; S.ends = {}; socKeep(); loadFaces(S.feedList.flatMap((x) => [x.author, x.orig && x.orig.author])); } catch (e) { if (!Array.isArray(S.feedList)) S.feedList = 'error'; } if (S.screen === 'together') render(true); }
 // Social opens with what was there last time (1.0.47), the new things follow. Kept on this phone only, for this account only; "delete everything" takes it away with the pictures.

@@ -2,12 +2,15 @@
 // I promise one Guardian something for seven days; he sees that one number, answers "I heard you", and both hear when the week is over. The server counts (schema: promises). A week that did not work is never called a failure.
 // D.prom = { L: my_promises(), G: [{ id, name, mine: guards me, km, last }], at } is the last answer, so that Home shows it at once. S.prom = the sheet { who, kind, n, busy, err }, S.prMsg = { id, name, text, busy }
 const PR_IC = { days: 'cal', km: 'route', car: 'car' }, PR_MAX = { days: 7, km: 100, car: 14 }, PR_DEF = { days: 3, km: 10, car: 2 };
-const promL = () => (D.prom && D.prom.L) || [], promG = () => (D.prom && D.prom.G) || [], myGuards = () => promG().filter((x) => x.mine), iGuardL = () => promG().filter((x) => !x.mine);
+const promL = () => (D.prom && D.prom.L) || [], promG = () => (D.prom && D.prom.G) || [], myGuards = () => promG().filter((x) => x.mine), iGuardL = () => promG().filter((x) => (x.i == null ? !x.mine : x.i));   // two people can be each other's Guardian: then both are true (1.0.50)
+// Guardians in all: with an account, and the ones added by hand who have no Breath yet
+const guardsN = () => myGuards().length + D.guardians.length, guardAsked = () => (Array.isArray(S.reqs) ? S.reqs.filter((r) => !r.incoming && r.kind === 'guard_me') : []);
 const promOpen = () => promL().find((p) => p.mine && p.running), promOf = (id) => promL().find((p) => !p.mine && p.other === id);
 const promReady = () => Cloud.enabled && !!D.cloud.uid && !Cloud.needsNew();
 let promAt = 0;
 async function loadProm(force) { if (!promReady() || (!force && Date.now() - promAt < 6e4)) return; promAt = Date.now(); const X = D.prom || {};
-  try { const c = await Cloud.circle(); X.G = (Array.isArray(c) ? c : []).map((x) => ({ id: x.user_id, name: x.name || '?', mine: x.role !== 'member', km: x.week_km, last: x.last_active })); } catch (e) {}
+  try { const [c, f] = await Promise.all([Cloud.circle(), Cloud.friends().catch(() => [])]), F = new Map((Array.isArray(f) ? f : []).map((x) => [x.user_id, x]));   // friends know both directions, also on a server older than 1.0.50
+    X.G = (Array.isArray(c) ? c : []).map((x) => { const y = F.get(x.user_id) || {}; return { id: x.user_id, name: x.name || '?', mine: x.role !== 'member' || !!x.both_ways || !!y.guards_me, i: x.role === 'member' || !!x.both_ways || !!y.i_guard, km: x.week_km, last: x.last_active }; }); } catch (e) {}
   try { const L = await Cloud.promises(); X.L = Array.isArray(L) ? L : []; X.old = false; } catch (e) { if (e.status === 404) X.old = true; }
   X.at = Date.now(); D.prom = X; save(); if (S.screen === 'home' || (S.screen === 'together' && S.togTab === 'guard')) render(true); }
 // what this phone already knows is shown at once, even before it has reached the server
@@ -20,7 +23,7 @@ const promBar = (p) => p.target <= 14 ? `<div class="prd" role="img" aria-label=
 const promPast = (L) => { const O = L.filter((p) => !p.running); return O.length ? `<div class="mut">${tf('prPast', { a: num(O.filter((p) => promDone(p) >= p.target).length), b: num(O.length) })}</div>` : ''; };
 const bd = (x) => `<bdi>${esc(x)}</bdi>`;
 function vPromMine() { const p = promOpen(), G = myGuards(), o = promL().find((x) => x.mine && !x.running), past = promPast(promL().filter((x) => x.mine));
-  if (!G.length) return `<div class="card col c-green prc"><h3>${t('prNoG')}</h3><p style="margin:0;line-height:1.7">${t('prNoGH')}</p><button class="btn" data-a="g-find">${ic('search', 18)}${t('prFind')}</button><button class="btn soft" data-a="invite">${ic('share', 18)}${t('inviteTitle')}</button></div>`;
+  if (!G.length) return `<div class="card col c-green prc"><h3>${D.guardians.length ? tf('gOutT', { n: bd(D.guardians[0].name || '') }) : guardAsked().length ? tf('gWaitT', { n: bd(guardAsked()[0].name || '') }) : t('prNoG')}</h3><p style="margin:0;line-height:1.7">${t(D.guardians.length ? 'gOutH' : guardAsked().length ? 'gWaitH' : 'prNoGH')}</p><button class="btn" data-a="g-find">${ic('search', 18)}${t('prFind')}</button><button class="btn soft" data-a="invite">${ic('share', 18)}${t('inviteTitle')}</button></div>`;
   if (!p) return `<div class="card col c-green prc"><h3>${tf('prNone', { n: bd(G[0].name) })}</h3>${o ? `<p style="margin:0;line-height:1.7">${promDone(o) >= o.target ? tf('prKeptMe', { t: promNum(o) }) : tf('prPartMe', { t: promNum(o) })}</p>` : `<p style="margin:0;line-height:1.7">${t('prWhy')}</p>`}<button class="btn" data-a="pr-new">${ic('hand', 18)}${t('prGive')}</button>${past}</div>`;
   const full = promDone(p) >= p.target;
   return `<div class="card col c-green prc"><div class="row between"><h3>${tf('prTo', { n: bd(p.other_name) })}</h3><span class="pill">${promLeftTxt(p)}</span></div><b style="font-size:18px;line-height:1.6">${promTxt(p.kind, p.target)}</b>${promBar(p)}<div class="row between"><b>${promNum(p)}</b><span class="mut">${p.heard ? ic('check', 14) + ' ' + tf('prHeard', { n: bd(p.other_name) }) : tf('prWait', { n: bd(p.other_name) })}</span></div>${full ? `<div class="tint" style="font-weight:700">${t('prDone')}</div>` : ''}${past}
@@ -34,7 +37,7 @@ function vPromTheirs() { const L = iGuardL(), row = (g) => { const p = promOf(g.
   const km = sum(L, (g) => +g.km || 0) + sum(weekActs(), (a) => a.km);
   return `<div class="card col c-purple"><div class="row between"><h3>${L.length ? tf(L.length === 1 ? 'prMine1' : 'prMineN', { n: num(L.length) }) : t('prMine0')}</h3>${ib('support')}</div>${L.length ? `${km >= 1 ? `<div class="tint">${tf('prSum', { km: num(km, 1) })}</div>` : ''}<div class="col" style="gap:0">${L.map(row).join('')}</div>` : `<p style="margin:0;line-height:1.7">${t('prMine0H')}</p>`}<button class="btn soft" data-a="g-find">${ic('plus', 18)}${t('prBe')}</button></div>`; }
 function vGuardTop() { if (!Cloud.enabled) return ''; if (Cloud.needsNew()) return vPeople();
-  return `<div class="card grd"><i>${Nafi('happy', 84, level())}</i><div><b>${t('prHead')}</b>${promG().length ? '' : `<p>${t('prHeadP')}</p>`}</div></div>${serverCard()}${D.prom && D.prom.old ? '' : vPromMine() + vPromTheirs()}`; }
+  return `<div class="card grd"><i>${Nafi('happy', 84, level())}</i><div><b>${t('prHead')}</b>${guardsN() ? `<p id="guardN"><b>${tf(guardsN() === 1 ? 'gCount1' : 'gCount', { n: num(guardsN()) })}</b></p>` : promG().length ? '' : `<p>${t('prHeadP')}</p>`}</div></div>${serverCard()}${D.prom && D.prom.old ? '' : vPromMine() + vPromTheirs()}`; }
 function vPromSheet() { const X = S.prom, G = myGuards(), g = G.find((x) => x.id === X.who) || G[0]; if (!g) return '';
   return sheet('pr-x', `<h3>${t('prSheetT')}</h3>${G.length > 1 ? `<b>${t('prWho')}</b><div class="row wrap" style="gap:8px">${G.map((x) => `<button class="chip${x.id === g.id ? ' on' : ''}" data-a="pr-who" data-v="${esc(x.id)}">${bd(x.name)}</button>`).join('')}</div>` : ''}
    <b>${t('prWhat')}</b><div class="col" style="gap:8px">${Object.keys(PR_IC).map((k) => `<button class="saopt${X.kind === k ? ' on' : ''}" data-a="pr-kind" data-v="${k}" aria-pressed="${X.kind === k}"><span>${ic(PR_IC[k], 20)}</span><b class="grow">${t('prK_' + k)}</b>${X.kind === k ? ic('check', 18) : ''}</button>`).join('')}</div>
@@ -48,6 +51,8 @@ function weekGuard() { if (!Cloud.enabled) return null; const p = promOpen(), th
   if (p) return { b: tf('wkProm', { n: bd(p.other_name), t: promNum(p) }), s: promDone(p) >= p.target ? t('prDone') : promLeftTxt(p), p };
   if (G.length) return { b: tf('prNone', { n: bd(G[0].name) }), s: t('wkGive') };
   if (iGuardL().length) return { b: tf(iGuardL().length === 1 ? 'prMine1' : 'prMineN', { n: num(iGuardL().length) }), s: t('wkFind') };
+  if (D.guardians.length) return { b: tf('gOutT', { n: bd(D.guardians[0].name || '') }), s: t('gOutS') };
+  if (guardAsked().length) return { b: tf('gWaitT', { n: bd(guardAsked()[0].name || '') }), s: t('gWaitS') };
   return { b: t('prNoG'), s: t('wkFind') }; }
 function vWeek() { const W = weekActs(), min = Math.round(sum(W, Fit.minutes)), Y = isYoung(), r = routine(), n = W.filter((a) => a.car === 'car').length, q = askAll().length, g = sum(W, (a) => a.co2 || 0), G = weekGuard(); let kc = 0; if (!Y) for (let d = new Date(tripWeek()); d <= new Date(); d.setDate(d.getDate() + 1)) kc += dayKcal(dk(d.getTime()));
   const row = (a, v, i, c, h, b, s, x) => `<button class="wkr" data-a="${a}" data-v="${v}"><i class="c-${c}">${ic(i, 22)}</i><span class="grow"><em>${h}</em><b>${b}</b><small>${s}</small>${x || ''}</span>${ic('chev', 18)}</button>`;

@@ -129,7 +129,7 @@ async function pullOnce() {
   }
   D.autoSeen = r.seen;
   if (D.settings.autoSave && D.inbox.length) { D.inbox = D.inbox.filter((f) => autoKm(f) >= TINY_AUTO); const n = D.inbox.length; D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); S.autoSavedN = (S.autoSavedN || 0) + n; if (n && window.Tree) setTimeout(() => Tree.react('saved'), 800); }
-  save(); if (r.seen) AutoDet.clearBefore({ t: r.seen - 864e5 }).catch(() => {});
+  save(); seenBar('detected'); if (r.seen) AutoDet.clearBefore({ t: r.seen - 864e5 }).catch(() => {});
   if (r.found.length && S.screen === 'home') render(true);
 }
 function saveDetected(f) {
