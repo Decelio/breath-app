@@ -14,8 +14,7 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 - Own routing server or a paid one before many people come (issue 5), licence (issue 7).
 
 ## Mine
-- Pictures for the store still show the old Social (tests/store_shots.py); take them new before the Play page.
-- Site and store pictures still show the old written Persian.
+- Site pictures still show the old written Persian.
 - Guide and invitation for the six-week test.
 - The film through the city in final quality was never finished on the emulator (too slow without a graphics chip); needs his phone.
 - promDone counts a walk up to 72 minutes after the last day of a promise; compare with the server.

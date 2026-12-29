@@ -318,6 +318,7 @@ window.Cloud = (() => {
     challengeDelete: (id) => rpc('challenge_delete', { id }),
     join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
     leave: (other) => rpc('leave_circle', { other }),
+    hiddenDays: () => rpc('my_hidden_days', {}), hideDays: (days, who, tz) => rpc('hide_days', { days, who, tz }),
     guardEnd: (other, side) => rpc('guard_end', { other, side }),
     nameFree: (n, place) => rpc('name_free', { n, place }),
     accept: async (code) => { const n = await rpc('accept_support', { code }); if (!n) throw new Error('code_not_found'); return n; },

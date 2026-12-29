@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.54 (2026-12-29)
+Server: run schema.sql again (1.0.54).
+- Hidden days (his wish): one day or several, from one Guardian, some or all of them; up to two months ahead. Ways in: a day in History, holding a day in the calendar, Social > Guardian > last row (www/app/16m-hide.js). Table day_hides; the day is missing in every number a Guardian sees (single days, sums, garden, race of the week, rankings, running promise). A kept promise stays kept. The Guardian reads "nothing to show", never "quiet".
+- Explained in the "i" of the Guardian page, of History, of the sheet itself, in the guide, what's new and by the assistant.
+- Google Play: the bundle lies in the release, new pictures and release notes in store/, an app that came from Google Play invites to our page instead of an APK.
+Moved or removed: the store texts in Italian, German and Dutch went to later/ (the app speaks English and Persian), their old pictures are gone. In the app: nothing.
+
 ## 1.0.53 (2026-12-29)
 Server: run schema.sql again (1.0.53).
 - Holding a finger (his wish): on an activity = open, share, select several, delete; on a person = visit page, message, remove from friends, end one side of being Guardians (new on the server: guard_end); on a chat or group = open, mute; on a challenge = open, share (www/app/16l-hold.js). Everything can still be reached with taps. Several selected activities can be deleted together.

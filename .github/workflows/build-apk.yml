@@ -40,7 +40,7 @@ jobs:
           - { name: 'store pictures and cloud', run: 'python tests/e2e_store.py && python tests/e2e_cloud.py' }
           - { name: 'planner, account, groups, people', run: 'python tests/e2e_plan.py && python tests/e2e_account.py && python tests/e2e_groups.py && python tests/e2e_follow.py && python tests/e2e_coffee.py' }
           - { name: 'trips, health, looks', run: 'python tests/e2e_trips.py && python tests/e2e_health.py && python tests/e2e_skins.py && python tests/e2e_detect.py' }
-          - { name: 'social and sharing', run: 'python tests/e2e_social.py && python tests/e2e_first.py && python tests/e2e_week.py && python tests/e2e_admin.py && python tests/e2e_hold.py' }
+          - { name: 'social and sharing', run: 'python tests/e2e_social.py && python tests/e2e_first.py && python tests/e2e_week.py && python tests/e2e_admin.py && python tests/e2e_hold.py && python tests/e2e_hide.py' }
           - { name: 'guardians and the fixed map', run: 'python tests/e2e_guard.py && python tests/e2e_map.py && python tests/e2e_chat.py && python tests/e2e_post.py && python tests/e2e_film.py' }
     steps:
       - uses: actions/checkout@v4
@@ -180,7 +180,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: The tested APK
-        run: gh run download "${RUN:-$GITHUB_RUN_ID}" -n Breath-APK -D apk && cp "$(find apk -name Breath-new.apk | head -1)" Breath-new.apk
+        run: gh run download "${RUN:-$GITHUB_RUN_ID}" -n Breath-APK -D apk && cp "$(find apk -name Breath-new.apk | head -1)" Breath-new.apk && cp "$(find apk -name '*.aab' | head -1)" Breath.aab
       - name: Same signature, higher number, right version (once more, on what is really published)
         run: |
           B="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"; N=Breath-new.apk
@@ -199,6 +199,7 @@ jobs:
           V=$(node -p "require('./package.json').version")
           cp Breath-new.apk "Breath-$V.apk"
           cp "Breath-$V.apk" Breath.apk   # fixed name: .../releases/latest/download/Breath.apk always gives the newest version (used in invite texts)
+          cp Breath.aab "Breath-$V-GooglePlay.aab"   # the owner uploads this one in the Play Console; phones cannot open it
           NOTES="Test build for Android 8.0+. On the phone, tap Breath-$V.apk below to download and install it. Changes: see CHANGELOG.md."
-          gh release create "v$V" "Breath-$V.apk" Breath.apk --target "$GITHUB_SHA" --title "Breath $V" --notes "$NOTES" --latest \
-            || gh release upload "v$V" "Breath-$V.apk" Breath.apk --clobber
+          gh release create "v$V" "Breath-$V.apk" Breath.apk "Breath-$V-GooglePlay.aab" --target "$GITHUB_SHA" --title "Breath $V" --notes "$NOTES" --latest \
+            || gh release upload "v$V" "Breath-$V.apk" Breath.apk "Breath-$V-GooglePlay.aab" --clobber

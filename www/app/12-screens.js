@@ -293,7 +293,7 @@ function vDay() { const k = S.day, x = dayData(k), d = new Date(k + 'T12:00:00')
     <div class="bar" style="width:100%"><i style="width:${Math.min(100, all / goal * 100)}%"></i></div></div>
    <div class="${isYoung() ? 'g3' : 'g2'}" style="gap:8px">${tile(dayKmTxt(x) || num(0), t('km'))}${isYoung() ? '' : tile(kcalTxt(dayKcal(k)), t('hlKcal'))}${tile(num(x.co2, 2), t('co2Kg'))}${tile(num(x.pts), t('greenPoints'))}</div>
    ${x.acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${x.acts.map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 56, level())}<div class="mut grow">${t('dayNone')}</div></div>`}
-   ${x.acts.length || x.steps ? `<button class="btn" data-a="share-day" data-v="${k}">${ic('share', 18)}${t('shareDay')}</button>` : ''}</div></div>`;
+   ${hideRow(k)}${x.acts.length || x.steps ? `<button class="btn" data-a="share-day" data-v="${k}">${ic('share', 18)}${t('shareDay')}</button>` : ''}</div></div>`;
 }
 function vHistory() {
   const chips = ['all'].concat(KIND_IDS.filter((k) => D.acts.some((a) => a.kind === k))).map((k) => `<button class="chip${S.histKind === k ? ' on' : ''}" data-a="hist-kind" data-v="${k}" style="min-height:40px">${k === 'all' ? t('allKinds') : t(k)}</button>`).join('');

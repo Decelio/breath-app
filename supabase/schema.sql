@@ -4071,12 +4071,210 @@ begin
 end $$;
 grant execute on function public.name_free(text, text), public.guard_end(uuid, text), public.set_handle(text) to authenticated;
 
+-- =====================================================================
+-- 1.0.54: days that a Guardian does not see (his wish of 2026-12-29)
+--  * one rule for a day: who = null means all my Guardians (also those who come later), otherwise only the people in the list
+--  * hidden is hidden in every number: single days, sums, the garden, the race of the week, rankings. The other side is told only "nothing to show", never "quiet"
+--  * a running promise shows this Guardian the other days only; when the week is over, "kept" stays kept
+--  * the days are those of the person's own clock (tz), not of the server
+-- =====================================================================
+create table if not exists public.day_hides (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  day date not null,
+  who uuid[],
+  tz text not null default 'UTC',
+  primary key (user_id, day)
+);
+alter table public.day_hides enable row level security;
+revoke all on public.day_hides from anon, authenticated;
+create or replace function public.day_hidden(owner uuid, viewer uuid, d date) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from day_hides h where h.user_id = day_hidden.owner and h.day = day_hidden.d and day_hidden.viewer is distinct from h.user_id
+    and (day_hidden.viewer = any(h.who) or (h.who is null and is_guardian_of(day_hidden.viewer, h.user_id))));
+$$;
+create or replace function public.way_hidden(owner uuid, viewer uuid, at_ timestamptz) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from day_hides h where h.user_id = way_hidden.owner and h.day between (way_hidden.at_ at time zone 'UTC')::date - 1 and (way_hidden.at_ at time zone 'UTC')::date + 1
+    and h.day = (way_hidden.at_ at time zone h.tz)::date and way_hidden.viewer is distinct from h.user_id
+    and (way_hidden.viewer = any(h.who) or (h.who is null and is_guardian_of(way_hidden.viewer, h.user_id))));
+$$;
+create or replace function public.promise_seen(owner uuid, viewer uuid, k text, a date, b date) returns numeric language sql stable security definer set search_path = public as $$
+  select case promise_seen.k when 'days' then count(distinct x.started_at::date) when 'km' then coalesce(round(sum(x.km), 1), 0) else count(*) filter (where x.car) end::numeric
+  from activities x where x.user_id = promise_seen.owner and x.started_at >= promise_seen.a and x.started_at < promise_seen.b + 1 and not way_hidden(x.user_id, promise_seen.viewer, x.started_at);
+$$;
+-- who = null: all Guardians; an empty list: shown to everybody again.
+create or replace function public.my_hidden_days() returns table(d date, w uuid[]) language sql stable security definer set search_path = public as $$
+  select h.day, h.who from day_hides h where h.user_id = auth.uid() order by h.day;
+$$;
+create or replace function public.hide_days(days date[], who uuid[], tz text default 'UTC') returns table(d date, w uuid[]) language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid(); L uuid[]; z text := 'UTC';
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  if hide_days.days is null or cardinality(hide_days.days) not between 1 and 200 or exists (select 1 from unnest(hide_days.days) x where x is null or x < current_date - 400 or x > current_date + 62) then raise exception 'bad_days'; end if;
+  if exists (select 1 from pg_timezone_names n where n.name = hide_days.tz) then z := hide_days.tz; end if;
+  if hide_days.who is not null and cardinality(hide_days.who) = 0 then delete from day_hides h where h.user_id = me and h.day = any(hide_days.days);
+  else
+    if hide_days.who is not null then select array_agg(distinct x) into L from unnest(hide_days.who) x where is_guardian_of(x, me); if L is null then raise exception 'not_guardian'; end if; end if;
+    insert into day_hides as h (user_id, day, who, tz) select me, x, L, z from (select distinct unnest(hide_days.days) as x) q on conflict on constraint day_hides_pkey do update set who = excluded.who, tz = excluded.tz;
+  end if;
+  return query select h.day, h.who from day_hides h where h.user_id = me order by h.day;
+end $$;
+-- the functions through which a Guardian sees numbers, once more, now without the hidden days
+create or replace function public.profile_view(uid uuid)
+returns table(user_id uuid, name text, handle text, avatar text, phone text, friend boolean, guards_me boolean, i_guard boolean, linked boolean,
+              week_km numeric, total_km numeric, total_pts numeric, total_co2 numeric, activities bigint, active_days_30 bigint, since timestamptz)
+language sql security definer set search_path = public stable as $$
+  with p as (select * from profiles where id = profile_view.uid),
+       l as (select (select linked(auth.uid(), profile_view.uid)) as ok, are_friends(auth.uid(), profile_view.uid) as fr, not blocked_between(auth.uid(), profile_view.uid) as nb, (is_guardian_of(auth.uid(), profile_view.uid) or auth.uid() = profile_view.uid) as gu)
+  select p.id, coalesce(p.display_name, 'Friend'), p.handle,
+    case when l.ok and p.avatar_vis = 'friends' then p.avatar end,
+    case when l.fr and p.phone_vis = 'friends' then p.phone end,
+    l.fr,
+    exists (select 1 from circle_links c where c.supporter = profile_view.uid and c.member = auth.uid()),
+    exists (select 1 from circle_links c where c.supporter = auth.uid() and c.member = profile_view.uid),
+    l.ok,
+    case when l.gu and p.stats_vis = 'friends' and coalesce(p.share_km, true) then (select coalesce(round(sum(km), 1), 0) from activities a where a.user_id = p.id and not way_hidden(p.id, auth.uid(), a.started_at) and a.started_at > now() - interval '7 days') end,
+    case when l.gu and p.stats_vis = 'friends' and coalesce(p.share_km, true) then (select coalesce(round(sum(km), 1), 0) from activities a where a.user_id = p.id and not way_hidden(p.id, auth.uid(), a.started_at)) end,
+    case when l.gu and p.stats_vis = 'friends' then (select coalesce(round(sum(km * kind_points(kind))), 0) from activities a where a.user_id = p.id and not way_hidden(p.id, auth.uid(), a.started_at) and not a.estimated) end,
+    case when l.gu and p.stats_vis = 'friends' then (select coalesce(round(sum(co2_kg), 1), 0) from activities a where a.user_id = p.id and not way_hidden(p.id, auth.uid(), a.started_at)) end,
+    case when l.gu and p.stats_vis = 'friends' then (select count(*) from activities a where a.user_id = p.id and not way_hidden(p.id, auth.uid(), a.started_at)) end,
+    case when l.gu and p.stats_vis = 'friends' then (select count(distinct a.started_at::date) from activities a where a.user_id = p.id and not way_hidden(p.id, auth.uid(), a.started_at) and a.started_at > now() - interval '30 days') end,
+    case when l.gu and p.stats_vis = 'friends' then (select min(a.started_at) from activities a where a.user_id = p.id and not way_hidden(p.id, auth.uid(), a.started_at)) end
+  from p, l where l.nb;
+$$;
+create or replace function public.friend_activities(uid uuid, days int default 60)
+returns table(id uuid, kind text, km numeric, seconds int, co2_kg numeric, estimated boolean, started_at timestamptz)
+language sql security definer set search_path = public stable as $$
+  select a.id, a.kind, a.km, a.seconds, a.co2_kg, a.estimated, a.started_at
+  from activities a join profiles p on p.id = a.user_id
+  where a.user_id = friend_activities.uid
+    and (friend_activities.uid = auth.uid() or (is_guardian_of(auth.uid(), friend_activities.uid) and not blocked_between(auth.uid(), friend_activities.uid)
+         and p.stats_vis = 'friends' and coalesce(p.share_km, true)))
+    and not way_hidden(a.user_id, auth.uid(), a.started_at)
+    and a.started_at > now() - make_interval(days => least(greatest(coalesce(friend_activities.days, 60), 1), 120))
+  order by a.started_at desc limit 300;
+$$;
+create or replace function public.circle_week()
+returns table (user_id uuid, name text, steps bigint, is_me boolean)
+language sql security definer set search_path = public as $$
+  with people as (
+    select auth.uid() as uid
+    union select member from circle_links where supporter = auth.uid()
+    union select supporter from circle_links where member = auth.uid()
+    union select case when user_a = auth.uid() then user_b else user_a end from friendships where auth.uid() in (user_a, user_b)
+  )
+  select p.uid, coalesce(pr.display_name, '?'),
+         coalesce((select sum(s.steps) from daily_steps s where s.user_id = p.uid and not day_hidden(p.uid, auth.uid(), s.day) and s.day >= date_trunc('week', current_date)::date), 0),
+         p.uid = auth.uid()
+  from people p left join profiles pr on pr.id = p.uid
+  where p.uid = auth.uid() or (coalesce(pr.share_km, true) and (pr.show_on_board or exists (select 1 from circle_links c where (c.supporter = auth.uid() and c.member = p.uid) or (c.member = auth.uid() and c.supporter = p.uid))))
+  order by 3 desc limit 50;
+$$;
+create or replace function public.my_circle()
+returns table(user_id uuid, name text, week_km numeric, last_active timestamptz, role text, both_ways boolean)
+language sql security definer set search_path = public stable as $$
+  with l as (
+    select member as uid, 'member'::text as role from circle_links where supporter = auth.uid()
+    union all
+    select supporter, 'supporter' from circle_links where member = auth.uid()
+  ), u as (select uid, min(role) as role, count(distinct role) = 2 as both_ways from l group by uid)
+  select u.uid, coalesce(p.display_name, 'Friend'),
+    case when u.role = 'member' and coalesce(p.share_km, true)
+      then coalesce((select round(sum(a.km), 1) from activities a where a.user_id = u.uid and not way_hidden(u.uid, auth.uid(), a.started_at) and a.started_at > now() - interval '7 days'), 0) end,
+    case when u.role = 'member' and coalesce(p.share_last, true)
+      then (select max(a.started_at) from activities a where a.user_id = u.uid and not way_hidden(u.uid, auth.uid(), a.started_at)) end,
+    u.role, u.both_ways
+  from u left join profiles p on p.id = u.uid;
+$$;
+create or replace function public.group_rank(gid uuid, days int default 7) returns table(user_id uuid, name text, km numeric, me boolean) language sql stable security definer set search_path = public as $$
+  select m.user_id, coalesce(p.display_name, 'Friend'), coalesce(round(sum(a.km), 1), 0), m.user_id = auth.uid() from group_members m left join profiles p on p.id = m.user_id
+    left join activities a on a.user_id = m.user_id and not a.estimated and not way_hidden(m.user_id, auth.uid(), a.started_at) and a.started_at > now() - make_interval(days => least(greatest(group_rank.days, 1), 31))
+  where m.group_id = gid and in_group(gid, auth.uid()) and not blocked_between(m.user_id, auth.uid()) and (coalesce(p.show_on_board, false) or m.user_id = auth.uid()) group by m.user_id, p.display_name order by 3 desc limit 100;
+$$;
+create or replace function public.board(days int default 7, kind text default null)
+returns table(name text, km numeric, pts numeric, is_me boolean)
+language sql security definer set search_path = public stable as $$
+  select coalesce(p.display_name, 'Runner'), round(sum(a.km), 1), round(sum(a.km * kind_points(a.kind))), a.user_id = auth.uid()
+  from activities a join profiles p on p.id = a.user_id
+  where a.started_at > now() - make_interval(days => least(greatest(days, 1), 31)) and not a.estimated and (board.kind is null or a.kind = board.kind)
+    and not way_hidden(a.user_id, auth.uid(), a.started_at)
+    and (a.user_id = auth.uid() or (p.show_on_board and not exists (select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = a.user_id) or (b.blocked = auth.uid() and b.blocker = a.user_id))))
+  group by a.user_id, p.display_name
+  order by case when board.kind is null then sum(a.km * kind_points(a.kind)) else sum(a.km) end desc, a.user_id
+  limit 20;
+$$;
+create or replace function public.guard_garden(uid uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); p profiles; first date; today date := current_date; res jsonb;
+begin
+  select * into p from profiles where id = guard_garden.uid;
+  if me is null or p.id is null or not is_guardian_of(me, p.id) or blocked_between(me, p.id) then raise exception 'not_guardian'; end if;
+  if p.stats_vis <> 'friends' or not coalesce(p.share_km, true) then return jsonb_build_object('ok', false); end if;
+  select min(x.d) into first from (select min(a.started_at)::date as d from activities a where a.user_id = p.id and not way_hidden(p.id, me, a.started_at) union all select min(s.day) from daily_steps s where s.user_id = p.id and p.guard_full and not day_hidden(p.id, me, s.day)) x;
+  with d as (select i, today - i as day from generate_series(1, 60) i where first is not null and today - i >= first and not day_hidden(p.id, me, today - i)),
+  v as (select d.i, row_number() over (order by d.i) as n, d.day, coalesce(a.km, 0) as km, case when p.guard_full then s.steps end as steps, (coalesce(a.km, 0) > 0 or (p.guard_full and coalesce(s.steps, 0) >= 1000)) as act
+    from d left join (select a.started_at::date as day, sum(a.km) as km from activities a where a.user_id = p.id and not way_hidden(p.id, me, a.started_at) and a.started_at > now() - interval '62 days' group by 1) a on a.day = d.day
+    left join daily_steps s on s.user_id = p.id and s.day = d.day),
+  w as (select * from (values ('week', 'now', 1, 7), ('week', 'before', 8, 14), ('month', 'now', 1, 30), ('month', 'before', 31, 60)) x(span, part, a, b)),
+  g as (select w.span, w.part, jsonb_build_object('days', count(v.i), 'full', count(v.i) = w.b - w.a + 1, 'active', count(*) filter (where v.act), 'quiet', count(*) filter (where not v.act), 'km', coalesce(round(sum(v.km), 1), 0),
+      'run', coalesce((select max(n) from (select count(*) as n from (select z.day, z.n + row_number() over (order by z.day) as k from v z where z.act and z.i between w.a and w.b) q group by q.k) r), 0),
+      'goal', case when p.guard_full and p.goal_steps > 0 then round(avg(least(v.steps::numeric / p.goal_steps, 1)) * 100) end, 'hit', case when p.guard_full and p.goal_steps > 0 then count(*) filter (where v.steps >= p.goal_steps) end) as j
+    from w left join v on v.i between w.a and w.b group by w.span, w.part, w.a, w.b)
+  select jsonb_build_object('ok', true, 'full', p.guard_full, 'week', (select jsonb_object_agg(g.part, g.j) from g where g.span = 'week'), 'month', (select jsonb_object_agg(g.part, g.j) from g where g.span = 'month'),
+    'gap', case when coalesce(p.share_last, true) then coalesce((select min(v.n) from v where v.act), case when first is null then null else 60 end) - 1 end,
+    'today', case when coalesce(p.share_last, true) and not day_hidden(p.id, me, today) then exists (select 1 from activities a where a.user_id = p.id and not way_hidden(p.id, me, a.started_at) and a.started_at::date = today) end) into res;
+  return res;
+end $$;
+create or replace function public.guard_days(uid uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare p profiles; s jsonb; w jsonb; a timestamptz;
+begin
+  select * into p from profiles where id = guard_days.uid;
+  if auth.uid() is null or p.id is null or not is_guardian_of(auth.uid(), p.id) or blocked_between(auth.uid(), p.id) then raise exception 'not_guardian'; end if;
+  if p.stats_vis <> 'friends' or not coalesce(p.share_km, true) then return jsonb_build_object('ok', false); end if;
+  if p.guard_full then select coalesce(jsonb_object_agg(d.day, d.steps), '{}'::jsonb), max(d.updated_at) into s, a from daily_steps d where d.user_id = p.id and d.day > current_date - 15 and not day_hidden(p.id, auth.uid(), d.day); end if;
+  select coalesce(jsonb_agg(q.x), '[]'::jsonb) into w from (select distinct on (z.x ->> 'kind', date_trunc('hour', (z.x ->> 'started_at')::timestamptz)) z.x from bg_keys b, jsonb_array_elements(b.ways) z(x) where b.user_id = p.id and (z.x ->> 'started_at')::timestamptz > now() - interval '3 days' and not way_hidden(p.id, auth.uid(), (z.x ->> 'started_at')::timestamptz)
+      and not exists (select 1 from activities c where c.user_id = p.id and c.started_at < (z.x ->> 'started_at')::timestamptz + make_interval(secs => (z.x ->> 'seconds')::int) and c.started_at + make_interval(secs => c.seconds) > (z.x ->> 'started_at')::timestamptz)) q;
+  return jsonb_build_object('ok', true, 'full', p.guard_full, 'kcal', p.guard_full and not is_minor(p.id), 'steps', s, 'ways', w,
+    'off', (select coalesce(jsonb_agg(h.day order by h.day), '[]'::jsonb) from day_hides h where h.user_id = p.id and h.day between current_date - 15 and current_date + 1 and day_hidden(p.id, auth.uid(), h.day)),
+    'at', case when coalesce(p.share_last, true) and not way_hidden(p.id, auth.uid(), now()) then greatest(a, (select max(b.seen) from bg_keys b where b.user_id = p.id)) end);
+end $$;
+create or replace function public.my_promises() returns table(id uuid, mine boolean, other uuid, other_name text, kind text, target int, done numeric, from_day date, to_day date, running boolean, heard boolean, kept boolean)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid();
+begin
+  if me is null then return; end if; perform promises_close(me);
+  return query select p.id, p.user_id = me, o.uid, coalesce(f.display_name, 'Friend'), p.kind, p.target, d.m, p.from_day, p.to_day, p.to_day >= current_date, p.heard_at is not null, d.m >= p.target
+    from promises p cross join lateral (select case when p.user_id = me then p.guardian else p.user_id end as uid) o left join profiles f on f.id = o.uid
+    cross join lateral (select promise_done(p.user_id, p.kind, p.from_day, p.to_day) as n) f1
+    cross join lateral (select case when p.user_id = me then f1.n when p.to_day < current_date and f1.n >= p.target then p.target else promise_seen(p.user_id, me, p.kind, p.from_day, p.to_day) end as m) d
+    where me in (p.user_id, p.guardian) and p.to_day > current_date - 56 and is_guardian_of(p.guardian, p.user_id) and not blocked_between(p.guardian, p.user_id) order by p.to_day desc, p.created_at desc limit 80;
+end $$;
+-- the sums beside an invitation: not shown while one of the days in them is hidden
+create or replace function public.coffee_mine() returns jsonb language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p numeric; m boolean := false;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  select coalesce(u.email, '') <> '' into m from auth.users u where u.id = me;
+  if m then insert into coffee_moves(user_id, n, why) values (me, 1, 'welcome') on conflict do nothing; end if;
+  p := coffee_points(me);
+  return jsonb_build_object('cups', coffee_cups(me), 'pts', round(p - floor(p / 50) * 50, 1), 'walked', floor(p / 50)::int, 'mail', coalesce(m, false),
+    'welcome', exists (select 1 from coffee_moves where user_id = me and why = 'welcome'),
+    'gifts', (select coalesce(sum(n), 0) from coffee_moves where user_id = me and why = 'invite'),
+    'used', (select coalesce(-sum(n), 0) from coffee_moves where user_id = me and why = 'used'),
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('name', coalesce(q.display_name, 'Friend'), 'done', q.done_at is not null,
+        'day', case when q.g and q.done_at is null then round(q.day) end, 'week', case when q.g and q.done_at is null and q.started_at > now() - interval '7 days' then round(q.week) end) order by q.started_at desc), '[]'::jsonb)
+      from (select f.display_name, i.done_at, i.started_at, w.day, w.week, exists (select 1 from circle_links c join profiles o on o.id = c.member where c.member = i.new_user and c.supporter = me and o.stats_vis = 'friends')
+                and not exists (select 1 from day_hides h where h.user_id = i.new_user and h.day between i.started_at::date - 1 and current_date + 1 and day_hidden(i.new_user, me, h.day)) as g
+            from coffee_invites i join profiles f on f.id = i.new_user cross join lateral coffee_way(i.new_user, i.started_at) w
+            where i.inviter = me and not blocked_between(me, i.new_user) order by i.started_at desc limit 20) q));
+end $$;
+grant execute on function public.my_hidden_days(), public.hide_days(date[], uuid[], text) to authenticated;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'name_kept', 'name_key', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close', 'bg_tidy') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'name_kept', 'name_key', 'day_hidden', 'way_hidden', 'promise_seen', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close', 'bg_tidy') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
@@ -4097,7 +4295,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.53' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.54' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

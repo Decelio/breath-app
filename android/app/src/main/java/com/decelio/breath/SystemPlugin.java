@@ -45,6 +45,14 @@ public class SystemPlugin extends Plugin {
         });
     }
 
+    /** Which shop installed Breath: an app from Google Play must not send people to an APK beside the store. */
+    @PluginMethod
+    public void source(PluginCall call) {
+        String s = null; android.content.pm.PackageManager m = getContext().getPackageManager(); String me = getContext().getPackageName();
+        try { s = android.os.Build.VERSION.SDK_INT >= 30 ? m.getInstallSourceInfo(me).getInstallingPackageName() : m.getInstallerPackageName(me); } catch (Exception e) { /* unknown: like an APK */ }
+        JSObject r = new JSObject(); r.put("play", "com.android.vending".equals(s)); call.resolve(r);
+    }
+
     @PluginMethod
     public void micState(PluginCall call) {
         JSObject r = new JSObject(); r.put("mic", getPermissionState("mic").toString()); call.resolve(r);

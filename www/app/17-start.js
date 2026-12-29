@@ -38,5 +38,6 @@ if (Push && !D.settings.askedNotif) { D.settings.askedNotif = true; save();
 if (native && Cap.DEBUG) window.BreathDebug = { planOpen, planFind, postRoute, postSk, combineActs, S, D, BMap: () => window.BMap, gpsReport, voiceReport, go, openTrack, trkStart, trkFinish, openShare, render, save, A, drawShare, resumeRoute, loadGpsState };
 if (WEBAPP) { if (location.search.length > 3 && D.webLink !== location.search) { D.webLink = location.search; save(); onLink(location.href); } if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }
 loadRoutes().catch(() => {});
+(async function checkSource() { if (Sys && Sys.source) try { const p = !!(await Sys.source()).play; if (!!D.play !== p) { D.play = p; save(); } } catch (e) {} })();
 if (D.profile.onboarded && Cloud.enabled && D.cloud.uid) { socLast(); setTimeout(() => { if (!document.hidden) { loadFeed(); Chat.loadChats(); } }, 2500); }   // ready before somebody opens Social
 cloudSync().then(() => Promise.all([loadMyPage(), loadNotifs(), checkServer(), setupPush(true)])).then(() => { if (unreadN()) render(true); });

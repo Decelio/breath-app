@@ -1,9 +1,9 @@
-# Breath on Google Play: listing pack (1.0.49; steps and forms: docs/google-play.md)
+# Breath on Google Play: listing pack (1.0.54; steps and forms: docs/google-play.md)
 
 Package: `com.decelio.breath` · Developer: Decelio · Website: https://decelio.com · Privacy: https://decelio.com/privacy.html · Contact: contact@decelio.com
 Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (answer the rating questions anew before publishing: adults can post texts and photos, chat and comment)
 
-Files: `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/<lang>-1-home.png … -4-me.png` (1080×2160, 4 per language).
+Files: `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/<lang>-1-home.png … -6-looks.png` (1080×2160, 6 each in English and Persian; `python3 tests/store_shots.py`).
 
 ---
 
@@ -25,7 +25,7 @@ Breath is a walking app for the ways you go anyway. It finds your way through th
 
 • Step counter: counts all day, even when the app is closed, and can read Health Connect so steps from your watch are included.
 • Calories and active minutes: for every walk and ride, for today and for the week, with a simple answer to “how is my routine doing?”.
-• A Guardian: promise somebody you trust something for seven days, for example four days on foot. They answer “I heard you”, see that one number, and both of you see how it went. Be a Guardian for others, too.
+• A Guardian: promise somebody you trust something for seven days, for example four days on foot. They answer “I heard you”, see that one number, and both of you see how it went. Be a Guardian for others, too. You decide what they see, down to single days.
 • Routes with a walk inside: tram, bus, metro, bike or on foot, and the same way with one stop more on foot.
 • Walking tracker with map, pace and elevation, also with the screen off.
 • CO₂ counts only when a trip really replaced the car.
@@ -45,7 +45,7 @@ We do not sell your data. Your activity stays on your phone unless you share it,
 
 • قدم‌شمار: تمام روز می‌شمره، حتی وقتی اپ بسته‌ست. قدم‌های ساعتت رو هم از راه Health Connect حساب می‌کنه.
 • کالری و دقیقه‌های فعال: برای هر راه، امروز و کل هفته، با یه جواب ساده به اینکه روتینت چطور پیش می‌ره.
-• نگاهبان: برای هفت روز به کسی که بهش اعتماد داری قول می‌دی، مثلاً چهار روز پیاده‌روی. می‌گه «قولت رو شنیدم»، همون یه عدد رو می‌بینه و آخر هفته هر دو می‌بینین چی شد. خودت هم می‌تونی نگاهبان دیگران باشی.
+• نگاهبان: برای هفت روز به کسی که بهش اعتماد داری قول می‌دی، مثلاً چهار روز پیاده‌روی. می‌گه «قولت رو شنیدم»، همون یه عدد رو می‌بینه و آخر هفته هر دو می‌بینین چی شد. خودت هم می‌تونی نگاهبان دیگران باشی. خودت تعیین می‌کنی چی رو ببینن، حتی روز به روز.
 • مسیریابی با کمی پیاده‌روی: تراموا، اتوبوس، مترو، دوچرخه یا پیاده، و همون راه با یه ایستگاه پیاده‌روی بیشتر.
 • ثبت پیاده‌روی روی نقشه با سرعت و ارتفاع، حتی با صفحهٔ خاموش.
 • CO₂ فقط وقتی حساب می‌شه که واقعاً به جای ماشین رفته باشی.
@@ -56,63 +56,17 @@ We do not sell your data. Your activity stays on your phone unless you share it,
 
 ---
 
-## Italiano (it-IT)
-**Nome**: Breath: passi per la Terra
-**Descrizione breve**: Conta passi, camminate e giri in bici, vedi la CO₂ risparmiata e sfida gli amici.
-
-**Descrizione completa**
-Breath trasforma ogni camminata, corsa e giro in bici in una piccola vittoria per te e per il pianeta.
-
-• Passi che coincidono con il tuo orologio: Breath conta i passi tutto il giorno, anche ad app chiusa, e può leggere Health Connect per includere i passi del tuo smartwatch o braccialetto.
-• Vedi il tuo impatto: ogni chilometro a piedi o in bici mostra la CO₂ che non hai emesso, e il tuo Earth Score cresce settimana dopo settimana.
-• Registra camminate, corse, escursioni e giri in bici con percorso GPS preciso, ritmo e dislivello, anche a schermo spento.
-• Gara di passi settimanale: aggiungi amici con un codice breve e scopri chi cammina di più.
-• Guardiani: lascia che un genitore, il partner o un amico segua i tuoi progressi e ti mandi un incoraggiamento. Scegli tu cosa vedono.
-• Caffè virtuale: ogni 5 km a piedi si riempie una tazzina in Breath. Per ora nessun bar partecipa.
-• Segnala una panchina rotta, un percorso buio o rifiuti in città con una foto.
-• Cinque lingue e sei temi di colore, compresa la modalità scura.
-
-Niente pubblicità. Nessuna vendita di dati. Le tue attività restano sul telefono, a meno che tu non entri nel cerchio live, e puoi cancellare tutto quando vuoi.
-
----
-
-## Deutsch (de-DE)
-**Name**: Breath: Schritte für die Erde
-**Kurzbeschreibung**: Zähle Schritte, Wege und Radtouren, sieh dein gespartes CO₂ und tritt gegen Freunde an.
-
-**Vollständige Beschreibung**
-Breath macht jeden Spaziergang, Lauf und jede Radtour zu einem kleinen Gewinn für dich und den Planeten.
-
-• Schritte wie auf deiner Uhr: Breath zählt den ganzen Tag, auch wenn die App geschlossen ist, und kann Health Connect lesen, damit Schritte deiner Uhr oder deines Fitnessbands mitzählen.
-• Sieh deine Wirkung: Jeder Kilometer zu Fuß oder mit dem Rad zeigt das CO₂, das du nicht ausgestoßen hast, und dein Earth Score wächst Woche für Woche.
-• Zeichne Spaziergänge, Läufe, Wanderungen und Radtouren mit genauer GPS-Route, Tempo und Höhenmetern auf, auch bei ausgeschaltetem Bildschirm.
-• Wöchentliches Schritte-Rennen: Füge Freunde mit einem kurzen Code hinzu und sieh, wer diese Woche am meisten geht.
-• Guardians: Lass Eltern, Partner oder Freunde deine Fortschritte begleiten und dich anfeuern. Du entscheidest, was sie sehen.
-• Virtueller Kaffee: Alle 5 km zu Fuß füllt sich in Breath eine Tasse. Noch macht kein Café mit.
-• Melde eine kaputte Bank, einen dunklen Weg oder Müll in deiner Stadt mit einem Foto.
-• Fertige Looks, auch ein dunkler für die Nacht.
-
-Keine Werbung. Kein Verkauf von Daten. Deine Aktivitäten bleiben auf deinem Handy, außer du trittst dem Live-Kreis bei, und du kannst jederzeit alles löschen.
-
----
-
-## Nederlands (nl-NL)
-**Naam**: Breath: stappen voor de aarde
-**Korte beschrijving**: Tel stappen, wandelingen en fietsritten, zie je CO₂-besparing en race met vrienden.
-
-**Volledige beschrijving**
-Breath maakt van elke wandeling, hardlooprondje en fietsrit een kleine overwinning voor jou en de planeet.
-
-• Stappen die kloppen met je horloge: Breath telt de hele dag, ook als de app dicht is, en kan Health Connect lezen zodat stappen van je horloge of band meetellen.
-• Zie je impact: elke kilometer te voet of op de fiets laat zien hoeveel CO₂ je niet hebt uitgestoten, en je Earth Score groeit week na week.
-• Leg wandelingen, hardloopsessies, hikes en fietsritten vast met een nauwkeurige GPS-route, tempo en hoogtemeters, ook met het scherm uit.
-• Wekelijkse stappenrace: voeg vrienden toe met een korte code en zie wie deze week het meest loopt.
-• Guardians: laat een ouder, partner of vriend je voortgang volgen en je aanmoedigen. Jij kiest wat ze zien.
-• Virtuele koffie: elke 5 km lopen vult een kop in Breath. Er doet nog geen café mee.
-• Meld een kapotte bank, een donker pad of zwerfafval in je stad met één foto.
-• Vijf talen en zes kleurthema's, inclusief donkere modus.
-
-Geen advertenties. Geen verkoop van gegevens. Je activiteiten blijven op je telefoon tenzij je de live-kring gebruikt, en je kunt alles op elk moment wissen.
+## What is new (Play Console, field "Release notes", at most 500 characters each)
+<en-US>
+Hide a day, or several, from your Guardians: from one, from some or from all.
+Hold a finger on an activity, a day or a person to see what you can do with it.
+Walks that Android missed are found from your steps.
+</en-US>
+<fa>
+یه روز یا چند روز رو از نگاهبان‌هات پنهان کن: از یکیشون، چندتاشون یا همه‌شون.
+انگشتت رو روی یه فعالیت، یه روز یا یه نفر نگه دار تا ببینی چی کار می‌شه کرد.
+پیاده‌روی‌هایی که اندروید خبر نداده، از روی قدم‌هات پیدا می‌شن.
+</fa>
 
 ---
 
@@ -146,7 +100,7 @@ Data is encrypted in transit (HTTPS). Users can request deletion in-app (Me → 
 ## Closed test (required for new personal developer accounts)
 Only **personal** Play accounts created after 13 Nov 2023 need this. If you register Decelio as an **organization** account (needs a D-U-N-S number for the company), there is no 14-day test: you can go straight to production after review.
 
-1. Play Console → Create app → name "Breath", app, free.
+1. Play Console → Create app → name, app (docs/google-play.md).
 2. Testing → Closed testing → Create track → upload the newest `.aab`.
 3. Testers: create an email list with **at least 12 testers** (Google's current rule; 20+ is safer because some never opt in). Share the opt-in link.
 4. Testers must stay opted in for **14 consecutive days**. Ask them to open the app on most days and send feedback via Me → Support.
