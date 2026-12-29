@@ -33,6 +33,7 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
 
     @Override
     public void load() {
+        Midnight.plan(getContext());   // with every start: Android drops alarms when the app is stopped by force
         sensorManager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
         if (sensorManager != null) stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
     }
