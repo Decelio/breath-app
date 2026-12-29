@@ -24,7 +24,7 @@
       return `html[data-skin=${x.id}]{--bg:${x.bg};--card:${x.cd};--ink:${x.ink};--mut:${x.mut};--line:${x.ln};${v('green', A)}${v('teal', A)}${v('purple', B)}${v('sky', B)}${v('pink', C)}${v('sun', C)}--b1:${g(f(A), m(A))};--b2:${g(f(B), m(B))};--b3:${g(f(C), m(C))};--b4:${g(f(B), m(A))};--go:${g(f(A), m(A))};--hero1:${A[2]};--hero2:${x.bg};--rm:color-mix(in srgb,${A[2]} 55%,${x.cd});--rm2:color-mix(in srgb,${A[0]} 22%,${A[2]})}`; }
   function css() { let s = L.map(rule).join('\n');
     const N = (k) => `html[data-nav=${k}] nav`, K = (k) => `html[data-cards=${k}]`;
-    s += `\n${N('pill')}{margin:0 12px calc(10px + env(safe-area-inset-bottom,0px));height:68px;border-radius:999px;border:1px solid var(--line);box-shadow:0 8px 24px rgba(30,20,10,.14)}${N('pill')} button:not(.go) svg{padding:3px 12px}
+    s += `\n${N('pill')}{margin:0 12px calc(10px + var(--sab,env(safe-area-inset-bottom,0px)));height:68px;border-radius:999px;border:1px solid var(--line);box-shadow:0 8px 24px rgba(30,20,10,.14)}${N('pill')} button:not(.go) svg{padding:3px 12px}
 ${N('dock')}{border-radius:30px 30px 0 0;border:0;box-shadow:0 -6px 22px rgba(40,20,60,.1);height:78px}${N('dock')} .go{transform:translateY(-16px);box-shadow:0 0 0 7px var(--bg),0 8px 18px rgba(40,20,60,.2)}
 ${N('line')} button:not(.go) svg{background:none!important;padding:3px 0;width:30px}${N('line')} button.on{box-shadow:inset 0 3px 0 var(--cd)}${N('line')} .go{border-radius:18px}
 ${N('glass')}{background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid color-mix(in srgb,var(--green) 35%,transparent)}

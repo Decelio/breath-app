@@ -1,5 +1,15 @@
 # Changelog
 
+## iPhone app of 2026-12-29 (version 1.0.50, prerelease `iphone`)
+His wish of 2026-12-28, one time. The Android app is not released again for this.
+- The app of 25 December was 1.0.37; everything since then is in it now. What an iPhone cannot do is no longer shown: the reminder after sitting, "tell me about detected activities", how much may ring, the check of phone notifications, automatic saving in the first questions, the automatic recording and battery rows of the map check. Texts about Android have their own words (www/app/01b-iphone.js).
+- Fixed: in a chat the keyboard pushed the name, the way back and all messages off the screen; the app now takes the room above it.
+- Fixed: the header of a chat, of an activity and of the share page lay under the notch; the sapling covered the menu; the menu of two looks hung too high; an empty strip under the recording bar.
+- Films: saved into the photo library (before, only pictures could be); an encoder that says yes and never answers made the film wait for ever, now each one is tried first (film.js, only on the iPhone).
+- Holding a message opens Breath's own menu, not the magnifier of the iPhone.
+- Tests: tests/e2e_ios.py, tests/film.test.js, tests/phone/ios-tour.js with an invented server (ios-server.js).
+Moved or removed: nothing on Android. On the iPhone the controls named above, which did nothing there.
+
 ## 1.0.50 (2026-12-28)
 Server: run supabase/schema.sql (schema 1.0.50).
 - Admin panel for moderators (Settings, Admin panel; www/app/16j-admin.js): totals and 14 days, people by name or Breath ID with suspending (7, 30, 365 days, with a reason) and lifting, health of the server and of the notifications, a word to everybody (a card on Home for two weeks, no ringing). admin_overview, admin_people, admin_suspend, admin_health, news_send, news_drop, news_now; tests/e2e_admin.py. No messages, places, routes, steps or kilometres of one person.

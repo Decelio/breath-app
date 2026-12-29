@@ -41,7 +41,7 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 - A Guardian is somebody one takes seriously (his words: "از نگاهبان حساب ببرند"), by a promise one gives freely; never by blame.
 
 ## Agreed with the owner: never change these without asking him first
-- **No iPhone builds any more** (his words, 2026-12-25: he cannot test them, a waste of time): push no ios/<n> branch, make no .ipa, do no iPhone work until he asks. **He asked once, on 2026-12-28: the task of that night brings the iPhone version up to date and tests it (branch ios/11 and on); after that the rule holds again.** The browser copy decelio.com/app comes out of the site build by itself; spend no extra time on it.
+- **No iPhone builds any more** (his words, 2026-12-25: he cannot test them, a waste of time): push no ios/<n> branch, make no .ipa, do no iPhone work until he asks. **He asked once, on 2026-12-28: the task of that night brings the iPhone version up to date and tests it (branch ios/11 and on); after that the rule holds again.** Done in the night to 2026-12-29 (ios/11 to ios/18, the eight builds of that night are used): the rule holds again. The browser copy decelio.com/app comes out of the site build by itself; spend no extra time on it.
 (On 2026-12-23 the 1.0.23 redesign silently undid the first one; he was rightly angry. Before any redesign, compare with this list and CHANGELOG.)
 - Bottom bar: Home · History · ● · Social · Settings (خانه · سوابق · ● · اجتماعی · تنظیمات), gear icon for Settings. NOT "Me/من", NOT "Friends/دوستان". Page titles "My activity history" / "Social".
 - Finished missions show a green tick and "Done". Recording never locks the app (mini bar). "Mother Earth thanks you".
