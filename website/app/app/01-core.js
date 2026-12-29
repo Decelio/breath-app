@@ -91,7 +91,8 @@ let map = null, mapLayer = null, toastTimer = null;
 
 // ---------- helpers ----------
 if (!I18N[D.lang]) D.lang = 'en';   // a phone that had Italian, German or Dutch until 1.0.34
-const t = (k) => (I18N[D.lang] && I18N[D.lang][k] !== undefined ? I18N[D.lang][k] : (I18N.en[k] !== undefined ? I18N.en[k] : k));
+// a text play_<key> takes the place of <key> in an app from Google Play (there without timetables)
+const t = (k) => D.play && I18N.en['play_' + k] !== undefined && !k.startsWith('play_') ? t('play_' + k) : (I18N[D.lang] && I18N[D.lang][k] !== undefined ? I18N[D.lang][k] : (I18N.en[k] !== undefined ? I18N.en[k] : k));
 const tf = (k, o) => t(k).replace(/\{(\w+)\}/g, (m, x) => (o[x] !== undefined ? o[x] : m));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOCALE = { en: 'en-GB', fa: 'fa-IR', it: 'it-IT', de: 'de-DE', nl: 'nl-NL' };

@@ -142,11 +142,13 @@ function fit(c) { const P = ptsOf(c.o.routes || []); if (P.length > 1) c.m.fitBo
 let shot = null, line = Promise.resolve();
 const idle = (m, ms) => new Promise((res) => { let done = false; const end = (v) => { if (!done) { done = true; res(v); } }; m.once('idle', () => end(true)); setTimeout(() => end(false), ms); });
 /** A map picture of w x h (canvas pixels) with the route inside "box"; gives { canvas, P(la,lo) -> [x,y], credit } or null when no map can be drawn. */
-function snap(o) { const job = line.then(() => snap1(o)).catch(() => null); line = job; return job; }
+function snap(o) { const job = line.then(() => snap1(o)).catch(() => { dropShot(); return null; }); line = job; return job; }
+// a map that did not get its streets stays empty for ever, also when the internet is back: throw it away, the next picture begins with a new one (his fault of 2026-12-29: the moving routes were gone)
+function dropShot() { if (!shot) return; clearTimeout(shot.t); try { shot.m && shot.m.remove(); } catch (e) { /* already gone */ } shot.box.remove(); shot = null; }
 async function snap1(o) {
   if (!canGL() || navigator.onLine === false) return null; const G = await load(), ratio = o.ratio || 2, w = Math.round(o.w / ratio), h = Math.round(o.h / ratio), key = o.look + (o.d3 ? '3' : '');
   if (!shot) { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-6000px;top:0;visibility:hidden;pointer-events:none'; document.body.appendChild(box); shot = { box, m: null, key: '' }; }
-  clearTimeout(shot.t); shot.t = setTimeout(() => { if (shot) { try { shot.m && shot.m.remove(); } catch (e) {} shot.box.remove(); shot = null; } }, 300000);   // making a new one again and again is hard on a phone's graphics chip
+  clearTimeout(shot.t); shot.t = setTimeout(dropShot, 300000);   // making a new one again and again is hard on a phone's graphics chip
   shot.box.style.width = w + 'px'; shot.box.style.height = h + 'px'; let m = shot.m, ok = false;
   if (!m) { m = shot.m = new G.Map({ container: shot.box, style: styleOf(o.look, o.d3), center: [0, 0], zoom: 2, attributionControl: false, interactive: false, fadeDuration: 0, pixelRatio: ratio, canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true } }); cityOn(m); shot.key = key; }
   else { m.setPixelRatio(ratio); m.resize(); if (shot.key !== key) { m.setStyle(styleOf(o.look, o.d3), { diff: false }); shot.key = key; } }
@@ -163,7 +165,7 @@ async function snap1(o) {
   let full = await idle(m, o.ms || 12000);
   if (!full) full = m.areTilesLoaded && m.areTilesLoaded();
   if (!ok) ok = (() => { try { return m.querySourceFeatures(o.look === 'topo' ? 'r' : 'o', { sourceLayer: 'transportation' }).length > 0; } catch (e) { return o.look === 'topo' && full; } })();
-  m.off('sourcedata', seen); if (!ok) return null;
+  m.off('sourcedata', seen); if (!ok) { dropShot(); return null; }
   const c = document.createElement('canvas'); c.width = o.w; c.height = o.h; const x = c.getContext('2d'); m.redraw && m.redraw(); x.drawImage(m.getCanvas(), 0, 0, o.w, o.h);
   // where every point of the route lies in the picture (also right for the tilted 3D view)
   const T = m.transform && m.transform.clone ? m.transform.clone() : null, prj = (la, lo) => { const q = m.project([lo, la]); return [q.x * ratio, q.y * ratio]; };

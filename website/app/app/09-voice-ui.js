@@ -72,7 +72,7 @@ function doVoice(r, raw) {
     case 'breathe': S.breathe = true; S.bt = 0; render(true); return answer(t('vBreathe'));
     case 'share': { const L = r.per && r.per !== 'last' ? D.acts.filter((x) => { const [a, b] = voiceRange(r.per); return x.ts >= a && x.ts < b; }) : D.acts.slice(-1); if (!L.length) return answer(t('histNone')); voiceClose(); return openShare(combineActs(L, L.length > 1 ? t('vp_' + r.per) : '').id); }
     case 'open': V_OPEN[r.to](); return answer(t('vOpen'));
-    case 'message': if (!Cloud.enabled) return answer(t('liveSoon')); if (!r.who) return answer(tf('vmWho', { n: r.name }), { more: true }); if (!r.body) { voiceClose(); return r.who.k === 'dm' ? openDm(r.who.id, r.who.name) : Chat.open('g', r.who.id, r.who.name); }
+    case 'message': if (!Cloud.enabled) return answer(socTxt()); if (!r.who) return answer(tf('vmWho', { n: r.name }), { more: true }); if (!r.body) { voiceClose(); return r.who.k === 'dm' ? openDm(r.who.id, r.who.name) : Chat.open('g', r.who.id, r.who.name); }
       S.vAskWhat = { id: r.who.id, k: r.who.k, name: r.who.name, body: r.body.slice(0, 1000) }; return answer(tf('vmAsk', { n: r.who.name, m: r.body }), { more: true, stay: true, btns: [[t('send'), 'yes'], [t('cancel'), 'no']] });
     case 'help': S.meSub = 'voice'; go('me'); S.meSub = 'voice'; render(true); return answer(t('vHelp'));
   }

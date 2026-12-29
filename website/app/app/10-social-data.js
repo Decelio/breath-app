@@ -21,7 +21,7 @@ function onLink(url) {
 }
 async function acceptJoin() {
   const J = S.joinAsk; if (!J) return;
-  if (!Cloud.enabled) { J.msg = t('liveSoon'); render(true); return; }
+  if (!Cloud.enabled) { J.msg = socTxt(); render(true); return; }
   J.busy = true; render(true);
   if (J.k === 'gr') return joinGroupCode(J.c);
   try { await cloudSync(); const name = J.k === 'g' ? await Cloud.acceptInviter(J.c) : await Cloud.join(J.c);

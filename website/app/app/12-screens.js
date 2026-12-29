@@ -23,7 +23,8 @@ function vOb() {
     <div class="row between">${S.ob > 0 ? `<button class="btn sm soft" data-a="ob-back">${t('back')}</button>` : '<span></span>'}<div class="dots">${OB.map((_, i) => `<i class="${i === S.ob ? 'on' : ''}"></i>`).join('')}</div>${!last ? `<button class="btn sm line" data-a="ob-skip">${first ? t('skipAll') : t('skip')}</button>` : '<span></span>'}</div>
     ${hero || `<div style="display:flex;justify-content:center;padding:4px 0">${Nafi(mood, last ? 170 : step === 'you' ? 60 : step === 'guard' ? 84 : 116, level(), last)}</div>`}
     <div class="col" style="gap:14px">${body}</div><div class="grow"></div>
-    <button class="btn" data-a="ob-next" style="width:100%">${first ? t('letsStart') : last || S.obEdit ? t('go') : (S.acct || {}).busy ? t('accBusy') : t('next')}</button>
+    ${step === 'you' && Cloud.enabled && !S.obEdit ? termsLine() : ''}
+    <button class="btn" data-a="ob-next" style="width:100%">${first ? t('letsStart') : last || S.obEdit ? t('go') : (S.acct || {}).busy ? t('accBusy') : t(step === 'you' && Cloud.enabled ? 'tmNext' : 'next')}</button>
     ${first ? `<p class="mut" style="text-align:center;margin:0">${t('allOptional')}</p>` : ''}</div>`;
 }
 
@@ -75,6 +76,7 @@ function vLife() { const n = dryRun(), b = (v, i, h) => `<button class="saopt" d
   return sheet('life-x', `<div class="row"><h3 class="grow">${t('lifeT')}</h3>${ib('soil')}</div><p style="margin:0;line-height:1.7">${t('lifeH')}</p>${n ? b(0, 'check', t(n > 1 ? 'lifePastN' : 'lifePast')) : ''}${b(3, 'cal', t('life3'))}${b(7, 'cal', t('life7'))}${b(30, 'heart', t('life30'))}<p class="mut" style="margin:0;font-size:13px">${t('lifeP')}</p>`); }
 const homeNotice = () => [
   () => (Cloud.enabled ? serverCard() : ''),
+  vUpd,
   vDry,
   () => S.autoSavedN ? `<div class="card row c-green" style="gap:10px;align-items:center" role="status">${ic('check', 20)}<div class="grow"><b>${tf('autoSavedN', { n: num(S.autoSavedN) })}</b><div class="mut" style="font-size:13px">${t('autoSavedHint')}</div></div><button class="btn sm soft" data-a="auto-seen">${t('autoSavedSee')}</button></div>` : '',
   () => D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')} (${num(D.inbox.length)})</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
