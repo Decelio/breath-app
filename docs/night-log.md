@@ -1,6 +1,16 @@
 # Night log
 What the nightly runs changed, measured and left open. Newest first, the last 10 nights.
 
+## 2026-12-28 (branch work/1.0.50; iPhone builds ios/11 to ios/18)
+Theme, once only, his wish: the iPhone app brought from 1.0.37 to 1.0.50 and tried in the simulator (iPhone 16 with a notch, iPhone SE; iOS 26.2; Persian and English). No iPhone work on other nights.
+- Defects found there and mended: with the keyboard open a chat showed neither the name nor one message (the page was pushed up by 380 points on the iPhone 16, 304 on the SE; now 0); the headers of chat, activity and share page lay under the notch; the sapling covered the menu by 16; several controls that do nothing on an iPhone were shown (named in CHANGELOG); films could not be saved; the film waited for ever.
+- Films, measured in the simulator: its H.264 encoder says yes to profile High and never hands out a picture, Baseline works. film.js now tries each one first (Film.probe, only html.ios); a film of 1.5 s: never finished before (13% after 4 minutes, with a longer film) -> 48 to 54 s, right order, plays, goes into the photo library. How a real iPhone behaves is not known.
+- Recording: goes on with another app in front and after Breath was closed (longest gap 9 to 11 s), saved with its map. Reminders for water and the walk are in the phone's own list.
+- Result: ios/17 ALL GOOD on both iPhones. ios/18 = the same and three rules of CSS (sapling, menus of two looks): ALL GOOD on the iPhone 16; for the SE no Mac was free. Breath.ipa in the prerelease `iphone` is ios/18 (commit 15ac27e, 03:28 UTC, checked: 1.0.50 (54), same files).
+- Shared code: on Android nothing changes on purpose. All node tests, static and all e2e suites pass. No Java and no server change, so no emulator run and no database tests.
+- Not tried: a real iPhone; the step counter (the simulator has none); Apple's own windows for permissions; an update over an older build; voice messages.
+- Found, not changed (Android too): on the recording page the round map button touches or covers the lower edge of "Where to?" on phones shorter than about 740 points (.tmap 190 to 218 high; 236 would do; on the iPhone it is so now). promDone and the ways saved too long (2026-12-27) are still open.
+
 ## 2026-12-27 (branch work/1.0.47)
 Theme: walks and rides the phone notices by itself (with "record the route" on): each one once, with its own length.
 - Defects, all in pullAuto (08-detect.js), all older than 1.0.46: (1) the phone starts a new recording after every stop; only the first one near was used and the rest was added as a way of its own: a ride of 7.5 km with two minutes at a light became 11.5 km; (2) a few steps to the bike took the route of the ride: 6.5 -> 13 km; (3) start and "back again" at the same moment saved a way twice; (4) with "save by itself" off, a waiting way grew each time the app was opened while an earlier kind had no end yet, and one that was put away came back; (5) a waiting way that went on was counted partly twice (time changed before the length was worked out); (6) a start at the very moment of the last end was not read; (7) the route of a very straight way was thrown away, because its points were counted after simplifying.
