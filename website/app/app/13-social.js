@@ -213,20 +213,13 @@ function chCard(c) {
     : key('chx-open', 'users', t('chBoard')) + key('ch-share', 'share', t('share')) + (future ? key('rem-open', 'alarm', D.chRem && D.chRem[c.id] ? num(D.chRem[c.id].offs.length) : '', t('remTitle')) + key('cal-add', 'cal', '', t('calAdd')) : '') + (c.mine ? key('chx-del', 'trash', '', t('del1')) : '');
   return tgMsg(`${esc(c.creator_name)}${c.group_name ? ' · ' + esc(c.group_name) : ''}`, Chat.colorOf(c.creator_name || ''), body, keys, `${c.my_status === 'invited' ? '' : ic('check', 13) + ' ' + t(tog ? 'rsvpYouGo' : 'chYouIn') + ' · '}${tf('chJoined', { n: num(+c.joined || 0) })}`);
 }
-function vChallenges() {
-  if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
-  const L = S.chs; if (L == null || L === 'loading') return `<div class="card mut">${t('loading')}</div>`;
-  const list = Array.isArray(L) ? L : [];
-  const D2 = S.duels || [];
-  return `<div class="tg-day">${t('chHint')} ${ib('challenges')}</div><div class="tgnew"><button class="btn grow" data-a="chx-new">${ic('plus', 18)}${t('chNew')}</button>${(S.groups || []).some((g) => g.role !== 'member') ? `<button class="btn soft grow" data-a="duel-new">${ic('flag', 18)}${t('duT')}</button>` : ''}</div>${D2.map(duelCard).join('')}${list.map(chCard).join('')}${list.length || D2.length ? '' : `<div class="tg-day">${t('chNone')}</div>`}`;
-}
 function vChNew() {
   const N = S.chNew, F = Array.isArray(S.friends) ? S.friends : [], G = Array.isArray(S.groups) ? S.groups : [], tog = N.type === 'together';
   const soon = new Date(Date.now() + 2 * 864e5); soon.setHours(9, 0, 0, 0);
   const dt = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end"><div class="card col c-sun" data-a="noop" style="border-radius:32px 32px 0 0;padding:24px;gap:10px;max-height:92%;overflow-y:auto">
    <h3>${t('chNew')}</h3>
-   <div class="seg">${['together', 'distance'].map((k) => `<button class="${N.type === k ? 'on' : ''}" data-a="chn-type" data-v="${k}">${t('chType_' + k)}</button>`).join('')}</div>
+   <div class="seg">${['together', 'distance'].map((k) => `<button class="${N.type === k ? 'on' : ''}" data-a="chn-type" data-v="${k}">${t('chType_' + k)}</button>`).join('')}${G.some((g) => g.role !== 'member') ? `<button data-a="duel-new">${t('duT')}</button>` : ''}</div>
    <div class="mut">${t('chTypeHint_' + N.type)}</div>
    <input id="chTitle" class="txt" maxlength="60" placeholder="${t(tog ? 'chTitleEgT' : 'chTitleEgD')}" aria-label="${t('chName')}" value="${esc(N.title || '')}">
    <select id="chKind" class="txt" aria-label="${t('chKind')}"><option value="">${t('chAnyKind')}</option>${KIND_IDS.map((k) => `<option value="${k}" ${N.kind === k ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>
@@ -245,12 +238,7 @@ function vChBoard() { const B = S.chBoard;
 const tgRow = (a, v, i, c, h, end) => `<button class="tgrow" data-a="${a}" data-v="${esc(v)}"><i style="background:${c}">${ic(i, 20)}</i><span class="grow">${h}</span>${end || ''}${ic('chev', 16)}</button>`;
 function vGroups() {
   if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
-  const G = Array.isArray(S.groups) ? S.groups : [], I = Array.isArray(S.gInvites) ? S.gInvites : [];
-  return `${I.length ? `<div class="card col c-sun"><h3>${t('groupInvites')}</h3>${I.map((i) => `<div class="col" style="gap:6px"><b>${esc(i.name)}</b><div class="mut">${tf('invitedBy', { n: esc(i.invited_by) })}</div>
-     <div class="row" style="gap:8px"><button class="btn sm" data-a="ginv-yes" data-v="${esc(i.id)}">${t('joinG')}</button><button class="btn sm soft" data-a="ginv-no" data-v="${esc(i.id)}">${t('decline')}</button></div></div>`).join('')}</div>` : ''}
-   <div class="card col tg-list" style="gap:0;padding:6px 12px"><div class="row" style="gap:6px;padding:8px 4px"><h3>${t('myGroups')}</h3>${ib('groups')}</div>
-    ${G.length ? G.map((g) => { const c = (Array.isArray(S.gchats) ? S.gchats : []).find((x) => x.id === g.id) || {}, line = c.last_body != null || c.last_kind ? (c.last_mine ? t('you') : c.last_name) + ': ' + Chat.preview(c.last_kind, c.last_body) : t(g.visibility === 'public' ? 'gPublic' : 'gInvite') + (g.role !== 'member' ? ' · ' + t('role_' + g.role) : '');
-      return `<div class="r" data-a="g-open" data-v="${esc(g.id)}" role="button" tabindex="0">${okAv(g.avatar) ? `<img class="tg-av lg" src="${g.avatar}" alt="">` : `<div class="tg-av lg" style="background:${Chat.colorOf(g.id)}">${esc((g.name || '?').trim()[0].toUpperCase())}</div>`}<div class="mid"><div class="top"><b dir="auto">${esc(g.name)}</b><small>${tf('nMembers', { n: num(+g.members) })}</small></div><div class="bot"><span dir="auto">${esc(line)}</span>${+c.unread ? `<b class="un">${num(+c.unread)}</b>` : ''}</div></div></div>`; }).join('') : `<p class="mut" style="margin:0;padding:4px 4px 12px">${t('noGroups')}</p>`}
+  return `<div class="card col tg-list" style="gap:0;padding:6px 12px">
     ${tgRow('g-new', '', 'plus', '#34A853', t('groupNew'))}${tgRow('rk-open', 'groups', 'trophy', '#E0932F', t('rkT'))}</div>
    ${S.gNew ? `<div class="card col c-purple"><h3>${t('groupNew')}</h3><input id="gName" class="txt" maxlength="40" placeholder="${t('groupName')}" aria-label="${t('groupName')}"><textarea id="gAbout" class="txt" rows="2" maxlength="300" placeholder="${t('groupAbout')}" aria-label="${t('groupAbout')}"></textarea>
      <select id="gVis" class="txt" aria-label="${t('groupVis')}"><option value="invite">${t('gInvite')}</option>${isYoung() ? '' : `<option value="public">${t('gPublic')}</option>`}</select><div class="mut">${t('groupVisHint')}</div>
@@ -334,7 +322,7 @@ function vPerson() {
   const p = Object.assign({ name: S.personName || '?' }, Pv || {}, Fd || {}, F || {}, G || {}, Pv && Pv.avatar ? { avatar: Pv.avatar } : {}, mine && okAv(mainPhoto()) ? { avatar: mainPhoto() } : {});
   const R = (Array.isArray(S.reqs) ? S.reqs : []).filter((r) => r.other === id), inc = R.find((r) => r.incoming);
   const b = (a, label, cls) => `<button class="btn ${cls || 'soft'}" data-a="${a}" data-v="${esc(id)}">${label}</button>`;
-  const iGuard = !!((F && F.i_guard) || (Pv && Pv.i_guard)), guardsMe = !!((F && F.guards_me) || (Pv && Pv.guards_me)), isF = !!(F || (Pv && Pv.friend)), linked = isF || iGuard || guardsMe;
+  const iGuard = !!((F && F.i_guard) || (Pv && Pv.i_guard)), guardsMe = !!((F && F.guards_me) || (Pv && Pv.guards_me) || myGuards().some((x) => x.id === id)), isF = !!(F || (Pv && Pv.friend)), linked = isF || iGuard || guardsMe;
   const phone = Pv && Pv.phone ? String(Pv.phone) : '', digits = phone.replace(/[^0-9]/g, '');
   const tags = [guardsMe ? `<span class="pill c-purple">${t('tagGuardsMe')}</span>` : '', iGuard ? `<span class="pill c-sky">${t('tagIGuard')}</span>` : ''].join('');
   const tile = (v, l, k) => v == null ? '' : `<button data-a="why" data-v="${k}" class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:18px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></button>`;
@@ -386,54 +374,6 @@ function vPerson() {
    ${grid}</div>
    ${S.avZoom ? `<div class="ov" data-a="av-zoom-close" style="background:rgba(0,0,0,.92);justify-content:center;z-index:90">${GP.length ? `<div class="car" id="avCar">${GP.map((x) => `<div class="csl full">${pmImg(x, p.name)}</div>`).join('')}</div>${GP.length > 1 ? `<div class="mut" style="text-align:center;color:#fff;padding:12px">${tf('photosN', { n: num(GP.length) })}</div>` : ''}` : `<img src="${p.avatar}" alt="${esc(p.name)}" style="align-self:center;width:min(80vw,320px);border-radius:24px">`}<button class="icon" data-a="av-zoom-close" aria-label="${t('close')}" style="position:absolute;top:18px;inset-inline-end:18px;background:rgba(255,255,255,.15);color:#fff">${ic('x', 22)}</button></div>` : ''}</div>`;
 }
-const SOC_TABS = ['feed', 'chats', 'people', 'guard'];   // finding people and the Guardians belong to the first layer (his words, 2026-12-26)
-const inReqs = () => (Array.isArray(S.reqs) ? S.reqs.filter((r) => r.incoming).length : 0), gInvN = () => (Array.isArray(S.gInvites) ? S.gInvites.length : 0);
-function vTogether() {
-  const P = D.profile, SE = D.settings, now = new Date(), ym = now.getFullYear() + '-' + now.getMonth(), monthKm = sum(D.acts.filter((a) => { const d = new Date(a.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }), (a) => a.km), goal = 50, joined = !!(D.chJoined || {})[ym];
-  const lastCheck = D.checkins.length ? lastSeen(D.checkins[D.checkins.length - 1]) : t('never');
-  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }));
-  const sw = (a, on, label) => `<button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button>`;
-  let live = '';
-  if (Cloud.enabled) {
-    const people = S.circle;
-    live = `<div class="card col c-pink"><div class="row" style="gap:6px"><h3>${t('liveCircle')}</h3>${ib('live')}</div>
-     ${SE.shareGuardian ? `<div class="row between" style="flex-wrap:wrap;gap:8px"><b style="font-size:24px;letter-spacing:3px;color:var(--pink-d)" dir="ltr">${esc(D.cloud.code || '········')}</b><div class="row" style="gap:6px"><button class="btn sm" data-a="share-code">${ic('share', 18)}${t('share')}</button><button class="btn sm soft" data-a="new-code">${t('newCode')}</button></div></div><p class="mut" style="margin:0">${t('codeHint')} ${t('newCodeHint')}</p>`
-       : `<p style="margin:0">${t('consentText')}</p><button class="btn" data-a="consent">${t('consentBtn')}</button>`}
-     <div class="row"><input id="joinCode" class="txt grow" maxlength="8" autocapitalize="characters" placeholder="ABCD2345" dir="ltr" aria-label="${t('addByCode')}"><button class="btn" data-a="join">${t('add')}</button></div>${S.joinMsg ? `<div class="mut" style="font-weight:700">${esc(S.joinMsg)}</div>` : ''}
-     ${people && people.length ? people.map((x) => { const info = (x.both_ways ? ['roleGuardian', 'roleYouSupport'] : [x.role === 'member' ? 'roleYouSupport' : 'roleGuardian']).map((k) => t(k)).concat(x.week_km != null ? [num(x.week_km, 1) + ' ' + t('km')] : [], x.last_active ? [lastSeen(x.last_active)] : []).join(' · ');
-       return `<div class="row" style="padding:8px 0"><div class="av sm" style="background:var(--pink)">${esc((x.name || '?')[0])}</div><button class="grow" data-a="ppl-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}" style="border:0;background:none;color:inherit;font:inherit;text-align:start;min-height:44px;padding:0;cursor:pointer"><b>${esc(x.name)}</b><div class="mut">${info}</div></button>
-       ${S.rmLive === x.user_id ? `<button class="btn sm c-pink" data-a="live-rm-yes" data-v="${esc(x.user_id)}">${t('removeSure')}</button><button class="btn sm soft" data-a="live-rm-no">${t('no')}</button>`
-       : `<button class="btn sm soft" data-a="cheer-open" data-v="${esc(x.user_id)}" data-n="${esc(x.name)}" aria-label="${t('sendCheer')}">${ic('heart', 18)}</button><button class="icon" data-a="live-rm" data-v="${esc(x.user_id)}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button>`}</div>`; }).join('') : ''}
-     ${S.cheersIn && S.cheersIn.length ? `<b>${t('cheersIn')}</b>${S.cheersIn.slice(0, 3).map((c) => `<div class="mut">${esc(c.from_name)}: ${t('cheer' + c.kind)} · ${lastSeen(c.created_at)}</div>`).join('')}` : ''}
-     <div class="col" style="gap:0"><b style="margin-top:6px">${t('guardSees')}</b>${['km', 'last', 'garden'].map((k) => `<div class="set"><span>${t('sees_' + k)}</span>${sw('sees-' + k, SE.sees[k], t('sees_' + k))}</div>`).join('')}</div></div>`;
-  }
-  return `<div class="scr s-pink c-pink${{ feed: ' ig feed', chats: ' tgl', people: ' soc', guard: ' soc', groups: ' tgl', challenges: ' tgw' }[S.togTab] || ''}">
-  ${SOC_TABS.includes(S.togTab) ? `<div class="row between"><div class="row" style="gap:6px"><h2>${t('scrSocial')}</h2>${ib({ chats: 'chats', people: 'friends', guard: 'guardians' }[S.togTab] || 'feed')}</div><div class="row" style="gap:8px">${Cloud.enabled && D.cloud.uid ? `<button data-a="my-page" class="mypg" aria-label="${t('myPageB')}">${face(D.cloud.uid, D.profile.name)}</button>` : ''}${bellBtn()}<button class="icon" data-a="more" data-v="tog" aria-label="${t('moreT')}" style="position:relative;background:var(--card);color:var(--ink);width:44px;height:44px">${ic('plus', 22)}${gInvN() ? `<b class="badge">${num(gInvN())}</b>` : ''}</button></div></div>
-  <div class="seg stabs" role="tablist">${SOC_TABS.map((k) => { const n = k === 'chats' ? Chat.unreadTotal() : k === 'people' ? inReqs() : k === 'guard' ? promL().filter((p) => !p.mine && p.running && !p.heard).length : 0; return `<button class="${S.togTab === k ? 'on' : ''}" data-a="tog-tab" data-v="${k}">${t('tog_' + k)}${n ? ` <b class="badge" style="position:static;display:inline-flex">${n > 99 ? '99+' : num(n)}</b>` : ''}</button>`; }).join('')}</div>` : moreHead('tog-tab', Cloud.enabled ? 'feed' : 'chats', t('tog_' + S.togTab), S.togTab === 'pages' ? 'pages' : '')}
-  ${S.togTab === 'feed' ? vFeed() : S.togTab === 'chats' ? Chat.vChats() : S.togTab === 'groups' ? vGroups() : S.togTab === 'challenges' ? vChallenges() : S.togTab === 'pages' ? vPages() : S.togTab === 'guard' ? `${vGuardTop()}<h3 style="margin:8px 0 0">${t('prRest')}</h3>
-  <div class="card col"><div class="row between"><div class="row" style="gap:6px"><h3>${t('myGuardians')}${guardsN() ? ` (${num(guardsN())})` : ''}</h3>${ib('guardians')}</div><!-- people who follow my progress --><button class="btn sm soft" data-a="g-add" data-k="g">${ic('plus', 16)}${t('add')}</button></div>
-   ${D.guardians.length ? `${myGuards().map((g) => `<button class="row" data-a="ppl-open" data-v="${esc(g.id)}" data-n="${esc(g.name)}" style="min-height:52px;text-align:start;gap:12px;color:var(--ink)">${Chat.avatar(null, g.name, g.id)}<b class="grow" dir="auto">${esc(g.name)}</b>${ic('chev', 18)}</button>`).join('')}<div class="col" style="gap:0">${D.guardians.map((g) => personRow(g, 'g')).join('')}</div><button class="btn" data-a="send-all">${ic('send', 18)}${t('sendUpdateAll')}</button>`
-     : myGuards().length ? myGuards().map((g) => `<button class="row" data-a="ppl-open" data-v="${esc(g.id)}" data-n="${esc(g.name)}" style="min-height:52px;text-align:start;gap:12px;color:var(--ink)">${Chat.avatar(null, g.name, g.id)}<b class="grow" dir="auto">${esc(g.name)}</b>${ic('chev', 18)}</button>`).join('') : `<div class="row">${Nafi('wave', 60, level())}<div class="grow mut" style="color:var(--ink)">${t('noGuardians')}</div></div><button class="btn" data-a="g-add" data-k="g">${ic('plus', 18)}${t('addFirstGuardian')}</button>`}
-   ${isYoung() ? `<div class="tint c-sun" style="font-weight:700">${t('youngGuardian')}</div>` : ''}</div>
-
-  <div class="card col c-purple"><div class="row" style="gap:6px"><h3>${t('keepOnTrack')}</h3>${ib('keep')}</div>
-   <div class="set"><div class="grow"><b>${t('checkin')}</b><div class="mut">${tf('lastUpdate', { t: lastCheck })}</div></div>${sw('ck-on', SE.checkin.on, t('checkin'))}</div>
-   ${SE.checkin.on ? `<div class="row"><select class="txt grow" data-a="ck-day" aria-label="${t('day')}">${days.map((d, i) => `<option value="${i}" ${SE.checkin.day === i ? 'selected' : ''}>${d}</option>`).join('')}</select><select class="txt" style="width:auto" data-a="ck-time" aria-label="${t('time')}">${['08:00', '12:30', '18:00', '19:00', '20:30'].map((x) => `<option ${SE.checkin.time === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
-   <div class="set"><div class="grow"><b>${t('quietTitle')}</b><div class="mut">${t('quietHint')}</div></div><select class="txt" style="width:auto;min-height:44px" data-a="quiet" aria-label="${t('quietTitle')}">${[0, 2, 3, 5].map((n) => `<option value="${n}" ${SE.quiet === n ? 'selected' : ''}>${n ? tf('nDays', { n: num(n) }) : t('off')}</option>`).join('')}</select></div>
-   <div class="set"><div class="grow"><b>${t('milestones')}</b><div class="mut">${t('milestonesHint')}</div></div>${sw('ms-on', SE.milestoneShare, t('milestones'))}</div></div>
-
-  <div class="card col"><div class="row between"><div class="row" style="gap:6px"><h3>${t('iSupport')}</h3>${ib('support')}</div><button class="btn sm soft" data-a="g-add" data-k="s">${ic('plus', 16)}${t('add')}</button></div>
-   ${D.supported.length ? `<div class="col" style="gap:0">${D.supported.map((x) => personRow(x, 's')).join('')}</div>` : iGuardL().length ? '' : `<p class="mut" style="margin:0">${t('noSupported')}</p>`}
-   <button class="btn soft" data-a="be-guardian">${t('beGuardianBtn')}</button></div>
-
-  ${live || `<div class="tint c-sky row"><div class="icon" style="background:var(--card)">${ic('sparkle')}</div><div class="mut grow" style="color:var(--ink);font-weight:700">${t('liveSoon')}</div></div>`}` : `${serverCard()}${vPeople()}
-  ${vWeekRace()}
-  ${vRewards()}
-
-  <div class="card col c-sun"><div class="row between"><div class="row" style="gap:6px"><h3>${t('monthChallenge')}</h3>${ib('month')}</div><span class="pill">${num(Math.min(100, monthKm / goal * 100))}%</span></div><div class="bar"><i style="width:${Math.min(100, monthKm / goal * 100)}%;background:linear-gradient(90deg,var(--sun),var(--sun-d))"></i></div><div class="mut">${tf('monthProgress', { a: num(monthKm, 1), b: num(goal) })}</div>
-   <button class="btn ${joined ? 'soft' : ''}" data-a="ch-join">${joined ? ic('check', 18) + t('joinedCh') : t('joinCh')}</button></div>
-  <button class="banner b-green" data-a="invite"><div class="icon" style="background:rgba(255,255,255,.2);color:#fff">${ic('gift')}</div><div class="grow"><b style="font-size:16px">${t('inviteTitle')}</b><div style="font-size:13px;opacity:.92">${t('inviteHint')}</div></div>${ic('share', 22)}</button>`}</div>`;
-}
 function vGForm() { const F = S.gForm;
   return `<div class="ov" style="background:var(--bg)"><div class="scr c-pink" style="background:transparent">
   <div class="row between"><h2>${F.id ? t('edit') : F.k === 'g' ? t('addGuardian') : t('addSupported')}</h2><button class="icon" data-a="gf-close" aria-label="${t('close')}" style="background:var(--card)">${ic('x', 20)}</button></div>
@@ -460,6 +400,4 @@ function vVoiceText() { return `<div class="ov" style="background:rgba(17,24,39,
 
 function lastSeen(ts) { if (!ts) return t('never'); const d = Math.floor((Date.now() - new Date(ts).getTime()) / 864e5); return d <= 0 ? t('todayW') : d === 1 ? t('yesterday') : tf('daysAgo', { n: num(d) }); }
 
-const THEMES = [['nature', 'linear-gradient(135deg,#7FA65A,#2F6B47 55%,#B8793A)'], ['rainbow', 'linear-gradient(135deg,#10B981,#8B5CF6,#EC4899,#3B82F6)'], ['fresh', 'linear-gradient(135deg,#22C55E,#047857)'], ['ocean', 'linear-gradient(135deg,#0EA5E9,#1E40AF)'],
-  ['blossom', 'linear-gradient(135deg,#F472B6,#BE185D)'], ['lavender', 'linear-gradient(135deg,#A78BFA,#5B21B6)'], ['dark', 'linear-gradient(135deg,#1F2937,#0B1220)']];
 function subHead(title, info) { return `<div class="row" style="gap:10px"><button class="icon" data-a="me-back" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 style="font-size:24px">${title}</h2>${info ? ib(info) : ''}</div>`; }

@@ -45,7 +45,7 @@ function vDuelNew() { const E = S.duel, chip = (a, v, l) => `<button class="chip
    <b>${t('duHow')}</b><div class="row wrap" style="gap:8px">${chip('kind', '', t('allKinds'))}${['walk', 'run', 'bike'].map((k) => chip('kind', k, t(k))).join('')}</div>
    <div class="row wrap" style="gap:8px">${[3, 7, 14, 30].map((n) => chip('days', n, tf('duDays', { n: num(n) }))).join('')}</div>
    <input id="duTitle" class="txt" maxlength="60" value="${esc(E.title || '')}" placeholder="${t('duTitleP')}" aria-label="${t('duTitleP')}"><button class="btn" data-a="duel-send" ${E.other && !E.busy ? '' : 'disabled'}>${ic('send', 18)}${t('duSend')}</button>`); }
-async function loadDuels() { if (!Cloud.enabled) return; try { S.duels = (await Cloud.duels()) || []; } catch (e) { S.duels = []; } if (S.screen === 'together' && S.togTab === 'challenges') render(true); }
+async function loadDuels() { if (!Cloud.enabled) return; try { S.duels = (await Cloud.duels()) || []; } catch (e) { S.duels = []; } if (S.screen === 'together' && S.togTab === 'with') render(true); }
 async function duelDo(fn, msg) { try { await fn(); if (msg) toast(t(msg)); haptic('success'); } catch (e) { gErr(e); } loadDuels(); if (S.gp) gpOpen(S.gp.id); else render(true); }
 
 // ---------- rankings: groups, cities, countries ----------

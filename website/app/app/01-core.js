@@ -62,10 +62,9 @@ const D = (() => {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   const b = defaults(); if (!d) return b;
   for (const k of Object.keys(b)) if (d[k] === undefined) d[k] = b[k];
-  if (d.settings) { if (d.settings.theme === 'happy') d.settings.theme = 'rainbow'; if (d.settings.theme === 'calm') d.settings.theme = 'ocean'; }
   d.profile = Object.assign(b.profile, d.profile); d.settings = Object.assign(b.settings, d.settings); d.cloud = Object.assign(b.cloud, d.cloud);
-  // 1.0.19: the calm nature palette replaces the old default; other colours stay in Settings
-  if (!d.settings.theme19) { d.settings.theme19 = true; if (d.settings.theme === 'rainbow') d.settings.theme = 'nature'; }
+  // 1.0.51 (his word): the colour themes are gone, looks took their place. 'dark' lives on as the look "Breath at night"
+  if (d.settings.theme !== 'dark') d.settings.theme = 'nature';
   // 1.0.16: walks and rides that Breath detects are saved by themselves (no question each time); can be turned off in Settings
   if (!d.settings.autoSave16) { d.settings.autoSave16 = true; d.settings.autoSave = true; }
   // 1.0.35: until 1.0.34 every kilometre counted as saved CO2; now only the ones that replaced a car
@@ -83,7 +82,7 @@ function tinyAct(a) { return !a.sim && !(a.photos || []).length && !a.title && a
 if (!D.tiny) { D.tiny = D.acts.filter(tinyAct); D.acts = D.acts.filter((a) => !tinyAct(a)); save(); }
 
 // ---------- ui state ----------
-const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'history', togTab: Cloud.enabled ? 'feed' : 'people', gTab: 'members', range: 'week', rankKind: 'total', histKind: 'all', histDays: 30, scoreOpen: false,
+const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'history', togTab: 'guard', gTab: 'members', range: 'week', rankKind: 'total', histKind: 'all', histDays: 30, scoreOpen: false,
   breathe: false, bt: 0, toast: '', trk: null, sum: null, report: null, cheerFor: null, board: null, circle: null, cheersIn: null,
   confirmDel: false, stepsState: native ? 'off' : 'demo', busy: false, joinMsg: '', share: null, mapKind: 'all', slide: 0, impactFirst: false, detail: null, confirmDelAct: false };
 let map = null, mapLayer = null, toastTimer = null;

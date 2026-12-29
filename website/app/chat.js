@@ -576,7 +576,7 @@ window.Chat = (() => {
     'cv-person': (el) => { close(); openPerson(el.dataset.v, el.dataset.n); },
     'shr-close': () => { S.shareTxt = null; S.shareCard = null; S.shareOut = null; render(true); },
     'shr-other': () => { const x = S.shareTxt, out = S.shareOut, cd = S.shareCard; S.shareTxt = null; S.shareCard = null; S.shareOut = null; render(true); if (out) out(); else shareText(cd ? cardText(cd) : x); },
-    'cv-card-ch': () => { close(); A.nav({ dataset: { v: 'together' } }); A['tog-tab']({ dataset: { v: 'challenges' } }); },
+    'cv-card-ch': () => { close(); A.nav({ dataset: { v: 'together' } }); A['tog-tab']({ dataset: { v: 'with' } }); },
     'shr-send': async (el) => { const k = el.dataset.k, id = el.dataset.v, key = k + id; if (S.shareSent[key]) return;
       try { if (k === 'dm') await Cloud.dmPost(id, S.shareTxt); else await Cloud.groupPost(id, S.shareTxt); S.shareSent[key] = true; haptic('light'); render(true); }
       catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } },

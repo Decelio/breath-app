@@ -45,7 +45,7 @@ window.Tree = (() => {
   function fab() {
     // only on the main pages (not in settings lists or sheets, where it would cover buttons)
     if (!MAIN.includes(S.screen) || S.meSub || S.cv || S.tt || S.group || S.person || S.post || S.posting || S.chNew || S.detail || S.remFor || D.settings.ttOff) return '';
-    return `<button class="tt-fab ${S.ttReact ? 'react' : ''}" data-a="tt-open" aria-label="${t('ttAsk')}">${window.Nafi(mood(), 62, level())}</button>${S.ttSay ? `<div class="tt-say" role="status" data-a="tt-open">${esc(S.ttSay)}</div>` : ''}`;
+    return `<button class="tt-fab ${S.ttReact ? 'react' : ''}" data-a="tt-open" aria-label="${t('ttAsk')}">${window.Nafi(mood(), 62, level())}</button>${S.ttSay && S.screen !== 'together' ? `<div class="tt-say" role="status" data-a="tt-open">${esc(S.ttSay)}</div>` : ''}`;
   }
   // a short line the first time you open each screen today, then it stays quiet
   function greet(screen) {
