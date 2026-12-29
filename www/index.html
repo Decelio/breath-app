@@ -450,6 +450,7 @@ html.ios .ov[style*="flex-end"]>.card,html.ios .tg-menu>.card{padding-bottom:cal
 html.ios body:has(.mini:not(.sm)) .scr:not(.trk){padding-top:66px}html.ios .toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}html.ios .tg-end{bottom:calc(76px + env(safe-area-inset-bottom,0px))}html.ios .trk .tmap{min-height:236px}
 html.ios #app::before,html.ios #app::after{content:"";position:absolute;left:0;right:0;pointer-events:none}html.ios #app::before{top:0;height:env(safe-area-inset-top,0px);background:var(--bar,transparent)}html.ios #app::after{bottom:0;height:env(safe-area-inset-bottom,0px);background:var(--bar-b,transparent)}
 html.ios.kb #app{padding-bottom:0}html.ios.kb #app::after{display:none}html.ios.kb #app>nav{display:none}html.ios.kb .tg-in{padding-bottom:8px}html.ios.kb .ov[style*="flex-end"]>.card{padding-bottom:16px!important}
+html.ios button,html.ios nav,html.ios .tg-b,html.ios .tg-b *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}/* holding a message opens Breath's own menu (with "copy"), not the magnifier of the iPhone */
 </style>
 <div id="app"><div class="scr" style="align-items:center;justify-content:center;background:#163E2C"><img src="breath-logo.webp" alt="Breath" width="200" height="200" style="border-radius:26px"></div></div>
 <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>

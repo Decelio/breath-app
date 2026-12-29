@@ -16,6 +16,7 @@ PHONE = """(() => { const OWN = %s, ANS = %s, P = {}; window.__calls = []; windo
 W, H, TOP, END = 393, 852, 59, 34
 EDGE = """([top, end]) => { const out = [], O = [...document.querySelectorAll('#app .ov')].pop(), R = O || document.getElementById('app'); for (const e of R.querySelectorAll('button,a,input,h1,h2,h3,b')) { const r = e.getBoundingClientRect(), s = e.closest('.scr,.tg-body,.ppan,.sh-car,.hrow'); if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden' || e.closest('.bmap')) continue;
    const at = document.elementFromPoint(r.x + r.width / 2, Math.max(1, r.y + 2)); if (!at || !(e.contains(at) || at.contains(e))) continue; if (r.top < top - 2 && !(s && s.scrollTop > 0)) out.push('under the notch: ' + (e.dataset.a || e.tagName) + ' ' + (e.getAttribute('aria-label') || e.textContent.trim()).slice(0, 30) + ' at ' + Math.round(r.top)); } return [...new Set(out)]; }"""
+ZOOM = """() => [...document.querySelectorAll('#app input,#app textarea,#app select')].filter((e) => e.getBoundingClientRect().width && !['checkbox', 'radio', 'range', 'file', 'hidden'].includes(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => 'the iPhone zooms in on this field: ' + (e.id || e.dataset.a) + ' ' + getComputedStyle(e).fontSize)"""   # Safari enlarges the page when a field has letters under 16 px
 for n in ('BreathSystem', 'BreathRoute', 'StepCounter', 'Motion', 'BreathCalendar'): ok(len(OWN.get(n, [])) > 0, f'{n} was not found in the Swift file')
 SRCS = '\n'.join(f.read_text(encoding='utf8') for f in [*sorted((HERE.parent.parent / 'www' / 'app').glob('*.js')), HERE.parent.parent / 'www' / 'chat.js'])
 ANDROID_ONLY = {'watchApps', 'openWatchApp', 'setHandIn', 'clearSeen'}   # each is asked for first ("Sys.x &&") or behind a page the iPhone does not have
@@ -33,7 +34,7 @@ with sync_playwright() as p:
     for lang in ['fa', 'en']:
         errs = []; tag = f'[{lang}]'; reset(guardian=True, theirs=['Mina']); b, pg = iphone(p, errs, lang); J = pg.evaluate; w = lambda n=250: pg.wait_for_timeout(n); seen = {}
         def look(n, extra=None):
-            w(); J("document.querySelectorAll('.toast').forEach((x) => x.remove())"); check(pg, f'{tag} {n}'); [fail(f'{tag} {n}: {x}') for x in J(EDGE, [TOP, END])]; txt = J("(document.querySelector('#app .ov:last-of-type') || document.getElementById('app')).innerText"); seen[n] = txt
+            w(); J("document.querySelectorAll('.toast').forEach((x) => x.remove())"); check(pg, f'{tag} {n}'); [fail(f'{tag} {n}: {x}') for x in J(EDGE, [TOP, END])]; [fail(f'{tag} {n}: {x}') for x in J(ZOOM)]; txt = J("(document.querySelector('#app .ov:last-of-type') || document.getElementById('app')).innerText"); seen[n] = txt
             for bad in re.findall(r'[^\n]*(?:Android|اندروید|Health Connect|Samsung|Google Play|Galaxy)[^\n]*', txt): fail(f'{tag} {n}: speaks of Android: {bad[:90]}')
             if PICS: pg.screenshot(path=f'{PICS}/ios-{lang}-{n}.png')
             if extra: ok(extra(), f'{tag} {n}')

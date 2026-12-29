@@ -29,7 +29,7 @@ const IOS_TXT = {
     micOffHint: "برای پیام صوتی اجازه بده: تنظیمات آیفون ← نفس ← میکروفون.",
     gNew: "راهت رو به ویدئو تبدیل کن: خط روی نقشه جلو می‌ره، دوربین از بالا نگاه می‌کنه یا از وسط شهر رد می‌شه.|سه روز اول هفته، خونه نشون می‌ده هفتهٔ پیش کنار هفته‌های معمولت چطور بوده.|برای این هفته به نگاهبانت یه قول بده.|توی سوابق، «بیشتر» و بعد «سلامتی»، دقیقه‌های فعال، کالری و روندت رو می‌بینی.|توی تنظیمات، «تم‌ها» عکس‌ها، رنگ‌ها و منو رو عوض می‌کنه.|توی گفتگو، پیام رو به چپ بکش تا جوابش رو بدی.|وقتی داری راه رو ثبت می‌کنی، نوار بالا رو از چپ به راست بکش تا کوچیک بشه و بره کنار صفحه. روش بزنی برمی‌گرده.|هنوز روی آیفون نیست: ثبت خودکار راه‌ها، قدم‌های ساعت، صدای پیام‌ها و فرمان صوتی." } };
 if (IOS) for (const l in IOS_TXT) Object.assign(I18N[l], IOS_TXT[l]);
-if (IOS || WEBAPP) document.documentElement.classList.add('ios');
+if (IOS || WEBAPP) { document.documentElement.classList.add('ios'); if (window.Film) Film.probe = true; }
 // The keyboard: iOS lays it over the page and pushes the page up, so the name above a chat and its way back were gone. Here the app takes the place that is left, like on Android.
 if (IOS && window.visualViewport) { const vv = window.visualViewport; let up = false, full = window.innerHeight;   // full = the height without a keyboard: iOS 26 makes innerHeight smaller too
   const fit = () => { full = Math.max(full, window.innerHeight); const h = full - vv.height, on = h > 120 && vv.scale < 1.05; if (on !== up) { up = on; document.documentElement.classList.toggle('kb', on); }
