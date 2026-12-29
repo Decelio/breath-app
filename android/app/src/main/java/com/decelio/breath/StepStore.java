@@ -16,8 +16,14 @@ public final class StepStore {
     }
 
     /** stamp = SensorEvent.timestamp (nanoseconds since the phone started), 0 if unknown. */
-    public static synchronized StepLog record(Context ctx, float value, long stamp, long now) {
-        StepLog l = load(ctx);
+    public static StepLog record(Context ctx, float value, long stamp, long now) {
+        // the last reading was yesterday: ask the phone's recorder when the steps were taken (it may take a moment, so never on the main thread)
+        org.json.JSONArray mins = null; long last = load(ctx).lastTime;
+        if (last > 0 && now - last > 30 * 60000L && !StepLog.dayKey(last, TimeZone.getDefault()).equals(StepLog.dayKey(now, TimeZone.getDefault())) && android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) mins = StepMinutes.read(ctx, last, now);
+        return record(ctx, value, stamp, now, mins);
+    }
+    private static synchronized StepLog record(Context ctx, float value, long stamp, long now, org.json.JSONArray mins) {
+        StepLog l = load(ctx); l.minutes = mins;
         long t = l.when(value, stamp <= 0 ? 0 : now - (android.os.SystemClock.elapsedRealtimeNanos() - stamp) / 1000000L, now);
         l.record(value, t, bootNo(ctx), android.os.SystemClock.elapsedRealtime());
         l.prune(t);

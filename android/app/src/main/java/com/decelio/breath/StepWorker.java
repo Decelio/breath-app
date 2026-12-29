@@ -21,6 +21,7 @@ public class StepWorker extends Worker {
     public StepWorker(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }
 
     public static void schedule(Context ctx) {
+        Midnight.plan(ctx);
         PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(StepWorker.class, 15, TimeUnit.MINUTES).build();
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("breath_steps", ExistingPeriodicWorkPolicy.KEEP, req);
     }
@@ -61,7 +62,7 @@ public class StepWorker extends Worker {
             if (v >= 0) StepStore.record(getApplicationContext(), v, stamp[0], System.currentTimeMillis());
             AutoDetectPlugin.keepAsking(getApplicationContext(), System.currentTimeMillis());
             MoveReminder.check(getApplicationContext(), v, System.currentTimeMillis());
-            StepMinutes.subscribe(getApplicationContext());
+            StepMinutes.subscribe(getApplicationContext()); Midnight.plan(getApplicationContext());
             StepsWidget.update(getApplicationContext(), true);
             HandIn.run(getApplicationContext(), System.currentTimeMillis());
         } catch (SecurityException ignored) { }

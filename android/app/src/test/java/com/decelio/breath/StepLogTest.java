@@ -114,5 +114,16 @@ public class StepLogTest {
         StepLog l = new StepLog(TZ); l.record(1000, at(16, 7, 0), 4, 9000000L); long now = at(16, 9, 0);
         assertEquals(now, l.when(4000, at(16, 7, 1), now)); assertEquals(now, l.when(4000, at(16, 9, 30), now)); assertEquals(now, l.when(4000, 0, now)); assertEquals(at(16, 8, 50), l.when(4000, at(16, 8, 50), now));
     }
+    // ---- 1,469 in one copy, 3,099 in the other, 29 December 2026 ----
+    @Test public void asleepSinceTheEvening() {
+        StepLog guess = new StepLog(TZ); guess.record(10000, at(28, 18, 30), 4, 9000000L); guess.record(13099, at(29, 9, 45), 4, 9000000L);
+        assertEquals("what he saw: about half", 1469, guess.today(at(29, 9, 45)), 120);
+        StepLog awake = new StepLog(TZ); awake.record(10000, at(28, 18, 30), 4, 9000000L); awake.record(10000, at(29, 0, 0) + 5000, 4, 9000000L); awake.record(13099, at(29, 9, 45), 4, 9000000L);
+        assertEquals("one reading after midnight is enough", 3099, awake.today(at(29, 9, 45)), 1);
+        StepLog told = new StepLog(TZ); told.record(10000, at(28, 18, 30), 4, 9000000L); told.minutes = new org.json.JSONArray();
+        for (int m = 0; m < 5; m++) told.minutes.put(new org.json.JSONArray().put(at(28, 20, m)).put(at(28, 20, m + 1)).put(100));
+        for (int m = 0; m < 30; m++) told.minutes.put(new org.json.JSONArray().put(at(29, 8, m)).put(at(29, 8, m + 1)).put(103));
+        told.record(13599, at(29, 9, 45), 4, 9000000L); assertEquals("the recorder knows the days", 3099, told.today(at(29, 9, 45)), 15); assertEquals(500, told.today(at(28, 22, 0)), 15);
+    }
     @Test public void sleepIsNoWalk() { StepLog l = new StepLog(TZ); l.record(0, at(15, 20, 0)); l.record(4000, at(16, 10, 0)); assertTrue(l.today(at(15, 23, 0)) > 1100); assertEquals(4000, l.today(at(15, 23, 0)) + l.today(at(16, 11, 0)), 1); assertEquals(2, l.seen.optJSONObject("2026-12-15").optInt("n", 0) + l.seen.optJSONObject("2026-12-16").optInt("n", 0)); }
 }

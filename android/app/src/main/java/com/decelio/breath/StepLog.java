@@ -111,10 +111,24 @@ public class StepLog {
             o.put("n", o.optInt("n", 0) + 1); if (last > 0) o.put("g", Math.max(o.optLong("g", 0L), Math.max(0, t - last) / 60000L)); } catch (Exception ignored) { }
     }
 
+    /** What the phone's own recorder knows: [[from, to, steps], ...] minute by minute. With it, steps after a long sleep go to the day they were taken on (1.0.52). */
+    public org.json.JSONArray minutes;
+    private double known(long from, long to) {
+        double n = 0;
+        for (int i = 0; minutes != null && i < minutes.length(); i++) { org.json.JSONArray m = minutes.optJSONArray(i); if (m != null && m.optLong(0) >= from - 60000L && m.optLong(0) < to) n += m.optDouble(2, 0); }
+        return n;
+    }
+
     /** Add steps over [from, to], splitting at midnights: evenly for short times, by the hours people walk for long ones. */
     void spread(float steps, long from, long to) {
         try {
             if (to - from <= 0) { add(dayKey(to, tz), steps); return; }
+            double told = minutes == null || dayKey(from, tz).equals(dayKey(to, tz)) ? 0 : known(from, to);
+            if (told > 0 && told >= steps * 0.5) {   // the total stays the counter's own, only the days come from the recorder
+                double rest = steps;
+                for (long cur = from; cur < to;) { long end = Math.min(nextMidnight(cur, tz), to); double part = end == to ? rest : steps * known(cur == from ? cur : cur + 60000L, end) / told; add(dayKey(cur, tz), part); rest -= part; cur = end; }
+                return;
+            }
             if (to - from > 3 * 3600000L) {
                 double all = weight(from, to), rest = steps;
                 for (long cur = from; cur < to;) { long end = Math.min(nextMidnight(cur, tz), to); double part = end == to ? rest : all > 0 ? steps * weight(cur, end) / all : 0; add(dayKey(cur, tz), part); rest -= part; cur = end; }

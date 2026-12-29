@@ -3,6 +3,7 @@
 ## 1.0.52
 Server: nothing new (schema stays 1.0.50).
 - Walks are found in the steps themselves (his report of 2026-12-29: two walks of more than a kilometre were in the steps but not in History). Until now a way only came into being when Android said "a walk begins". Now the phone's own step recorder (StepMinutes.java, minute by minute, only on the phone), Health Connect if connected, and our readings every quarter of an hour (Walked.java, kept 36 hours) are asked too: stepWalks/walksOfSteps in 08-detect.js, tests/stepwalks.test.js. Such a walk says "from your steps" and has no map.
+- Steps of two days are not mixed any more (1,469 in the Dual copy, 3,099 in the other): the copy that slept since the evening got the steps of the morning in one lump and shared them between both days by a guess. Now the counter is read right after midnight (Midnight.java), and after a long sleep the phone's recorder says on which day the steps were taken (StepLog.minutes). Test: StepLogTest.asleepSinceTheEvening.
 - My Breath ID can be changed on "Edit page", under the name (it stays behind the search button of Social too).
 Moved or removed: nothing.
 
