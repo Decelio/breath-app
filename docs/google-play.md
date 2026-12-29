@@ -1,8 +1,8 @@
 # Breath on Google Play: where we are and what comes next
 Texts of the listing, data safety and location: store/listing.md. Nothing private (address, phone) in this file.
 
-## Account (2026-12-28)
-**The account is verified (he, 2026-12-29).** "Create app" is open now. Version for the first upload: 1.0.54, `Breath-1.0.54-GooglePlay.aab` in the release. Trader status: he decides (deadline 1 February 2027).
+## Account (2026-12-29)
+Personal account, verified; "Create app" is open. Public release is not possible at once: a personal account first needs a closed test, 12 people opted in for 14 days in a row, then an application (usually answered within 7 days). Trader status: he decides (deadline 1 February 2027). Version for the first upload: 1.0.54, `Breath-1.0.54-GooglePlay.aab` in the release.
 Risk: Google wants organisation accounts for "health apps, such as medical apps and human subjects research apps"; activity and fitness is not named, not excluded either. Category in the health declaration: Activity and fitness, nothing medical.
 
 ## Order (2026-12-29)
@@ -33,3 +33,11 @@ Internal testing first (a few people, no 14 days, does not count for the rule), 
 - Done in 1.0.54: an app installed by Google Play (SystemPlugin.source) invites to decelio.com/breath.html, not to the APK. When the page of the store is public, put its link there.
 - People must agree to rules before they post (Google's rule for apps in which people write to each other): needs the terms of use, which wait for his reading (docs/terms-draft.md).
 - Name and address in privacy.html, terms of use (draft: docs/terms-draft.md).
+
+## How often (checked 2026-12-29)
+- No hard number found for releases a day. Google's API guide asks for at most one alpha/beta update a day and fewer in production. Closed test and production go through review (hours to 7 days); internal testing is there within minutes.
+- Proposal, waits for his yes: internal testing = every build (he and a few people); closed test = at most one a day, better two a week; production = one a week or every two weeks.
+- Update notice = Google Play In-App Updates (flexible; immediate only for a serious fault). Nothing of it is in the app yet (1.0.53). An app from Play must never update itself from the APK of GitHub.
+
+## Before the closed test (proposed, waits for his yes; 1.0.54 is enough for internal testing)
+In-app update notice, a timetable source that may be used or trams and buses switched off in the Play version, terms of use that people accept before they post. Done in 1.0.54: invitations of the Play version, store pictures with people and numbers in them (six each, en/fa).
