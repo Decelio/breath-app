@@ -7,8 +7,8 @@ android {
         applicationId "com.decelio.breath"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 55
-        versionName "1.0.51"
+        versionCode 56
+        versionName "1.0.52"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -54,6 +54,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(":capacitor-android")
     implementation "com.google.android.gms:play-services-location:21.3.0"
+    implementation "com.google.android.gms:play-services-fitness:21.2.0"   // StepMinutes: steps minute by minute, only on the phone
     implementation "androidx.work:work-runtime:2.9.1"
     implementation "com.google.firebase:firebase-messaging:24.1.0"   // BreathMessagingService (same version as the push plugin)
     implementation project(":capacitor-push-notifications")         // extends its MessagingService

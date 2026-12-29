@@ -127,6 +127,7 @@ const sheet = (close, body) => `<div class="ov" style="background:rgba(17,24,39,
 function vPageEdit() { const E = S.pageEdit, adult = ['18-24', '25-34', '35-49', '50+'].includes(D.profile.age);
   return sheet('page-edit-x', `<h3>${t('pageEdit')}</h3>
    <label class="mut" for="pgName">${t('pgName')}</label><input id="pgName" class="txt" maxlength="24" autocomplete="given-name" dir="auto" value="${esc(E.name || '')}">${isYoung() ? `<div class="mut">${t('pgNameYoung')}</div>` : ''}
+   ${Cloud.enabled && D.cloud.handle ? `<label class="mut" for="pgId">${t('myBreathId')}</label><input id="pgId" class="txt" dir="ltr" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(E.h || '')}"><div class="mut" ${E.hm ? 'role="alert" style="color:var(--pink-d);font-weight:700"' : ''}>${esc(E.hm || t('idRules'))}</div>` : ''}
    <label class="mut" for="pgBio">${t('pageBio')}</label><textarea id="pgBio" class="txt" rows="3" maxlength="160" placeholder="${t('pageBioPh')}">${esc(E.bio || '')}</textarea>
    <div class="set"><div class="grow"><b>${t('pagePublic')}</b><div class="mut">${t(adult ? 'pagePublicH' : isYoung() ? 'pageYoung' : 'pageNoAge')}</div></div>${adult ? sw2('page-pub', E.pub, t('pagePublic')) : ''}</div>
    ${E.pub && adult ? `<div class="tint c-sky mut" style="color:var(--ink)">${t('pageWhat')}</div>` : ''}

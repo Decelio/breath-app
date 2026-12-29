@@ -61,6 +61,7 @@ public class StepWorker extends Worker {
             if (v >= 0) StepStore.record(getApplicationContext(), v, stamp[0], System.currentTimeMillis());
             AutoDetectPlugin.keepAsking(getApplicationContext(), System.currentTimeMillis());
             MoveReminder.check(getApplicationContext(), v, System.currentTimeMillis());
+            StepMinutes.subscribe(getApplicationContext());
             StepsWidget.update(getApplicationContext(), true);
             HandIn.run(getApplicationContext(), System.currentTimeMillis());
         } catch (SecurityException ignored) { }

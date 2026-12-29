@@ -69,6 +69,7 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
 
     private void register(PluginCall call) {
         try { StepWorker.schedule(getContext()); } catch (Exception ignored) { }
+        StepMinutes.subscribe(getContext());
         sensorManager.unregisterListener(this);
         sensorManager.registerListener(this, stepSensor, SensorManager.SENSOR_DELAY_NORMAL);
         JSObject r = new JSObject();
@@ -95,6 +96,17 @@ public class StepCounterPlugin extends Plugin implements SensorEventListener {
                 r.put("first", getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).firstInstallTime);
                 android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE); r.put("free", pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
             } catch (Exception e) { r.put("today", 0); r.put("days", new JSObject()); }
+            call.resolve(r);
+        });
+    }
+
+    /** When the steps were taken: minute by minute from the phone's recorder, and in quarters of an hour from our own readings. */
+    @PluginMethod
+    public void getPieces(PluginCall call) {
+        final long from = (long) call.getDouble("from", 0d).doubleValue();
+        getBridge().execute(() -> {
+            JSObject r = new JSObject();
+            try { r.put("mins", StepMinutes.read(getContext(), from, System.currentTimeMillis())); r.put("marks", Walked.pieces(getContext())); r.put("state", StepMinutes.state(getContext())); } catch (Exception ignored) { }
             call.resolve(r);
         });
     }

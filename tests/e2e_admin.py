@@ -44,6 +44,7 @@ with sync_playwright() as p:
         DB['mod'] = False; pg.click('nav [data-v=home]'); pg.click('nav [data-v=me]'); w(500); ok(pg.locator('#admCard').count() == 0, f'{tag} everybody sees the panel'); DB['mod'] = True
         # ---- my name on "Edit page"
         pg.click('.lrow[data-a=my-page]'); w(500); pg.click('[data-a=page-edit]'); w(100); check(pg, tag + ' name'); shot('5'); pg.fill('#pgName', 'Hadi G'); pg.click('[data-a=page-pub]'); w(100); ok(pg.input_value('#pgName') == 'Hadi G', f'{tag} the switch wipes the name')
+        ok(pg.input_value('#pgId') != '', f'{tag} my Breath ID is not on Edit page');
         pg.fill('#pgName', '  '); pg.click('[data-a=page-save]'); w(200); ok(pg.locator('#pgName').count() == 1 and J("BreathTest.D.profile.name") not in ('', '  '), f'{tag} an empty name was taken'); pg.fill('#pgName', 'Hadi G'); pg.click('[data-a=page-save]'); w(900)
         ok(J("BreathTest.D.profile.name") == 'Hadi G' and DB['prof'].get('display_name') == 'Hadi G', f'{tag} name not saved: {DB["prof"].get("display_name")}'); pg.click('[data-a=ppl-close]')
         # ---- Guardians: each other's, added by hand, asked

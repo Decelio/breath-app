@@ -18,6 +18,10 @@ public class WalkedTest {
         // still quiet half an hour later, because the walk lies inside the last hour; after a full quiet hour it may speak again
         assertFalse(MoveReminder.sat(Walked.since(t, 5300, T0 + 35 * MIN), 0, T0 + 95 * MIN, 60 * MIN)); assertTrue(MoveReminder.sat(Walked.since(t, 5310, T0 + 70 * MIN), 0, T0 + 130 * MIN, 60 * MIN));
     }
+    @Test public void piecesOfTheTrail() {
+        String t = Walked.add(Walked.add(Walked.add(Walked.add("", T0, 100), T0 + 15 * MIN, 1400), T0 + 30 * MIN, 1400), T0 + 45 * MIN, 1500);
+        assertEquals("[[" + T0 + "," + (T0 + 15 * MIN) + ",1300],[" + (T0 + 30 * MIN) + "," + (T0 + 45 * MIN) + ",100]]", Walked.pieces(t).toString()); assertEquals("[]", Walked.pieces("x;1,").toString());
+    }
     @Test public void aBikeRideCounts() { assertFalse(MoveReminder.sat(0, T0 + 50 * MIN, T0 + 60 * MIN, 60 * MIN)); }
     @Test public void silentWhenNobodyWasLooking() { String t = Walked.add("", T0, 100); assertEquals(-1, Walked.since(t, 100, T0 - MIN)); assertFalse(MoveReminder.sat(-1, 0, T0, 60 * MIN)); }
     @Test public void restartAndClock() { String t = Walked.add("", T0, 9000); assertEquals((T0 + MIN) + ",12.0", Walked.add(t, T0 + MIN, 12)); assertEquals((T0 - 5 * MIN) + ",9000.0", Walked.add(t, T0 - 5 * MIN, 9000)); }

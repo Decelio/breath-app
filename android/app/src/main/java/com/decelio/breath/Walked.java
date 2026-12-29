@@ -10,7 +10,7 @@ import android.content.SharedPreferences;
  */
 final class Walked {
     private static final String PREFS = "breath_trail", KEY = "t";
-    static final long KEEP = 4 * 3600000L, STEP = 2 * 60000L;
+    static final long KEEP = 36 * 3600000L, STEP = 2 * 60000L;
     private Walked() { }
 
     /** "time,count;time,count;..." with a new reading added. A counter that went down (the phone was restarted) starts again. */
@@ -35,6 +35,17 @@ final class Walked {
         for (String s : trail == null ? new String[0] : trail.split(";")) { int k = s.indexOf(','); if (k < 1) continue; if (Long.parseLong(s.substring(0, k)) > from) break; base = Float.parseFloat(s.substring(k + 1)); }
         return base < 0 || count < base ? -1 : Math.round(count - base);
     }
+
+    /** The marks as pieces [[from, to, steps], ...]: about a quarter of an hour each, the second source for walks nobody told us about. */
+    static org.json.JSONArray pieces(String trail) {
+        org.json.JSONArray out = new org.json.JSONArray(); long pt = -1; float pv = 0;
+        for (String s : trail == null ? new String[0] : trail.split(";")) {
+            int k = s.indexOf(','); if (k < 1) continue;
+            try { long t = Long.parseLong(s.substring(0, k)); float v = Float.parseFloat(s.substring(k + 1)); if (pt > 0 && t > pt && v > pv) out.put(new org.json.JSONArray().put(pt).put(t).put(Math.round(v - pv))); pt = t; pv = v; } catch (NumberFormatException ignored) { }
+        }
+        return out;
+    }
+    static org.json.JSONArray pieces(Context c) { return pieces(prefs(c).getString(KEY, "")); }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     static synchronized void note(Context c, float count, long now) { String o = prefs(c).getString(KEY, ""), n = add(o, now, count); if (!n.equals(o)) prefs(c).edit().putString(KEY, n).apply(); }

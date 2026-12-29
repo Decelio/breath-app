@@ -139,11 +139,12 @@ const A = {
   'post-photo-x': (el) => { keepBody(); const P = S.posting, i = +el.dataset.v; P.photos.splice(i, 1); if (i < (P.ra || 0)) P.ra--; P.touch = true; S.stSel = null; render(true); },
   'pg-zoom': (el) => gridZoom(+el.dataset.v), 'my-page': () => openPerson(D.cloud.uid, D.profile.name),
   'mini-small': () => { S.miniS = true; haptic('light'); render(true); }, 'mini-big': () => { S.miniS = false; haptic('light'); render(true); },
-  'page-edit': () => { const g = S.myPage || {}; S.pageEdit = { pub: !!g.public, bio: g.bio || '', name: D.profile.name || '' }; render(true); },
+  'page-edit': () => { const g = S.myPage || {}; S.pageEdit = { pub: !!g.public, bio: g.bio || '', name: D.profile.name || '', h: D.cloud.handle || '' }; render(true); },
   'page-edit-x': () => { S.pageEdit = null; render(true); },
   'page-pub': () => { pageKeep(); S.pageEdit.pub = !S.pageEdit.pub; render(true); },
   'page-photos': () => { S.pageEdit = null; S.person = null; go('me'); S.meSub = 'photos'; render(); },
   'page-save': async () => { const E = S.pageEdit; pageKeep(); if (!E.name.trim()) { toast(t('pgNameNo')); return; } D.profile.name = E.name.trim().slice(0, 24); save(); E.busy = true; render(true);
+    const h = (E.h || '').trim().replace(/^@/, '').toLowerCase(); if (h && h !== D.cloud.handle) { try { await Cloud.setHandle(h); D.cloud.handle = h; save(); } catch (e) { const m = String(e.message); E.busy = false; E.hm = t(m.includes('taken') ? 'idTaken' : m.includes('format') ? 'idRules' : 'cloudErr'); render(true); return; } } E.hm = '';
     try { await cloudSync(); await Cloud.pageSave(E.pub, E.bio); S.pageEdit = null; toast(t('pageSaved')); await openPerson(D.cloud.uid, D.profile.name); }
     catch (e) { E.busy = false; toast(t(String(e.message).includes('suspended') ? 'suspendedT' : String(e.message).includes('adults') ? 'pageNoAge' : 'cloudErr')); render(true); } },
   'page-share': () => shareText(tf('pageShareText', { id: '@' + (D.cloud.handle || ''), link: JOIN_URL + '?t=p&h=' + encodeURIComponent(D.cloud.handle || '') + '&l=' + D.lang })),
@@ -436,7 +437,7 @@ const A = {
     if (Cloud.enabled && D.cloud.uid) { try { for (const p of await Cloud.myMedia()) await Cloud.postMediaDelete(p).catch(() => {}); if (D.stat) await Cloud.statStop(D.stat.sid).catch(() => {}); await Cloud.deleteMe(); } catch (e) { if (!e.signedOut) { S.deleting = false; toast(t('delFail')); render(true); return; } } }
     await Pics.clear(); try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
-function pageKeep() { const E = S.pageEdit, b = document.getElementById('pgBio'), n = document.getElementById('pgName'); if (E && b) E.bio = b.value; if (E && n) E.name = n.value; }   // a drawing in between must not wipe what was typed
+function pageKeep() { const E = S.pageEdit, b = document.getElementById('pgBio'), n = document.getElementById('pgName'); if (E && b) E.bio = b.value; if (E && n) E.name = n.value; const i = document.getElementById('pgId'); if (E && i) E.h = i.value; }   // a drawing in between must not wipe what was typed
 function obStore() { const n = document.getElementById('obName'); if (n) { D.profile.name = n.value.trim().slice(0, 24); save(); }
   const v = document.getElementById('obInv'); if (v) { D.profile.inviter = codeFrom(v.value).length === 8 && !/^[@a-z]/.test(v.value.trim()) ? codeFrom(v.value) : v.value.trim().slice(0, 40); save(); } }
 // whoever invited me becomes my friend and first Guardian (after the first sync, once)

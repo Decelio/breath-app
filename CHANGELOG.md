@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.52
+Server: nothing new (schema stays 1.0.50).
+- Walks are found in the steps themselves (his report of 2026-12-29: two walks of more than a kilometre were in the steps but not in History). Until now a way only came into being when Android said "a walk begins". Now the phone's own step recorder (StepMinutes.java, minute by minute, only on the phone), Health Connect if connected, and our readings every quarter of an hour (Walked.java, kept 36 hours) are asked too: stepWalks/walksOfSteps in 08-detect.js, tests/stepwalks.test.js. Such a walk says "from your steps" and has no map.
+- My Breath ID can be changed on "Edit page", under the name (it stays behind the search button of Social too).
+Moved or removed: nothing.
+
 ## 1.0.51 (2026-12-29)
 Server: nothing new (schema stays 1.0.50).
 - Social in order (his wish: "crowded again and not to be understood"; plan approved 2026-12-29, issue 26). Four tabs: Guardian, Together, Feed, Chats; it opens on Guardian (www/app/16k-together.js). Guardian: my promise, my Guardians, the people I guard with one button each. Together: group against group, my challenges with the step race and the 50 km of the month, my groups. Somebody new sees one sentence and one button.
