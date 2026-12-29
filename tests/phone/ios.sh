@@ -16,7 +16,7 @@ cache() { echo "$(xcrun simctl get_app_container $ID $B data)/Library/Caches"; }
 say() { echo "$1" | tee -a $LOG; }
 xcrun simctl location $ID set 45.0623,7.6942
 run_tour() { fresh; run "$(sed "s/LANG_/$1/" $HERE/ios-tour.js)"; local C=$(cache) was="" ask="" t0=$SECONDS
-  while [ $((SECONDS - t0)) -lt 1500 ]; do ask=$(cat "$C/tour-ask.txt" 2>/dev/null || true); [ "$ask" = END ] && break; if [ -n "$ask" ] && [ "$ask" != "$was" ]; then sleep 0.3; shot "$ask"; was="$ask"; echo "$ask" > "$C/tour-go.txt"; fi; sleep 0.3; done
+  while [ $((SECONDS - t0)) -lt 1300 ]; do ask=$(cat "$C/tour-ask.txt" 2>/dev/null || true); [ "$ask" = END ] && break; if [ -n "$ask" ] && [ "$ask" != "$was" ]; then sleep 0.3; shot "$ask"; was="$ask"; echo "$ask" > "$C/tour-go.txt"; fi; sleep 0.3; done
   [ "$ask" = END ] || { say "FAIL $1 the walk through the app did not end (last picture: $was)"; shot "$1-98-stuck"; }; cat "$C/tour-log.txt" >> $LOG 2>/dev/null || say "FAIL $1 no log at all"; echo >> $LOG; }
 run_tour fa; run_tour en
 # a recorded walk: other app in front, Breath closed and opened again

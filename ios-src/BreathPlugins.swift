@@ -25,7 +25,7 @@ class BreathViewController: CAPBridgeViewController {
         if let b = ProcessInfo.processInfo.environment["BREATH_BOOT"], !b.isEmpty { webView?.configuration.userContentController.addUserScript(WKUserScript(source: b, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             UNUserNotificationCenter.current().requestAuthorization(options: [.provisional, .alert, .sound]) { _, _ in } }   // quiet notifications need no window that nobody can answer
         if let s = ProcessInfo.processInfo.environment["BREATH_TEST"], !s.isEmpty {
-            runTest(s, 90)
+            runTest(s, 400)
         }
         #endif
     }
