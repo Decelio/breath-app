@@ -1,8 +1,8 @@
 # Breath on Google Play: where we are and what comes next
 Texts of the listing, data safety and location: store/listing.md. Nothing private (address, phone) in this file.
 
-## Account (2026-12-28)
-Personal account opened. Google checks his identity (some days), then the phone number; the Android phone is confirmed in the app "Google Play Console". "Create app" is closed until all three are done. Trader status: he decides (deadline 1 February 2027).
+## Account (2026-12-29)
+Personal account, verified; "Create app" is open. Public release is not possible at once: a personal account first needs a closed test, 12 people opted in for 14 days in a row, then an application (usually answered within 7 days). Trader status: he decides (deadline 1 February 2027).
 Risk: Google wants organisation accounts for "health apps, such as medical apps and human subjects research apps"; activity and fitness is not named, not excluded either. Category in the health declaration: Activity and fitness, nothing medical.
 
 ## First upload
@@ -28,3 +28,12 @@ Risk: Google wants organisation accounts for "health apps, such as medical apps 
 - Routing (FOSSGIS) and place search (Photon): shared free servers, not for many people.
 - Invitations still give the APK of GitHub (config.js downloadUrl). In the version for Google Play they should lead to the page of the store. Needs his yes.
 - Name and address in privacy.html, terms of use (draft: docs/terms-draft.md).
+
+## How often (checked 2026-12-29)
+- No hard number found for releases a day. Google's API guide asks for at most one alpha/beta update a day and fewer in production. Closed test and production go through review (hours to 7 days); internal testing is there within minutes.
+- Proposal, waits for his yes: internal testing = every build (he and a few people); closed test = at most one a day, better two a week; production = one a week or every two weeks.
+- Update notice = Google Play In-App Updates (flexible; immediate only for a serious fault). Nothing of it is in the app yet (1.0.53). An app from Play must never update itself from the APK of GitHub.
+
+## Proposed goal of 1.0.54 (waits for his yes)
+Ready for the closed test: in-app update notice, links to the store in the Play version (downloadUrl), a timetable source that may be used or trams and buses switched off in the Play version.
+Store pictures en/fa were taken new on 2026-12-29; Social (3) shows an empty page and CO2 is 0.0: make better demo data before the closed test.
