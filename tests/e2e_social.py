@@ -10,12 +10,11 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
 CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read().split('CHECK_JS = r"""')[1].split('"""')[0]
 PROBLEMS = []
-def tog(pg, tab):   # 1.0.23: friends, groups and challenges are behind "+"
-    back = pg.locator('.scr [data-a=tog-tab][data-v=feed]')
-    if not pg.locator('[data-a=more][data-v=tog]').count() and back.count(): back.first.click(); pg.wait_for_timeout(120)
-    if tab in ('feed', 'chats'): pg.locator(f'.scr [data-a=tog-tab][data-v={tab}]').first.click(); return
-    if tab in ('people', 'guard'): return pg.click(f'.stabs [data-v={tab}]')   # 1.0.39: first layer
-    pg.click('[data-a=more][data-v=tog]'); pg.wait_for_timeout(80); pg.click(f'.ov [data-a=tog-tab][data-v={tab}]')
+def tog(pg, tab):   # 1.0.51: Guardian, Together, Feed, Chats are the first layer; people behind the search button, groups behind Together, the switches behind the last row of Guardian
+    if not pg.locator('.stabs').count(): pg.evaluate("BreathTest.A['tog-tab']({ dataset: { v: 'guard' } })"); pg.wait_for_timeout(120)
+    if tab == 'people': return pg.locator('.scr [data-a=tog-tab][data-v=people]').first.click()
+    up = {'challenges': 'with', 'groups': 'with', 'gset': 'guard'}.get(tab, tab); pg.click(f'.stabs [data-v={up}]'); pg.wait_for_timeout(120)
+    if tab in ('groups', 'gset'): pg.locator(f'.scr [data-a=tog-tab][data-v={tab}]').last.click()
 
 def back_checks(p):
     """The phone's back button closes one thing at a time and never leaves the app from an open page."""
@@ -26,7 +25,7 @@ def back_checks(p):
     pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
     if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'ask']: fail(f'{tag} back does not walk through the visited pages')
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.exit'): fail(f'{tag} back does not close the question before leaving')
-    ov = {'ten': "S.ten = { ed: true, n: 7 }", 'sure': "S.sure = { a: 'zone-rm', d: { v: '0' } }", 'exit': "S.exit = 1", 'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
+    ov = {'chSee': "S.chs = [{ id: 'c1', type: 'distance', title: 'x', goal_km: 5, total_km: 1, my_km: 1, joined: 1, my_status: 'joined', ends_at: new Date(Date.now() + 864e5).toISOString(), creator_name: 'A' }]; S.chSee = 'c1'", 'race': "S.race = 1", 'mon': "S.mon = 1", 'ten': "S.ten = { ed: true, n: 7 }", 'sure': "S.sure = { a: 'zone-rm', d: { v: '0' } }", 'exit': "S.exit = 1", 'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
     for k, js in ov.items():
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
@@ -233,35 +232,36 @@ def photos_flow(p, lang):
 def guardians_flow(p, lang):
     errs = []; b, pg = new_page(p, errs); tag = f'[guardians {lang}]'
     onboard(pg, lang); pg.evaluate("window.open = () => null")   # links to WhatsApp/SMS/mail open nothing in the test
-    pg.click('[data-a=nav][data-v=together]'); check(pg, tag + ' empty'); pg.click('.stabs [data-v=guard]'); check(pg, tag + ' guardians empty')
+    pg.click('[data-a=nav][data-v=together]'); check(pg, tag + ' guardians empty')
     pg.click('[data-a=g-add]'); pg.click('[data-a=gf-save]')
     if pg.locator('#gfName').count() == 0: fail(f'{tag} saving a Guardian without a name should be refused')
     pg.fill('#gfName', 'Mamma'); pg.click('[data-a=gf-rel][data-v=parent]'); pg.click('[data-a=gf-via][data-v=whatsapp]'); pg.fill('#gfPhone', '+39 351 000 0000'); pg.click('[data-a=gf-save]')
-    pg.click('[data-a=g-add][data-k=g]'); pg.fill('#gfName', '<img src=x onerror=alert(1)>'); pg.click('[data-a=gf-via][data-v=email]'); pg.fill('#gfEmail', 'x@example.com'); pg.click('[data-a=gf-save]')
+    check(pg, tag + ' one guardian'); pg.click('[data-a=g-add][data-k=g]'); pg.fill('#gfName', '<img src=x onerror=alert(1)>'); pg.click('[data-a=gf-via][data-v=email]'); pg.fill('#gfEmail', 'x@example.com'); pg.click('[data-a=gf-save]')
     if pg.locator('img[src=x]').count(): fail(f'{tag} names are not escaped (HTML injection)')
     if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} expected 2 Guardians')
     check(pg, tag + ' two guardians')
-    pg.locator('[data-a=g-edit][data-k=g]').first.click(); pg.fill('#gfName', 'Mamma Rosa'); pg.click('[data-a=gf-save]')
+    pg.click('#gsetGo'); check(pg, tag + ' guardian settings'); pg.locator('[data-a=g-edit][data-k=g]').first.click(); pg.fill('#gfName', 'Mamma Rosa'); pg.click('[data-a=gf-save]')
     if pg.evaluate("window.BreathTest.D.guardians[0].name") != 'Mamma Rosa': fail(f'{tag} editing a Guardian failed')
     pg.locator('[data-a=g-send]').first.click(); pg.wait_for_timeout(300)
     if pg.evaluate("window.BreathTest.D.checkins.length") < 1: fail(f'{tag} sending an update was not logged')
     pg.click('[data-a=g-add][data-k=s]'); pg.fill('#gfName', 'Luca'); pg.click('[data-a=gf-save]')
+    tog(pg, 'guard'); check(pg, tag + ' somebody I support')
     pts0 = pg.evaluate("window.BreathTest.D.points")
     for i in range(7):
         pg.click('[data-a=s-cheer]'); check(pg, tag + ' cheer picker') if i == 0 else None; pg.click(f'[data-a=cheer-pick][data-v="{1 + i % 4}"]'); pg.wait_for_timeout(150)
     got = pg.evaluate("window.BreathTest.D.points") - pts0
     if got > 10 + 5 + 10: fail(f'{tag} cheer points are not capped (+{got})')   # 5 cheers x 2, plus at most a mission and a badge
     if pg.evaluate("window.BreathTest.D.cheersSent.length") != 7: fail(f'{tag} cheers not logged')
-    pg.click('[data-a=ck-on]'); check(pg, tag + ' check-in on'); pg.select_option('select[data-a=ck-day]', '3')
+    pg.click('#gsetGo'); pg.click('[data-a=ck-on]'); check(pg, tag + ' check-in on'); pg.select_option('select[data-a=ck-day]', '3')
     if pg.evaluate("window.BreathTest.D.settings.checkin.day") != 3: fail(f'{tag} check-in day not saved')
     pg.locator('[data-a=g-rm]').nth(1).click(); pg.click('[data-a=g-rm-no]')
     if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} "No" still removed a Guardian')
     pg.locator('[data-a=g-rm]').nth(1).click(); pg.click('[data-a=g-rm-yes]')
     if pg.evaluate("window.BreathTest.D.guardians.length") != 1: fail(f'{tag} removing a Guardian failed')
-    pg.click('[data-a=be-guardian]'); n = pg.locator('.ibtn').count(); pg.click('.stabs [data-v=people]'); pg.click('[data-a=invite]'); pg.wait_for_timeout(300)
+    pg.click('[data-a=be-guardian]'); n = pg.locator('.ibtn').count(); tog(pg, 'people'); pg.click('[data-a=invite]'); pg.wait_for_timeout(300)
     copied = pg.evaluate('window.__copied')
     if not copied or not all('releases/latest/download/Breath.apk' in c for c in copied[-2:]): fail(f'{tag} invite texts must contain the download link: {copied[-2:]}')
-    n0 = n; n = pg.locator('.ibtn').count()
+    tog(pg, 'with'); n0 = n; n = pg.locator('.ibtn').count()
     if n + n0 < 6: fail(f'{tag} expected info buttons on every Together section, found {n + n0}')
     for i in range(n):
         pg.locator('.ibtn').nth(i).click(); pg.wait_for_timeout(120)
@@ -269,7 +269,7 @@ def guardians_flow(p, lang):
         body = pg.locator('.ov p').last.inner_text()
         if len(body) < 40 or 'info_' in body: fail(f'{tag} info text {i} missing: {body!r}')
         pg.locator('button[data-a=info-close]').click(); pg.wait_for_timeout(80)
-    pg.click('[data-a=ch-join]'); pg.click('[data-a=ch-join]')
+    pg.click('[data-a=ch-join]'); pg.click('[data-a=mon-see]'); check(pg, tag + ' month'); pg.click('.ov [data-a=ch-join]'); pg.click('button[data-a=mon-x]')
     if any(pg.evaluate("Object.values(window.BreathTest.D.chJoined || {})")): fail(f'{tag} leaving the monthly challenge failed')
     check(pg, tag + ' end')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
@@ -384,7 +384,7 @@ def cloud_flow(p, lang):
         route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
     errs = []; b, pg = new_page(p, errs, h); tag = f'[cloud {lang}]'
     onboard(pg, lang)
-    pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(1200)
+    pg.click('[data-a=nav][data-v=together]'); tog(pg, 'feed'); pg.wait_for_timeout(1200)
     # --- feed (the default tab online)
     check(pg, tag + ' feed')
     if 'Two stops early' not in pg.inner_text('body'): fail(f'{tag} feed post not shown')
@@ -468,7 +468,7 @@ def cloud_flow(p, lang):
         if pg.locator('.ov [data-a=cal-add]').count() != 1: fail(f'{tag} add-to-calendar missing')
         pg.click('[data-a=rem-save]'); pg.wait_for_timeout(300)
         if not pg.evaluate("!!(window.BreathTest.D.chRem || {}).ch1"): fail(f'{tag} reminders not saved')
-    pg.click('[data-a=chx-open][data-v=ch1]'); pg.wait_for_timeout(400); check(pg, tag + ' challenge board'); pg.locator('button[data-a=chb-close]').click()
+    pg.click('[data-a=ch-see][data-v=ch1]'); pg.wait_for_timeout(120); check(pg, tag + ' one challenge'); pg.click('[data-a=chx-open][data-v=ch1]'); pg.wait_for_timeout(400); check(pg, tag + ' challenge board'); pg.locator('button[data-a=chb-close]').click(); pg.click('button[data-a=chs-x]')
     pg.click('[data-a=chx-new]'); pg.wait_for_timeout(600); check(pg, tag + ' new challenge (together)')
     pg.click('[data-a=chn-type][data-v=distance]'); pg.fill('#chTitle', '50 km by bike'); pg.select_option('#chKind', 'bike'); pg.fill('#chGoal', '50')
     if pg.locator('.chF').count(): pg.locator('.chF').first.check()
@@ -517,14 +517,12 @@ def cloud_flow(p, lang):
     tog(pg, 'people'); pg.wait_for_timeout(600)
     prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
     if not prof or prof[-1].get('shares_circle') is not False: fail(f'{tag} before consent the server must be told shares_circle=false')
-    tog(pg, 'guard'); pg.wait_for_timeout(300); pg.click('[data-a=consent]'); pg.wait_for_timeout(800)
+    tog(pg, 'gset'); pg.wait_for_timeout(300); pg.click('[data-a=consent]'); pg.wait_for_timeout(800)
     prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
     if prof[-1].get('shares_circle') is not True: fail(f'{tag} consent was not sent to the server')
     check(pg, tag + ' live circle')
     txt = pg.inner_text('body')
     if 'ABCD2345' not in txt: fail(f'{tag} invite code not shown')
-    row = pg.locator('.row:has([data-a=live-rm][data-v="%s"])' % SUP).inner_text()
-    if '0' in row.replace('00', ''): fail(f'{tag} a supporter row shows numbers the server did not send: {row!r}')
     pg.click(f'[data-a=sees-km]'); pg.wait_for_timeout(800)
     prof = [json.loads(c[2])[0] for c in calls if c[1] == '/rest/v1/profiles' and c[2]]
     if prof[-1].get('share_km') is not False: fail(f'{tag} hiding km was not sent to the server')
@@ -532,12 +530,13 @@ def cloud_flow(p, lang):
         pg.fill('#joinCode', code); pg.click('[data-a=join]'); pg.wait_for_timeout(600)
         exp = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k] || window.I18N.en[k]", want).split('{')[0].strip()
         if exp and exp not in pg.inner_text('body'): fail(f'{tag} join {code}: message "{exp}" not shown')
-    pg.click(f'[data-a=live-rm][data-v="{SUP}"]'); check(pg, tag + ' remove confirm'); pg.click('[data-a=live-rm-yes]'); pg.wait_for_timeout(600)
+    tog(pg, 'guard'); pg.wait_for_timeout(500); check(pg, tag + ' guardian page'); pg.click(f'.gchips [data-v="{SUP}"]'); pg.wait_for_timeout(600); pg.click('[data-a=prof-more]'); pg.click('[data-a=live-rm-yes]'); check(pg, tag + ' remove confirm'); pg.click('[data-a=sure-yes]'); pg.wait_for_timeout(600)
     if not any(c[1].endswith('/rpc/leave_circle') and SUP in (c[2] or '') for c in calls): fail(f'{tag} removing a supporter did not call the server')
-    if pg.locator(f'[data-a=live-rm][data-v="{SUP}"]').count(): fail(f'{tag} removed supporter still listed')
+    if pg.locator(f'.gchips [data-v="{SUP}"]').count(): fail(f'{tag} removed supporter still listed')
+    tog(pg, 'gset')
     pg.click('[data-a=new-code]'); pg.wait_for_timeout(600)
     if 'NEWC0DE9' not in pg.inner_text('body'): fail(f'{tag} new code not shown')
-    pg.click(f'[data-a=cheer-open][data-v="{MEM}"]'); pg.click('[data-a=cheer-send][data-v="1"]'); pg.wait_for_timeout(500)
+    pg.evaluate("(v) => BreathTest.A['cheer-open']({ dataset: { v, n: 'X' } })", MEM); pg.click('[data-a=cheer-send][data-v="1"]'); pg.wait_for_timeout(500)
     lim = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'cheerLimit')
     if lim not in pg.inner_text('body'): fail(f'{tag} cheer limit message not shown')
     # friends: search, requests both ways, Breath ID, blocking
@@ -650,7 +649,7 @@ def cloud_flow(p, lang):
     pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.wait_for_timeout(300); pg.click('[data-a=prof-more]'); pg.click('[data-a=ppl-block-ask]'); check(pg, tag + ' block confirm'); pg.click('[data-a=ppl-block]'); pg.wait_for_timeout(700)
     if state['blocked'] != ['p-ana'] or pg.locator('[data-a=ppl-open][data-v=p-ana]').count(): fail(f'{tag} blocking failed')
     # links: my code link, "offer support" link, and opening links from others
-    tog(pg, 'guard'); pg.wait_for_timeout(200); pg.click('[data-a=share-code]'); pg.wait_for_timeout(200); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(800)
+    tog(pg, 'gset'); pg.wait_for_timeout(200); pg.click('[data-a=share-code]'); pg.wait_for_timeout(200); pg.click('[data-a=be-guardian]'); pg.wait_for_timeout(800)
     copied = pg.evaluate('window.__copied')
     if not any('join.html?c=NEWC0DE9&t=s' in c for c in copied): fail(f'{tag} code link missing in shared text: {copied}')
     if not any('join.html?c=NEWC0DE9&t=g' in c for c in copied): fail(f'{tag} offer-support link missing in shared text: {copied}')

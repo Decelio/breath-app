@@ -90,7 +90,7 @@ Breath macht jeden Spaziergang, Lauf und jede Radtour zu einem kleinen Gewinn f�
 • Guardians: Lass Eltern, Partner oder Freunde deine Fortschritte begleiten und dich anfeuern. Du entscheidest, was sie sehen.
 • Virtueller Kaffee: Alle 5 km zu Fuß füllt sich in Breath eine Tasse. Noch macht kein Café mit.
 • Melde eine kaputte Bank, einen dunklen Weg oder Müll in deiner Stadt mit einem Foto.
-• Fünf Sprachen und sechs Farbthemen, inklusive Dunkelmodus.
+• Fertige Looks, auch ein dunkler für die Nacht.
 
 Keine Werbung. Kein Verkauf von Daten. Deine Aktivitäten bleiben auf deinem Handy, außer du trittst dem Live-Kreis bei, und du kannst jederzeit alles löschen.
 

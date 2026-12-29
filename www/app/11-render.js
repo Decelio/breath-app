@@ -4,21 +4,21 @@
 const BACK = [['sure'], ['exit'], ['leave'], ['prMsg'], ['prom'], ['skTry'], ['later'], ['trAsk'], ['ten'], ['daily'], ['life'], ['placeAsk'], ['duel'], ['gpEdit'], ['login', () => A['login-x']()], ['twin'], ['plan', () => planClose()], ['crop', () => cropEnd(null)], ['view'], ['bgAsk'], ['mapBig'], ['info'], ['why'], ['cof'], ['more'], ['up'], ['bell', () => closeBell()], ['tt'], ['shareTxt', () => A['shr-close']()],
   ['cv', () => { const c = S.cv, k = ['view', 'menu', 'info', 'muteAsk', 'micAsk', 'att', 'poll'].find((x) => c[x]); if (k) { c[k] = null; render(true); } else if (c.search != null) { c.search = null; render(true); } else Chat.close(); }],
   ['voice', () => voiceClose()], ['modNote'], ['rep'], ['likers'], ['fList'], ['pageEdit'], ['con'], ['postEdit', () => peLeave()], ['posting', () => postLeave()], ['post', () => A['post-close']()], ['gp', () => A['gp-x']()], ['avZoom'], ['personMore'], ['person', () => A['ppl-close']()], ['group', () => { S.group = null; chatPoll(false); render(true); }],
-  ['remFor'], ['chBoard'], ['chNew'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
+  ['remFor'], ['chBoard'], ['chNew'], ['chSee'], ['race'], ['mon'], ['joinAsk'], ['hcHelp'], ['pick'], ['share', () => { if (S.share.tool) { S.share.tool = ''; render(true); shSnap(S.share.tpl); } else A['sh-close'](); }], ['cheerFor'], ['report'], ['breathe', () => A['breathe-close']()], ['detail', () => A['detail-close']()], ['day'], ['voiceText'], ['cheerPick'], ['gForm'], ['cvNew'], ['gNew'], ['hSel']];
 function goBack() {
   if (window.Mention && Mention.open()) { Mention.hide(); return 'closed'; }
   const b = BACK.find(([k]) => S[k]); if (b) { if (b[1]) b[1](); else { S[b[0]] = null; render(true); } return 'closed'; }
   if (S.screen === 'track') { trkClose(); return 'track'; }
   if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } return 'ob'; }
   if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); return 'sub'; }
-  if (S.screen === 'together' && Cloud.enabled && S.togTab !== 'feed') { A['tog-tab']({ dataset: { v: 'feed' } }); return 'tab'; }
+  if (S.screen === 'together' && S.togTab !== 'guard') { A['tog-tab']({ dataset: { v: socUp() } }); return 'tab'; }
   if (S.screen === 'insights' && S.insTab !== 'history') { S.insTab = 'history'; render(); return 'tab'; }
   const p = NAV.pop(); if (p) { S.togTab = p.tg; S.insTab = p.it; go(p.s, true); if (p.m) { S.meSub = p.m; render(); } return 'prev'; }
   if (S.screen !== 'home') { go('home', true); return 'home'; }
   S.exit = 1; render(true); return 'ask';   // his wish of 2026-12-26: never out of the app without a question
 }
 const NAV = [];   // where the person came from: the phone's back button returns there
-function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.screen && ['home', 'insights', 'together', 'me'].includes(S.screen)) { NAV.push({ s: S.screen, m: S.meSub, tg: S.togTab, it: S.insTab }); if (NAV.length > 20) NAV.shift(); } if (screen === 'home') NAV.length = 0; if (window.Tree && D.profile.onboarded) setTimeout(() => Tree.greet(screen), 900); if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
+function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.screen && ['home', 'insights', 'together', 'me'].includes(S.screen)) { NAV.push({ s: S.screen, m: S.meSub, tg: S.togTab, it: S.insTab }); if (NAV.length > 20) NAV.shift(); } if (screen === 'home') NAV.length = 0; if (window.Tree && D.profile.onboarded && screen !== 'together') setTimeout(() => Tree.greet(screen), 900); if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {
   if (screen === 'together' && Cloud.enabled) { loadFeed(); Chat.loadChats(); checkServer(); loadCoffee(); loadPeople(); loadGroups(); loadChallenges(); try { S.circle = await Cloud.circle(); S.cheersIn = await Cloud.cheers(); S.week = await Cloud.week().catch(() => S.week); S.offers = await Cloud.offers().catch(() => S.offers); } catch (e) { S.circle = S.circle || []; } if (S.screen === 'together') render(true); }
   if (screen === 'me' && Cloud.enabled) { const sig = () => (S.myPage ? [S.myPage.moderator, S.myPage.public].join() : ''), was = sig(); loadMyPage().then(() => { if (sig() !== was && S.screen === 'me' && !S.meSub) render(true); }); }   // the moderator's rows hang on it
@@ -131,8 +131,8 @@ function notifGo(n) {
   if (n.type === 'coffee') return A.coffee();
   if (/^promise/.test(n.type)) return guardGo();
   if (n.type === 'nudge_water' || n.type === 'nudge_sit' || n.type === 'nudge') { go('home'); return; }
-  if (n.type === 'challenge') { go('together'); S.togTab = 'challenges'; render(true); return loadChallenges(); }
-  if (n.type === 'group') { go('together'); S.togTab = 'groups'; render(true); return loadGroups(); }
+  if (n.type === 'challenge') { go('together'); S.togTab = 'with'; render(true); return loadChallenges(); }
+  if (n.type === 'group') { go('together'); S.togTab = 'with'; render(true); return loadGroups(); }
   go('together'); S.togTab = 'people'; render(true); openPerson(who, n.actor_name);
 }
 // A person's page (my own too): the public side from page_view(), and for friends and Guardians the private side from profile_view()
@@ -254,7 +254,7 @@ function render(keepScroll) {
   const oldC = chatNode(); let preC = ''; if (!oldC) killMap();
   const V = { ob: vOb, home: vHome, track: vTrack, summary: vSummary, insights: vInsights, together: vTogether, me: vMe, impact: vImpact }[S.screen];
   let html = oldC ? '' : vMini() + V() + (['home', 'insights', 'together', 'me'].includes(S.screen) ? vNav() + (window.Tree && S.screen !== 'home' && !(S.screen === 'insights' && (S.hSel || S.insTab === 'mapTab')) ? Tree.fab() : '') : '') + (S.cv ? '<!--o-->' : '');
-  if (S.login) html += vLogin(); if (S.twin) html += vTwin(); if (S.more) html += vMore(); if (S.up) html += vUp(); if (S.plan) html += vPlan(); if (S.gForm) html += vGForm(); if (S.con) html += vCon(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
+  if (S.login) html += vLogin(); if (S.twin) html += vTwin(); if (S.more) html += vMore(); if (S.chSee) html += vChSee(); if (S.race) html += vRace(); if (S.mon) html += vMon(); if (S.up) html += vUp(); if (S.plan) html += vPlan(); if (S.gForm) html += vGForm(); if (S.con) html += vCon(); if (S.cheerPick) html += vCheerPick(); if (S.voiceText) html += vVoiceText();
   if (S.day) html += vDay(); if (S.detail) html += vDetail(); if (S.ten) html += vTen(); if (S.trAsk) html += vTrAsk(); if (S.daily) html += vDaily(); if (S.prom) html += vPromSheet(); if (S.prMsg) html += vPromMsg(); if (S.skTry) html += vSkTry(); if (S.breathe) html += vBreathe(); if (S.report) html += vReport(); if (S.cheerFor) html += vCheer(); if (S.share) html += vShare(); if (S.pick) html += vPick(); if (S.hcHelp) html += vHcHelp(); if (S.joinAsk && D.profile.onboarded && S.screen !== 'ob' && S.screen !== 'impact') html += vJoinAsk(); if (S.chNew) html += vChNew(); if (S.chBoard) html += vChBoard(); if (S.remFor) html += vRemind(); if (S.group) html += vGroup(); if (S.gp) html += vGPage(); if (S.person) html += vPerson(); if (S.post) html += vPostSheet(); if (S.posting) html += vPosting(); if (S.gpEdit) html += vGpEdit(); if (S.duel) html += vDuelNew(); if (S.placeAsk) html += vPlaceAsk(); if (S.pageEdit) html += vPageEdit(); if (S.fList) html += vFollowList(); if (S.likers) html += vLikers(); if (S.rep) html += vRep(); if (S.modNote) html += vModNote(); html += vListening(); let chatC = ''; if (S.cv) { chatC = Chat.vChat(); preC = html; html = ''; } if (S.shareTxt) html += Chat.vShare(); if (S.tt) html += Tree.vSheet(); if (S.bell) html += vBell(); if (S.why) html += vWhy(); if (S.life) html += vLife(); if (S.later) html += vLater(); if (S.cof) html += vCof(); if (S.info) html += vInfo(); if (S.bgAsk) html += vBgAsk(); if (S.leave) html += vLeave(); if (S.exit) html += vExit(); if (S.view) html += vView(); if (S.crop) html += vCrop(); if (S.sure) html += vSure();
   // a refresh in the background (new chat message, bell) must not wipe what the person is typing
   const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && app.contains(ae) ? { id: ae.id, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : null;

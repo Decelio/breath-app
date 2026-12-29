@@ -53,7 +53,7 @@ function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col
   <div class="card col"><b>${t('vcCheck')}</b><div class="mut">${t('vcCheckH')}</div><button class="btn soft" data-a="vf-check">${ic('copy', 18)}${t('pd_copy')}</button></div>`; }
 function deviceInfo() {
   const ua = navigator.userAgent || '', and = (ua.match(/Android\s+([\d.]+)/) || [])[1] || '?', mdl = (ua.match(/;\s*([^;)]+)\s+Build\//) || [])[1] || '?';
-  return `Breath ${VERSION} · ${IOS ? 'iPhone app' : native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
+  return `Breath ${VERSION} · ${IOS ? 'iPhone app' : native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${skinCur() || 'breath'}`;
 }
 function vSupport() {
   return `${subHead(t('support'))}
@@ -127,8 +127,7 @@ function vSettings() {
    ${D.lang === 'fa' ? pickRow('calT', 'cal-set', [['jalali', t('calJ')], ['greg', t('calG')]], jalali() ? 'jalali' : 'greg') : ''}
    ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
    ${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}
-   <button class="set" data-a="me-sub" data-v="themes" style="width:100%;text-align:start;color:inherit"><div class="grow"><b>${t('skT')}</b><div class="mut">${t('skRow')}</div></div><b style="color:var(--green-d)">${!skinNow() ? t('sk_breath') : myLook(skinNow().id) ? esc(lookName(skinNow())) : t('sk_' + skinNow().id)}</b>${ic('chev', 18)}</button>
-   <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${!skinNow() && SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${!skinNow() && SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
+   <div class="col" style="padding:4px 0 14px;gap:8px;border-bottom:1.5px solid var(--line)"><button class="set" data-a="me-sub" data-v="themes" style="width:100%;text-align:start;color:inherit;border:0"><div class="grow"><b>${t('skT')}</b><div class="mut">${t('skRow')}</div></div><b style="color:var(--green-d)">${t('skAll')}</b>${ic('chev', 18)}</button>${lookRow()}</div>
    <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>
   <div class="row" style="gap:6px"><h3>${t('setTracking')}</h3>${ib('tracking')}</div><div class="card" style="padding:4px 18px">
    ${IOS ? '' : sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}

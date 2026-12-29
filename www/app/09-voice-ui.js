@@ -42,7 +42,7 @@ function vListening() { const v = S.voice; if (!v || v.st === 'window') return '
     ${v.btns ? '' : `<div class="row wrap" style="gap:8px;justify-content:center">${ex.map((k) => `<button class="chip" data-a="vf-ex" data-v="${k}">${t(k)}</button>`).join('')}</div>`}
     <div class="row" style="width:100%;gap:8px"><button class="btn line grow" data-a="vf-type">${ic('keyboard', 18)}${t('voiceType')}</button><button class="btn line grow" data-a="vf-close">${t('close')}</button></div></div></div>`; }
 // ---- what each wish does ----
-const V_OPEN = { settings: () => { go('me'); S.meSub = 'settings'; render(); }, bell: () => openBell(), guardian: () => guardGo(), friend: () => { go('together'); S.togTab = 'people'; render(true); }, challenge: () => { go('together'); S.togTab = 'challenges'; render(true); }, group: () => { go('together'); S.togTab = 'groups'; render(true); },
+const V_OPEN = { settings: () => { go('me'); S.meSub = 'settings'; render(); }, bell: () => openBell(), guardian: () => guardGo(), friend: () => { go('together'); S.togTab = 'people'; render(true); }, challenge: () => { go('together'); S.togTab = 'with'; render(true); }, group: () => { go('together'); S.togTab = 'with'; render(true); },
   chat: () => { go('together'); S.togTab = 'chats'; render(true); }, feed: () => { go('together'); S.togTab = 'feed'; render(true); }, page: () => { if (Cloud.enabled) A['my-page'](); }, photo: () => { go('me'); S.meSub = 'photos'; render(); }, map: () => { S.insTab = 'mapTab'; go('insights'); }, history: () => { S.insTab = 'history'; go('insights'); }, rank: () => { S.insTab = 'ranks'; go('insights'); }, reward: () => { S.slide = 3; go('impact'); }, home: () => go('home') };
 function voiceRange(per) { const d0 = new Date(), n = dayStart, m = (k) => new Date(d0.getFullYear(), d0.getMonth() + k, 1).getTime(); return { today: [n(0), n(-1)], yesterday: [n(1), n(0)], dby: [n(2), n(1)], week: [n(6), n(-1)], lastweek: [n(13), n(6)], month: [m(0), m(1)], lastmonth: [m(-1), m(0)], all: [0, n(-1)] }[per] || [n(0), n(-1)]; }
 function voiceStat(r) {
@@ -68,7 +68,7 @@ function doVoice(r, raw) {
     case 'water': { D.care = D.care && D.care.d === today() ? D.care : { d: today(), w: 0 }; for (let i = 1; i < r.n; i++) D.care.w++; A['water-add'](); return answer(tf('vWater', { n: num(careWater()) })); }
     case 'goal': D.profile.goalSteps = Math.max(1000, Math.min(40000, Math.round(r.n / 100) * 100)); save(); return answer(tf('vsGoalSet', { n: num(D.profile.goalSteps) }));
     case 'remind': D.settings.water = r.to; save(); scheduleReminders(true); return answer(t(r.to ? 'vsWaterOn' : 'vsWaterOff'));
-    case 'theme': D.settings.theme = r.to; save(); render(true); return answer(t('vsDone'));
+    case 'theme': pickSkin(r.to === 'dark' ? 'dark' : ''); return answer(t('vsDone'));
     case 'breathe': S.breathe = true; S.bt = 0; render(true); return answer(t('vBreathe'));
     case 'share': { const L = r.per && r.per !== 'last' ? D.acts.filter((x) => { const [a, b] = voiceRange(r.per); return x.ts >= a && x.ts < b; }) : D.acts.slice(-1); if (!L.length) return answer(t('histNone')); voiceClose(); return openShare(combineActs(L, L.length > 1 ? t('vp_' + r.per) : '').id); }
     case 'open': V_OPEN[r.to](); return answer(t('vOpen'));

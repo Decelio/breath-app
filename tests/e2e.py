@@ -58,8 +58,8 @@ def run(lang, theme, full):
         check('impact 1')
         for i in range(3): click('[data-a=impact-next]'); check(f'impact {i + 2}')
         click('[data-a=impact-next]'); pg.wait_for_timeout(2600)
-        pg.evaluate(f"document.documentElement.dataset.theme='{theme}'")
-        click('[data-a=nav][data-v=me]'); click('[data-a=me-sub][data-v=settings]'); click(f'[data-a=theme][data-v={theme}]'); check('settings'); click('[data-a=me-back]')
+        pass
+        click('[data-a=nav][data-v=me]'); click('[data-a=me-sub][data-v=settings]'); pg.evaluate(f"pickSkin('{'' if theme == 'nature' else theme}')"); check('settings'); click('[data-a=me-back]')
         click('[data-a=nav][data-v=home]'); check('home')
         if full:
             for kind in ['hike', 'bike']:
@@ -85,12 +85,12 @@ def run(lang, theme, full):
             click('[data-a=cal-m][data-v="-1"]'); check('calendar last month')
             click('[data-a=nav][data-v=home]'); click('.garden .on'); check('day from home week'); click('[data-a=day-close]')
             click('[data-a=nav][data-v=together]'); check('together empty')
-            click('.stabs [data-v=guard]'); check('guardians'); click('[data-a=g-add]'); check('guardian form'); click('[data-a=gf-via][data-v=email]'); check('guardian form email')
+            click('[data-a=g-add]'); check('guardian form'); click('[data-a=gf-via][data-v=email]'); check('guardian form email')
             pg.fill('#gfName', 'Mum'); pg.fill('#gfEmail', 'mum@example.com'); click('[data-a=gf-save]'); check('together with guardian')
-            click('[data-a=g-add][data-k=s]'); pg.fill('#gfName', 'Luca'); click('[data-a=gf-save]')
-            click('[data-a=s-cheer]'); check('cheer picker'); click('[data-a=cheerpick-close]')
-            click('[data-a=ck-on]'); check('check-in on'); click('[data-a=g-rm]'); check('remove confirm'); click('[data-a=g-rm-yes]'); check('after remove')
-            click('.stabs [data-v=people]'); click('[data-a=ch-join]'); check('challenge joined')
+            click('#gsetGo'); check('guardian settings'); click('[data-a=g-add][data-k=s]'); pg.fill('#gfName', 'Luca'); click('[data-a=gf-save]')
+            click('.scr [data-a=tog-tab][data-v=guard]'); check('somebody I support'); click('[data-a=s-cheer]'); check('cheer picker'); click('[data-a=cheerpick-close]')
+            click('#gsetGo'); click('[data-a=ck-on]'); check('check-in on'); click('[data-a=g-rm]'); check('remove confirm'); click('[data-a=g-rm-yes]'); check('after remove'); click('.scr [data-a=tog-tab][data-v=guard]')
+            click('.stabs [data-v=with]'); click('[data-a=ch-join]'); check('challenge joined')
             click('[data-a=nav][data-v=me]'); check('me')
             for sub in ['photos', 'badges', 'reports', 'settings', 'tools', 'data', 'support', 'about']:
                 click(f'[data-a=me-sub][data-v={sub}]'); check('me/' + sub); click('[data-a=me-back]')
@@ -100,8 +100,7 @@ def run(lang, theme, full):
             click('[data-a=me-sub][data-v=data]'); click('[data-a=delete]'); check('delete confirm')
         for e in sorted(set(errs)): PROBLEMS.append(f'{tag} {e}')
         b.close()
-combos = [('en', 'rainbow', True), ('fa', 'rainbow', True), ('en', 'blossom', True), ('fa', 'dark', True), ('en', 'ocean', True),
-          ('en', 'fresh', False), ('en', 'lavender', False), ('fa', 'lavender', False)]
+combos = [('en', 'nature', True), ('fa', 'nature', True), ('fa', 'dark', True), ('en', 'dark', True)]   # 1.0.51: the colour themes are gone, looks took their place
 if len(sys.argv) > 1: combos = [c for c in combos if c[0] == sys.argv[1]]
 for c in combos: run(*c)
 for x in PROBLEMS: print(x)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.51 (2026-12-29)
+Server: nothing new (schema stays 1.0.50).
+- Social in order (his wish: "crowded again and not to be understood"; plan approved 2026-12-29, issue 26). Four tabs: Guardian, Together, Feed, Chats; it opens on Guardian (www/app/16k-together.js). Guardian: my promise, my Guardians, the people I guard with one button each. Together: group against group, my challenges with the step race and the 50 km of the month, my groups. Somebody new sees one sentence and one button.
+- Looks took the place of the colour themes in Settings (his wish). Rainbow, fresh, ocean, blossom and lavender are gone; who used one has Breath again. The dark one stays as the look "Breath at night", so that nobody loses dark mode.
+- Ending a Guardian asks first, and the person goes from the page at once.
+Moved: people (search, requests, my Breath ID, friends, invite) from a tab to the search button at the top; public pages behind it; groups and challenges out of "+", which is gone from the top; what Guardians see, reminders, people without Breath and the code to the last row of Guardian; group against group starts in "New challenge"; sharing, reminders, calendar and deleting of a challenge open with a tap on it.
+Removed: the card of virtual coffee in Social (it is in Settings), the sentence of the sapling over the buttons of Social, the five colour themes.
+
 ## 1.0.50 (2026-12-28)
 Server: run supabase/schema.sql (schema 1.0.50).
 - Admin panel for moderators (Settings, Admin panel; www/app/16j-admin.js): totals and 14 days, people by name or Breath ID with suspending (7, 30, 365 days, with a reason) and lifting, health of the server and of the notifications, a word to everybody (a card on Home for two weeks, no ringing). admin_overview, admin_people, admin_suspend, admin_health, news_send, news_drop, news_now; tests/e2e_admin.py. No messages, places, routes, steps or kilometres of one person.
