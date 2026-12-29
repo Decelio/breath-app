@@ -9,6 +9,8 @@ const Pics = (() => { let db = null; const open = () => db || (db = new Promise(
 const unsaved = (a, p) => Object.defineProperty(a, 'pts', { value: p, writable: true, configurable: true, enumerable: false });
 // all or nothing: marked as stored only after the phone has really written them
 async function keepRoutes(L) { L = L.filter((a) => a.pts && a.pts.length && !a.rt); if (!L.length || !await Pics.putAll(L.map((a) => ['r' + a.id, a.pts]))) return false; L.forEach((a) => { a.rt = 1; unsaved(a, a.pts); }); save(); return true; }
+// one route, now: somebody opens the share page before all routes are read, or reading failed the first time
+async function routeNow(a) { for (const x of a && a.list ? a.list : a ? [a] : []) if (x.rt && !(x.pts || []).length) { const p = await Pics.get('r' + x.id).catch(() => null); if (p && p.length) unsaved(x, p); } }
 async function loadRoutes() {
   const L = D.acts.filter((a) => a.rt && !a.pts); L.forEach((a) => unsaved(a, []));
   if (L.length) { const R = await Pics.getAll(L.map((a) => 'r' + a.id)); L.forEach((a, i) => { if (R[i]) unsaved(a, R[i]); }); }

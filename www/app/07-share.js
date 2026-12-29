@@ -165,9 +165,13 @@ const urlData = async (u) => new Promise(async (ok, no) => { try { const r = new
 let shareSeq = 0;
 async function openShare(id) { const a = findAct(id); if (!a) return; const o = shareOpts();
   if (a.list) o.col = 'multi'; else if (o.col === 'multi') o.col = 'orange';
-  S.share = Object.assign(o, { id, base: id, tpl: '' }); const ph = await actPhotos(a); if (S.share !== o) return; if (ph.length) o.photo = ph[0].big;
+  S.share = Object.assign(o, { id, base: id, tpl: '' }); await routeNow(a); const ph = await actPhotos(a); if (S.share !== o) return; if (ph.length) o.photo = ph[0].big;
   const L = shareTpls(a), last = (D.settings.share || {}).tpl; o.tpl = ph.length && !L.includes('map') ? 'photo' : L.includes(last) && (last !== 'photo' || o.photo) ? last : L[0]; render(true); shSnap(o.tpl); paintShare(); }
 const openSa = openShare;
+// no route = no map, no film and no line on the share page. Until 1.0.55 they were simply missing and nobody was told why (his question of 2026-12-29).
+function routeWhy(a) { if (!a || isYoung()) return ''; const P = actPriv(a); if (P.segs.length) return ''; if (P.hidden) return 'hid'; if ((a.list || [a]).some((x) => x.rt)) return 'gone'; return a.auto || (a.list && a.list.every((x) => x.auto)) ? 'auto' : 'none'; }
+function vNoRoute(a) { const w = routeWhy(a); if (!w) return ''; const need = w === 'auto' && native && (!D.settings.autoGps || S.gpsOk === false), b = (v, k) => `<button class="btn sm" data-a="nr-go" data-v="${v}">${t(k)}</button>`;
+  return `<div class="sh-why" id="noRoute" role="status"><b>${t(w === 'hid' ? 'nrT_hid' : w === 'gone' ? 'nrT_gone' : 'nrT')}</b><span>${t(need ? 'nr_off' : 'nr_' + w)}${w === 'auto' && /xiaomi|redmi|poco/i.test(D.maker || '') ? ' ' + t('nrMi') : ''}</span>${w === 'hid' ? b('hid', 'nrB_hid') : need ? b('on', 'detGpsOn') : w === 'auto' ? b('check', 'nrB_check') : ''}</div>`; }
 // Draw the picture on screen first, then its neighbours, one after the other.
 async function paintShare() { const s = S.share; if (!s) return; const a = findAct(s.id), seq = ++shareSeq; if (!a) return; const L = shareTpls(a), i = Math.max(0, L.indexOf(s.tpl)), order = [L[i], L[i + 1], L[i - 1], ...L].filter((k, j, q) => k && q.indexOf(k) === j);
   for (const k of order) { if (seq !== shareSeq || S.share !== s) return; if (s.img[k] || (k === 'photo' && !s.photo)) continue; let r, u = null, pv = null; const tw = k in FILM ? FILM[k].base : Object.keys(FILM).find((q) => FILM[q].base === k); if (tw && s.img[tw]) { try { [u, pv] = await Promise.all([s.img[tw], s.pv[tw]].map(async (q) => URL.createObjectURL(await (await fetch(q)).blob()))); r = { note: s.note[tw] }; } catch (e) { u = null; } } if (!u) try { r = await drawShare(a, Object.assign({}, s, { tpl: k })); u = await canvasUrl(r.canvas, r.png); pv = await smallUrl(r.canvas, r.png); r.canvas.width = r.canvas.height = 1; } catch (e) { r = { note: 'shareErr' }; }

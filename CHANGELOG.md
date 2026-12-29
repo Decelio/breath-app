@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.56 (2026-12-29)
+Server unchanged (1.0.55).
+- "Why is there no way to share the path?" (his question, with four pictures): the walk had no usable route, so map, film and line were left out without a word. The share page now says why (found without location, hidden by privacy, not readable) and has the button that helps; on Xiaomi phones also a word about Autostart and battery.
+- The share page reads the route again when it was not loaded yet.
+- Distances from steps or time carry the sign for an estimate everywhere.
+Moved or removed: nothing.
+
 ## 1.0.55 (2026-12-29)
 Server: run update-1.0.55.sql (short, from 1.0.54) or schema.sql.
 What Google Play asks for (his yes of 2026-12-29: "do everything ... only tell me what you removed or changed"):

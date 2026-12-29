@@ -1,7 +1,7 @@
 // steps, streaks, points, missions, badges, the phone's step sensor, reminders
 // ---------- derived numbers ----------
 const actPts = (a) => a.km * (PTS_PER_KM[a.kind] || 0);
-const approx = (a) => (a.est ? '≈ ' : '');
+const approx = (a) => (a.est || (a.auto && !a.gps) ? '≈ ' : '');   // found by itself without a measured route: the distance comes from steps or time
 function actsSince(days) { const from = Date.now() - days * 864e5; return D.acts.filter((a) => a.ts >= from); }
 const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
 const webSteps = () => { const T = S.trk; return Math.round(sum(onDay(today()).filter((a) => FOOT[a.kind]), (a) => a.steps || 0) + (T && T.start && FOOT[T.kind] ? T.m / stride() : 0)); };   // steps of recorded walks

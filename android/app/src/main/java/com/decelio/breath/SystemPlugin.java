@@ -50,7 +50,7 @@ public class SystemPlugin extends Plugin {
     public void source(PluginCall call) {
         String s = null; android.content.pm.PackageManager m = getContext().getPackageManager(); String me = getContext().getPackageName();
         try { s = android.os.Build.VERSION.SDK_INT >= 30 ? m.getInstallSourceInfo(me).getInstallingPackageName() : m.getInstallerPackageName(me); } catch (Exception e) { /* unknown: like an APK */ }
-        JSObject r = new JSObject(); r.put("play", "com.android.vending".equals(s)); call.resolve(r);
+        JSObject r = new JSObject(); r.put("play", "com.android.vending".equals(s)); r.put("maker", android.os.Build.MANUFACTURER); call.resolve(r);
     }
 
     @PluginMethod
