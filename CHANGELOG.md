@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.55 (2026-12-29)
+Server: run update-1.0.55.sql (short, from 1.0.54) or schema.sql.
+What Google Play asks for (his yes of 2026-12-29: "do everything ... only tell me what you removed or changed"):
+- Terms of use (website/terms.html, with the standards for the safety of children). New people agree with the button on the page with name and age; everybody else sees the rules once before Social. Home, recording and History are never locked. The server keeps version and time.
+- Under 13: nothing online. Steps, ways, health and looks work on the phone.
+- A group can be reported; the moderators can remove its name, text and picture.
+- An app from Google Play: notice of a new version (Google's own in-app update), no timetables of trams and buses (Transitous may not be used there), instead a button to Google Maps.
+- The question before "location all the time" says in its first words that the location is collected, also when the app is closed.
+- docs/google-play.md has the answer for every form.
+Moved or removed: friends, chats, rankings and posts for people under 13; trams and buses in the version from Google Play only.
+
 ## 1.0.54 (2026-12-29)
 Server: run schema.sql again (1.0.54).
 - Hidden days (his wish): one day or several, from one Guardian, some or all of them; up to two months ahead. Ways in: a day in History, holding a day in the calendar, Social > Guardian > last row (www/app/16m-hide.js). Table day_hides; the day is missing in every number a Guardian sees (single days, sums, garden, race of the week, rankings, running promise). A kept promise stays kept. The Guardian reads "nothing to show", never "quiet".

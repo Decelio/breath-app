@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(VoicePlugin.class);
         registerPlugin(RoutePlugin.class);
         registerPlugin(ContactsPlugin.class);
+        registerPlugin(UpdatePlugin.class);
         super.onCreate(savedInstanceState);
         keepAboveKeyboard();
     }

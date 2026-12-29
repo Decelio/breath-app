@@ -924,6 +924,14 @@ do $$ declare bad text; begin
     and p.proname not in ('activities_once', 'admin_overview', 'bg_key', 'bg_put', 'bg_tidy', 'challenge_board', 'challenge_progress', 'coffee_check', 'coffee_cups', 'coffee_points', 'coffee_way', 'delete_my_data', 'duel_now', 'group_board', 'group_km', 'group_page', 'my_challenges', 'place_board', 'promise_done', 'purge_inactive', 'redeem_offer', 'steps_put');
   if bad is not null then raise exception 'shows days without asking whether they are hidden: %', bad; end if;
 end $$;
+-- 1.0.55: the terms of use, and reports about a group
+reset role; insert into auth.users(id) select ('00000000-0000-0000-0000-00000000550' || i)::uuid from generate_series(1, 2) i on conflict do nothing; insert into profiles(id, display_name, age_band) select ('00000000-0000-0000-0000-00000000550' || i)::uuid, 'Trm' || i, '25-34' from generate_series(1, 2) i on conflict (id) do nothing;
+insert into groups(id, name, about, visibility, owner) values ('00000000-0000-0000-0055-000000000001', 'Bad words', 'worse words', 'public', '00000000-0000-0000-0000-000000005501'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-000000005502'); select terms_accept('2026-12-29'); select t.fails($$select terms_accept('x')$$, 'bad_version'); reset role; select t.ok((select terms_v = '2026-12-29' and terms_at is not null from profiles where id = '00000000-0000-0000-0000-000000005502'), 'kept who agreed'); set role authenticated;
+select t.as_user('00000000-0000-0000-0000-000000005502'); select report_content('group', '00000000-0000-0000-0055-000000000001', 'spam'); reset role;
+insert into moderators values ('00000000-0000-0000-0000-000000005001') on conflict do nothing; set role authenticated; select t.as_user('00000000-0000-0000-0000-000000005001');
+select t.ok((select count(*) = 1 from mod_queue() q where q ->> 'target' = 'group' and q ->> 'body' like 'Bad words%'), 'the moderators see it'); select mod_decide('group', '00000000-0000-0000-0055-000000000001', 'remove', 'insults'); reset role;
+select t.ok((select name like 'Group %' and about is null and visibility = 'invite' from groups where id = '00000000-0000-0000-0055-000000000001'), 'name and text are gone'); select t.ok((select count(*) = 0 from content_reports where target = 'group' and resolved_at is null), 'settled');
 select 'SOCIAL_RULES_OK' as result;
 -- 1.0.29: without an account only the version number may be asked, and nobody can ask who is friends with whom or who blocked whom
 reset role;

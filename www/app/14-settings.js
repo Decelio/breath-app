@@ -90,7 +90,7 @@ function vAbout() {
   <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
    <div class="mut">• MapLibre GL JS (BSD-3-Clause)<br>• OpenFreeMap, © OpenMapTiles<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• QR Code Generator, Kazuhiko Arase (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
   <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
-   <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
+   <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a><a class="btn soft" href="${termsUrl()}">${t('tmRead')}</a></div>`;
 }
 // Where do my steps come from, how often were they read, how long did Android let Breath sleep? The same page in two copies of the app (Dual) shows at once why they differ.
 async function loadStepDiag() { if (Steps && Steps.getDaily) { try { S.stepDiag = await Steps.getDaily(); } catch (e) { S.stepDiag = {}; } } else S.stepDiag = {}; S.stepHc = await healthDays(); await loadDet(); if (S.meSub === 'steps') render(true); }

@@ -1,7 +1,7 @@
 // what every button does (table A), clicks and inputs
 // ---------- actions ----------
 const A = {
-  'ob-next': async () => { obStore(); if (S.obEdit) { obFinish(); return; }
+  'ob-next': async () => { obStore(); if (S.obEdit) { obFinish(); return; } if (OB[S.ob] === 'you' && Cloud.enabled) termsYes();
     if (OB[S.ob] === 'you' && Cloud.enabled && !D.cloud.email) { const X = accRead(); if (X.busy) return; if ((X.mail || X.pass) && !X.net) { if (!await accSave()) { const m = app.querySelector('[role=alert]'); if (m) m.scrollIntoView({ block: 'center' }); if (!(S.acct || {}).net) return; toast(t('accLater')); return; } } }
     if (S.ob < OB.length - 1) { S.ob++; render(); } else obFinish(); },
   'ob-back': () => { obStore(); accRead(); S.ob = Math.max(0, S.ob - 1); render(); },
@@ -130,6 +130,7 @@ const A = {
   'post-del': async (el) => { const p = findPost(el.dataset.v), ph = p && p.photo; try { await Cloud.postDelete(el.dataset.v); if (ph) Cloud.postMediaDelete(ph).catch(() => {}); toast(t('postDeleted')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; if (Array.isArray(S.profPosts)) S.profPosts = S.profPosts.filter((x) => x.id !== el.dataset.v); render(true); loadFeed(); if (S.group) loadGroupTab(); if (S.gp) gpOpen(S.gp.id); },
   'post-vis': async (el) => { const v = el.dataset.w; try { await Cloud.postVisibility(el.dataset.v, v); eachPost(el.dataset.v, (x) => { x.visibility = v; }); toast(t('vis_' + v)); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; render(true); },
   'post-report': (el) => { S.postMenu = null; S.rep = { target: 'post', id: el.dataset.v }; render(true); },
+  'grp-report': (el) => { S.rep = { target: 'group', id: el.dataset.v }; render(true); },
   'prof-report': (el) => { S.rep = { target: 'profile', id: el.dataset.v }; render(true); },
   'rep-x': () => { S.rep = null; render(true); },
   'rep-go': async (el) => { const r = S.rep; S.rep = null; render(true); try { await Cloud.reportContent(r.target, r.id, el.dataset.v); toast(t('reportThanks')); } catch (e) { toast(t('cloudErr')); } },
@@ -434,7 +435,7 @@ const A = {
   delete: () => { S.confirmDel = true; render(true); },
   // the server first: if it cannot be reached, nothing is deleted here either, so the wish is never half done without a word
   'delete-yes': async () => { if (S.deleting) return; S.deleting = true; render(true);
-    if (Cloud.enabled && D.cloud.uid) { try { for (const p of await Cloud.myMedia()) await Cloud.postMediaDelete(p).catch(() => {}); if (D.stat) await Cloud.statStop(D.stat.sid).catch(() => {}); await Cloud.deleteMe(); } catch (e) { if (!e.signedOut) { S.deleting = false; toast(t('delFail')); render(true); return; } } }
+    if (Cloud.server && D.cloud.uid) { D.cloud.purge = 1; try { for (const p of await Cloud.myMedia()) await Cloud.postMediaDelete(p).catch(() => {}); if (D.stat) await Cloud.statStop(D.stat.sid).catch(() => {}); await Cloud.deleteMe(); } catch (e) { if (!e.signedOut) { delete D.cloud.purge; S.deleting = false; toast(t('delFail')); render(true); return; } } }
     await Pics.clear(); try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
 };
 function pageKeep() { const E = S.pageEdit, b = document.getElementById('pgBio'), n = document.getElementById('pgName'); if (E && b) E.bio = b.value; if (E && n) E.name = n.value; const i = document.getElementById('pgId'); if (E && i) E.h = i.value; }   // a drawing in between must not wipe what was typed

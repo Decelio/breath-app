@@ -32,8 +32,9 @@ window.Cloud = (() => {
 
   // One renewal at a time: several screens asking together used to renew in parallel with the same token.
   let renewing = null;
+  const kid = () => !!(D && D.profile && D.profile.age === 'u13' && !D.cloud.purge);   // purge = the older account is being deleted right now
   async function session() {
-    if (!enabled) throw new Error('offline');
+    if (!enabled || kid()) throw new Error('offline');
     if (D.cloud.token && Date.now() < D.cloud.exp - 60000) return;
     if (!renewing) renewing = renew().finally(() => { renewing = null; });
     return renewing;
@@ -184,7 +185,7 @@ window.Cloud = (() => {
   async function reportStatus() { await session(); return call('/rest/v1/reports?select=id,status&order=created_at.desc&limit=50'); }
 
   return {
-    enabled, init, dropAct, flushDels, carAct, flushCars, setLogin, signIn, resetMail, resetCode, resetPass, mine, device, uuid,
+    get enabled() { return enabled && !kid(); }, server: enabled, init, dropAct, flushDels, carAct, flushCars, setLogin, signIn, resetMail, resetCode, resetPass, mine, device, uuid,
     statPing: (r) => rpc('stat_ping', r), statStop: (sid) => rpc('stat_stop', { sid }), statReport: () => rpc('stat_report'),
     ping: (kind, live) => rpc('rec_ping', { dev: device(), nm: deviceName(), k: kind, live }),
     trackPut: (id, st, en, d) => rpc('track_put', { cid: String(id), dev: device(), st: new Date(st).toISOString(), en: new Date(en).toISOString(), d }),
@@ -319,6 +320,7 @@ window.Cloud = (() => {
     join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
     leave: (other) => rpc('leave_circle', { other }),
     hiddenDays: () => rpc('my_hidden_days', {}), hideDays: (days, who, tz) => rpc('hide_days', { days, who, tz }),
+    termsAccept: (v) => rpc('terms_accept', { v }),
     guardEnd: (other, side) => rpc('guard_end', { other, side }),
     nameFree: (n, place) => rpc('name_free', { n, place }),
     accept: async (code) => { const n = await rpc('accept_support', { code }); if (!n) throw new Error('code_not_found'); return n; },

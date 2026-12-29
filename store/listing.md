@@ -1,4 +1,4 @@
-# Breath on Google Play: listing pack (1.0.54; steps and forms: docs/google-play.md)
+# Breath on Google Play: listing pack (1.0.55; steps and forms: docs/google-play.md)
 
 Package: `com.decelio.breath` · Developer: Decelio · Website: https://decelio.com · Privacy: https://decelio.com/privacy.html · Contact: contact@decelio.com
 Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (answer the rating questions anew before publishing: adults can post texts and photos, chat and comment)
@@ -26,7 +26,7 @@ Breath is a walking app for the ways you go anyway. It finds your way through th
 • Step counter: counts all day, even when the app is closed, and can read Health Connect so steps from your watch are included.
 • Calories and active minutes: for every walk and ride, for today and for the week, with a simple answer to “how is my routine doing?”.
 • A Guardian: promise somebody you trust something for seven days, for example four days on foot. They answer “I heard you”, see that one number, and both of you see how it went. Be a Guardian for others, too. You decide what they see, down to single days.
-• Routes with a walk inside: tram, bus, metro, bike or on foot, and the same way with one stop more on foot.
+• Routes on foot or by bike, with longer ways beside them when you feel like more. For tram and bus one tap opens Google Maps.
 • Walking tracker with map, pace and elevation, also with the screen off.
 • CO₂ counts only when a trip really replaced the car.
 • Challenges with friends, groups, chat and rankings.
@@ -46,7 +46,7 @@ We do not sell your data. Your activity stays on your phone unless you share it,
 • قدم‌شمار: تمام روز می‌شمره، حتی وقتی اپ بسته‌ست. قدم‌های ساعتت رو هم از راه Health Connect حساب می‌کنه.
 • کالری و دقیقه‌های فعال: برای هر راه، امروز و کل هفته، با یه جواب ساده به اینکه روتینت چطور پیش می‌ره.
 • نگاهبان: برای هفت روز به کسی که بهش اعتماد داری قول می‌دی، مثلاً چهار روز پیاده‌روی. می‌گه «قولت رو شنیدم»، همون یه عدد رو می‌بینه و آخر هفته هر دو می‌بینین چی شد. خودت هم می‌تونی نگاهبان دیگران باشی. خودت تعیین می‌کنی چی رو ببینن، حتی روز به روز.
-• مسیریابی با کمی پیاده‌روی: تراموا، اتوبوس، مترو، دوچرخه یا پیاده، و همون راه با یه ایستگاه پیاده‌روی بیشتر.
+• مسیریابی پیاده یا با دوچرخه، با راه‌های طولانی‌تر کنارش برای وقتی که حالش رو داری. برای تراموا و اتوبوس با یه لمس گوگل مپ باز می‌شه.
 • ثبت پیاده‌روی روی نقشه با سرعت و ارتفاع، حتی با صفحهٔ خاموش.
 • CO₂ فقط وقتی حساب می‌شه که واقعاً به جای ماشین رفته باشی.
 • چالش با دوستان، گروه، گفتگو و رتبه‌بندی.
@@ -58,12 +58,14 @@ We do not sell your data. Your activity stays on your phone unless you share it,
 
 ## What is new (Play Console, field "Release notes", at most 500 characters each)
 <en-US>
-Hide a day, or several, from your Guardians: from one, from some or from all.
+Social begins with a few rules for getting along.
+Hide a day, or several, from your Guardians.
 Hold a finger on an activity, a day or a person to see what you can do with it.
 Walks that Android missed are found from your steps.
 </en-US>
 <fa>
-یه روز یا چند روز رو از نگاهبان‌هات پنهان کن: از یکیشون، چندتاشون یا همه‌شون.
+اجتماعی با چند قانون ساده برای کنار هم بودن شروع می‌شه.
+یه روز یا چند روز رو از نگاهبان‌هات پنهان کن.
 انگشتت رو روی یه فعالیت، یه روز یا یه نفر نگه دار تا ببینی چی کار می‌شه کرد.
 پیاده‌روی‌هایی که اندروید خبر نداده، از روی قدم‌هات پیدا می‌شن.
 </fa>
