@@ -3992,12 +3992,91 @@ create or replace function public.news_now() returns jsonb language sql stable s
 $$;
 grant execute on function public.my_circle(), public.admin_overview(), public.admin_people(text), public.admin_suspend(uuid, int, text), public.admin_health(), public.news_send(text, text), public.news_drop(uuid), public.news_now() to authenticated;
 
+-- ---------- 1.0.53: names kept so that nobody can pass for somebody else (his wish of 2026-12-29) ----------
+-- kind: us = Breath itself (also with "team", "support" ... or digits behind it) · all = famous names and brands · id = only as a Breath ID or a group's name, because people are really called that (Paris, Sofia, Nafas).
+-- More names later:  insert into public.reserved_names values ('newname', 'all');  Written without spaces, dots and accents, small letters. Who carries such a name already keeps it; moderators may use them.
+create table if not exists public.reserved_names (word text primary key, kind text not null check (kind in ('us', 'all', 'id')));
+alter table public.reserved_names enable row level security;
+revoke all on public.reserved_names from anon, authenticated;
+insert into public.reserved_names (word, kind)
+  select w, 'us' from unnest(regexp_split_to_array('breath breathapp decelio offerio travelbest admin administrator administration moderator mod support helpdesk help official staff team security system root webmaster postmaster noreply info contact press legal privacy billing payment verify verified verification notification notifications guardian guardians sapling پشتیبانی پشتیبان ادمین مدیریت مدیر رسمی ناظر دسیلیو تیمنفس نفسرسمی اپنفس', '\s+')) w
+  on conflict (word) do nothing;
+insert into public.reserved_names (word, kind)
+  select w, 'all' from unnest(regexp_split_to_array('google googlemaps googlefit googleplay android youtube gmail apple applehealth iphone icloud microsoft windows samsung samsunghealth xiaomi huawei nokia sony amazon alexa netflix spotify disney openai chatgpt anthropic claudeai facebook instagram whatsapp messenger telegram signalapp tiktok snapchat twitter linkedin pinterest reddit discord wikipedia mozilla firefox supabase github gitlab cloudflare
+ strava komoot garmin fitbit polar suunto adidas nike puma reebok newbalance asics decathlon northface patagonia redbull cocacola pepsi nestle starbucks mcdonalds burgerking lavazza illy ikea uniqlo gucci prada rolex ferrari lamborghini maserati fiat tesla bmw audi mercedesbenz porsche volkswagen toyota renault peugeot hyundai uber ubereats lyft glovo deliveroo justeat foodora booking bookingcom airbnb tripadvisor trivago ryanair easyjet klm lufthansa itaairways emirates paypal revolut n26 visa mastercard americanexpress satispay unicredit intesasanpaolo rabobank abnamro
+ trenitalia gtt gttorino atm atac bvg ns nsreizigers gvb ovchipkaart deutschebahn swapfiets flixbus eurostar politecnicoditorino politecnicotorino polito unito polimi unibo tudelft uva vuamsterdam comuneditorino comunedimilano cittaditorino gemeenteamsterdam regionepiemonte polizia poliziadistato carabinieri politie police vigilidelfuoco croceroja crocerossa redcross ambulance interpol europol nato unitednations unicef unesco worldhealthorganization europeanunion europeancommission europeanparliament greenpeace wwf nasa esa fifa uefa olympics ioc juventus juventusfc torinofc acmilan intermilan asroma sslazio sscnapoli realmadrid fcbarcelona ajax psv feyenoord manchesterunited manchestercity liverpoolfc chelseafc arsenalfc bayernmunich psg persepolis persepolisfc esteghlal
+ snapp digikala divar cafebazaar tapsi irancell hamrahaval bbc bbcpersian cnn reuters nytimes theguardian aljazeera rainews larepubblica corrieredellasera iraninternational voa
+ cristianoronaldo leomessi lionelmessi neymarjr kylianmbappe erlinghaaland zlatanibrahimovic gianluigibuffon francescototti davidbeckham lebronjames michaeljordan stephencurry rogerfederer rafaelnadal novakdjokovic janniksinner serenawilliams usainbolt eliudkipchoge lewishamilton charlesleclerc maxverstappen michaelphelps valentinorossi alidaei alikarimi mehditaremi sardarazmoun hassanyazdani
+ elonmusk billgates stevejobs markzuckerberg jeffbezos sundarpichai timcook satyanadella samaltman warrenbuffett donaldtrump joebiden barackobama kamalaharris hillaryclinton vladimirputin volodymyrzelensky xijinping narendramodi emmanuelmacron angelamerkel friedrichmerz olafscholz giorgiameloni sergiomattarella matteosalvini silvioberlusconi mariodraghi markrutte geertwilders ursulavonderleyen keirstarmer borisjohnson kingcharles princewilliam katemiddleton popefrancis popeleo dalailama gretathunberg davidattenborough
+ taylorswift beyonce justinbieber selenagomez arianagrande billieeilish ladygaga edsheeran eminem kanyewest kimkardashian kyliejenner dualipa harrystyles michaeljackson freddiemercury bobmarley laurapausini maneskin andreabocelli chiaraferragni khabylame mrbeast pewdiepie oprahwinfrey tomcruise leonardodicaprio bradpitt angelinajolie johnnydepp willsmith dwaynejohnson keanureeves tomholland emmawatson scarlettjohansson robertdowneyjr
+ googoosh mohammadrezashajarian homayounshajarian shadmehraghili asgharfarhadi golshiftehfarahani shirinebadi masihalinejad rezapahlavi گوگوش داریوشاقبالی محمدرضاشجریان همایونشجریان شادمهرعقیلی علیدایی علیکریمی مهدیطارمی سرداراآزمون سردارآزمون اصغرفرهادی گلشیفتهفراهانی رضاپهلوی اسنپ دیجیکالا دیوار کافهبازار ایرانسل همراهاول پرسپولیس استقلال', '\s+')) w where length(w) > 1
+ on conflict (word) do nothing;
+insert into public.reserved_names (word, kind)
+  select w, 'id' from unnest(regexp_split_to_array('nafas nafasapp نفس drake adele madonna rihanna shakira ebi dariush zara italo bolt who wise ing lime voi dott meta threads zendaya messi ronaldo neymar mbappe haaland sinner trump biden obama putin zelensky macron merkel meloni salvini mattarella draghi musk zuckerberg bezos beyonce
+ torino turin milano milan roma rome napoli naples firenze florence bologna genova genoa venezia venice verona padova palermo catania bari trieste trento bolzano aosta cuneo asti alessandria novara vercelli biella pisa siena lucca modena parma ferrara ravenna rimini perugia ancona pescara cagliari lecce messina salerno bergamo brescia monza como pavia piemonte lombardia toscana sicilia sardegna italia italy
+ amsterdam rotterdam denhaag thehague utrecht eindhoven groningen tilburg breda nijmegen arnhem haarlem leiden delft maastricht enschede almere amersfoort zwolle nederland netherlands holland
+ berlin hamburg munich munchen koln cologne frankfurt stuttgart dusseldorf leipzig dresden bremen hannover bonn heidelberg freiburg deutschland germany brussels bruxelles antwerp antwerpen gent ghent bruges belgium luxembourg paris lyon marseille lille nice bordeaux toulouse france london manchester birmingham liverpool edinburgh glasgow dublin madrid barcelona valencia sevilla bilbao malaga lisbon lisboa porto zurich geneva geneve basel bern lausanne wien vienna graz salzburg prague praha budapest warsaw warszawa krakow copenhagen stockholm oslo helsinki athens istanbul ankara bucharest sofia zagreb ljubljana belgrade
+ newyork nyc losangeles sanfrancisco chicago boston washington toronto montreal vancouver sydney melbourne tokyo seoul beijing shanghai singapore dubai doha
+ tehran teheran mashhad isfahan esfahan shiraz tabriz karaj qom ahvaz kermanshah rasht yazd kerman hamedan urmia iran تهران مشهد اصفهان شیراز تبریز کرج قم اهواز کرمانشاه رشت یزد کرمان همدان ارومیه ایران تورین میلان رم ناپل فلورانس بولونیا جنوا ونیز آمستردام روتردام لاهه اوترخت آیندهوون برلین هامبورگ مونیخ پاریس لندن مادرید بارسلونا وین استانبول هلند ایتالیا آلمان', '\s+')) w where length(w) > 1
+  on conflict (word) do nothing;
+-- the same name however it is written: "Torino Official", "torino_official", "Beyoncé"
+create or replace function public.name_key(n text) returns text language sql immutable set search_path = public as $$
+  select regexp_replace(translate(translate(lower(coalesce(n, '')), 'àáâãäåèéêëìíîïòóôõöùúûüñçýÿšžğış', 'aaaaaaeeeeiiiiooooouuuuncyyszgis'), 'يىكةأإۀ', 'ییکهااه'), '[^a-z0-9ء-ۓ۰-۹]+', '', 'g');
+$$;
+-- place: id = a Breath ID, group = a group's name, person = the name of a person
+create or replace function public.name_kept(n text, place text) returns boolean language sql stable security definer set search_path = public as $$
+  with k as (select name_key(n) as k, regexp_replace(name_key(n), '[0-9۰-۹]+$', '') as b)
+  select not (place = 'id' and lower(n) ~ '^breath\.[0-9]{3,}$') and (name_reserved(n) or exists (
+    select 1 from reserved_names r, k where (r.kind <> 'id' or place <> 'person') and (
+      k.k in (r.word, r.word || 'official', 'official' || r.word, 'real' || r.word, 'the' || r.word, r.word || 'رسمی', r.word || 'app')
+      or (r.kind = 'us' and length(r.word) > 2 and k.b in (r.word, r.word || 'team', r.word || 'support', r.word || 'help', r.word || 'admin', r.word || 'group', r.word || 'hq', 'team' || r.word)))));
+$$;
+create or replace function public.group_name_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if (tg_op = 'INSERT' or new.name is distinct from old.name) and name_kept(new.name, 'group') and auth.uid() is not null and not is_moderator(auth.uid()) then raise exception 'name_reserved'; end if;
+  return new;
+end $$;
+create or replace function public.set_handle(h text) returns text language plpgsql security definer set search_path = public as $$
+declare v text := lower(trim(both '@ ' from coalesce(h, '')));
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if v !~ '^[a-z0-9._]{3,20}$' then raise exception 'handle_format'; end if;
+  if exists (select 1 from profiles where handle = v and id <> auth.uid()) then raise exception 'handle_taken'; end if;
+  if name_kept(v, 'id') and not is_moderator(auth.uid()) and not exists (select 1 from profiles where id = auth.uid() and handle = v) then raise exception 'name_reserved'; end if;
+  update profiles set handle = v where id = auth.uid();
+  if not found then raise exception 'no_profile'; end if;
+  return v;
+end $$;
+-- A person's name comes with every save of the profile, so a kept name is not refused (that would stop everything else from being saved): the name from before stays. The app asks name_free() first and says it plainly.
+create or replace function public.person_name_guard() returns trigger language plpgsql security definer set search_path = public as $$
+declare was text;
+begin
+  if auth.uid() is null or new.display_name is null then return new; end if;
+  select display_name into was from profiles where id = new.id;
+  if new.display_name is distinct from was and name_kept(new.display_name, 'person') and not is_moderator(auth.uid()) then new.display_name := coalesce(was, 'Friend'); end if;
+  return new;
+end $$;
+drop trigger if exists person_name_guard on public.profiles;
+create trigger person_name_guard before insert or update of display_name on public.profiles for each row execute function public.person_name_guard();
+create or replace function public.name_free(n text, place text) returns boolean language sql stable security definer set search_path = public as $$
+  select is_moderator(auth.uid()) or not name_kept(n, place);
+$$;
+-- ends one side only: 'mine' = this person is no longer my Guardian, 'theirs' = I am no longer the Guardian of this person (leave_circle ends both)
+create or replace function public.guard_end(other uuid, side text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if side = 'mine' then delete from circle_links where member = auth.uid() and supporter = other;
+  elsif side = 'theirs' then delete from circle_links where supporter = auth.uid() and member = other;
+  else raise exception 'bad_side'; end if;
+end $$;
+grant execute on function public.name_free(text, text), public.guard_end(uuid, text), public.set_handle(text) to authenticated;
+
 -- Nobody without an account may call our functions or read our tables; "are these two friends / has one blocked the other" is only for the server itself.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close', 'bg_tidy') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'name_kept', 'name_key', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close', 'bg_tidy') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
@@ -4018,7 +4097,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.50' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.53' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

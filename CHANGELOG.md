@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.53 (2026-12-29)
+Server: run schema.sql again (1.0.53).
+- Holding a finger (his wish): on an activity = open, share, select several, delete; on a person = visit page, message, remove from friends, end one side of being Guardians (new on the server: guard_end); on a chat or group = open, mute; on a challenge = open, share (www/app/16l-hold.js). Everything can still be reached with taps. Several selected activities can be deleted together.
+- Reserved names (his wish): Breath's own names, about 400 well-known people and brands, city names, everything with "vip". Table reserved_names, name_kept(); for Breath IDs, group names and the names of people. Ordinary first names (Paris, Sofia, Dariush, Nafas) stay free as a person's name. Who has such a name already keeps it; moderators may use them.
+- Nothing may get lost (his rule): tests/keep.test.js compares every button, window, server call and phone function with docs/kept.json of the released versions; one gone = nothing is published. The workflow now runs every tests/*.test.js (stepwalks had been missing).
+- The mission on the site in spoken Persian (his words of 2026-12-29).
+Moved or removed: nothing.
+
 ## 1.0.52
 Server: nothing new (schema stays 1.0.50).
 - Walks are found in the steps themselves (his report of 2026-12-29: two walks of more than a kilometre were in the steps but not in History). Until now a way only came into being when Android said "a walk begins". Now the phone's own step recorder (StepMinutes.java, minute by minute, only on the phone), Health Connect if connected, and our readings every quarter of an hour (Walked.java, kept 36 hours) are asked too: stepWalks/walksOfSteps in 08-detect.js, tests/stepwalks.test.js. Such a walk says "from your steps" and has no map.

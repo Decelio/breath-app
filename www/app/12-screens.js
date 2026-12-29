@@ -321,7 +321,7 @@ function vHistory() {
   ${days.length ? days.map((d) => `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}<br><small class="mut" style="font-weight:600">${num(dSteps(d.k))} ${t('steps')}</small></b><button class="btn sm ${dOn(d) ? '' : 'soft'}" data-a="h-day" data-v="${d.k}" aria-pressed="${dOn(d)}">${t(dOn(d) ? 'dayOff' : 'dayAll')}</button></div>
      ${d.acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${d.acts.map((a) => selRow(a, S.hSel, 'h-tog')).join('')}</div>` : ''}</div>`).join('') : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('histNone')}</div></div>`}
   ${older ? `<button class="btn soft" data-a="hist-more">${t('histMore')}</button>` : ''}
-  <div class="hbar"><button class="btn grow" data-a="h-map" ${nSel ? '' : 'disabled'}>${ic('map', 18)}${tf('hMapN', { n: num(nSel) })}</button><button class="btn soft" data-a="h-share" ${nSel ? '' : 'disabled'} aria-label="${tf('hShareN', { n: num(nSel) })}">${ic('share', 20)}</button></div>`;
+  <div class="hbar"><button class="btn grow" data-a="h-map" ${nSel ? '' : 'disabled'}>${ic('map', 18)}${tf('hMapN', { n: num(nSel) })}</button><button class="btn soft" data-a="h-share" ${nSel ? '' : 'disabled'} aria-label="${tf('hShareN', { n: num(nSel) })}">${ic('share', 20)}</button><button class="btn soft" data-a="h-del" ${nSel ? '' : 'disabled'} aria-label="${t('hdDelSel')}">${ic('trash', 20)}</button></div>`;
 }
 // Rankings: each kind by km, plus a total score (Green Points: km x points per km of that kind). Estimated activities never count.
 function vRanks() {

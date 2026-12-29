@@ -246,6 +246,10 @@ window.Chat = (() => {
   }
   const chatKey = (k, id) => (k === 'dm' ? 'dm:' : 'g:') + id;
   const muted = (k, id) => !!(S.mutes && S.mutes[chatKey(k, id)]);
+  // h = hours, -1 = for good, 0 = not any more
+  async function setMute(k, id, h) { const key = chatKey(k, id);
+    try { await Cloud.chatMute(key, h === -1 ? null : h); S.mutes = Object.assign({}, S.mutes); if (h === 0) delete S.mutes[key]; else S.mutes[key] = h === -1 ? true : new Date(Date.now() + h * 36e5).toISOString(); toast(t(h === 0 ? 'unmuted' : 'mutedOk')); }
+    catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } }
   async function loadChats() {
     if (!Cloud.enabled) return;
     try { const [d, g, m] = await Promise.all([Cloud.dmChats(), Cloud.groupChats(), Cloud.myMutes().catch(() => [])]); S.dmchats = d || []; S.gchats = g || []; S.mutes = {}; (m || []).forEach((x) => { S.mutes[x.chat] = x.until || true; }); socKeep(); } catch (e) { if (!Array.isArray(S.dmchats)) S.dmchats = 'error'; }
@@ -582,9 +586,7 @@ window.Chat = (() => {
       catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } },
     'cv-mute': () => { if (S.cv) { S.cv.muteAsk = true; render(true); } },
     'cv-mute-close': () => { if (S.cv) { S.cv.muteAsk = false; render(true); } },
-    'cv-mute-set': async (el) => { const c = S.cv, h = +el.dataset.v, key = chatKey(c.k, c.id); c.muteAsk = false;
-      try { await Cloud.chatMute(key, h === -1 ? null : h); S.mutes = Object.assign({}, S.mutes); if (h === 0) delete S.mutes[key]; else S.mutes[key] = h === -1 ? true : new Date(Date.now() + h * 36e5).toISOString(); toast(t(h === 0 ? 'unmuted' : 'mutedOk')); }
-      catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } render(true); },
+    'cv-mute-set': async (el) => { const c = S.cv; c.muteAsk = false; await setMute(c.k, c.id, +el.dataset.v); render(true); },
     'cv-link': (el) => { const u = el.dataset.v || ''; if (/^https:\/\/(www\.)?decelio\.com\/join/.test(u) && /[?&]c=/.test(u)) { close(); onLink(u); return; } openLink(u); },
     'cv-mic-close': () => { if (S.cv) { S.cv.micAsk = false; render(true); } },
     'cv-info': () => { const c = S.cv; if (!c) return; if (c.k === 'dm') { close(); openPerson(c.id, c.name); } else { close(); S.group = c.id; S.gTab = 'members'; S.gMembers = null; render(true); loadGroupTab(); } },
@@ -635,6 +637,6 @@ window.Chat = (() => {
     if (e.target && e.target.id === 'chatQ') { S.chatQ = e.target.value; const pos = e.target.selectionStart; render(true); const q = document.getElementById('chatQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) {} } } });
   document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'cvIn' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch()) { e.preventDefault(); sendText(); } });
 
-  return { open, close, pull, load, vChat, after, vChats, loadChats, unreadTotal, colorOf, avatar, preview, share, vShare };
+  return { open, close, pull, load, vChat, after, vChats, loadChats, unreadTotal, colorOf, avatar, preview, share, vShare, isMuted: muted, setMute };
 })();
 }

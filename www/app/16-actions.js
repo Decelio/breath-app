@@ -84,7 +84,7 @@ const A = {
   info: (el) => { S.info = el.dataset.v; render(true); }, 'info-close': () => { S.info = null; render(true); }, noop: () => {},
   'id-edit': () => { S.idEdit = !S.idEdit; S.idMsg = ''; render(true); },
   'id-save': async () => { const v = (document.getElementById('idInput') || {}).value || ''; try { await Cloud.setHandle(v); S.idEdit = false; toast(t('idSaved')); }
-    catch (e) { const m = String(e.message); S.idMsg = m.includes('taken') ? t('idTaken') : m.includes('format') ? t('idRules') : t('cloudErr'); } render(true); },
+    catch (e) { const m = String(e.message); S.idMsg = m.includes('taken') ? t('idTaken') : m.includes('name_reserved') ? t('idRes') : m.includes('format') ? t('idRules') : t('cloudErr'); } render(true); },
   'id-share': () => shareText(tf('idShareText', { id: '@' + (D.cloud.handle || ''), url: DOWNLOAD_URL })),
   'pgs-find': () => loadPages(),
   'pgs-follow': async (el) => { const x = (Array.isArray(S.pagesL) ? S.pagesL : [])[+el.dataset.v]; if (!x || x.busy) return; const on = !x.i_follow, set = (v) => { x.i_follow = v; x.followers = Math.max(0, +x.followers + (v ? 1 : -1)); }; x.busy = true; set(on); render(true); haptic('light');
@@ -143,8 +143,8 @@ const A = {
   'page-edit-x': () => { S.pageEdit = null; render(true); },
   'page-pub': () => { pageKeep(); S.pageEdit.pub = !S.pageEdit.pub; render(true); },
   'page-photos': () => { S.pageEdit = null; S.person = null; go('me'); S.meSub = 'photos'; render(); },
-  'page-save': async () => { const E = S.pageEdit; pageKeep(); if (!E.name.trim()) { toast(t('pgNameNo')); return; } D.profile.name = E.name.trim().slice(0, 24); save(); E.busy = true; render(true);
-    const h = (E.h || '').trim().replace(/^@/, '').toLowerCase(); if (h && h !== D.cloud.handle) { try { await Cloud.setHandle(h); D.cloud.handle = h; save(); } catch (e) { const m = String(e.message); E.busy = false; E.hm = t(m.includes('taken') ? 'idTaken' : m.includes('format') ? 'idRules' : 'cloudErr'); render(true); return; } } E.hm = '';
+  'page-save': async () => { const E = S.pageEdit; pageKeep(); if (!E.name.trim()) { toast(t('pgNameNo')); return; } if (E.name.trim() !== D.profile.name && Cloud.enabled && !E.busy) { E.busy = true; const free = await Cloud.nameFree(E.name.trim(), 'person').catch(() => true); E.busy = false; if (free === false) { toast(t('pgNameRes')); return; } } D.profile.name = E.name.trim().slice(0, 24); save(); E.busy = true; render(true);
+    const h = (E.h || '').trim().replace(/^@/, '').toLowerCase(); if (h && h !== D.cloud.handle) { try { await Cloud.setHandle(h); D.cloud.handle = h; save(); } catch (e) { const m = String(e.message); E.busy = false; E.hm = t(m.includes('taken') ? 'idTaken' : m.includes('name_reserved') ? 'idRes' : m.includes('format') ? 'idRules' : 'cloudErr'); render(true); return; } } E.hm = '';
     try { await cloudSync(); await Cloud.pageSave(E.pub, E.bio); S.pageEdit = null; toast(t('pageSaved')); await openPerson(D.cloud.uid, D.profile.name); }
     catch (e) { E.busy = false; toast(t(String(e.message).includes('suspended') ? 'suspendedT' : String(e.message).includes('adults') ? 'pageNoAge' : 'cloudErr')); render(true); } },
   'page-share': () => shareText(tf('pageShareText', { id: '@' + (D.cloud.handle || ''), link: JOIN_URL + '?t=p&h=' + encodeURIComponent(D.cloud.handle || '') + '&l=' + D.lang })),
@@ -395,7 +395,7 @@ const A = {
   'ch-share': (el) => { const c = (Array.isArray(S.chs) ? S.chs : []).concat(Array.isArray(S.gChs) ? S.gChs : []).find((x) => x.id === el.dataset.v) || {}; const card = { t: 'ch', id: el.dataset.v, n: c.title || '', d: Date.parse(c.meet_at || c.ends_at || '') || Date.now(), k: c.kind || '' };
     shareCard(card, () => shareText(cardText(card) + ' 🌿 decelio.com/breath.html')); },
 
-  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; const gone = D.acts.find((x) => x.id === id); ((gone && gone.photos) || []).forEach((k) => Pics.del(k)); D.acts = D.acts.filter((x) => x.id !== id); if (/^[at]\d{12,}$/.test(id)) D.autoDel = (D.autoDel || []).concat(id).slice(-60); if (Cloud.enabled) Cloud.dropAct(id); Pics.del('r' + id); S.detail = null; save(); toast(t('actDeleted')); render(true); if (Cloud.enabled) Cloud.removeAct(id).catch(() => {}); },
+  'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; S.detail = null; dropActs([id]); render(true); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; MR().bar = -1; render(true); },
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': async () => { D.profile.offer = true; save();

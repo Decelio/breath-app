@@ -281,6 +281,18 @@ select t.ok((select count(*) from feed() where id = (select id from pid)) = 0, '
 -- groups: invite-only group, invites only to friends, under-18 joins only by invitation
 select t.as_user('00000000-0000-0000-0000-0000000000b5');
 select t.fails($$select group_create('Torino-vip', null, 'invite')$$, 'name_reserved');
+-- 1.0.53: names nobody may take
+select t.fails($$select group_create('Torino', null, 'invite')$$, 'name_reserved'); select t.fails($$select group_create('تهران', null, 'invite')$$, 'name_reserved'); select t.fails($$select group_create('Breath Team', null, 'invite')$$, 'name_reserved');
+select t.fails($$select set_handle('breath')$$, 'name_reserved'); select t.fails($$select set_handle('Breath_Support')$$, 'name_reserved'); select t.fails($$select set_handle('support.24')$$, 'name_reserved'); select t.fails($$select set_handle('cristiano.ronaldo')$$, 'name_reserved');
+select t.fails($$select set_handle('torino_official')$$, 'name_reserved'); select t.fails($$select set_handle('milano.vip')$$, 'name_reserved'); select t.fails($$select set_handle('nafas')$$, 'name_reserved');
+do $$ declare n text; begin
+  foreach n in array array['sofia.2911', 'breath.4821', 'hadi', 'marco.polo', 'nafas.ahmadi', 'milan.k', 'breathless', 'supporter_anna'] loop if not name_free(n, 'id') then raise exception 'ID wrongly kept: %', n; end if; end loop;
+  foreach n in array array['Sofia', 'Paris', 'Nafas', 'نفس', 'Milan', 'Ronaldo', 'Hadi', 'مریم', 'Florence', 'Guido', 'Dariush', 'Adele', 'Zara'] loop if not name_free(n, 'person') then raise exception 'person wrongly kept: %', n; end if; end loop;
+  foreach n in array array['Beyoncé', 'Elon Musk', 'Breath Support', 'ADMIN', 'Decelio', 'علی دایی', 'پشتیبانی'] loop if name_free(n, 'person') then raise exception 'person not kept: %', n; end if; end loop;
+  foreach n in array array['Torino commuters', 'Messi fans', 'Amsterdam by foot', 'پیاده‌روی تهران'] loop if not name_free(n, 'group') then raise exception 'group wrongly kept: %', n; end if; end loop; end $$;
+create temp table nm as select display_name as n from profiles where id = auth.uid();
+update profiles set display_name = 'Elon Musk' where id = auth.uid(); select t.ok((select display_name from profiles where id = auth.uid()) = (select n from nm), 'a famous name is not taken over, the old one stays');
+select t.fails($$select guard_end('00000000-0000-0000-0000-0000000000b6', 'x')$$, 'bad_side');
 create temp table gid as select group_create('Turin commuters', 'Walk part of the way', 'invite') as id;
 grant select on gid to authenticated;
 select t.fails($$select group_invite((select id from gid), '00000000-0000-0000-0000-0000000000b9')$$, 'not_friend');

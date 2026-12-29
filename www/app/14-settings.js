@@ -29,7 +29,7 @@ function vMe() {
    ${row('guide', 'var(--green)', t('guide'))}
    ${row('about', 'var(--purple)', t('about'))}
   </div>
-  <p class="mut" style="text-align:center;margin:0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
+  <p class="mut" id="verT" style="text-align:center;margin:0;padding:8px 0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
 }
 function vMePhotos() { const L = D.photos;
   return `${subHead(t('profilePhotos'))}
