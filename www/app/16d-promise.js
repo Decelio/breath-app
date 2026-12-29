@@ -14,7 +14,7 @@ async function loadProm(force) { if (!promReady() || (!force && Date.now() - pro
   try { const L = await Cloud.promises(); X.L = Array.isArray(L) ? L : []; X.old = false; } catch (e) { if (e.status === 404) X.old = true; }
   X.at = Date.now(); D.prom = X; save(); if (S.screen === 'home' || (S.screen === 'together' && S.togTab === 'guard')) render(true); }
 // what this phone already knows is shown at once, even before it has reached the server
-function promDone(p) { if (!p.mine) return +p.done || 0; const f = new Date(p.from_day + 'T00:00').getTime(), e = new Date(p.to_day + 'T00:00').getTime() + 864e5 * 1.05, L = D.acts.filter((a) => a.ts >= f && a.ts < e && !a.sim), own = p.kind === 'days' ? new Set(L.map((a) => dk(a.ts))).size : p.kind === 'km' ? Math.round(sum(L, (a) => a.km) * 10) / 10 : L.filter((a) => a.car === 'car').length; return Math.max(own, +p.done || 0); }
+function promDone(p) { if (!p.mine) return +p.done || 0; const f = new Date(p.from_day + 'T00:00').getTime(), z = new Date(p.to_day + 'T00:00'), e = z.setDate(z.getDate() + 1), L = D.acts.filter((a) => a.ts >= f && a.ts < e && !a.sim), own = p.kind === 'days' ? new Set(L.map((a) => dk(a.ts))).size : p.kind === 'km' ? Math.round(sum(L, (a) => a.km) * 10) / 10 : L.filter((a) => a.car === 'car').length; return Math.max(own, +p.done || 0); }
 const promLeft = (p) => Math.max(0, Math.round((new Date(p.to_day + 'T12:00') - new Date(today() + 'T12:00')) / 864e5));
 const promTxt = (k, n) => tf('pr_' + k + (n === 1 && k !== 'km' ? '1' : ''), { n: num(n) });
 const promNum = (p) => { const d = Math.min(p.target, promDone(p)); return tf('prOf_' + p.kind, { a: num(d, d % 1 ? 1 : 0), b: num(p.target) }); };

@@ -23,7 +23,7 @@ with sync_playwright() as p:
     for lang in ['fa', 'en']:
         errs = []; tag = f'[{lang}]'; CALLS.clear(); reset(guardian=True, theirs=['Mina']); DB['circle'][0]['both_ways'] = True; b, pg = start(p, errs, lang); J = pg.evaluate; w = lambda n=220: pg.wait_for_timeout(n); shot = lambda n: pg.screenshot(path=f'{OUT}/hold-{lang}-{n}.png') if OUT else None
         # activities
-        J("() => { const D = BreathTest.D, n = Date.now(); D.acts.push({ id: 'a' + (n - 36e5), kind: 'walk', km: 1.2, secs: 900, co2: 0, ts: n - 36e5, end: n - 27e5, steps: 1500, auto: true, pts: [] }); BreathTest.A.nav({ dataset: { v: 'insights' } }); BreathTest.S.hOld = 7; BreathTest.render(); }"); w()
+        J("() => { const D = BreathTest.D, n = Math.max(Date.now(), new Date().setHours(1, 0, 0, 1)); /* an hour ago, but never yesterday: two walks of one day are one row */ D.acts.push({ id: 'a' + (n - 36e5), kind: 'walk', km: 1.2, secs: 900, co2: 0, ts: n - 36e5, end: n - 27e5, steps: 1500, auto: true, pts: [] }); BreathTest.A.nav({ dataset: { v: 'insights' } }); BreathTest.S.hOld = 7; BreathTest.render(); }"); w()
         n0 = J("BreathTest.D.acts.length"); row = '.scr [data-a=detail]'
         hold(pg, row); check(pg, tag + ' held activity'); shot('act'); ok(pg.locator('#holdS').is_visible() and not J("BreathTest.S.detail"), f'{tag} holding opens the sheet, not the activity')
         pg.click('[data-a=hd-x]'); w(); pg.locator(row).first.click(); w(); ok(bool(J("BreathTest.S.detail")) and not J("BreathTest.S.hold"), f'{tag} an ordinary tap still opens the activity'); J("BreathTest.S.detail = null; BreathTest.render()")

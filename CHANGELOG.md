@@ -5,6 +5,9 @@ Server unchanged (1.0.55).
 - "Why is there no way to share the path?" (his question, with four pictures): the walk had no usable route, so map, film and line were left out without a word. The share page now says why (found without location, hidden by privacy, not readable) and has the button that helps; on Xiaomi phones also a word about Autostart and battery.
 - The share page reads the route again when it was not loaded yet.
 - Distances from steps or time carry the sign for an estimate everywhere.
+- Night of 2026-12-29: a sheet higher than the screen pressed its content together (the post one shares again was cut to 254 of 415 px, long addresses of the everyday way stuck out of their rows); now it scrolls. Large letters of the phone, and narrow phones: numbers on Home, names and buttons in Social, tabs of the rankings stay in their boxes (tests/e2e_letters.py).
+- "Today", "yesterday" and "2 days ago" are days on the calendar and not blocks of 24 hours. The app counted walks up to 72 minutes after the last day for a promise, the server did not; now the promise ends with its last day (the server counts days in UTC, so up to two hours of difference in Italy stay).
+- "Previous days" in History showed only a part of its oldest day (cut at the time of the day it was); now whole days.
 Moved or removed: nothing.
 
 ## 1.0.55 (2026-12-29)

@@ -34,5 +34,16 @@ with sync_playwright() as p:
         week = 'a0 a1 a2 a5 a6 b0 b1 b2 b5 b6'
         ok(not r['wrong'], f"[days {at}] wrong day for {r['wrong'][:3]}"); ok(r['run'] == 100, f"[days {at}] {r['run']} days in a row instead of 100")
         ok(r['week'] == week and r['vweek'] == week, f"[days {at}] the week holds {r['week']} / {r['vweek']}"); ok((r['yesterday'], r['dby'], r['last']) == ('a1 b1', 'a2 b2', 'a7 a8 b7 b8'), f"[days {at}] yesterday, the day before, last week: {r['yesterday']}, {r['dby']}, {r['last']}")
+        # "today", "yesterday" and "2 days ago" are days on the calendar too, and a promise ends with its last day, like on the server
+        r = pg.evaluate("""() => { const n = new Date(), at = (i, h, m) => new Date(n.getFullYear(), n.getMonth(), n.getDate() - i, h, m).getTime(), say = (x) => lastSeen(new Date(x).toISOString()), act = (id, x) => ({ id, kind: 'walk', km: 1, secs: 600, ts: x, co2: 0, car: 'car' });
+          D.acts = [act('out0', at(8, 23, 50)), act('in1', at(7, 0, 5)), act('in2', at(1, 23, 55)), act('out1', at(0, 0, 1)), act('out2', at(0, 0, 50))];
+          const P = (kind) => promDone({ mine: true, kind, done: 0, from_day: daysAgo(7), to_day: daysAgo(1) });
+          return { say: [say(Date.now() - 1000), say(at(1, 23, 59)), say(at(1, 0, 1)), say(at(2, 23, 59)), say(at(3, 0, 1))], prom: [P('days'), P('km'), P('car')], want: [t('todayW'), t('yesterday'), t('yesterday'), tf('daysAgo', { n: num(2) }), tf('daysAgo', { n: num(3) })] }; }""")
+        ok(r['prom'] == [2, 2, 2], f"[days {at}] a promise counts days, km, trips {r['prom']} and not 2, 2, 2")
+        ok(r['say'] == r['want'], f"[days {at}] {r['say']} instead of {r['want']}")
+        # History shows whole days: the oldest one is not cut at the time of the day it is now
+        r = pg.evaluate("""() => { const n = new Date(), at = (i, h, m) => new Date(n.getFullYear(), n.getMonth(), n.getDate() - i, h, m).getTime(), S = BreathTest.S; D.profile.onboarded = true; D.acts = [7, 29].flatMap((i) => [['walk', 0, 10], ['bike', 23, 50]].map(([k, h, m]) => ({ id: k + i, kind: k, km: 2, secs: 1500, ts: at(i, h, m), co2: 0, car: 'no' })));
+          const see = () => { BreathTest.render(); return [...document.querySelectorAll('.scr [data-a=detail], .scr [data-a=h-tog]')].map((e) => e.dataset.v).sort().join(' '); }; S.screen = 'insights'; S.insTab = 'history'; S.histDays = 30; S.hSel = null; S.hOld = 7; const old = see(); S.hSel = {}; const pick = see(); S.hSel = null; S.hOld = 0; return [old, pick]; }""")
+        ok(r == ['bike7 walk7', 'bike29 bike7 walk29 walk7'], f"[days {at}] History shows {r}")
     ok(not errs, f'[days] errors {errs[:3]}'); b.close()
 print('\n'.join(PROBLEMS) or 'health page checks passed'); sys.exit(1 if PROBLEMS else 0)

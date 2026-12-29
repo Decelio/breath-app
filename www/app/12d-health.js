@@ -1,6 +1,6 @@
 // Health (1.0.37, his wish of 2026-12-25): minutes that count, energy, the trend, how steady somebody is, and what such a habit does. History > More > Health.
 // The weight stays on the phone (D.body, never in the cloud). Nobody under 18 sees energy or is asked for a weight.
-const bodyKg = () => (D.body && D.body.kg) || 0, kgUse = () => bodyKg() || 70, kcalTxt = (v) => '≈ ' + num(v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
+const bodyKg = () => (D.body && D.body.kg) || 0, kgUse = () => bodyKg() || 70, kcalTxt = (v) => '≈\u00a0' + num(v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
 const actKcal = (a) => Fit.kcal(a, kgUse());
 function dayKcal(k) { const L = onDay(k); return sum(L, actKcal) + Fit.stepKcal(daySteps(k) - sum(L, (a) => a.steps || 0), kgUse()); }
 // Everything a day held, told in steps (his wish of 2026-12-27: the tree and the ring grow with rides too). The measure is energy: a way counts as many steps as cost the same.

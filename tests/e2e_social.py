@@ -432,7 +432,9 @@ def cloud_flow(p, lang):
     pg.wait_for_selector('[data-a=post-photo-x]', timeout=8000); check(pg, tag + ' new post'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(1500)
     last = state['posted'][-1] if state['posted'] else {}
     if last.get('visibility') != 'public' or last.get('body') != 'Morning walk' or not str((last.get('photos') or [''])[0]).endswith('.jpg') or not state['up'] or not last.get('route'): fail(f'{tag} public photo post wrong: {str(last)[:200]}')
-    pg.click('[data-a=post-re][data-v=po1]'); pg.wait_for_timeout(400); check(pg, tag + ' reshare'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(900)
+    pg.click('[data-a=post-re][data-v=po1]'); pg.wait_for_timeout(400); check(pg, tag + ' reshare'); x = pg.evaluate("(() => { const e = document.querySelector('.ov .porig'); return e ? [e.clientHeight, e.scrollHeight] : [0, 1]; })()")
+    if x[0] < x[1] - 2: fail(f'{tag} the post that is shared again is cut: {x[0]} of {x[1]} px are seen')
+    pg.click('[data-a=post-send]'); pg.wait_for_timeout(900)
     if state['posted'][-1].get('reshare_of') != 'po1': fail(f'{tag} reshare not sent')
     pg.evaluate("window.BreathTest.onLink('https://decelio.com/join.html?t=p&h=sara.r&l=en')"); pg.wait_for_timeout(1500)
     if pg.evaluate('window.BreathTest.S.person') != 'p-sara': fail(f'{tag} a page link did not open the page')

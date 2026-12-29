@@ -1,6 +1,19 @@
 # Night log
 What the nightly runs changed, measured and left open. Newest first, the last 10 nights.
 
+## 2026-12-29 (branch work/1.0.56)
+Theme: large letters and small phones; and whole days once more. No Android and no server change, so no emulator run and no database tests.
+- How it was looked for: a copy of www/ with every font size times 1.3 (what a phone set to large text does to a WebView; the browser has no switch for it), and all e2e suites on it with a check for words that are cut, covered or outside their box. Two places were wrong with normal letters too.
+- Defect: in a sheet higher than the screen the content was pressed together instead of scrolling. The post one shares again: 254 of 415 px to be seen, no numbers, no text. Rows of the everyday way with a long address: words outside the row. Now `:where(.ov>.card.col)>*` does not shrink (weaker than any class).
+- Defects with large letters or 330 px: numbers in the four boxes on Home, tabs of the rankings, "Not saved", the buttons under Together, the rows of the people I guard. What does not fit beside something goes under it. At 360 px and normal letters the Guardian page looks the same as before (compared by eye, en and fa).
+- "≈" no longer stands alone at the end of a line.
+- Defect: "today / yesterday / 2 days ago" (bell, Guardian, admin panel) counted blocks of 24 hours: 23:00 yesterday was "today" all morning.
+- Defect, open since 2026-12-26: promDone counted walks up to 72 minutes after the last day; the server does not. The app ends with the last day now.
+- Defect: the oldest day under "Previous days", and of the 30 days when choosing, was cut at the present time of the day.
+- Tests: tests/e2e_letters.py (new, also in CI: more than 40 lines of trouble before, none after), more in e2e_health.py (ten moments of the clock) and e2e_social.py; each failed before its fix. e2e_hold.py was red from 0:00 to 1:00 with the old code too, because its walk of "an hour ago" was yesterday; the test is mended, the app was right.
+- 3,600 random taps (tests/monkey.py, before the changes): no error.
+- Open: (1) the server counts the days of a promise in UTC, the app in local time: a walk between 0:00 and 1:00 (summer 2:00) in Italy lies on another day there; needs a schema change. (2) With large letters the 14 day numbers under the chart of the Guardian page touch each other. (3) Tried with 1.3 only; Android offers up to 2. (4) Not seen on a real phone or emulator with large text.
+
 ## 2026-12-27 (branch work/1.0.47)
 Theme: walks and rides the phone notices by itself (with "record the route" on): each one once, with its own length.
 - Defects, all in pullAuto (08-detect.js), all older than 1.0.46: (1) the phone starts a new recording after every stop; only the first one near was used and the rest was added as a way of its own: a ride of 7.5 km with two minutes at a light became 11.5 km; (2) a few steps to the bike took the route of the ride: 6.5 -> 13 km; (3) start and "back again" at the same moment saved a way twice; (4) with "save by itself" off, a waiting way grew each time the app was opened while an earlier kind had no end yet, and one that was put away came back; (5) a waiting way that went on was counted partly twice (time changed before the length was worked out); (6) a start at the very moment of the last end was not read; (7) the route of a very straight way was thrown away, because its points were counted after simplifying.

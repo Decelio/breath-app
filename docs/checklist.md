@@ -17,7 +17,6 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 - Site pictures still show the old written Persian.
 - Guide and invitation for the six-week test.
 - The film through the city in final quality was never finished on the emulator (too slow without a graphics chip); needs his phone.
-- promDone counts a walk up to 72 minutes after the last day of a promise; compare with the server.
 - The last fix of the ride recording (27 December) was checked by tests, not on the emulator: push phone/detect<n>.
 - Forest league (1), sapling to personalise (2), one complete look.
 
