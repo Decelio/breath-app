@@ -35,10 +35,10 @@ function bigStats(p) { const X = p.extra || {}, e = p.estimated ? '≈ ' : '', L
 const rmQ = new Map();
 const rmOpt = (kind, sk) => ({ w: 800, h: 800, look: 'std', color: sk ? 'm' + JSON.stringify(sk) : KIND_HEX[kind] || '#2F7D4F', pad: 120 });
 function rMap(route, kind, plain, sk) { sk = Array.isArray(sk) && sk.length === route.length ? sk : null; const o = rmOpt(kind, sk); if (plain || !mapsOn() || isYoung()) return postSvg(route, kind, 0, 0, sk); const u = BMap.cardKey(route, o); if (u) return `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`;
-  const k = 'r' + keyOf([route, o]); rmQ.set(k, { route, o, sk }); return `<div class="rmh" data-rm="${k}">${postSvg(route, kind, 0, 0, sk)}</div>`; }
-function fillCards() { if (!mapsOn()) return; document.querySelectorAll('[data-rm]').forEach((el) => { const q = rmQ.get(el.dataset.rm); if (!q || el.dataset.go) return; el.dataset.go = '1';
+  const k = 'r' + keyOf([route, o]); if (!rmQ.has(k)) rmQ.set(k, { route, o, sk }); return `<div class="rmh" data-rm="${k}">${postSvg(route, kind, 0, 0, sk)}</div>`; }
+function fillCards() { if (!mapsOn()) return; document.querySelectorAll('[data-rm]').forEach((el) => { const q = rmQ.get(el.dataset.rm); if (!q || q.on || Date.now() < (q.go || 0)) return; q.on = 1;
   const many = q.sk && postLines(q.route, q.sk);
-  BMap.card(q.route, many ? Object.assign({ segs: many.map((l) => l.seg) }, q.o) : q.o, (x, segs) => paintLine(x, segs, many ? { w: 13, casing: '#fff', cw: 7, meta: many } : { w: 11, color: q.o.color, casing: '#fff', cw: 9, ends: true })).then((u) => { rmQ.delete(el.dataset.rm); if (u) document.querySelectorAll(`[data-rm="${el.dataset.rm}"]`).forEach((n) => { n.innerHTML = `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`; }); }).catch(() => {}); }); }
+  BMap.card(q.route, many ? Object.assign({ segs: many.map((l) => l.seg) }, q.o) : q.o, (x, segs) => paintLine(x, segs, many ? { w: 13, casing: '#fff', cw: 7, meta: many } : { w: 11, color: q.o.color, casing: '#fff', cw: 9, ends: true })).then((u) => { if (!u) return mapMiss(q); rmQ.delete(el.dataset.rm); document.querySelectorAll(`[data-rm="${el.dataset.rm}"]`).forEach((n) => { n.innerHTML = `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`; }); }).catch(() => mapMiss(q)); }); }
 // 950, 1.2K, 3M: as short as beside the icons of Instagram (in Persian ۱٫۲ هزار)
 const short = (v) => (v < 1000 ? num(v) : new Intl.NumberFormat(D.lang === 'fa' ? 'fa-IR' : 'en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
 // Post card: who on top, a full-width picture or route, then like / comment / reshare and the words

@@ -9,6 +9,7 @@ What Google Play asks for (his yes of 2026-12-29: "do everything ... only tell m
 - An app from Google Play: notice of a new version (Google's own in-app update), no timetables of trams and buses (Transitous may not be used there), instead a button to Google Maps.
 - The question before "location all the time" says in its first words that the location is collected, also when the app is closed.
 - docs/google-play.md has the answer for every form.
+- Fault he reported (2026-12-29): the moving route of shared ways was gone. When the map could not be reached once, the part that makes the pictures stayed empty until Breath was closed. Now it begins anew, tries again by itself and at once when the internet is back; the same for still maps. tests/e2e_moving.py.
 Moved or removed: friends, chats, rankings and posts for people under 13; trams and buses in the version from Google Play only.
 
 ## 1.0.54 (2026-12-29)

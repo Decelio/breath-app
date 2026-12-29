@@ -866,6 +866,7 @@
   "e2e_hold.py",
   "e2e_iphone.py",
   "e2e_map.py",
+  "e2e_moving.py",
   "e2e_plan.py",
   "e2e_play.py",
   "e2e_post.py",
