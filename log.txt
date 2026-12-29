@@ -1,0 +1,72 @@
+    iPhone 16 (2A482E56-F856-411A-885D-0FA55B73DC3E) (Shutdown) 
+fa: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like G 393x852 notch 59 home bar 34
+OK   fa the version of the app is the present one  -> 1.0.50 (54)
+OK   fa clipboard, microphone, voice messages, storage of pictures  -> {"secure":true,"clip":true,"mic":true,"rec":true,"subtle":true}
+OK   fa location is allowed
+OK   fa the first questions are over  -> home
+no picture of 10-home
+OK   fa the card for the start of the week  -> not one of its three days
+no picture of 10b-home-below
+OK   fa the sapling moves or stands still as a picture  -> {"shown":false,"bad":true,"half":false,"ms":0}
+OK   fa posts of friends  -> 2
+OK   fa no dead switches
+OK   fa the map is drawn  -> {"gl":true,"err":""}
+OK   fa pictures to share  -> ["map","live","fly","city","map3","night","poster","meadow","sticker","route"]
+OK   fa a picture goes into the photo library  -> true
+encoder h264: 0 pictures before flush, 0 after, flush NEVER ENDS 
+encoder h264base: 10 pictures before flush, 10 after, flush 10 ms 
+encoder h264mid: 0 pictures before flush, 0 after, flush NEVER ENDS 
+encoder h264small: 10 pictures before flush, 10 after, flush 1 ms 
+encoder vp9: 10 pictures before flush, 10 after, flush 8 ms 
+OK   fa a film is made  -> 52 s, 54 pictures
+OK   fa its pictures come in the right order  -> 54
+OK   fa the iPhone plays it  -> {"at":0.5018097779999938,"w":1080,"h":1344,"length":1.5,"err":null}
+OK   fa the film goes into the photo library  -> true 810 kB
+notch 59, home bar 34
+keyboard open {"inner":852,"vv":472,"off":0,"scroll":0}
+OK   fa the name stays above and the text box above the keyboard  -> {"head":0,"box":464,"room":472}
+OK   fa a message is sent and the text box keeps the focus  -> 2
+OK   fa the page is whole again after the keyboard
+OK   fa a look is put on  -> laugh
+OK   fa water and the daily walk are in the phone’s own list  -> [101,210,211,212,213,214,303]
+OK   fa the step counter answers  -> {"days":{},"free":true,"available":false,"today":0,"seen":{},"last":1798515928532,"boot":0,"rejected":0,"key":"2026-12-29","raw":0}
+OK   fa the recorder answers  -> {"kind":"walk","battery":true,"play":true,"running":false,"active":false,"saver":false,"error":"","on":true,"lastAge":179,"fine":true,"phone":"iPhone","paused":false,"lastAcc":5,"start":0,"coarse":true,"ios":"26.2","bg":true}
+OK   fa nothing went to the real server  -> []
+OK   fa no errors on the way  -> []
+fa: ALL GOOD
+en: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like G 393x852 notch 0 home bar 0
+OK   en the version of the app is the present one  -> 1.0.50 (54)
+OK   en clipboard, microphone, voice messages, storage of pictures  -> {"secure":true,"clip":true,"mic":true,"rec":true,"subtle":true}
+OK   en location is allowed
+OK   en the first questions are over  -> home
+OK   en the card for the start of the week  -> shown
+OK   en the sapling moves or stands still as a picture  -> {"shown":true,"bad":false,"half":false,"ms":25.3}
+OK   en posts of friends  -> 2
+OK   en no dead switches
+OK   en the map is drawn  -> {"gl":true,"err":""}
+OK   en pictures to share  -> ["map","live","fly","city","map3","night","poster","meadow","sticker","route"]
+OK   en a picture goes into the photo library  -> true
+encoder h264: 0 pictures before flush, 0 after, flush NEVER ENDS 
+encoder h264base: 7 pictures before flush, 10 after, flush 564 ms 
+encoder h264mid: 0 pictures before flush, 0 after, flush NEVER ENDS 
+encoder h264small: 10 pictures before flush, 10 after, flush 0 ms 
+encoder vp9: 10 pictures before flush, 10 after, flush 0 ms 
+OK   en a film is made  -> 50 s, 54 pictures
+OK   en its pictures come in the right order  -> 54
+OK   en the iPhone plays it  -> {"at":0.4417051539998976,"w":1080,"h":1344,"length":1.5,"err":null}
+OK   en the film goes into the photo library  -> true 781 kB
+notch 59, home bar 34
+keyboard open {"inner":852,"vv":472,"off":0,"scroll":0}
+OK   en the name stays above and the text box above the keyboard  -> {"head":0,"box":464,"room":472}
+OK   en a message is sent and the text box keeps the focus  -> 2
+OK   en the page is whole again after the keyboard
+OK   en a look is put on  -> laugh
+OK   en water and the daily walk are in the phone’s own list  -> [101,210,211,212,213,214,303]
+OK   en the step counter answers  -> {"seen":{},"rejected":0,"key":"2026-12-29","days":{},"available":false,"raw":0,"boot":0,"last":1798516301015,"free":true,"today":0}
+OK   en the recorder answers  -> {"paused":false,"start":0,"on":true,"battery":true,"play":true,"active":false,"saver":false,"ios":"26.2","running":false,"fine":true,"lastAge":158,"lastAcc":5,"kind":"walk","coarse":true,"phone":"iPhone","bg":true,"error":""}
+OK   en nothing went to the real server  -> []
+OK   en no errors on the way  -> []
+en: ALL GOOD
+OK   the walk goes on after another app and after closing Breath  -> {"metres":209,"points":25,"state":"run","gps":"ok","longestPauseSec":10,"sec":158}
+OK   the walk is saved with its map  -> {"km":0.29455545666169725,"points":5,"secs":207}
+ALL GOOD
