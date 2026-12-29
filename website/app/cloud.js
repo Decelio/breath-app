@@ -96,10 +96,10 @@ window.Cloud = (() => {
     if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; D.cloud.handle = rows[0].handle || ''; save(); }
     // Everyone gets a Breath ID on first sync: from the name when it is Latin letters, otherwise "breath" + digits.
     if (!D.cloud.handle) {
-      const base = (p.display_name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 14);
+      let base = (p.display_name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 14);
       for (let i = 0; i < 4 && !D.cloud.handle; i++) {
         const h = (base.length >= 3 ? base : 'breath') + '.' + Math.floor(100 + Math.random() * 9900);
-        try { D.cloud.handle = await rpc('set_handle', { h }); save(); } catch (e) { if (!String(e.message).includes('taken')) break; }
+        try { D.cloud.handle = await rpc('set_handle', { h }); save(); } catch (e) { if (String(e.message).includes('name_reserved') && base) { base = ''; continue; } if (!String(e.message).includes('taken')) break; }
       }
     }
     return D.cloud.code;
@@ -318,6 +318,8 @@ window.Cloud = (() => {
     challengeDelete: (id) => rpc('challenge_delete', { id }),
     join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
     leave: (other) => rpc('leave_circle', { other }),
+    guardEnd: (other, side) => rpc('guard_end', { other, side }),
+    nameFree: (n, place) => rpc('name_free', { n, place }),
     accept: async (code) => { const n = await rpc('accept_support', { code }); if (!n) throw new Error('code_not_found'); return n; },
     newCode: async () => { const c = await rpc('rotate_invite_code'); if (c) { D.cloud.code = c; save(); } return c; },
     cheers: () => rpc('my_cheers'),

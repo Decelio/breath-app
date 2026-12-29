@@ -1,0 +1,51 @@
+// Holding a finger on something (1.0.53, his wish of 2026-12-29): a sheet with what can be done with it. Everything in it can also be reached with ordinary taps. S.hold = { k, id, n, ... }.
+// HOLD: which action a row has -> what the sheet is about. A right click does the same with a mouse. Messages in a chat have their own menu (chat.js).
+const HOLD = { detail: 'act', 'h-open': 'day', 'ppl-open': 'ppl', 'cv-open': 'chat', 'g-open': 'grp', 'gp-open': 'grp', 'ch-see': 'ch' }, HOLD_MS = 480;
+const actsOfHold = (h) => (h.k === 'day' ? D.acts.filter((a) => dk(a.ts) + a.kind === h.id) : D.acts.filter((a) => a.id === h.id));
+function holdOf(el) { const k = HOLD[el.dataset.a], v = el.dataset.v; if (!k || !v || S.hold || S.hSel) return null; const h = { k, id: v, n: el.dataset.n || '', t: el.dataset.k || '' };
+  if (k === 'act' && !findAct(v)) return null; if (k === 'act' && !D.acts.some((a) => a.id === v)) return null; if (k === 'ppl') { if (!Cloud.enabled || v === D.cloud.uid) return null; const f = (Array.isArray(S.friends) ? S.friends : []).find((x) => x.user_id === v); h.n = h.n || (f && f.name) || (promG().find((x) => x.id === v) || {}).name || '?'; } return h; }
+function vHold() { const h = S.hold, id = esc(h.id), nm = `data-n="${esc(h.n)}"`, b = (a, i, l, x, warn) => `<button class="hopt${warn ? ' warn' : ''}" data-a="hd" data-do="${a}" data-v="${id}" ${nm} ${x || ''}>${ic(i, 20)}<span>${l}</span></button>`; let T = '', L = [];
+  if (h.k === 'act' || h.k === 'day') { const A2 = actsOfHold(h), a = A2[0]; if (!a) return ''; T = `${t(a.kind)} · ${A2.some((x) => x.est) ? '≈ ' : ''}${num(sum(A2, (x) => x.km), 2)} ${t('km')}`;
+    L = [h.k === 'act' ? b('detail', 'route', t('hdOpen')) : '', b('hd-share', 'share', t('share')), b('hd-sel', 'list', t('hdSel')), b('acts-del', 'trash', t(A2.length > 1 ? 'hdDelN' : 'hdDel').replace('{n}', num(A2.length)), `data-ids="${A2.map((x) => esc(x.id)).join(',')}"`, 1)]; }
+  else if (h.k === 'ppl') { const f = relOf(h.id) === 'friend' || (Array.isArray(S.friends) ? S.friends : []).some((x) => x.user_id === h.id), G = myGuards().some((x) => x.id === h.id), I = iGuardL().some((x) => x.id === h.id); T = `<bdi>${esc(h.n)}</bdi>`;
+    L = [b('ppl-open', 'user', t('hdVisit')), f ? b('dm-open', 'chat', t('sendMsg')) : '', f ? b('hd-unf', 'x', t('hdUnf'), '', 1) : '', G ? b('hd-g1', 'shield', t('hdG1'), '', 1) : '', I ? b('hd-g2', 'shield', t('hdG2'), '', 1) : '']; }
+  else if (h.k === 'chat') { const m = Chat.isMuted(h.t, h.id); T = `<bdi>${esc(h.n)}</bdi>`; L = [b('cv-open', 'chat', t('hdOpen'), `data-k="${esc(h.t)}"`), h.t === 'dm' ? b('ppl-open', 'user', t('hdVisit')) : b('g-open', 'users', t('hdGroup')), b('hd-mute', m ? 'bell' : 'bellOff', t(m ? 'unmute' : 'mute'))]; }
+  else if (h.k === 'grp') { const g = (Array.isArray(S.groups) ? S.groups : []).find((x) => x.id === h.id); T = `<bdi>${esc((g && g.name) || h.n)}</bdi>`; L = [b('g-open', 'users', t('hdOpen')), g ? b('cv-open', 'chat', t('hdChat'), 'data-k="g"') : '', g ? b('hd-mute', Chat.isMuted('g', h.id) ? 'bell' : 'bellOff', t(Chat.isMuted('g', h.id) ? 'unmute' : 'mute')) : '']; }
+  else { const c = findCh(h.id); if (!c) return ''; T = `<bdi>${esc(c.title)}</bdi>`; L = [b('ch-see', 'flag', t('hdOpen')), b('ch-share', 'share', t('share'))]; }
+  return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end;z-index:70"><div class="card col c-green" data-a="noop" id="holdS" style="border-radius:32px 32px 0 0;padding:20px 24px 24px;gap:4px"><h3 style="margin-bottom:6px">${T}</h3>${L.join('')}<button class="btn line" data-a="hd-x" style="margin-top:10px">${t('close')}</button></div></div>`; }
+function dropActs(ids) { const S2 = new Set(ids), gone = D.acts.filter((a) => S2.has(a.id)); if (!gone.length) return;
+  gone.forEach((a) => { (a.photos || []).forEach((k) => Pics.del(k)); Pics.del('r' + a.id); }); D.acts = D.acts.filter((a) => !S2.has(a.id));
+  D.autoDel = (D.autoDel || []).concat(gone.map((a) => a.id).filter((i) => /^[at]\d{12,}$/.test(i))).slice(-60); if (Cloud.enabled) gone.forEach((a) => Cloud.dropAct(a.id)); save();
+  if (Cloud.enabled) gone.forEach((a) => Cloud.removeAct(a.id).catch(() => {})); toast(t('actDeleted')); }
+async function endOne(id, side) { try { await Cloud.guardEnd(id, side); S.friends = (Array.isArray(S.friends) ? S.friends : []).map((x) => (x.user_id === id ? Object.assign({}, x, side === 'mine' ? { guards_me: false } : { i_guard: false }) : x));
+    if (D.prom) { D.prom.G = promG().map((x) => (x.id === id ? Object.assign({}, x, side === 'mine' ? { mine: false } : { i: false }) : x)).filter((x) => x.mine || x.i); save(); } toast(t('hdDone')); haptic('success'); }
+  catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } render(true); refreshPeople(); }
+Object.assign(SURE, { 'acts-del': 'sureActs', 'hd-unf': 'sureUnf', 'hd-g1': 'sureG1', 'hd-g2': 'sureG2' }); Object.assign(SURE_GO, { 'hd-unf': 'sureGoR', 'hd-g1': 'sureGoR', 'hd-g2': 'sureGoR' });
+Object.assign(A, {
+  'hd-x': () => { S.hold = null; render(true); },
+  hd: (el) => { const d = Object.assign({}, el.dataset, { a: el.dataset.do }), was = S.hold; S.hold = null; if (d.a === 'hd-share' || d.a === 'hd-sel' || d.a === 'hd-mute') { A[d.a](was); return; } if (SURE[d.a]) { S.sure = { a: d.a, d }; render(true); return; } render(true); A[d.a]({ dataset: d }); },
+  'hd-share': (h) => { const L = actsOfHold(h); render(true); if (L.length) openSa(L.length > 1 ? combineActs(L).id : L[0].id); },
+  'hd-sel': (h) => { const L = actsOfHold(h); S.hSel = {}; L.forEach((a) => { S.hSel[a.id] = 1; }); S.hDay = {}; S.hBar = ''; S.day = null; S.detail = null; S.histKind = 'all'; S.histDays = Math.max(S.histDays, Math.ceil((Date.now() - Math.min(...L.map((a) => a.ts))) / 864e5) + 1); S.insTab = 'history'; if (S.screen !== 'insights') go('insights'); else render(true); },
+  'hd-mute': async (h) => { const k = h.k === 'grp' ? 'g' : h.t; await Chat.setMute(k, h.id, Chat.isMuted(k, h.id) ? 0 : -1); render(true); },
+  'hd-unf': (el) => A['pg-follow']({ dataset: { v: el.dataset.v, r: 'friend', yes: '1' } }), 'hd-g1': (el) => endOne(el.dataset.v, 'mine'), 'hd-g2': (el) => endOne(el.dataset.v, 'theirs'),
+  'acts-del': (el) => { dropActs(String(el.dataset.ids || '').split(',')); S.hSel = null; S.detail = null; render(true); haptic('success'); },
+  'h-del': () => { const L = D.acts.filter((a) => S.hSel && S.hSel[a.id]); if (!L.length) { toast(t('selHint')); return; } S.sure = { a: 'acts-del', d: { ids: L.map((a) => a.id).join(',') } }; render(true); },
+  'egg-x': () => { S.egg = null; render(true); }
+});
+// ---------- small surprises: found, not announced (his words of 2026-12-29); not in the guide, on purpose ----------
+function vEgg() { const k = S.egg, L = [...Array(34)].map((_, i) => { const r = (n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return `<i style="--x:${(r(1) * 100).toFixed(1)}%;--s:${(4 + r(2) * 12).toFixed(0)}px;--d:${(3 + r(3) * 4).toFixed(1)}s;--w:-${(r(4) * 7).toFixed(1)}s;--c:${['#FFE08A', '#B7F0C8', '#FFC2A6', '#C9E8FF', '#FFF6D6'][i % 5]}"></i>`; }).join('');
+  return `<div class="ov egg" role="dialog" aria-label="${t('egg' + k + 'T')}"><div class="eggL" aria-hidden="true">${L}</div>${Nafi('cheer', 170, level())}<h2>${t('egg' + k + 'T')}</h2><p>${t('egg' + k + 'P')}</p><button class="btn" data-a="egg-x">${t('eggOk')}</button></div>`; }
+function egg(k) { S.egg = k; render(true); haptic('success'); }
+{ let timer = 0, from = null, done = false, n = 0, last = 0, who = '';
+  const stop = () => { clearTimeout(timer); timer = 0; from = null; };
+  const fire = (el) => { const h = holdOf(el); if (!h) return false; done = true; S.hold = h; haptic('light'); render(true); return true; };
+  document.addEventListener('pointerdown', (e) => { done = false; stop(); if (e.button || !e.isPrimary || !e.target.closest) return; const el = e.target.closest('#app [data-a]'); if (!el) return;
+    if (el.closest('.home .tree, .home .phb') && el.dataset.a === 'tt-open') { from = [e.clientX, e.clientY]; timer = setTimeout(() => { timer = 0; done = true; egg(3); }, 1600); return; }
+    if (HOLD[el.dataset.a]) { from = [e.clientX, e.clientY]; timer = setTimeout(() => { timer = 0; fire(el); }, HOLD_MS); } }, true);
+  document.addEventListener('pointermove', (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) stop(); }, true);
+  ['pointerup', 'pointercancel', 'scroll'].forEach((x) => document.addEventListener(x, stop, true));
+  // the finger that opened the sheet is lifted on it: that is not a tap
+  document.addEventListener('click', (e) => { if (done) { done = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
+    const el = e.target.closest && e.target.closest('.home .hh, #verT'), k = !el || e.target.closest('[data-a]') ? '' : el.id ? 'v' : 'p'; if (!k) { n = 0; return; } const now = Date.now(); n = k === who && now - last < 1500 ? n + 1 : 1; who = k; last = now; if (n === (k === 'p' ? 10 : 7)) { n = 0; egg(k === 'p' ? 1 : 2); } }, true);
+  document.addEventListener('contextmenu', (e) => { const el = e.target.closest && e.target.closest('#app [data-a]'); if (!el || !HOLD[el.dataset.a]) return; e.preventDefault(); if (e.pointerType === 'touch' || S.hold) return; stop(); if (fire(el)) done = false; });
+}
