@@ -76,7 +76,7 @@ const A = {
   'rank-kind': (el) => { S.rankKind = el.dataset.v; render(true); if (Cloud.enabled) loadBoard(); },
   'hist-kind': (el) => { S.histKind = el.dataset.v; render(true); },
   'hist-more': () => { S.histDays += 60; render(true); },
-  'day-open': (el) => { S.day = el.dataset.v; render(true); },
+  'day-open': (el) => { S.day = el.dataset.v; render(true); loadHides(); },
   'day-close': () => { S.day = null; render(true); },
   'cal-m': (el) => { S.calM = Math.min(0, (S.calM || 0) + (+el.dataset.v)); render(true); },
   consent: async () => { D.settings.shareGuardian = true; save(); try { await cloudSync(); } catch (e) {} render(true); },
@@ -85,7 +85,7 @@ const A = {
   'id-edit': () => { S.idEdit = !S.idEdit; S.idMsg = ''; render(true); },
   'id-save': async () => { const v = (document.getElementById('idInput') || {}).value || ''; try { await Cloud.setHandle(v); S.idEdit = false; toast(t('idSaved')); }
     catch (e) { const m = String(e.message); S.idMsg = m.includes('taken') ? t('idTaken') : m.includes('name_reserved') ? t('idRes') : m.includes('format') ? t('idRules') : t('cloudErr'); } render(true); },
-  'id-share': () => shareText(tf('idShareText', { id: '@' + (D.cloud.handle || ''), url: DOWNLOAD_URL })),
+  'id-share': () => shareText(tf('idShareText', { id: '@' + (D.cloud.handle || ''), url: getUrl() })),
   'pgs-find': () => loadPages(),
   'pgs-follow': async (el) => { const x = (Array.isArray(S.pagesL) ? S.pagesL : [])[+el.dataset.v]; if (!x || x.busy) return; const on = !x.i_follow, set = (v) => { x.i_follow = v; x.followers = Math.max(0, +x.followers + (v ? 1 : -1)); }; x.busy = true; set(on); render(true); haptic('light');
     try { await (x.sort === 'group' ? Cloud.groupFollow(x.id, on) : Cloud.personFollow(x.id, on)); loadFeed(); } catch (e) { set(!on); gErr(e); } x.busy = false; render(true); },
@@ -248,7 +248,7 @@ const A = {
   'race-share': () => { const r = (S.week || []).slice().sort((a, b) => b.steps - a.steps), i = r.findIndex((x) => x.is_me); shareText(tf('raceShareText', { n: num(myWeekSteps()), p: num(i >= 0 ? i + 1 : 1) })); },
   redeem: async (el) => { const id = +el.dataset.v; try { const code = await Cloud.redeem(id); D.codes = D.codes || {}; D.codes[id] = code; save(); haptic('success'); confetti(); }
     catch (e) { toast(t(String(e.message).includes('not_enough_km') ? 'rewardNotYet' : String(e.message).includes('used_up') ? 'rewardGone' : 'netError')); } render(true); },
-  invite: async () => { D.invitedOnce = true; save(); if (Cloud.enabled && !D.cloud.code) { try { await cloudSync(); } catch (e) {} } shareText(D.cloud.code ? tf('inviteFirst', { url: DOWNLOAD_URL, link: joinLink('g'), id: '@' + (D.cloud.handle || '') }) : tf('inviteText', { url: DOWNLOAD_URL })); },
+  invite: async () => { D.invitedOnce = true; save(); if (Cloud.enabled && !D.cloud.code) { try { await cloudSync(); } catch (e) {} } shareText(D.cloud.code ? tf('inviteFirst', { url: getUrl(), link: joinLink('g'), id: '@' + (D.cloud.handle || '') }) : tf('inviteText', { url: getUrl() })); },
   join: async () => { const c = (document.getElementById('joinCode') || {}).value || ''; if (c.trim().length < 4) return;
     try { const name = await Cloud.join(c.trim()); S.joinMsg = tf('joined', { n: name }); haptic('success'); S.circle = await Cloud.circle(); }
     catch (e) { const m = String(e.message); S.joinMsg = m.includes('own_code') ? t('ownCode') : m.includes('not_found') ? t('codeNotFound') : m.includes('too_many') ? t('tooManyTries') : m.includes('circle_full') ? t('circleFull') : t('cloudErr'); } render(true); },
@@ -400,7 +400,7 @@ const A = {
   'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
   'be-guardian': async () => { D.profile.offer = true; save();
     if (Cloud.enabled) { try { await cloudSync(); } catch (e) {} if (D.cloud.code) { shareText(tf('beGuardianLink', { link: joinLink('g') })); return; } }
-    shareText(tf('beGuardianText', { url: DOWNLOAD_URL })); },
+    shareText(tf('beGuardianText', { url: getUrl() })); },
   'ch-join': () => { const n = new Date(), ym = n.getFullYear() + '-' + n.getMonth(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
   skin: (el) => { if (skinCur() !== el.dataset.v) { S.skTry = { id: el.dataset.v }; render(true); } }, 'skin-yes': () => { const X = S.skTry; S.skTry = null; if (X) pickSkin(X.id); }, 'skt-x': () => { S.skTry = null; render(true); }, 'look-move': () => { D.settings.skinStill = !D.settings.skinStill; save(); render(true); }, 'look-name': () => lookName2(), 'look-nav': (el) => lookSet('nav', el.dataset.v), 'look-del': () => lookDel(), 'look-mot': (el) => lookSet('mot', el.dataset.v), 'look-still': () => lookSet('still', !(skinNow() || {}).still), 'look-reset': () => lookReset(), 'look-flip': () => { const x = myLook(D.settings.skin); if (x) { x.ed = Object.assign({}, x.ed, { m: !(x.ed || {}).m }); save(); render(true); } },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
