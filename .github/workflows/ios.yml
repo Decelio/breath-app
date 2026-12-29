@@ -25,7 +25,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release view iphone >/dev/null 2>&1 || gh release create iphone --prerelease --latest=false --title "Breath for iPhone (test)" --notes "Unsigned test build. Install with Sideloadly or AltStore and your own free Apple ID; it lasts 7 days and is then renewed the same way."
-          gh release upload iphone /tmp/out/Breath.ipa --clobber
+          for i in 1 2 3 4; do gh release upload iphone /tmp/out/Breath.ipa --clobber && break; sleep $((i * 15)); done   # another Mac may be replacing it at this moment
+          gh release view iphone --json assets --jq '.assets[].name' | grep -q Breath.ipa
   look:
     continue-on-error: true   # read in the log; a red run would mail the owner
     strategy: { fail-fast: false, matrix: { include: [{ dev: notch, os: macos-15-intel }, { dev: button, os: macos-15 }] } }   # a new iPhone, and the small one with a home button
