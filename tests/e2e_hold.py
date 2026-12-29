@@ -13,7 +13,12 @@ def gcloud(route):
     if body is None: return old_cloud(route)
     route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
 def hold(pg, sel, ms=650):
-    pg.locator(sel).first.scroll_into_view_if_needed(); pg.wait_for_timeout(80); r = pg.locator(sel).first.bounding_box(); pg.mouse.move(r['x'] + r['width'] / 2, r['y'] + min(20, r['height'] / 2)); pg.mouse.down(); pg.wait_for_timeout(ms); pg.mouse.up(); pg.wait_for_timeout(150)
+    r = None
+    for _ in range(20):  # the page may be drawn anew at any moment: ask in one step, until it stands still
+        q = pg.evaluate("(s) => { const e = document.querySelector(s); if (!e) return null; const v = e.getBoundingClientRect(); if (v.top < 90 || v.bottom > innerHeight - 110) e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; }", sel)
+        if q and q == r: break
+        r = q; pg.wait_for_timeout(100)
+    pg.mouse.move(r['x'] + r['width'] / 2, r['y'] + min(20, r['height'] / 2)); pg.mouse.down(); pg.wait_for_timeout(ms); pg.mouse.up(); pg.wait_for_timeout(150)
 with sync_playwright() as p:
     for lang in ['fa', 'en']:
         errs = []; tag = f'[{lang}]'; CALLS.clear(); reset(guardian=True, theirs=['Mina']); DB['circle'][0]['both_ways'] = True; b, pg = start(p, errs, lang); J = pg.evaluate; w = lambda n=220: pg.wait_for_timeout(n); shot = lambda n: pg.screenshot(path=f'{OUT}/hold-{lang}-{n}.png') if OUT else None
@@ -23,7 +28,7 @@ with sync_playwright() as p:
         hold(pg, row); check(pg, tag + ' held activity'); shot('act'); ok(pg.locator('#holdS').is_visible() and not J("BreathTest.S.detail"), f'{tag} holding opens the sheet, not the activity')
         pg.click('[data-a=hd-x]'); w(); pg.locator(row).first.click(); w(); ok(bool(J("BreathTest.S.detail")) and not J("BreathTest.S.hold"), f'{tag} an ordinary tap still opens the activity'); J("BreathTest.S.detail = null; BreathTest.render()")
         r = pg.locator(row).first.bounding_box(); pg.mouse.move(r['x'] + 60, r['y'] + 20); pg.mouse.down(); w(100); pg.mouse.move(r['x'] + 60, r['y'] - 40, steps=4); w(600); pg.mouse.up(); ok(not J("BreathTest.S.hold"), f'{tag} scrolling is not holding'); J("BreathTest.S.detail = null; BreathTest.render()")
-        hold(pg, row); pg.click('#holdS [data-do=acts-del]'); w(); check(pg, tag + ' delete question'); ok(J("BreathTest.D.acts.length") == n0, f'{tag} deleted without a question'); pg.click('[data-a=sure-no]'); w(); ok(J("BreathTest.D.acts.length") == n0, f'{tag} "no" deleted it')
+        hold(pg, row); pg.click('#holdS [data-do=acts-del]'); w(); check(pg, tag + ' delete question'); ok(('این فعالیت' if lang == 'fa' else 'This activity') in pg.inner_text('[role=alertdialog]'), f'{tag} one activity, not several'); ok(J("BreathTest.D.acts.length") == n0, f'{tag} deleted without a question'); pg.click('[data-a=sure-no]'); w(); ok(J("BreathTest.D.acts.length") == n0, f'{tag} "no" deleted it')
         hold(pg, row); pg.click('#holdS [data-do=acts-del]'); w(); pg.click('[data-a=sure-yes]'); w(); ok(J("BreathTest.D.acts.length") == n0 - 1 and J("(BreathTest.D.autoDel || []).length") == 1, f'{tag} the activity was not deleted for good')
         hold(pg, row); pg.click('#holdS [data-do=hd-sel]'); w(); check(pg, tag + ' selecting'); ok(J("Object.keys(BreathTest.S.hSel || {}).length") >= 1 and pg.locator('.hbar [data-a=h-del]').is_visible(), f'{tag} selecting several'); shot('select')
         pg.locator('.scr [data-a=h-tog][aria-checked=false]').first.click(); w(); k = J("Object.keys(BreathTest.S.hSel).length"); n1 = J("BreathTest.D.acts.length"); pg.click('[data-a=h-del]'); w(); pg.click('[data-a=sure-yes]'); w(); ok(J("BreathTest.D.acts.length") == n1 - k and k > 1, f'{tag} several deleted together')
