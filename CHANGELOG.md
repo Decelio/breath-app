@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.58 (not released; branch work/1.0.58, the number inside the app is still 1.0.57)
+Server unchanged (1.0.55).
+- Night of 2026-12-30, what a person types is understood: a phone number written with Persian or Arabic digits, or pasted with invisible signs, dots or slashes, was refused; the number of a Guardian written like that opened WhatsApp without a person. The same digits work now in invitation codes, in the Breath ID, in the e-mail address and in the weight (Arabic ones).
+- Looking for a group whose name has exactly eight letters or digits ("Cyclists") said "link not valid", because it was taken for a code. Now a code is tried first and then the name.
+- Search in chats and messages: ي and ی, ك and ک, a half space, a space or nothing, é and e, ۱۲ and 12 are the same. People, groups, pages, cities and addresses: asked as typed, and once more with plain letters when nothing was found.
+Moved or removed: nothing.
+
 ## 1.0.57 (2026-12-30)
 Server unchanged (1.0.55). The push function has the three languages again: deploy it once more, until then notifications in Italian, German and Dutch come in English.
 - Italian, German and Dutch are back (his wish of 2026-12-30: his Italian friends should be able to use it). 745 texts of the last three weeks are new, the others were kept. The person the promise is given to is "Guardiano" in Italian and "Guardian" in German and Dutch, no longer "Begleiter" or "bewaker". The pages for moderators stay in English.

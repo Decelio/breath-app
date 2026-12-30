@@ -879,6 +879,7 @@
   "e2e_social.py",
   "e2e_store.py",
   "e2e_trips.py",
+  "e2e_typed.py",
   "e2e_week.py",
   "fusion.test.js",
   "garden.test.js",

@@ -37,11 +37,11 @@ function vJoinAsk() { const J = S.joinAsk;
 
 // ---------- group invite links (1.0.13): decelio.com/join.html?c=CODE&t=gr — the code alone works too ----------
 const groupLinkUrl = (code) => JOIN_URL + '?c=' + encodeURIComponent(code) + '&t=gr&l=' + D.lang;
-const codeFrom = (v) => { const m = String(v || '').match(/[?&]c=([A-Za-z0-9]+)/); return (m ? m[1] : String(v || '')).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-const looksLikeCode = (v) => /[?&]c=/.test(v || '') || /^[A-Za-z0-9]{8}$/.test(String(v || '').trim());
-async function lookGroupCode(raw) {
+const codeFrom = (v) => { const m = String(v || '').match(/[?&]c=([A-Za-z0-9]+)/); return (m ? m[1] : digits(v)).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+const looksLikeCode = (v) => /[?&]c=/.test(v || '') || /^[A-Za-z0-9]{8}$/.test(digits(v).trim());
+async function lookGroupCode(raw, quiet) {   // quiet: it may be a name as well; answers false when no group has this code
   const c = codeFrom(raw); if (c.length < 6) { toast(t('linkInvalid')); return; }
-  try { await cloudSync(); const g = await Cloud.groupByCode(c); if (!g) { toast(t('linkInvalid')); return; }
+  try { await cloudSync(); const g = await Cloud.groupByCode(c); if (!g) { if (quiet) return false; toast(t('linkInvalid')); return; }
     if (g.joined) { S.cvNew = false; Chat.open('g', g.id, g.name, { sub: tf('nMembers', { n: num(+g.members) }) }); return; }
     S.cvNew = false; S.joinAsk = { c, k: 'gr', g, msg: '' }; render(true); }
   catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); }
@@ -56,7 +56,7 @@ async function joinGroupCode(c) {
 // ---------- guardians ----------
 async function openLink(url) { try { if (Sys && /^https:\/\/(www\.)?decelio\.com\//.test(url)) { await Sys.openWeb({ url }); return true; } if (Launcher) { await Launcher.openUrl({ url }); return true; } window.open(url, '_blank'); return true; } catch (e) { return false; } }
 async function sendTo(g, text) {
-  const ph = (g.phone || '').replace(/[^\d+]/g, ''); let url = null;
+  const ph = digits(g.phone).replace(/[^\d+]/g, ''); let url = null;
   if (g.via === 'whatsapp' && ph) url = 'https://wa.me/' + ph.replace(/^\+/, '').replace(/^00/, '') + '?text=' + encodeURIComponent(text);
   else if (g.via === 'sms' && ph) url = 'sms:' + ph + '?body=' + encodeURIComponent(text);
   else if (g.via === 'email' && g.email) url = 'mailto:' + g.email + '?subject=' + encodeURIComponent('Breath') + '&body=' + encodeURIComponent(text);

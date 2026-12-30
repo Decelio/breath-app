@@ -1,6 +1,14 @@
 # Night log
 What the nightly runs changed, measured and left open. Newest first, the last 10 nights.
 
+## 2026-12-30 (branch work/1.0.58, new, from the released 1.0.57; the version number was not raised)
+Theme: what a person types is understood. No Android and no server change, so no emulator run and no database tests.
+- Defects: (1) phone numbers with Persian or Arabic digits, or pasted with invisible direction signs, dots, slashes or long dashes, were refused in Settings and in "friends from the contacts"; (2) the number of a Guardian typed with such digits lost them: WhatsApp was opened without a person, or only the share sheet came; (3) invitation codes and the Breath ID with such digits were "not valid"; (4) a group name of exactly eight Latin letters or digits was taken for a code and never looked for; (5) search in the chat list and in a chat was exact by sign: ي did not find ی, "نیم فاصله" not "نیم‌فاصله", "jose" not "José".
+- Now digits / phoneTxt / seekIn / bothWays in 01-core.js; use them for every new field. The server is asked as typed first and only when nothing was found once more in plain letters, so no search that worked before can find less.
+- Test: tests/e2e_typed.py (new, also in CI; fa, en, de): 57 failures before, none after. 1,000 messages are searched in 7 ms (on this computer, not on a phone).
+- Random taps: 1,500 in fa and en before the changes, 1,500 in it, de and nl after them (tests/monkey.py knows only fa and en): no error.
+- Open: (1) somebody who wrote his own NAME with ي or ك is still not found by ی and ک: the server compares sign by sign; needs a schema change. (2) A password typed with Persian digits is another password than the one with 0-9: left alone, because changing it could lock people out. (3) Everything open from 2026-12-29 stays open.
+
 ## 2026-12-29 (branch work/1.0.56)
 Theme: large letters and small phones; and whole days once more. No Android and no server change, so no emulator run and no database tests.
 - How it was looked for: a copy of www/ with every font size times 1.3 (what a phone set to large text does to a WebView; the browser has no switch for it), and all e2e suites on it with a check for words that are cut, covered or outside their box. Two places were wrong with normal letters too.
