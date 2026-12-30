@@ -44,3 +44,9 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 "کنار گذاشته" = we decided to take it out because it was no use. "بعداً" = we want it, it only waits. Issues carry these labels.
 - **بعداً**: Italian, German, Dutch (only so that releases are faster; later/); real coffee; satellite map; calls; video in chats.
 - **کنار گذاشته**: own pictures as a look; shields for days in a row (now the water in the soil); separate "follow" for people; the looks Claude drew; the thirsty sapling in the water reminder.
+
+## Added on 2026-12-30
+- He says a moving route could be shared in an earlier version and is gone: code of 1.0.47 to 1.0.55 still has all three films; a picture from his phone is needed.
+- StepStart on his phone: does a walk that Android misses get its route? Report line "begun by steps".
+- Data safety form in the Play Console: steps and activity are sent by themselves from 13 on, so "required", and e-mail is in the list. Compare the preview.
+- Later: change the password of the key file (it was seen in a picture), then the two secrets.

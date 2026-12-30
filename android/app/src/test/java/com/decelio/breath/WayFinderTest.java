@@ -38,7 +38,7 @@ public class WayFinderTest {
         assertEquals("", text(e("bike", 0, 381)));
     }
     @Test public void askAgain() {
-        long h = 3600_000L; assertTrue(AutoDetectPlugin.askAgain(T, 0, true, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, false, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, true, T - h - 5000)); assertTrue(AutoDetectPlugin.askAgain(T, T - 13 * h, true, 0)); assertFalse(AutoDetectPlugin.askAgain(T, T - h, true, T - 2 * h));
+        long h = 3600_000L; assertTrue(AutoDetectPlugin.askAgain(T, 0, true, 0, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, false, 0, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - h, true, T - h - 5000, 0)); assertTrue(AutoDetectPlugin.askAgain(T, T - 13 * h, true, 0, 0)); assertFalse(AutoDetectPlugin.askAgain(T, T - h, true, T - 2 * h, 0));
     }
     @Test public void aRecordingAlone() { assertEquals(1, WayFinder.find(new ArrayList<>(), Arrays.asList(new WayFinder.Way("run", T, T + 20 * MIN, 3, false)), 0).size()); }
     private static WayFinder.Way rec(String k, long a, long b, double km) { return new WayFinder.Way(k, T + a * MIN, T + b * MIN, km, false); }

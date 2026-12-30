@@ -53,7 +53,7 @@ public class AutoTrackService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private File current;
     private String kind;
-    private long start, lastMove;
+    private long start, lastMove, until;
 
     /** Both "while using" and "all the time" location are needed to record without the app open. */
     static boolean allowed(Context ctx) {
@@ -61,10 +61,11 @@ public class AutoTrackService extends Service {
         return Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
-    static void begin(Context ctx, String kind) {
-        if (!AutoDetectPlugin.prefs(ctx).getBoolean("gps", false) || !allowed(ctx) || RouteService.running) return;   // already being recorded by hand
-        try { ContextCompat.startForegroundService(ctx, new Intent(ctx, AutoTrackService.class).setAction("start").putExtra("kind", kind).putExtra("at", System.currentTimeMillis())); }
-        catch (Exception e) { AutoDetectPlugin.prefs(ctx).edit().putString("refused", System.currentTimeMillis() + " " + e.getClass().getSimpleName()).apply(); }   // Android may refuse in rare cases (battery saver); the activity is then saved as an estimate
+    /** false = not started: switched off, not allowed, recorded by hand, or refused by Android. */
+    static boolean begin(Context ctx, String kind) {
+        if (!AutoDetectPlugin.prefs(ctx).getBoolean("gps", false) || !allowed(ctx) || RouteService.running) return false;   // already being recorded by hand
+        try { ContextCompat.startForegroundService(ctx, new Intent(ctx, AutoTrackService.class).setAction("start").putExtra("kind", kind).putExtra("at", System.currentTimeMillis())); return true; }
+        catch (Exception e) { AutoDetectPlugin.prefs(ctx).edit().putString("refused", System.currentTimeMillis() + " " + e.getClass().getSimpleName()).apply(); return false; }   // Android may refuse in rare cases (battery saver); the activity is then saved as an estimate
     }
 
     static void end(Context ctx, String kind) {
@@ -97,7 +98,7 @@ public class AutoTrackService extends Service {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             else startForeground(NOTIF_ID, n);
         } catch (Exception e) { return false; }
-        kind = k == null ? "walk" : k; start = System.currentTimeMillis(); lastMove = start;
+        kind = k == null ? "walk" : k; start = System.currentTimeMillis(); lastMove = start; until = 0;
         File dir = new File(getFilesDir(), DIR); if (!dir.exists() && !dir.mkdirs()) return false;
         rescue(this);
         writing = "cur_" + start + "_" + kind + ".csv";
@@ -116,7 +117,8 @@ public class AutoTrackService extends Service {
         @Override public void run() {
             long now = System.currentTimeMillis();
             if (current == null) return;
-            if (now - start > MAX_MS || now - lastMove > IDLE_MS) { finish(true); return; }
+            if (now - lastMove > IDLE_MS) { until = lastMove; finish(true); return; }   // the twelve minutes of standing are not part of the walk (1.0.56)
+            if (now - start > MAX_MS) { finish(true); return; }
             handler.postDelayed(this, 60_000);
         }
     };
@@ -134,7 +136,7 @@ public class AutoTrackService extends Service {
         handler.removeCallbacks(watchdog);
         if (client != null && callback != null) { try { client.removeLocationUpdates(callback); } catch (Exception ignored) { } }
         if (current != null && current.exists()) {
-            if (current.length() > 0) current.renameTo(new File(current.getParentFile(), "done_" + start + "_" + System.currentTimeMillis() + "_" + kind + ".csv"));
+            if (current.length() > 0) current.renameTo(new File(current.getParentFile(), "done_" + start + "_" + (until > start ? until : System.currentTimeMillis()) + "_" + kind + ".csv"));
             else current.delete();
         }
         current = null; client = null; callback = null; running = false; writing = null;

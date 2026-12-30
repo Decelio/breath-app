@@ -32,7 +32,7 @@ Breath is a walking app for the ways you go anyway. It finds your way through th
 • Challenges with friends, groups, chat and rankings.
 • Looks for the whole app. English and Persian.
 
-We do not sell your data. Your activity stays on your phone unless you share it, and you can delete everything at any time. Breath gives averages and estimates, not medical advice.
+We do not sell your data. Your routes stay on your phone unless you share one, and you can delete everything at any time. Breath gives averages and estimates, not medical advice.
 
 ---
 
@@ -52,7 +52,7 @@ We do not sell your data. Your activity stays on your phone unless you share it,
 • چالش با دوستان، گروه، گفتگو و رتبه‌بندی.
 • چند تم برای کل اپ. فارسی و انگلیسی.
 
-داده‌هات رو نمی‌فروشیم. فعالیت‌هات روی گوشی خودت می‌مونه، مگه اونایی که خودت به اشتراک بذاری. هر وقت بخوای می‌تونی همه‌چیز رو پاک کنی. عددهای نفس تخمینی‌ان و جای نظر پزشک رو نمی‌گیرن.
+داده‌هات رو نمی‌فروشیم. مسیرهات روی گوشی خودت می‌مونه، مگه اونایی که خودت به اشتراک بذاری. هر وقت بخوای می‌تونی همه‌چیز رو پاک کنی. عددهای نفس تخمینی‌ان و جای نظر پزشک رو نمی‌گیرن.
 
 ---
 
@@ -78,8 +78,9 @@ Walks that Android missed are found from your steps.
 | Data type | Collected? | Shared? | Purpose | Optional? |
 |---|---|---|---|---|
 | Location: precise | Yes. Routes stay on the phone; only a route the user posts is sent, with at least the first and last 200 m cut off | No (visible to the people the user chooses) | App functionality | Yes |
-| Health & fitness: steps / activity | Yes. Daily step totals and activity summaries (kind, km, time, CO₂) | No | App functionality | Yes |
-| Personal info: name, user ID (Breath ID) | Yes | No | App functionality, account | Name optional |
+| Health & fitness: steps / activity | Yes. Daily step totals and activity summaries (kind, km, time, CO₂), sent by itself from 13 on | No | App functionality | No (required) |
+| Personal info: name, user ID (Breath ID) | Yes | No | App functionality, account | Name optional, ID required |
+| Personal info: e-mail | Only if the user adds it to sign in on another phone | No | App functionality, account | Yes |
 | Personal info: phone number | Only if the user adds it for friends | No | App functionality | Yes |
 | Contacts | From 1.0.42, only after a tap and the Android permission: SHA-256 codes of the numbers, compared once, not stored ("processed ephemerally"); names are not sent. Needs the declaration for READ_CONTACTS if Google asks for it: core use = finding friends who already use the app | No | App functionality | Yes |
 | Photos | Profile photos, photos in posts and chats, report photos the user chooses to send | No | App functionality | Yes |
@@ -113,7 +114,7 @@ Only **personal** Play accounts created after 13 Nov 2023 need this. If you regi
 ## Location permissions declaration (Play Console → App content → Sensitive permissions)
 **Permission:** ACCESS_BACKGROUND_LOCATION (1.0.9+)
 
-**Core feature that needs it:** "Record routes automatically". When Android's activity recognition reports that the user started walking, running or cycling, Breath records the route with GPS so the user gets an accurate distance and map for that trip without having to open the app and press Start. This is the main way Breath measures everyday car-free trips (walking part of the commute, cycling to work), which is the app's purpose.
+**Core feature that needs it:** "Record routes automatically". When Android's activity recognition or the step counter shows that the user is walking, running or cycling, Breath records the route with GPS so the user gets an accurate distance and map for that trip without having to open the app and press Start. This is the main way Breath measures everyday car-free trips (walking part of the commute, cycling to work), which is the app's purpose.
 
 **Why it can't be done in the foreground:** trips start while the phone is in a pocket and the app is closed; the user cannot be expected to open the app at every trip.
 

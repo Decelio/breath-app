@@ -1,7 +1,11 @@
 # Changelog
 
-## 1.0.56 (2026-12-29)
+## 1.0.56 (2026-12-30)
 Server unchanged (1.0.55).
+- Walks Android says nothing about (his reports of 30 December: after the update nothing until the phone was restarted, later the end of a walk without its beginning). (1) The step worker looks by itself: steps just now, and half a minute later still walking? Then the route is recorded from there (StepStart.java, only with "Record routes automatically"). What came before is added from the steps, with "≈" and without a line. On foot only. Checked about every quarter of an hour. (2) Android is asked afresh with a new address, the old request is taken back first: after an update, a restart, or a walk it missed. (3) Opening Breath in the middle of a walk no longer asks anew. Whether (2) and (3) were the cause is not proven.
+- A recording that ends after twelve minutes of standing no longer counts those minutes as walking.
+- The report of "Is a walk or ride missing?" says which recordings were begun by the steps.
+- Texts: privacy policy says plainly what goes to the server by itself from 13 on; terms name pictures of real violence, as the page in the app already did; store texts the same.
 - "Why is there no way to share the path?" (his question, with four pictures): the walk had no usable route, so map, film and line were left out without a word. The share page now says why (found without location, hidden by privacy, not readable) and has the button that helps; on Xiaomi phones also a word about Autostart and battery.
 - The share page reads the route again when it was not loaded yet.
 - Distances from steps or time carry the sign for an estimate everywhere.

@@ -61,6 +61,7 @@ public class StepWorker extends Worker {
             long[] stamp = new long[1]; float v = read(getApplicationContext(), stamp);
             if (v >= 0) StepStore.record(getApplicationContext(), v, stamp[0], System.currentTimeMillis());
             AutoDetectPlugin.keepAsking(getApplicationContext(), System.currentTimeMillis());
+            StepStart.check(getApplicationContext(), v, stamp[0], System.currentTimeMillis());
             MoveReminder.check(getApplicationContext(), v, System.currentTimeMillis());
             StepMinutes.subscribe(getApplicationContext()); Midnight.plan(getApplicationContext());
             StepsWidget.update(getApplicationContext(), true);

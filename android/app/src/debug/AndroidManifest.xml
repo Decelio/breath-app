@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in debug builds: an emulator takes no steps, so its test says how many there were (tests/phone/detect.mjs) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <receiver android:name=".StepTestReceiver" android:exported="true" tools:ignore="ExportedReceiver" />
+    </application>
+</manifest>

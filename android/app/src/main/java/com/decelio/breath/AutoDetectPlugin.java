@@ -69,6 +69,9 @@ public class AutoDetectPlugin extends Plugin {
     }
 
     private void register(PluginCall call) {
+        // Opening Breath in the middle of a walk must not make Android forget that it began (1.0.56): ask anew only when somebody switched it on, or when there is a reason
+        SharedPreferences sp = prefs(getContext()); long now = System.currentTimeMillis();
+        if (Boolean.FALSE.equals(call.getBoolean("ask", Boolean.TRUE)) && sp.getBoolean("enabled", false) && !askAgain(now, sp.getLong("askAt", 0), sp.getBoolean("askOk", false), updatedAt(getContext()), bootedAt(now))) { JSObject r = new JSObject(); r.put("started", true); call.resolve(r); return; }
         try {
             requestUpdates(getContext())
                 .addOnCompleteListener(r -> note(getContext(), r))
@@ -88,12 +91,19 @@ public class AutoDetectPlugin extends Plugin {
     static long updatedAt(Context ctx) { try { return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).lastUpdateTime; } catch (Exception e) { return 0; } }
 
     /** Google's service forgets us when Breath is updated, and it may do so a moment after we asked. So: once more when the last request failed, was made around an update, or is half a day old. */
-    static boolean askAgain(long now, long at, boolean ok, long updated) { return at <= 0 || at > now || !ok || at < updated + 90_000L || now - at > 12 * 3600_000L; }
+    static boolean askAgain(long now, long at, boolean ok, long updated, long booted) { return at <= 0 || at > now || !ok || at < updated + 90_000L || at < booted || now - at > 12 * 3600_000L; }
+    /** A restart makes Android forget us too, and some phones never tell an app about it. */
+    static long bootedAt(long now) { return now - android.os.SystemClock.elapsedRealtime(); }
 
     /** Blocks; called by StepWorker about every quarter of an hour. */
     static void keepAsking(Context ctx, long now) {
         SharedPreferences sp = prefs(ctx);
-        if (!sp.getBoolean("enabled", false) || AutoTrackService.running || !askAgain(now, sp.getLong("askAt", 0), sp.getBoolean("askOk", false), updatedAt(ctx))) return;
+        if (!sp.getBoolean("enabled", false) || AutoTrackService.running || !askAgain(now, sp.getLong("askAt", 0), sp.getBoolean("askOk", false), updatedAt(ctx), bootedAt(now))) return;
+        ask(ctx, now);
+    }
+
+    /** Blocks up to 20 seconds. */
+    static void ask(Context ctx, long now) {
         com.google.android.gms.tasks.Task<Void> r = requestUpdates(ctx);
         try { Tasks.await(r, 20, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) { }
         if (r.isComplete()) note(ctx, r);
@@ -108,7 +118,7 @@ public class AutoDetectPlugin extends Plugin {
         // why does one copy of Breath get no routes and the other does (Dual)? Permission, battery limits, second profile, recordings Android broke off
         r.put("fine", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED);
         r.put("always", AutoTrackService.allowed(getContext())); r.put("gps", sp.getBoolean("gps", false)); r.put("user", android.os.Process.myUid() / 100000);
-        r.put("rescued", sp.getInt("rescued", 0)); r.put("rescuedAt", sp.getLong("rescuedAt", 0));
+        r.put("stepGo", sp.getString("stepGo", "")); r.put("rescued", sp.getInt("rescued", 0)); r.put("rescuedAt", sp.getLong("rescuedAt", 0));
         if (Build.VERSION.SDK_INT >= 28) { android.app.usage.UsageStatsManager u = (android.app.usage.UsageStatsManager) getContext().getSystemService(Context.USAGE_STATS_SERVICE); if (u != null) r.put("bucket", u.getAppStandbyBucket()); }
         call.resolve(r);
     }
@@ -125,7 +135,10 @@ public class AutoDetectPlugin extends Plugin {
             list.add(new ActivityTransition.Builder().setActivityType(t).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
             list.add(new ActivityTransition.Builder().setActivityType(t).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build());
         }
-        return ActivityRecognition.getClient(ctx).requestActivityTransitionUpdates(new ActivityTransitionRequest(list), pendingIntent(ctx));
+        // After the update of 29 December Google's service said "ok" to every request and stayed silent until the phone was restarted. So the old request is
+        // taken back first and its address thrown away: the service gets a new one instead of the one it may still hold in a bad state (1.0.56).
+        final PendingIntent old = pendingIntent(ctx);
+        return ActivityRecognition.getClient(ctx).removeActivityTransitionUpdates(old).continueWithTask(x -> { old.cancel(); return ActivityRecognition.getClient(ctx).requestActivityTransitionUpdates(new ActivityTransitionRequest(list), pendingIntent(ctx)); });
     }
 
     @PluginMethod
@@ -204,13 +217,13 @@ public class AutoDetectPlugin extends Plugin {
     @PluginMethod
     public void getTracks(PluginCall call) {
         AutoTrackService.rescue(getContext());
-        JSArray out = new JSArray();
+        JSArray out = new JSArray(); String ours = prefs(getContext()).getString("stepGo", "");
         File dir = new File(getContext().getFilesDir(), AutoTrackService.DIR);
         File[] files = dir.listFiles((d, n) -> n.startsWith("done_") && n.endsWith(".csv"));
         if (files != null) for (File f : files) {
             try {
                 String[] p = f.getName().replace(".csv", "").split("_");   // done, start, end, kind
-                JSObject o = new JSObject(); o.put("name", f.getName()); o.put("start", Long.parseLong(p[1])); o.put("end", Long.parseLong(p[2])); o.put("kind", p[3]);
+                JSObject o = new JSObject(); o.put("name", f.getName()); o.put("start", Long.parseLong(p[1])); o.put("end", Long.parseLong(p[2])); o.put("kind", p[3]); o.put("late", StepStart.isOurs(ours, Long.parseLong(p[1])));
                 JSONArray pts = new JSONArray();
                 try (BufferedReader r = new BufferedReader(new FileReader(f))) {
                     String line;
