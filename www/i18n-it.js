@@ -884,7 +884,7 @@ window.I18N.it = {
   stSleepT: "Android ha fatto dormire Breath",
   stSleepH: "I passi contano comunque, ma è meno sicuro in quale giorno. Nelle impostazioni del telefono scegli Batteria, poi “Senza restrizioni” per Breath.",
   stTwoT: "Due copie di Breath su questo telefono?",
-  stTwoH: "Android non conserva una storico dei passi, solo un numero che cresce. Ogni copia tiene il suo diario dal giorno dell’installazione. Apri questa pagina in entrambe e confronta: il rapporto mostra perché un giorno è diverso.",
+  stTwoH: "Android non conserva una cronologia dei passi, solo un numero che cresce. Ogni copia tiene il suo diario dal giorno dell’installazione. Apri questa pagina in entrambe e confronta: il rapporto mostra perché un giorno è diverso.",
   stCopy: "Copia il rapporto",
   info_gpage: "Il volto di un gruppo: cosa fa, i post, le sfide e il posto in classifica. I nomi dei membri non compaiono mai.",
   how_gpage: "Segui una pagina e i suoi post arrivano nel tuo feed. Gli admin pubblicano, condividono la pagina e sfidano altri gruppi.",

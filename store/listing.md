@@ -3,7 +3,7 @@
 Package: `com.decelio.breath` · Developer: Decelio · Website: https://decelio.com · Privacy: https://decelio.com/privacy.html · Contact: contact@decelio.com
 Category: Health & Fitness · Tags: Walking, Step counter, Cycling · Content rating: Everyone (answer the rating questions anew before publishing: adults can post texts and photos, chat and comment)
 
-Files: `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/<lang>-1-home.png … -6-looks.png` (1080×2160, 6 each in English and Persian; `python3 tests/store_shots.py`).
+Files: `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/<lang>-1-home.png … -6-looks.png` (1080×2160, 6 for each of the five languages; `python3 tests/store_shots.py`).
 
 ---
 
@@ -30,7 +30,7 @@ Breath is a walking app for the ways you go anyway. It finds your way through th
 • Walking tracker with map, pace and elevation, also with the screen off.
 • CO₂ counts only when a trip really replaced the car.
 • Challenges with friends, groups, chat and rankings.
-• Looks for the whole app. English and Persian.
+• Looks for the whole app. English, Persian, Italian, German and Dutch.
 
 We do not sell your data. Your routes stay on your phone unless you share one, and you can delete everything at any time. Breath gives averages and estimates, not medical advice.
 
@@ -53,6 +53,66 @@ We do not sell your data. Your routes stay on your phone unless you share one, a
 • چند تم برای کل اپ. فارسی و انگلیسی.
 
 داده‌هات رو نمی‌فروشیم. مسیرهات روی گوشی خودت می‌مونه، مگه اونایی که خودت به اشتراک بذاری. هر وقت بخوای می‌تونی همه‌چیز رو پاک کنی. عددهای نفس تخمینی‌ان و جای نظر پزشک رو نمی‌گیرن.
+
+---
+
+## Italiano (it-IT), 1.0.57
+**Nome**: Breath: camminata e contapassi
+**Descrizione breve**: Cammina di più con un Guardiano al tuo fianco. Passi, calorie, percorsi, sfide.
+
+**Descrizione completa**
+Breath è un’app per camminare sulle strade che fai comunque. Trova la tua strada in città, ci mette dentro un pezzo a piedi e ti mostra cosa fa per il tuo corpo e per la Terra.
+
+• Contapassi: conta tutto il giorno, anche ad app chiusa, e può leggere Health Connect per includere i passi del tuo orologio.
+• Calorie e minuti in movimento: per ogni camminata e giro in bici, per oggi e per la settimana.
+• Un Guardiano: prometti qualcosa per sette giorni a una persona di cui ti fidi, per esempio quattro giorni a piedi. Risponde “Ti ho sentito”, vede quell’unico numero, e alla fine vedete entrambi com’è andata. Decidi tu cosa vede, giorno per giorno.
+• Percorsi a piedi o in bici, con strade più lunghe accanto quando ne hai voglia. Per tram e bus un tocco apre Google Maps.
+• Registrazione con mappa, ritmo e dislivello, anche a schermo spento.
+• La CO₂ conta solo quando un tragitto ha davvero sostituito l’auto.
+• Sfide con gli amici, gruppi, chat e classifiche.
+• Aspetti per tutta l’app. In italiano, inglese, persiano, tedesco e olandese.
+
+Non vendiamo i tuoi dati. I percorsi restano sul telefono, a meno che tu non ne condivida uno, e puoi cancellare tutto quando vuoi. Breath dà medie e stime, non consigli medici.
+
+---
+
+## Deutsch (de-DE), 1.0.57
+**Name**: Breath: Gehen, Schrittzähler
+**Kurzbeschreibung**: Mehr gehen mit einem Guardian an deiner Seite. Schritte, Kalorien, Routen.
+
+**Vollständige Beschreibung**
+Breath ist eine App zum Gehen für die Wege, die du sowieso machst. Sie findet deinen Weg durch die Stadt, baut ein Stück zu Fuß ein und zeigt, was das für deinen Körper und die Erde tut.
+
+• Schrittzähler: zählt den ganzen Tag, auch bei geschlossener App, und kann Health Connect lesen, damit die Schritte deiner Uhr dabei sind.
+• Kalorien und Minuten in Bewegung: für jeden Weg und jede Fahrt, für heute und für die Woche.
+• Ein Guardian: Versprich jemandem, dem du vertraust, etwas für sieben Tage, zum Beispiel vier Tage zu Fuß. Er antwortet „Ich habe dich gehört“, sieht diese eine Zahl, und am Ende seht ihr beide, wie es lief. Du entscheidest, was er sieht, Tag für Tag.
+• Routen zu Fuß oder mit dem Rad, daneben längere Wege, wenn du Lust auf mehr hast. Für Tram und Bus öffnet ein Tippen Google Maps.
+• Aufzeichnung mit Karte, Tempo und Höhenmetern, auch bei ausgeschaltetem Bildschirm.
+• CO₂ zählt nur, wenn ein Weg wirklich das Auto ersetzt hat.
+• Herausforderungen mit Freunden, Gruppen, Chat und Ranglisten.
+• Looks für die ganze App. Auf Deutsch, Englisch, Persisch, Italienisch und Niederländisch.
+
+Wir verkaufen deine Daten nicht. Deine Routen bleiben auf deinem Handy, außer du teilst eine, und du kannst jederzeit alles löschen. Breath gibt Durchschnitte und Schätzungen, keinen medizinischen Rat.
+
+---
+
+## Nederlands (nl-NL), 1.0.57
+**Naam**: Breath: wandelen & stappen
+**Korte beschrijving**: Loop meer met een Guardian die achter je staat. Stappen, calorieën, routes.
+
+**Volledige beschrijving**
+Breath is een wandelapp voor de wegen die je toch al gaat. Het vindt je weg door de stad, past er een stuk lopen in en laat zien wat dat doet voor je lichaam en voor de aarde.
+
+• Stappenteller: telt de hele dag, ook als de app gesloten is, en kan Health Connect lezen zodat de stappen van je horloge meetellen.
+• Calorieën en minuten in beweging: voor elke wandeling en rit, voor vandaag en voor de week.
+• Een Guardian: beloof iemand die je vertrouwt iets voor zeven dagen, bijvoorbeeld vier dagen te voet. Die antwoordt “Ik heb je gehoord”, ziet dat ene getal, en aan het eind zien jullie allebei hoe het ging. Jij bepaalt wat te zien is, dag voor dag.
+• Routes te voet of met de fiets, met langere wegen ernaast als je daar zin in hebt. Voor tram en bus opent één tik Google Maps.
+• Opnemen met kaart, tempo en hoogtemeters, ook met het scherm uit.
+• CO₂ telt alleen als een tocht echt de auto verving.
+• Uitdagingen met vrienden, groepen, chat en ranglijsten.
+• Uiterlijk voor de hele app. In het Nederlands, Engels, Perzisch, Italiaans en Duits.
+
+We verkopen je gegevens niet. Je routes blijven op je telefoon tenzij je er een deelt, en je kunt altijd alles verwijderen. Breath geeft gemiddelden en schattingen, geen medisch advies.
 
 ---
 

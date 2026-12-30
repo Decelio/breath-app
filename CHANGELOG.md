@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.57 (2026-12-30)
+Server unchanged (1.0.55). The push function has the three languages again: deploy it once more, until then notifications in Italian, German and Dutch come in English.
+- Italian, German and Dutch are back (his wish of 2026-12-30: his Italian friends should be able to use it). 745 texts of the last three weeks are new, the others were kept. The person the promise is given to is "Guardiano" in Italian and "Guardian" in German and Dutch, no longer "Begleiter" or "bewaker". The pages for moderators stay in English.
+- Breath starts in the language of the phone. The invitation page speaks all five languages.
+- Long words: the labels of the bottom bar, the card of a promise and the names of the looks stay in their places in every language, on small phones and with large letters. All screen tests run in five languages.
+- The "i" of recording said one sentence twice (English).
+Moved or removed: nothing. Not yet back: the three languages of the website.
+
 ## 1.0.56 (2026-12-30)
 Server unchanged (1.0.55).
 - Walks Android says nothing about (his reports of 30 December: after the update nothing until the phone was restarted, later the end of a walk without its beginning). (1) The step worker looks by itself: steps just now, and half a minute later still walking? Then the route is recorded from there (StepStart.java, only with "Record routes automatically"). What came before is added from the steps, with "≈" and without a line. On foot only. Checked about every quarter of an hour. Android refuses it while battery saving holds Breath back (seen on an emulator with Android 14); the page "Is a walk or ride missing?" then says so, with a button. (2) Android is asked afresh with a new address, the old request is taken back first: after an update, a restart, or a walk it missed. (3) Opening Breath in the middle of a walk no longer asks anew. Whether (2) and (3) were the cause is not proven.

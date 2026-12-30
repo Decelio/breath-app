@@ -6,7 +6,7 @@ HERE = pathlib.Path(__file__).resolve().parent; __file__ = str(HERE / 'x.py'); s
 exec((HERE / 'e2e_guard.py').read_text(encoding='utf8').rsplit('\nwith sync_playwright() as p:', 1)[0])
 DIR = pathlib.Path(PLACE) if PLACE else HERE.parent / 'store' / 'screenshots'; DIR.mkdir(parents=True, exist_ok=True); bad = []
 with sync_playwright() as p:
-    for lang, (sara, mina, ali, me) in {'en': ('Sara', 'Mina', 'Tom', 'Leo'), 'fa': ('سارا', 'مینا', 'علی', 'امیر')}.items():
+    for lang, (sara, mina, ali, me) in {'en': ('Sara', 'Mina', 'Tom', 'Leo'), 'fa': ('سارا', 'مینا', 'علی', 'امیر'), 'it': ('Sara', 'Giulia', 'Marco', 'Luca'), 'de': ('Sara', 'Lena', 'Tom', 'Jonas'), 'nl': ('Sara', 'Emma', 'Daan', 'Bram')}.items():
         reset(guardian=True, theirs=[mina, ali], mine=[prom('a', True, 'g1', sara, 'days', 5, 3, -4, True), prom('b', False, 'm0', mina, 'km', 15, 9.5, -3)]); DB['circle'][0]['name'] = sara
         errs = []; b, pg = start(p, errs, lang); J = pg.evaluate; pg.set_viewport_size({'width': 360, 'height': 720})
         J("""(n) => { const D = BreathTest.D, S = BreathTest.S; D.profile.name = n; D.acts = []; const now = new Date(); now.setHours(8, 40, 0, 0); const T = Math.min(now.getTime(), Date.now() - 36e5);
