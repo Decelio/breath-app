@@ -118,6 +118,7 @@ public class AutoDetectPlugin extends Plugin {
         // why does one copy of Breath get no routes and the other does (Dual)? Permission, battery limits, second profile, recordings Android broke off
         r.put("fine", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED);
         r.put("always", AutoTrackService.allowed(getContext())); r.put("gps", sp.getBoolean("gps", false)); r.put("user", android.os.Process.myUid() / 100000);
+        { android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE); r.put("free", pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName())); }   // needed to begin by the steps with the app closed
         r.put("stepGo", sp.getString("stepGo", "")); r.put("rescued", sp.getInt("rescued", 0)); r.put("rescuedAt", sp.getLong("rescuedAt", 0));
         if (Build.VERSION.SDK_INT >= 28) { android.app.usage.UsageStatsManager u = (android.app.usage.UsageStatsManager) getContext().getSystemService(Context.USAGE_STATS_SERVICE); if (u != null) r.put("bucket", u.getAppStandbyBucket()); }
         call.resolve(r);

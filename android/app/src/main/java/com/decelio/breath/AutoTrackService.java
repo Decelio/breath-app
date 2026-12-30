@@ -193,6 +193,7 @@ public class AutoTrackService extends Service {
             .setSmallIcon(R.drawable.ic_tracking)
             .setContentTitle(sp.getString("t_gpsTitle", "Breath is recording your route").replace("{k}", name))
             .setContentText(sp.getString("t_gpsBody", "It stops by itself when you stop moving."))
-            .setOngoing(true).setSilent(true).setContentIntent(pi).build();
+            .setOngoing(true).setSilent(true).setContentIntent(pi)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build();   // Android 12 holds such a notification back for ten seconds otherwise
     }
 }
