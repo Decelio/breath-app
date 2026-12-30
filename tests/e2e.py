@@ -100,7 +100,7 @@ def run(lang, theme, full):
             click('[data-a=me-sub][data-v=data]'); click('[data-a=delete]'); check('delete confirm')
         for e in sorted(set(errs)): PROBLEMS.append(f'{tag} {e}')
         b.close()
-combos = [('en', 'nature', True), ('fa', 'nature', True), ('fa', 'dark', True), ('en', 'dark', True)]   # 1.0.51: the colour themes are gone, looks took their place
+combos = [('en', 'nature', True), ('fa', 'nature', True), ('fa', 'dark', True), ('en', 'dark', True), ('it', 'nature', True), ('de', 'nature', True), ('nl', 'nature', True)]   # 1.0.51: the colour themes are gone, looks took their place
 if len(sys.argv) > 1: combos = [c for c in combos if c[0] == sys.argv[1]]
 for c in combos: run(*c)
 for x in PROBLEMS: print(x)

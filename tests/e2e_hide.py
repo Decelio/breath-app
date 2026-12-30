@@ -18,7 +18,7 @@ def gcloud(route):
     if body is None: return old_cloud(route)
     route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
 with sync_playwright() as p:
-    for lang in ['fa', 'en']:
+    for lang in ['fa', 'en', 'it', 'de', 'nl']:
         errs = []; tag = f'[{lang}]'; H.clear(); SENT.clear(); OFF.clear(); MODE['st'] = 200; reset(guardian=True, theirs=['Mina']); DB['circle'].insert(1, {'user_id': 'g2', 'name': '<b>Reza</b>', 'role': 'supporter', 'week_km': None, 'last_active': None}); b, pg = start(p, errs, lang); J = pg.evaluate; w = lambda n=250: pg.wait_for_timeout(n); shot = lambda n: pg.screenshot(path=f'{OUT}/hide-{lang}-{n}.png') if OUT else None
         J("BreathTest.S.toast = null"); T0 = J("BreathTest.today ? BreathTest.today() : (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()")
         dy = lambda n: (datetime.date.fromisoformat(T0) + datetime.timedelta(days=n)).isoformat()
@@ -40,7 +40,7 @@ with sync_playwright() as p:
         # the Guardian's side: not shown is not quiet
         OFF[:] = [T0, dy(-2)]; J("BreathTest.A['ppl-open']({ dataset: { v: 'm0', n: 'Mina' } })"); w(600)
         if not pg.locator('#gLook').count(): pg.click('[data-a=p-open]'); w(300)
-        check(pg, tag + ' Guardian side'); shot('guardian'); x = pg.inner_text('#gLook'); ok(('چیزی برای نمایش' if lang == 'fa' else 'Nothing to show') in x, f'{tag} neutral words: {x[:80]}'); ok(pg.locator('#gOff').count() == 1 and pg.locator('#gDay .g3').count() == 0, f'{tag} no zero for a hidden day')
+        check(pg, tag + ' Guardian side'); shot('guardian'); x = pg.inner_text('#gLook'); ok({'fa': 'چیزی برای نمایش', 'en': 'Nothing to show', 'it': 'niente da mostrare', 'de': 'nichts zu zeigen', 'nl': 'niets te tonen'}[lang] in x, f'{tag} neutral words: {x[:80]}'); ok(pg.locator('#gOff').count() == 1 and pg.locator('#gDay .g3').count() == 0, f'{tag} no zero for a hidden day')
         J("(k) => BreathTest.A['gl-day']({ dataset: { v: k } })", dy(-1)); w(100); ok(pg.locator('#gOff').count() == 0 and pg.locator('#gDay .g3').count() == 1, f'{tag} the day before is there')
         J("BreathTest.S.person = null; BreathTest.D.prom.G = []; BreathTest.S.day = arguments[0]; BreathTest.render()") if False else J("() => { BreathTest.S.person = null; BreathTest.D.prom.G = []; BreathTest.S.day = '" + T0 + "'; BreathTest.render(); }"); w(100); ok(pg.locator('#hideRow').count() == 0, f'{tag} without a Guardian no row'); ok(not [e for e in errs if '404' not in e], f'{tag} errors {errs[:3]}'); b.close()
 print('\n'.join(PROBLEMS) or 'hidden days checks passed'); sys.exit(1 if PROBLEMS else 0)

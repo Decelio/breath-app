@@ -21,7 +21,7 @@ OUTSIDE = """() => { const root = [...document.querySelectorAll('#app .ov')].pop
 with sync_playwright() as p:
     for f, wide in [(1.3, 360), (1.3, 330), (1, 330)]:
         ROOT = bigger(f)
-        for lang in ['fa', 'en']:
+        for lang in ['fa', 'en', 'it', 'de', 'nl']:
             errs = []; reset(guardian=True, theirs=['Mina', 'Alessandra Maria'], mine=[prom('d', True, 'g1', 'Sara', 'days', 4, 2, -3)]); b, pg = start(p, errs, lang); pg.set_viewport_size({'width': wide, 'height': 700}); J = pg.evaluate; tag = f'[{lang} x{f} {wide}]'
             def look(name):
                 pg.wait_for_timeout(120)

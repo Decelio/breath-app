@@ -67,7 +67,7 @@ function cropMount() { cropPlace(); const b = document.getElementById('crArea'),
 function cropCut() { const C = S.crop, sw = C.bw / C.k, sh = C.bh / C.k, sx = (C.w - sw) / 2 - C.x * C.bw / C.k, sy = (C.h - sh) / 2 - C.y * C.bh / C.k, W = Math.min(1600, Math.round(sw)), c = document.createElement('canvas'); c.width = W; c.height = Math.round(W / C.ar); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(C.im, sx, sy, sw, sh, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.88); }
 
 function vNav() {
-  const b = (k, n, c) => `<button data-a="nav" data-v="${k}" class="c-${c}${S.screen === k ? ' on' : ''}">${ic(n, 24)}${t('nav_' + k)}</button>`;
+  const b = (k, n, c) => `<button data-a="nav" data-v="${k}" class="c-${c}${S.screen === k ? ' on' : ''}">${ic(n, 24)}<span>${t('nav_' + k)}</span></button>`;
   const rec = S.trk && S.trk.state !== 'idle';
   return `<nav>${b('home', 'home', 'green')}${b('insights', 'chart', 'purple')}<button class="go${rec ? ' rec' : ''}" data-a="${rec ? 'trk-open' : 'start'}" data-v="walk" aria-label="${t(rec ? 'trkBack' : 'startActivity')}">${ic(rec ? 'pulse' : 'play', 28)}</button>${b('together', 'users', 'pink')}${b('me', 'settings', 'sky')}</nav>`;
 }

@@ -14,8 +14,8 @@ for (let i = 0; i < 20000; i++) { const p = R(), q = R() < 0.3 ? 0 : R(), days =
   for (const r of rows(j, 'month')) ok(r.d == null || Math.abs(r.now - r.was - r.d) < 0.06, 'difference'); }
 ok(MOODS.every((m) => seen[m]), 'never said: ' + MOODS.filter((m) => !seen[m]));
 // the words themselves: every one in five languages, with the name, no numbers and no order to move
-global.window = {}; global.navigator = { language: 'en' }; for (const f of ['i18n.js']) vm.runInThisContext(fs.readFileSync(__dirname + '/../www/' + f, 'utf8'));
-for (const l of ['en', 'fa']) { const all = MOODS.flatMap((m) => [1, 2].map((n) => window.I18N[l][`gm_${m}${n}`])); ok(all.every((s) => s && s.includes('{name}') && !/[0-9۰-۹!]{2,}|\d/.test(s)), l + ': a word without a name, or with numbers'); ok(new Set(all).size === all.length, l + ': the same word twice'); }
+global.window = {}; global.navigator = { language: 'en' }; for (const f of ['i18n.js', 'i18n-it.js', 'i18n-de.js', 'i18n-nl.js']) vm.runInThisContext(fs.readFileSync(__dirname + '/../www/' + f, 'utf8'));
+for (const l of ['en', 'fa', 'it', 'de', 'nl']) { const all = MOODS.flatMap((m) => [1, 2].map((n) => window.I18N[l][`gm_${m}${n}`])); ok(all.every((s) => s && s.includes('{name}') && !/[0-9۰-۹!]{2,}|\d/.test(s)), l + ': a word without a name, or with numbers'); ok(new Set(all).size === all.length, l + ': the same word twice'); }
 // 1.0.47: today beside what is usual for this person
 { const L = require('../www/garden.js').look, D = (a) => a.map((m) => ({ m })), is = (name, a, h, want) => { const r = L(D(a), h); if (r.s !== want) { console.log('FAIL look', name, r); process.exitCode = 1; } }, W = [40, 45, 38, 42, 50, 36, 41, 39, 44, 40, 43, 37, 42];
   is('nothing known', [0], 12, 'new'); is('three days', [20, 30, 30, 30], 20, 'new'); is('more', [60, ...W], 13, 'up'); is('usual', [38, ...W], 20, 'same'); is('morning', [2, ...W], 9, 'early'); is('evening, little', [5, ...W], 21, 'calm'); is('one quiet day before', [34, 0, ...W], 15, 'same');

@@ -40,7 +40,7 @@ function fillCards() { if (!mapsOn()) return; document.querySelectorAll('[data-r
   const many = q.sk && postLines(q.route, q.sk);
   BMap.card(q.route, many ? Object.assign({ segs: many.map((l) => l.seg) }, q.o) : q.o, (x, segs) => paintLine(x, segs, many ? { w: 13, casing: '#fff', cw: 7, meta: many } : { w: 11, color: q.o.color, casing: '#fff', cw: 9, ends: true })).then((u) => { if (!u) return mapMiss(q); rmQ.delete(el.dataset.rm); document.querySelectorAll(`[data-rm="${el.dataset.rm}"]`).forEach((n) => { n.innerHTML = `<img class="rmap rmi" src="${u}" alt="${t('routeLbl')}">`; }); }).catch(() => mapMiss(q)); }); }
 // 950, 1.2K, 3M: as short as beside the icons of Instagram (in Persian ۱٫۲ هزار)
-const short = (v) => (v < 1000 ? num(v) : new Intl.NumberFormat(D.lang === 'fa' ? 'fa-IR' : 'en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
+const short = (v) => (v < 1000 ? num(v) : new Intl.NumberFormat(D.lang === 'fa' ? 'fa-IR' : LOCALE[D.lang] || 'en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
 // Post card: who on top, a full-width picture or route, then like / comment / reshare and the words
 function postCard(p, full) {
   const K = KINDS[p.kind] || null, o = p.orig, id = esc(p.id), X = p.extra || {};

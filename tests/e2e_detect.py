@@ -4,7 +4,7 @@ SRC = pathlib.Path(__file__).with_name('e2e_plan.py').read_text(encoding='utf8')
 sys.argv = sys.argv[:1]; exec(SRC)
 def srv(r): r.fulfill(status=200, content_type='application/json', body='[]')
 with sync_playwright() as p:
-    for lang in ['fa', 'en']:
+    for lang in ['fa', 'en', 'it', 'de', 'nl']:
         errs = []; b, pg = new_page(p, errs, srv); onboard(pg, lang); J = pg.evaluate; w = pg.wait_for_timeout
         J("""() => { const D=BreathTest.D,S=BreathTest.S; D.accNo=D.starterHidden=true; D.stNo=true; const d0=new Date(); d0.setHours(0,1,0,0); D.acts=[]; [['walk',.6,8],['walk',1.1,14],['bike',3.1,13],['walk',.5,7],['bike',4.4,18],['run',2,12]].forEach(([k,km,m],i)=>D.acts.push({id:'z'+i,kind:k,km,secs:m*60,co2:0,car:'no',ts:d0.getTime()+i*1000,end:d0.getTime()+i*1000+m*6e4,steps:0,pts:[],auto:true})); S.screen='insights'; S.insTab='history'; BreathTest.render(); }"""); w(300); check(pg, lang + ' history')
         n = lambda: pg.locator('.scr [data-a=detail]').count(); ok(pg.locator('[data-a=h-open]').count() == 2 and n() == 1, f'{lang} one line for each kind: {n()}'); pg.click('[data-a=h-open][data-v$=walk]'); w(150); check(pg, lang + ' open'); ok(n() == 4, f'{lang} the single walks: {n()}'); pg.locator('.hsub [data-a=detail]').first.click(); w(200); ok(J("!!BreathTest.S.detail"), f'{lang} one way opens'); J("BreathTest.goBack()"); w(100)
