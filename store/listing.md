@@ -133,6 +133,7 @@ Walks that Android missed are found from your steps.
 ---
 
 ## Data safety form (Play Console → App content → Data safety)
+**As filled in on 2026-12-30 (CSV import):** 16 types, nothing shared. Required: user IDs, other info (age group), fitness, app interactions, device IDs. Optional: approximate and precise location, name, e-mail, phone, in-app messages, photos, voice, contacts (ephemeral), in-app search history (words for a place go to Photon), other user-generated content. When the app sends something new, change the form too.
 (checked for 1.0.21: nothing new is collected; photos added to an activity stay on the phone; map data comes from OpenFreeMap or OpenStreetMap, which see the IP address and the area shown)
 
 | Data type | Collected? | Shared? | Purpose | Optional? |
