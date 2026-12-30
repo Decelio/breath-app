@@ -22,13 +22,13 @@ const pmImg = (path, alt) => `<img class="pm" data-pm="${esc(path)}" alt="${esc(
 function fillMedia() { app.querySelectorAll('img[data-pm]:not([src])').forEach((im) => { const k = im.dataset.pm; Cloud.postMedia(k).then((u) => { pmUrls.set(k, u); im.src = u; }).catch(() => { im.alt = t('mediaErr'); }); }); }
 const VIS_IC = { me: 'lock', friends: 'users', public: 'globe' };
 const okRoute = (r) => Array.isArray(r) && r.length;
-function pStats(p) { const X = p.extra || {}, it = (i, v) => `<span>${ic(i, 15)}${v}</span>`; return `<div class="pst">${X.n > 1 ? it('list', tf('cardActsN', { n: num(X.n) })) : ''}${it(KINDS[p.kind].ic, (p.estimated ? '≈ ' : '') + num(+p.km, 2) + ' ' + t('km'))}${it('clock', clock(p.seconds || 0))}${+p.co2_kg > 0 ? it('leaf', num(+p.co2_kg, 2) + ' kg CO₂') : ''}${+X.gain > 0 ? it('mountain', num(X.gain) + ' m') : ''}</div>`; }
+function pStats(p) { const X = p.extra || {}, it = (i, v) => `<span>${ic(i, 15)}${v}</span>`; return `<div class="pst">${X.n > 1 ? it('list', tf('cardActsN', { n: num(X.n) })) : ''}${it(KINDS[p.kind].ic, (p.estimated ? '≈\u00a0' : '') + num(+p.km, 2) + ' ' + t('km'))}${it('clock', clock(p.seconds || 0))}${+p.co2_kg > 0 ? it('leaf', num(+p.co2_kg, 2) + ' kg CO₂') : ''}${+X.gain > 0 ? it('mountain', num(X.gain) + ' m') : ''}</div>`; }
 function pMedia(p) { const K = KINDS[p.kind], X = p.extra || {}, rt = okRoute(p.route), ph = Array.isArray(p.photos) && p.photos.length ? p.photos : p.photo ? [p.photo] : [], id = esc(p.id), ar = ph.length ? Math.max(0.8, Math.min(1.91, +X.ar || 0.8)) : 1;
   const sl = slidesOf(ph.length, rt, X.ra).map((x) => x === 'm' ? (!X.nomap && MV_OF[X.mv] && mvMap(p.route, p.kind, MV_OF[X.mv], X.sk)) || rMap(p.route, p.kind, X.nomap, X.sk) : pmImg(ph[x], tf('photoOf', { n: p.name })));
   if (!sl.length) return K ? `<div class="pmw flat k-${p.kind}" data-dt="${id}">${ic(K.ic, 74)}</div>${bigStats(p)}` : '';
   return `<div class="pmw" data-dt="${id}" style="--ar:${ar}">${sl.length > 1 ? `<div class="car">${sl.map((x) => `<div class="csl">${x}</div>`).join('')}</div><div class="cdots">${sl.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><em class="cnum">${num(1)}/${num(sl.length)}</em>` : sl[0]}</div>${K ? bigStats(p) : ''}`; }
 // The three numbers that matter, large, like the cards of sport apps
-function bigStats(p) { const X = p.extra || {}, e = p.estimated ? '≈ ' : '', L = [[e + num(+p.km, 2), t('km'), t('sDist')]]; if (p.seconds) L.push([clock(p.seconds), '', t('time')]);
+function bigStats(p) { const X = p.extra || {}, e = p.estimated ? '≈\u00a0' : '', L = [[e + num(+p.km, 2), t('km'), t('sDist')]]; if (p.seconds) L.push([clock(p.seconds), '', t('time')]);
   if (+p.co2_kg > 0) L.push([+p.co2_kg >= 1 ? num(+p.co2_kg, 1) : num(Math.round(p.co2_kg * 1000)), +p.co2_kg >= 1 ? 'kg' : 'g', t('sCo2')]); if (+X.gain > 20) L.push([num(X.gain), t('uM'), t('sClimb')]);
   return `<div class="bst">${L.slice(0, 4).map(([v, u, l]) => `<div><span>${l}</span><b>${v}${u ? ` <small>${u}</small>` : ''}</b></div>`).join('')}</div>${Array.isArray(X.items) && X.items.length > 1 ? kindPills(X.items.filter((q) => q && KINDS[q.kind]).map((q) => ({ k: q.kind, km: +q.km || 0 }))) : ''}`; }
 // A route on a real map. The line shows at once; the map picture is drawn by the phone, kept, and slides in underneath.
@@ -328,7 +328,7 @@ function vPerson() {
   const tags = [guardsMe ? `<span class="pill c-purple">${t('tagGuardsMe')}</span>` : '', iGuard ? `<span class="pill c-sky">${t('tagIGuard')}</span>` : ''].join('');
   const tile = (v, l, k) => v == null ? '' : `<button data-a="why" data-v="${k}" class="tint col" style="gap:2px;align-items:center;padding:10px 6px"><b style="font-size:18px">${v}</b><span class="mut" style="font-size:12px;text-align:center">${l}</span></button>`;
   const gW = S.gg && S.gg.id === id && S.gg.d && Array.isArray(S.gg.d.ways) ? S.gg.d.ways : [], A = Array.isArray(S.profActs) ? gW.length ? gW.concat(S.profActs).sort((x, y) => (x.started_at < y.started_at ? 1 : -1)) : S.profActs : null;
-  const apx = (A || []).some((x) => x.estimated) ? '≈ ' : '', hasStats = Pv && (Pv.total_pts != null || Pv.activities != null);
+  const apx = (A || []).some((x) => x.estimated) ? '≈\u00a0' : '', hasStats = Pv && (Pv.total_pts != null || Pv.activities != null);
   const profErr = S.prof && S.prof.err ? `<div class="tint c-sun row" style="gap:8px"><span class="grow">${t('profErr')}</span><button class="btn sm" data-a="ppl-open" data-v="${esc(id)}" data-n="${esc(p.name)}">${t('tryAgain')}</button></div>` : '';
   const stats = !iGuard ? '' : !S.prof ? '<div class="col" style="gap:8px"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div>' : hasStats ? `<b>${t('pStats')}</b><div class="g3" style="gap:8px">${[
       tile(Pv.week_km != null ? apx + num(+Pv.week_km, 1) : null, t('pWeek'), 'km'), tile(Pv.total_km != null ? apx + num(+Pv.total_km, 1) : null, t('pTotal'), 'km'), tile(num(+Pv.total_pts || 0), t('pPts'), 'points'),
@@ -399,6 +399,6 @@ function vVoiceText() { return `<div class="ov" style="background:rgba(17,24,39,
   <div class="row wrap" style="gap:8px">${['voiceEx1', 'voiceEx2', 'voiceEx3', 'voiceEx4'].map((k) => `<button class="chip" data-a="vt-ex" data-v="${esc(t(k))}">${t(k)}</button>`).join('')}</div>
   <button class="btn line" data-a="vt-close">${t('close')}</button></div></div>`; }
 
-function lastSeen(ts) { if (!ts) return t('never'); const d = Math.floor((Date.now() - new Date(ts).getTime()) / 864e5); return d <= 0 ? t('todayW') : d === 1 ? t('yesterday') : tf('daysAgo', { n: num(d) }); }
+function lastSeen(ts) { if (!ts) return t('never'); const at = new Date(ts), d = Math.round((dayStart(0) - at.setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? t('todayW') : d === 1 ? t('yesterday') : tf('daysAgo', { n: num(d) }); }
 
 function subHead(title, info) { return `<div class="row" style="gap:10px"><button class="icon" data-a="me-back" aria-label="${t('back')}" style="background:var(--card);color:var(--ink)">${ic('back', 20)}</button><h2 style="font-size:24px">${title}</h2>${info ? ib(info) : ''}</div>`; }

@@ -61,6 +61,7 @@ const A = {
   'sh-col': (el) => { S.share.col = el.dataset.v; shRedo(); },
   'sh-gift': () => { S.share.gift = !S.share.gift; shRedo(); },
   'sh-st': (el) => { const s = S.share; s.st[el.dataset.v] = !s.st[el.dataset.v]; shRedo(); },
+  'nr-go': (el) => { const v = el.dataset.v; if (v === 'on') { S.bgAsk = true; render(true); return; } S.share = null; shareSeq++; S.detail = null; S.day = null; go('me'); A['me-sub']({ dataset: { v: v === 'hid' ? 'settings' : 'gps' } }); },
   'sh-zone': () => { const a = findAct(S.share.id); if (!a || !a.pts || !a.pts.length) return; zones().push({ la: a.pts[0][0], lo: a.pts[0][1], r: ZONE_R }); save(); toast(t('zoneAdded')); shRedo(); },
   'sh-to': (el) => { const v = el.dataset.v, s = S.share; if (v === 'page') return A['post-new']({ dataset: { v: s.id } }); if (v === 'chat') return A['send-act']({ dataset: { v: s.id } }); if (!filmThen(v)) sendShare(v); },
   score: () => { S.scoreOpen = !S.scoreOpen; render(true); },
