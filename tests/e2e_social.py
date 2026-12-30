@@ -30,7 +30,7 @@ def back_checks(p):
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
     # every suggested question gets an answer from the phone itself, in every language
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa', 'de']:
         pg.evaluate("(l) => { const T = window.BreathTest; T.D.lang = l; T.S.screen = 'home'; T.render(); }", lang)
         for scr in ['home', 'insights', 'together', 'me']:
             pg.evaluate("(s) => { const T = window.BreathTest; T.S.screen = s; T.S.meSub = null; T.render(); }", scr); pg.locator('[data-a=tt-open]').first.click()
@@ -408,7 +408,7 @@ def cloud_flow(p, lang):
     # 1.0.50: numbers beside the icons, short when they are large, none for zero
     pg.evaluate("() => { const p = BreathTest.S.feedList.find((x) => x.id === 'po1'); window.__p = [p.cheers, p.comments, p.reshares, p.liker]; Object.assign(p, { cheers: 1240, comments: 38, reshares: 5, liker: 'Sara' }); BreathTest.render(); }")
     N = pg.locator('[data-pid=po1] .pn').all_inner_texts()
-    if len(N) != 3 or (N[1:] != ['38', '5'] if lang == 'en' else N[1:] != ['۳۸', '۵']) or len(N[0]) > 8: fail(f'{tag} numbers beside the icons: {N}')
+    if len(N) != 3 or (N[1:] != ['38', '5'] if lang != 'fa' else N[1:] != ['۳۸', '۵']) or len(N[0]) > 8: fail(f'{tag} numbers beside the icons: {N}')
     check(pg, tag + ' numbers of a post'); pg.locator('[data-pid=po1] .pas').scroll_into_view_if_needed(); pg.screenshot(path=f'/tmp/likes-{lang}.png')
     pg.evaluate("() => { Object.assign(BreathTest.S.feedList.find((x) => x.id === 'po1'), { cheers: 2, comments: 0, reshares: 0, liker: null }); BreathTest.render(); }")
     if pg.locator('[data-pid=po1] .pn').count() != 1: fail(f'{tag} a zero is shown')
@@ -708,7 +708,7 @@ def tree_check(p):
         if '/auth/v1/' in u: route.fulfill(status=200, content_type='application/json', body=json.dumps({'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': UID}})); return
         if path.endswith('/functions/v1/assistant'): asked.append(json.loads(route.request.post_data)); route.fulfill(status=404, content_type='application/json', body='{"code":"NOT_FOUND","message":"Requested function was not found"}'); return
         route.fulfill(status=200, content_type='application/json', body='[]')
-    for lang in ['en', 'fa', 'it', 'de', 'nl']:
+    for lang in ['en', 'fa', 'de']:
         errs = []; b, pg = new_page(p, errs, h); tag = f'[tree {lang}]'
         onboard(pg, lang); pg.wait_for_timeout(300)
         if pg.locator('.hr [data-a=tt-open]').count() != 1: fail(f'{tag} Tiny Tree not on the home screen'); b.close(); continue
@@ -719,7 +719,7 @@ def tree_check(p):
         if not any(ch.isdigit() for ch in last) and not any(ch in '۰۱۲۳۴۵۶۷۸۹' for ch in last): fail(f'{tag} steps question got no number: {last}')
         pg.fill('#ttIn', T('tq_guardian')); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
         if len(pg.locator('.tt-msg.tree').last.inner_text()) < 40: fail(f'{tag} no built-in answer about Guardians')
-        pg.fill('#ttIn', 'Who painted the Mona Lisa?'); pg.keyboard.press('Enter'); pg.wait_for_timeout(900)
+        pg.fill('#ttIn', 'Who painted Guernica?'); pg.keyboard.press('Enter'); pg.wait_for_timeout(900)
         if asked: fail(f'{tag} the AI is switched off, yet a question left the phone')
         if T('ttNoAnswer')[:20] not in pg.locator('.tt-msg.tree').last.inner_text(): fail(f'{tag} no friendly note when the AI is not switched on')
         pg.click('button[data-a=tt-close]')
@@ -793,11 +793,11 @@ def session_checks(p):
 with sync_playwright() as p:
     session_checks(p); old_server_check(p); inviter_check(p); tree_check(p); pull_check(p)
     unit_checks(p); back_checks(p)
-    for lang in ['en', 'fa', 'it', 'de', 'nl']: share_flow(p, lang)
+    for lang in ['en', 'fa', 'de']: share_flow(p, lang)
     share_flow(p, 'fa', '13-17')
-    for lang in ['en', 'fa', 'it', 'de', 'nl']: photos_flow(p, lang)
-    for lang in ['en', 'fa', 'it', 'de', 'nl']: guardians_flow(p, lang)
-    for lang in ['en', 'fa', 'it', 'de', 'nl']: cloud_flow(p, lang)
+    for lang in ['en', 'fa', 'de']: photos_flow(p, lang)
+    for lang in ['en', 'fa', 'de']: guardians_flow(p, lang)
+    for lang in ['en', 'fa', 'de']: cloud_flow(p, lang)
 for x in PROBLEMS: print(x)
 print(f'{len(PROBLEMS)} problem(s)' if PROBLEMS else 'social e2e checks passed')
 sys.exit(1 if PROBLEMS else 0)

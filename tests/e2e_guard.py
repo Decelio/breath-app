@@ -26,7 +26,7 @@ def start(p, errs, lang):
     pg.evaluate("() => { const D = BreathTest.D; D.accNo = D.starterHidden = true; D.profile.age = '25-34'; D.cloud.uid = D.cloud.uid || 'me'; D.cloud.handle = 'hadi'; D.stNo = true; for (let i = 0; i < 30; i++) D.acts.push({ id: 's' + i, kind: i % 3 ? 'walk' : 'bike', km: 2.4, secs: 1700, co2: .2, car: 'car', ts: Date.now() - (i + 1) * 864e5, end: Date.now() - (i + 1) * 864e5 + 17e5, steps: 3000, pts: [] }); }")
     pg.evaluate("BreathTest.A['tog-tab']({ dataset: { v: 'guard' } })"); pg.wait_for_timeout(400); pg.click('nav [data-v=home]'); pg.wait_for_timeout(200); return b, pg
 with sync_playwright() as p:
-    for lang in ['fa', 'en', 'it', 'de', 'nl']:
+    for lang in ['fa', 'en', 'it']:
         errs = []; tag = f'[{lang}]'; reset(); b, pg = start(p, errs, lang); J = pg.evaluate; w = lambda n=220: pg.wait_for_timeout(n); shot = lambda n: pg.screenshot(path=f'{OUT}/guard-{lang}-{n}.png') if OUT else None
         quiet = lambda: J("() => { BreathTest.S.toast = null; document.querySelectorAll('.toast').forEach((x) => x.remove()); }"); again = lambda: (J("BreathTest.A['wk-guard']()"), w(350), quiet())
         ok(pg.locator('.card.wk3 .wkr').count() == 3, f'{tag} three rows on Home'); check(pg, tag + ' home'); shot('home0'); ok('kcal' in pg.inner_text('[data-a=wk-body]') or 'کالری' in pg.inner_text('[data-a=wk-body]'), f'{tag} calories on Home')

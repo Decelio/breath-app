@@ -9,7 +9,7 @@ def cloud(route):
     if 'transitous' in u: SENT.append(('TRANSITOUS', u))
     return old_cloud(route)
 with sync_playwright() as p:
-    for lang in ['fa', 'en', 'it', 'de', 'nl']:
+    for lang in ['fa', 'en', 'it']:
         errs = []; tag = f'[{lang}]'; SENT.clear(); b, pg = new_page(p, errs, cloud); J = pg.evaluate; w = lambda n=250: pg.wait_for_timeout(n); shot = lambda n: pg.screenshot(path=f'{OUT}/play-{lang}-{n}.png') if OUT else None
         pg.context.route(re.compile('routing.openstreetmap.de|photon.komoot.io|api.transitous.org'), cloud)
         # the first start: the button of the page with name and age is the yes

@@ -2,7 +2,7 @@
 Texts of the listing, data safety and location: store/listing.md. Nothing private (address, phone) in this file.
 
 ## Account (2026-12-29)
-Personal account, verified; "Create app" is open. Public release is not possible at once: a personal account first needs a closed test, 12 people opted in for 14 days in a row, then an application (usually answered within 7 days). Trader status: he decides (deadline 1 February 2027). Version for the first upload: 1.0.55, `Breath-1.0.55-GooglePlay.aab` in the release.
+Personal account, verified; "Create app" is open. Public release is not possible at once: a personal account first needs a closed test, 12 people opted in for 14 days in a row, then an application (usually answered within 7 days). Trader status: he decides (deadline 1 February 2027). Version for the closed test: 1.0.57, `Breath-1.0.57-GooglePlay.aab` in the release (the draft with 59 was never sent).
 Risk: Google wants organisation accounts for "health apps, such as medical apps and human subjects research apps"; activity and fitness is not named, not excluded either. Category in the health declaration: Activity and fitness, nothing medical.
 
 ## Order (2026-12-29)

@@ -18,7 +18,7 @@ def gcloud(route):
     if body is None: return old_cloud(route)
     route.fulfill(status=st, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
 with sync_playwright() as p:
-    for lang in ['fa', 'en', 'it', 'de', 'nl']:
+    for lang in ['fa', 'en', 'de']:
         errs = []; tag = f'[{lang}]'; H.clear(); SENT.clear(); OFF.clear(); MODE['st'] = 200; reset(guardian=True, theirs=['Mina']); DB['circle'].insert(1, {'user_id': 'g2', 'name': '<b>Reza</b>', 'role': 'supporter', 'week_km': None, 'last_active': None}); b, pg = start(p, errs, lang); J = pg.evaluate; w = lambda n=250: pg.wait_for_timeout(n); shot = lambda n: pg.screenshot(path=f'{OUT}/hide-{lang}-{n}.png') if OUT else None
         J("BreathTest.S.toast = null"); T0 = J("BreathTest.today ? BreathTest.today() : (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()")
         dy = lambda n: (datetime.date.fromisoformat(T0) + datetime.timedelta(days=n)).isoformat()

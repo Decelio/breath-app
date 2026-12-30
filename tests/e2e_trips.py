@@ -91,7 +91,7 @@ with sync_playwright() as p:
         pg.fill('#acPass', 'new-pass-22'); pg.click('[data-a=acc-code]'); w(900); ok(SV.pw == 'new-pass-22' and SV.auth == 'Bearer rec', f'{tag} the new password'); ok(len([x for x in SV.log if '/verify' in x[1]]) == nv, f'{tag} a used code is sent again'); ok(J("BreathTest.D.cloud.uid") == 'u9' and J("BreathTest.D.cloud.email") == 'hadi@example.com' and pg.locator('.ov').count() == 0, f'{tag} not signed in afterwards')
         ok(J("(BreathTest.D.acts.find((a) => a.id === 'srv1') || {}).car") == 'car', f'{tag} activities of the account did not come'); ok('new-pass-22' not in J("JSON.stringify(localStorage)"), f'{tag} the password is stored')
         PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if not re.search('ERR_FAILED|status of 4', e)); b.close()
-    # an app that was used until 1.0.34 in Italian: English now, and the old CO2 starts again
+    # an app that was used until 1.0.34 in Italian: Italian again since 1.0.57, and the old CO2 starts again
     b = p.chromium.launch(); c = b.new_context(); pg = c.new_page(); pg.goto(ROOT.as_uri()); pg.evaluate("() => { const D = BreathTest.D; delete D.co2v; D.lang = 'it'; D.profile.onboarded = true; D.acts = [{ id: 'o', kind: 'walk', km: 3, secs: 2000, co2: .51, ts: 1.79e12 }]; localStorage.setItem('breath.v1', JSON.stringify(D)); }"); pg.reload(); pg.wait_for_timeout(300)
-    ok(pg.evaluate("[BreathTest.D.lang, BreathTest.D.acts[0].co2, BreathTest.D.acts[0].km]") == ['en', 0, 3], 'from 1.0.34: ' + str(pg.evaluate("[BreathTest.D.lang, BreathTest.D.acts[0].co2]"))); b.close()
+    ok(pg.evaluate("[BreathTest.D.lang, BreathTest.D.acts[0].co2, BreathTest.D.acts[0].km]") == ['it', 0, 3], 'from 1.0.34: ' + str(pg.evaluate("[BreathTest.D.lang, BreathTest.D.acts[0].co2]"))); b.close()
 print('\n'.join(PROBLEMS) or 'trips checks passed'); sys.exit(1 if PROBLEMS else 0)

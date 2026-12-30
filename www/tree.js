@@ -111,11 +111,11 @@ window.Tree = (() => {
     return ['rest', 'tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
   // words that point to one answer, in all five languages (checked in this order)
   const KNOW = [
-    ['week', ['last week', 'start of the week', 'motivat', 'اول هفته', 'شروع هفته', 'هفته پیش', 'هفتهٔ پیش', 'جمله انگیزشی', 'جملهٔ انگیزشی']],
-    ['health', ['calorie', 'kcal', 'health', 'healthy', 'weight', 'کالری', 'سلامت', 'سالم', 'وزنم']],
-    ['forgot', ['forgot', 'password', 'رمزم', 'رمز عبور', 'فراموش']], ['daily', ['everyday way', 'commute', 'way to work', 'راه هر روز', 'محل کار', 'دانشگاه']], ['ten', ['one in ten', '10 percent', 'ten percent', 'یکی از ده', 'از هر ده', 'ده درصد', '۱۰ درصد', '10 درصد']], ['trips', ['instead of the car', 'instead of a car', 'به جای ماشین', 'سفر بدون ماشین']],
+    ['week', ['last week', 'start of the week', 'motivat', 'اول هفته', 'شروع هفته', 'هفته پیش', 'هفتهٔ پیش', 'جمله انگیزشی', 'جملهٔ انگیزشی', 'settimana scorsa', 'letzte woche', 'vorige week']],
+    ['health', ['calorie', 'kcal', 'health', 'healthy', 'weight', 'کالری', 'سلامت', 'سالم', 'وزنم', 'calori', 'salute', 'il mio peso', 'kalori', 'gesund', 'gewicht', 'gezond']],
+    ['forgot', ['forgot', 'password', 'رمزم', 'رمز عبور', 'فراموش', 'dimenticat', 'vergessen', 'vergeten', 'passwort', 'wachtwoord']], ['daily', ['everyday way', 'commute', 'way to work', 'راه هر روز', 'محل کار', 'دانشگاه', 'ogni giorno', 'täglicher weg', 'täglichen weg', 'arbeitsweg', 'dagelijkse weg']], ['ten', ['one in ten', '10 percent', 'ten percent', 'یکی از ده', 'از هر ده', 'ده درصد', '۱۰ درصد', '10 درصد', 'una su dieci', 'eine von zehn', 'een op tien', 'één op tien']], ['trips', ['instead of the car', 'instead of a car', 'به جای ماشین', 'سفر بدون ماشین']],
     ['rest', ['ill', 'sick', 'travel', 'مریض', 'بیمار', 'سفر', 'حالم', 'malat', 'viaggio', 'krank', 'reise', 'ziek', 'op reis']], ['soil', ['missed', 'miss a day', 'streak lost', 'قطره', 'صفر شد', 'یک روز نر', 'یه روز نر', 'جا ماند', 'جا موند', 'persa', 'verpasst', 'gemist']],
-    ['hide', ['hide', 'hidden day', 'پنهان', 'قایم', 'مخفی']],
+    ['hide', ['hide', 'hidden day', 'پنهان', 'قایم', 'مخفی', 'nascond', 'verberg', 'verbirg']],
     ['notif', ['notif', 'اعلان', 'نوتیف', 'benachricht', 'melding']], ['privacy', ['who can see', 'privacy', 'private', 'حریم', 'چه کسی', 'کی میبین', 'کی می بین', 'chi vede', 'wer sieht', 'privat', 'wie ziet', 'zichtbaar']],
     ['data', ['delete', 'my data', 'حذف', 'پاک کن', 'داده', 'cancell', 'miei dati', 'lösch', 'daten', 'verwijder', 'gegevens']], ['safety', ['safe', 'kids', 'child', 'امن', 'کودک', 'بچه', 'sicur', 'bambin', 'sicher', 'kinder', 'veilig', 'kinderen']],
     ['guardian', ['guardian', 'نگاهبان', 'نگهبان', 'guardian', 'bewaker', 'begleiter']], ['invite', ['invite', 'contacts', 'مخاطب', 'دعوت', 'invit', 'einlad', 'uitnodig']], ['groups', ['group', 'گروه', 'grupp', 'groep']], ['challenge', ['challenge', 'چالش', 'sfid', 'herausforder', 'uitdaging']],
