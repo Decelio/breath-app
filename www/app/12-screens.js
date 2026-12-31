@@ -274,6 +274,7 @@ const monthName = (d) => { const p = new Intl.DateTimeFormat(LOC(), { month: 'lo
 // kilometres of a day: dayWay() in 03-numbers
 const dayKmTxt = (x) => { const w = dayWay(x.k); return w.km >= 0.05 ? (w.est ? '≈\u00a0' : '') + num(w.km, 1) : ''; };
 // the whole day in one line above its ways, and under them the steps that belong to no way: together they are the number on Home
+/* the small number under a day of the calendar: no room for a decimal once an estimate has two digits */ const calKm = (x) => { const w = dayWay(x.k); return w.est && w.km >= 9.95 ? '≈' + num(w.km, 0) : dayKmTxt(x).replace('\u00a0', ''); };
 const daySum = (k) => { const w = dayWay(k); return w.steps || w.km ? `<span class="mut hsum">${num(w.steps)} ${t('steps')} · ${dayKmTxt({ k })} ${t('km')}</span>` : ''; };
 const dayRest = (k) => { const w = dayWay(k); return w.rest < 0.2 ? '' : `<div class="row hrest" data-a="day-open" data-v="${k}" role="button" tabindex="0"><div class="icon">${ic('walk', 20)}</div><div class="grow"><b>${t('hRest')} · ≈\u00a0${num(w.rest, 1)} ${t('km')}</b><div class="mut">${t('hRestH')}</div></div></div>`; };
 function vCalendar() {
@@ -283,7 +284,7 @@ function vCalendar() {
   for (let d = 1; d <= M.n; d++) { const day = plusDays(M.first, d - 1), k = dk(day.getTime()), x = dayData(k), fut = k > tk, f = Math.min(1, (x.steps + (x.acts.length ? dayMore(k) : 0)) / goal);
     const ring = x.steps || x.acts.length ? `background:conic-gradient(var(--green) ${Math.round(f * 360)}deg, var(--line) 0)` : '';
     cells.push(fut ? `<span class="cal-d" style="opacity:.35"><b>${num(d)}</b></span>`
-      : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${dayKmTxt(x).replace('\u00a0', '')}</em></button>`); }
+      : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${calKm(x)}</em></button>`); }
   return `<div class="card col" style="gap:10px"><div class="row between"><button class="icon" data-a="cal-m" data-v="-1" aria-label="${t('prevMonth')}">${ic('back', 18)}</button>
     <b id="calName" data-egg="17">${monthName(M.first)}</b>
     <button class="icon" data-a="cal-m" data-v="1" aria-label="${t('nextMonth')}" ${(S.calM || 0) >= 0 ? 'disabled style="opacity:.3"' : ''}><span style="display:inline-block;transform:scaleX(-1)">${ic('back', 18)}</span></button></div>
