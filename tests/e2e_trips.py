@@ -15,7 +15,8 @@ class Srv:
         if '/auth/v1/recover' in u: (st, out) = (429, {'error_code': 'over_email_send_rate_limit', 'msg': 'x'}) if s.busy else (200, {})
         elif '/auth/v1/verify' in u: (st, out) = (200, ses) if b == {'type': 'recovery', 'email': 'hadi@example.com', 'token': '12345678'} else (403, {'error_code': 'otp_expired', 'msg': 'no'})
         elif '/auth/v1/user' in u and r.method == 'PUT':
-            if b['password'] == 'weakweak': st, out = 422, {'error_code': 'weak_password', 'msg': 'w'}
+            if 'password' not in b: out = ses['user']
+            elif b['password'] == 'weakweak': st, out = 422, {'error_code': 'weak_password', 'msg': 'w'}
             else: s.pw = b['password']; s.auth = r.headers.get('authorization'); out = ses['user']
         elif '/activities' in u and r.method == 'PATCH' and s.old: st, out = 400, {'message': "Could not find the 'car' column"}
         elif '/activities?select' in u: (st, out) = (400, {'message': 'column activities.car does not exist'}) if s.old and ',car' in u else (200, [{'client_id': 'srv1', 'kind': 'walk', 'km': 2, 'seconds': 1500, 'co2_kg': .34, 'started_at': '2026-11-02T08:00:00Z', 'estimated': False, **({} if s.old else {'car': True})}])

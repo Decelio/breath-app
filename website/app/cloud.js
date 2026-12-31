@@ -32,8 +32,9 @@ window.Cloud = (() => {
 
   // One renewal at a time: several screens asking together used to renew in parallel with the same token.
   let renewing = null;
+  const kid = () => !!(D && D.profile && D.profile.age === 'u13' && !D.cloud.purge);   // purge = the older account is being deleted right now
   async function session() {
-    if (!enabled) throw new Error('offline');
+    if (!enabled || kid()) throw new Error('offline');
     if (D.cloud.token && Date.now() < D.cloud.exp - 60000) return;
     if (!renewing) renewing = renew().finally(() => { renewing = null; });
     return renewing;
@@ -61,19 +62,28 @@ window.Cloud = (() => {
     if (u.email) { D.cloud.email = u.email; delete D.cloud.mailWait; save(); } return u.email; }
   async function signIn(email, password) {
     const s = await call('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password } });
-    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (s.user && s.user.email) || email }); keep(s); return D.cloud.uid; }
+    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (s.user && s.user.email) || email, mailOk: (s.user && s.user.user_metadata && s.user.user_metadata.mail_ok) || '' }); keep(s); return D.cloud.uid; }
   // forgot the password: a code by e-mail, then a new password. The session of the code is used only for that; this phone changes its account when the new password is saved.
   let rec = null;
   const resetMail = (email) => { rec = null; return call('/auth/v1/recover', { method: 'POST', auth: false, body: { email } }); };
   async function resetCode(email, token) { rec = await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'recovery', email, token } }); if (!rec || !rec.access_token) { rec = null; const e = new Error('code'); e.code = 'otp_expired'; throw e; } }
   async function resetPass(email, password) { if (!rec) { const e = new Error('code'); e.code = 'otp_expired'; throw e; }
     await call('/auth/v1/user', { method: 'PUT', auth: false, bearer: rec.access_token, body: { password } }).catch((e) => { if (e.code !== 'same_password') throw e; });
-    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (rec.user && rec.user.email) || email }); keep(rec); rec = null; return D.cloud.uid; }
+    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (rec.user && rec.user.email) || email }); D.cloud.mailOk = D.cloud.email; keep(rec); rec = null; call('/auth/v1/user', { method: 'PUT', body: { data: { mail_ok: D.cloud.email } } }).catch(() => {}); return D.cloud.uid; }
+  // 1.0.59: is the address mine? The same mail with a code as for a forgotten password; the session it gives is not used, only the proof is kept with the account.
+  const mailCode = (email) => call('/auth/v1/recover', { method: 'POST', auth: false, body: { email } });
+  async function mailProve(email, token) { const r = await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'recovery', email, token } }); if (!r || !r.access_token || (r.user && r.user.id && r.user.id !== D.cloud.uid)) { const e = new Error('code'); e.code = 'otp_expired'; throw e; }
+    await session(); await call('/auth/v1/user', { method: 'PUT', body: { data: { mail_ok: email } } }).catch(() => {}); }
+  async function setMail(email) { await session(); const u = await call('/auth/v1/user', { method: 'PUT', body: { email } }); if (String(u.email || '').toLowerCase() !== email.toLowerCase()) { const e = new Error('confirm'); e.code = 'confirm'; throw e; } D.cloud.email = u.email; D.cloud.mailOk = ''; save(); }
   // what the server knows about me: profile, activities (numbers, no routes) and steps
   async function mine() { await session(); const me = 'eq.' + D.cloud.uid, acts = []; let car = ',car';
-    const p = await call('/rest/v1/profiles?select=display_name,age_band,goal_steps,avatar,invite_code,handle,lang&id=' + me);
+    const p = await call('/rest/v1/profiles?select=display_name,age_band,goal_steps,avatar,invite_code,handle,lang,phone,avatar_vis,stats_vis,phone_vis,share_km,share_last,searchable,show_on_board,shares_circle,offers_support,wants_support,city,country,terms_v&id=' + me);
     for (let i = 0; i < 6; i++) { const x = await call(`/rest/v1/activities?select=client_id,kind,km,seconds,co2_kg,elevation_gain_m,started_at,estimated${car}&user_id=${me}&order=started_at.desc&limit=500&offset=${i * 500}`).catch((e) => { if (e.status === 400 && car) { car = ''; i--; return null; } throw e; }); if (!x && !car && i < 0) continue; acts.push(...(x || [])); if (!x || x.length < 500) break; }
     const steps = await call('/rest/v1/daily_steps?select=day,steps&user_id=' + me + '&order=day.desc&limit=400'); return { profile: (p && p[0]) || null, acts, steps: steps || [] }; }
+  // the last days as the server has them: what a Guardian is shown comes from here, so this is also how I see it myself (1.0.58)
+  async function mineDays(n) { await session(); const me = 'eq.' + D.cloud.uid, from = new Date(Date.now() - n * 864e5);
+    const [acts, steps, prof] = await Promise.all([call(`/rest/v1/activities?select=client_id,kind,km,seconds,started_at,estimated&user_id=${me}&started_at=gt.${from.toISOString()}&order=started_at.desc&limit=500`), call(`/rest/v1/daily_steps?select=day,steps&user_id=${me}&day=gte.${from.toISOString().slice(0, 10)}`), call('/rest/v1/profiles?select=guard_full&id=' + me).catch(() => null)]);
+    return { acts: acts || [], steps: steps || [], full: prof && prof[0] ? !!prof[0].guard_full : null }; }
   // this phone, for "recording on two phones": a random name that says nothing about the person
   const device = () => { if (!D.cloud.dev) { D.cloud.dev = 'd-' + uuid().slice(0, 18); save(); } return D.cloud.dev; };
   const deviceName = () => { const m = /Android [\d.]+; ([^;)]+?)(?: Build|\)|;)/.exec(navigator.userAgent); return (m && m[1].length > 1 ? m[1] : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'Phone').slice(0, 40); };
@@ -96,23 +106,26 @@ window.Cloud = (() => {
     if (rows && rows[0] && rows[0].invite_code) { D.cloud.code = rows[0].invite_code; D.cloud.handle = rows[0].handle || ''; save(); }
     // Everyone gets a Breath ID on first sync: from the name when it is Latin letters, otherwise "breath" + digits.
     if (!D.cloud.handle) {
-      const base = (p.display_name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 14);
+      let base = (p.display_name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 14);
       for (let i = 0; i < 4 && !D.cloud.handle; i++) {
         const h = (base.length >= 3 ? base : 'breath') + '.' + Math.floor(100 + Math.random() * 9900);
-        try { D.cloud.handle = await rpc('set_handle', { h }); save(); } catch (e) { if (!String(e.message).includes('taken')) break; }
+        try { D.cloud.handle = await rpc('set_handle', { h }); save(); } catch (e) { if (String(e.message).includes('name_reserved') && base) { base = ''; continue; } if (!String(e.message).includes('taken')) break; }
       }
     }
     return D.cloud.code;
   }
 
-  async function flush() {
-    if (!enabled || !D.cloud.queue.length) return;
+  // One at a time: two at once sent the same batch and then both cut the queue, so whatever was saved in between never reached the server (1.0.58).
+  let flushing = null;
+  function flush() { return flushing || (flushing = flushAll().finally(() => { flushing = null; })); }
+  async function flushAll() { for (let i = 0; i < 20 && enabled && D.cloud.queue.length; i++) await flushOnce(); }
+  async function flushOnce() {
     await session();
     const batch = D.cloud.queue.slice(0, 50); if (!serverOld && !D.cloud.noDev) batch.forEach((a) => { if (!a.device) a.device = device(); });
     try {
       await call('/rest/v1/activities?on_conflict=user_id,client_id', { method: 'POST', prefer: 'return=minimal,resolution=ignore-duplicates', body: batch });
     } catch (e) {
-      if (e.status === 400 && /device/.test(String(e.message))) { D.cloud.noDev = true; batch.forEach((a) => { delete a.device; }); save(); return flush(); }   // a server before 1.0.31
+      if (e.status === 400 && /device/.test(String(e.message))) { D.cloud.noDev = true; batch.forEach((a) => { delete a.device; }); save(); return; }   // a server before 1.0.31
       if (!String(e.message).includes('speed_not_plausible')) throw e;
       // One implausible activity must not block the rest: send one by one, drop the rejected ones.
       for (const a of batch) {
@@ -120,7 +133,7 @@ window.Cloud = (() => {
         catch (e2) { if (!String(e2.message).includes('speed_not_plausible')) throw e2; }
       }
     }
-    D.cloud.queue = D.cloud.queue.slice(batch.length); save();
+    const sent = new Set(batch); D.cloud.queue = D.cloud.queue.filter((q) => !sent.has(q)); save();
   }
 
   // an activity deleted here is deleted there too (otherwise it would come back on the next phone)
@@ -184,7 +197,7 @@ window.Cloud = (() => {
   async function reportStatus() { await session(); return call('/rest/v1/reports?select=id,status&order=created_at.desc&limit=50'); }
 
   return {
-    enabled, init, dropAct, flushDels, carAct, flushCars, setLogin, signIn, resetMail, resetCode, resetPass, mine, device, uuid,
+    get enabled() { return enabled && !kid(); }, server: enabled, init, dropAct, flushDels, carAct, flushCars, setLogin, signIn, resetMail, resetCode, resetPass, mailCode, mailProve, setMail, mine, counts: () => rpc('my_counts'), postsRemoved: () => rpc('posts_removed'), postRestore: (id) => rpc('post_restore', { id }), postErase: (id) => rpc('post_erase', { id }), explore: (before) => ask(() => rpc('explore', { before: before || null })), postBell: (uid, on_) => rpc('post_bell', { uid, on_: on_ == null ? null : !!on_ }), device, uuid,
     statPing: (r) => rpc('stat_ping', r), statStop: (sid) => rpc('stat_stop', { sid }), statReport: () => rpc('stat_report'),
     ping: (kind, live) => rpc('rec_ping', { dev: device(), nm: deviceName(), k: kind, live }),
     trackPut: (id, st, en, d) => rpc('track_put', { cid: String(id), dev: device(), st: new Date(st).toISOString(), en: new Date(en).toISOString(), d }),
@@ -200,8 +213,8 @@ window.Cloud = (() => {
     board: (days, kind) => rpc('board', { days, kind: kind || null }),
     removeAct: async (id) => { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); save(); await session(); return call('/rest/v1/activities?client_id=eq.' + encodeURIComponent(String(id)), { method: 'DELETE', prefer: 'return=minimal' }); },
     circle: () => rpc('my_circle'),
-    setHandle: async (h) => { const v = await rpc('set_handle', { h }); D.cloud.handle = v; save(); return v; },
-    search: (q) => rpc('search_people', { q }), contactsFind: (hashes) => rpc('contacts_find', { hashes }), setPhoneFind: (number) => rpc('set_phone_find', { number }), phoneFindOn: () => rpc('phone_find_on', {}),
+    setHandle: async (h) => { const v = await rpc('set_handle', { h: digits(h) }); D.cloud.handle = v; save(); return v; },
+    search: (text) => bothWays(text, (q) => rpc('search_people', { q })), contactsFind: (hashes) => rpc('contacts_find', { hashes }), setPhoneFind: (number) => rpc('set_phone_find', { number }), phoneFindOn: () => rpc('phone_find_on', {}),
     request: (to, kind) => rpc('send_request', { to_user: to, kind }),
     answer: (id, accept) => rpc('answer_request', { id, accept }),
     cancelReq: (id) => rpc('cancel_request', { id }),
@@ -223,7 +236,8 @@ window.Cloud = (() => {
     postGet: (id) => rpc('post_get', { id }),
     postVisibility: (id, v) => rpc('post_visibility', { id, v }),
     myMedia: () => rpc('my_media'),
-    modQueue: () => rpc('mod_queue'),
+    modQueue: () => rpc('mod_queue'), admOverview: () => rpc('admin_overview'), admPeople: (q) => rpc('admin_people', { q: q || '' }), admSuspend: (uid, days, reason) => rpc('admin_suspend', { uid, days, reason: reason || null }), admHealth: () => rpc('admin_health'),
+    newsSend: (fa, en) => rpc('news_send', { fa: fa || null, en: en || null }), newsDrop: (nid) => rpc('news_drop', { nid }), newsNow: () => rpc('news_now'),
     modDecide: (target, target_id, action, reason) => rpc('mod_decide', { target, target_id, action, reason: reason || null }),
     modNotice: (id) => rpc('mod_notice', { id }),
     uploadPost: (blob) => uploadMedia(blob, 'jpg', 'image/jpeg', 'post-media'),
@@ -231,7 +245,7 @@ window.Cloud = (() => {
     postMediaDelete: async (path) => { await session(); await fetch(base + '/storage/v1/object/post-media/' + path, { method: 'DELETE', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } }); },
     notifs: () => rpc('my_notifications'),
     notifsRead: () => rpc('notifications_read'),
-    nudge: (who) => rpc('nudge', { who }), guardDays: (uid) => rpc('guard_days', { uid }), bgKey: () => rpc('bg_key', { dev: device() }), where: () => ({ url: base, anon: key }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
+    nudge: (who) => rpc('nudge', { who }), guardDays: (uid) => rpc('guard_days', { uid }), mineDays, bgKey: () => rpc('bg_key', { dev: device() }), where: () => ({ url: base, anon: key }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
     promises: () => rpc('my_promises'), promiseGive: (guardian, kind, target) => rpc('promise_give', { guardian, kind, target }), promiseDrop: (pid) => rpc('promise_drop', { pid }), promiseHeard: (pid) => rpc('promise_heard', { pid }), promiseAsk: (who) => rpc('promise_ask', { who }),
     dmSend: (who, body) => rpc('dm_send', { who, body }),
     dmThread: (who, after) => rpc('dm_thread', { who, after: after || null }),
@@ -290,12 +304,12 @@ window.Cloud = (() => {
     setInsights: (on_) => rpc('set_insights', { on_ }),
     commentDelete: (id) => rpc('comment_delete', { id }),
     reportContent: (target, target_id, reason) => rpc('report_content', { target, target_id, reason: reason || null }),
-    groupPage: (gid) => rpc('group_page', { gid }), groupPagePosts: (gid) => rpc('group_page_posts', { gid }), groupPageSave: (o) => rpc('group_page_save', o), groupFollow: (gid, on) => rpc('group_follow', { gid, on_: on }), groupFind: (q) => rpc('group_find', { q }), pagesFind: (q) => rpc('pages_find', { q: q || '' }),
+    groupPage: (gid) => rpc('group_page', { gid }), groupPagePosts: (gid) => rpc('group_page_posts', { gid }), groupPageSave: (o) => rpc('group_page_save', o), groupFollow: (gid, on) => rpc('group_follow', { gid, on_: on }), groupFind: (text) => bothWays(text, (q) => rpc('group_find', { q })), pagesFind: (text) => bothWays(text || '', (q) => rpc('pages_find', { q })),
     groupBoard: (days, ctry, cty, by_total) => rpc('group_board', { days, ctry: ctry || null, cty: cty || null, by_total: !!by_total }), placeBoard: (scope, days, ctry) => rpc('place_board', { scope, days, ctry: ctry || null }), setPlace: (city, country) => rpc('set_place', { city: city || null, country: country || null }), groupRank: (gid) => rpc('group_rank', { gid, days: 7 }),
     duels: (gid) => rpc('duels', { gid: gid || null }), duelNew: (o) => rpc('duel_new', o), duelAnswer: (id, yes) => rpc('duel_answer', { id, yes }), duelCancel: (id) => rpc('duel_cancel', { id }),
     groupCreate: (name, about, visibility) => rpc('group_create', { name, about: about || null, visibility }),
     myGroups: () => rpc('my_groups'),
-    groupSearch: (q) => rpc('group_search', { q }),
+    groupSearch: (text) => bothWays(text, (q) => rpc('group_search', { q })),
     groupJoin: (id) => rpc('group_join', { id }),
     groupInvite: (group_id, user_id) => rpc('group_invite', { group_id, user_id }),
     groupInvites: () => rpc('my_group_invites'),
@@ -317,6 +331,10 @@ window.Cloud = (() => {
     challengeDelete: (id) => rpc('challenge_delete', { id }),
     join: async (code) => { const n = await rpc('join_circle', { code }); if (!n) throw new Error('code_not_found'); return n; },
     leave: (other) => rpc('leave_circle', { other }),
+    hiddenDays: () => rpc('my_hidden_days', {}), hideDays: (days, who, tz) => rpc('hide_days', { days, who, tz }),
+    termsAccept: (v) => rpc('terms_accept', { v }),
+    guardEnd: (other, side) => rpc('guard_end', { other, side }),
+    nameFree: (n, place) => rpc('name_free', { n, place }),
     accept: async (code) => { const n = await rpc('accept_support', { code }); if (!n) throw new Error('code_not_found'); return n; },
     newCode: async () => { const c = await rpc('rotate_invite_code'); if (c) { D.cloud.code = c; save(); } return c; },
     cheers: () => rpc('my_cheers'),

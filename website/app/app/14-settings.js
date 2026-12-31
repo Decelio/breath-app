@@ -1,6 +1,6 @@
 // settings and everything under it
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, mutual: vMutual, gps: vGps, tools: vTools, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, admin: vAdmin, mutual: vMutual, gps: vGps, tools: vTools, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -22,14 +22,14 @@ function vMe() {
    ${row('tools', 'var(--teal)', t('toolsT'))}
    ${row('data', 'var(--mut)', t('yourData'))}
   </div>
-  ${S.myPage && S.myPage.moderator ? `<div class="card" style="padding:4px 18px">${row('mod', 'var(--pink-d)', t('modT'))}${row('stat', 'var(--sky-d)', t('srT'))}</div>` : ''}
+  ${S.myPage && S.myPage.moderator ? `<div class="card" id="admCard" style="padding:4px 18px">${row('admin', 'var(--purple-d)', t('admT'))}${row('mod', 'var(--pink-d)', t('modT'))}${row('stat', 'var(--sky-d)', t('srT'))}</div>` : ''}
   <div class="card" style="padding:4px 18px">
    ${row('support', 'var(--pink)', t('support'))}
    ${row('mutual', 'var(--green-d)', t('mutT'))}
    ${row('guide', 'var(--green)', t('guide'))}
    ${row('about', 'var(--purple)', t('about'))}
   </div>
-  <p class="mut" style="text-align:center;margin:0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
+  <p class="mut" id="verT" style="text-align:center;margin:0;padding:8px 0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
 }
 function vMePhotos() { const L = D.photos;
   return `${subHead(t('profilePhotos'))}
@@ -53,7 +53,7 @@ function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col
   <div class="card col"><b>${t('vcCheck')}</b><div class="mut">${t('vcCheckH')}</div><button class="btn soft" data-a="vf-check">${ic('copy', 18)}${t('pd_copy')}</button></div>`; }
 function deviceInfo() {
   const ua = navigator.userAgent || '', and = (ua.match(/Android\s+([\d.]+)/) || [])[1] || '?', mdl = (ua.match(/;\s*([^;)]+)\s+Build\//) || [])[1] || '?';
-  return `Breath ${VERSION} · ${IOS ? 'iPhone app' : native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${D.settings.theme}`;
+  return `Breath ${VERSION} · ${IOS ? 'iPhone app' : native ? 'Android ' + and + ' · ' + mdl : WEBAPP ? 'iPhone web app' : 'web demo'} · ${D.lang} · ${skinCur() || 'breath'}`;
 }
 function vSupport() {
   return `${subHead(t('support'))}
@@ -72,7 +72,7 @@ function vSupport() {
 const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gCar', 'car', 'bike'], ['gTen', 'walk', 'bike'], ['gHist', 'cal', 'done'], ['gHealth', 'pulse', 'done'], ['gWeek', 'sparkle', 'stop'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['gSkin', 'sparkle', 'done'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
 const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gTen: ['ten', '', 'tenT'], gSoil: ['life', '', 'lifeB'], g4: ['wk-guard', '', 'tog_guard'], gHealth: ['wk-body', '', 'health'], gWeek: ['me-sub', 'settings', 'settings'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
-  return `${subHead(t('guide'))}
+  return `${subHead(t('guide')).replace('<h2', '<h2 data-egg="20"')}
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
   <div class="card col c-sun" style="gap:8px"><h3>${ic('sparkle', 20)} ${tf('gNewT', { v: window.BREATH_CONFIG.guide })}</h3><ul class="gnew">${t('gNew').split('|').map((x) => `<li>${x}</li>`).join('')}</ul></div>
   <div class="card" style="padding:4px 16px">${GUIDE.map(([k, i, art]) => `<div class="gi"><button data-a="g-tog" data-v="${k}" aria-expanded="${o === k}"><span class="icon" style="width:40px;height:40px">${ic(i, 20)}</span><b class="grow">${t(k + 'T').replace(/^[۰-۹\d]+ · /, '')}</b><span style="display:inline-flex;${o === k ? 'transform:scaleY(-1)' : ''}">${ic('down', 18)}</span></button>${o === k ? `<div class="col" style="gap:10px;padding:0 0 16px"><div class="ipic" aria-hidden="true">${Scene.art(art)}</div><p style="margin:0;line-height:1.75">${t(k + 'P')}</p>${GUIDE_GO[k] ? `<button class="btn soft" data-a="${GUIDE_GO[k][0]}" data-v="${GUIDE_GO[k][1]}">${t(GUIDE_GO[k][2])}</button>` : ''}</div>` : ''}</div>`).join('')}</div>
@@ -81,7 +81,7 @@ function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
 function vAbout() {
   const yr = new Date().getFullYear();
   return `${subHead(t('about'))}
-  <div class="card col" style="align-items:center;text-align:center"><img src="breath-logo.webp" alt="Breath" width="170" height="170" style="border-radius:24px">
+  <div class="card col" style="align-items:center;text-align:center"><img src="breath-logo.webp" alt="Breath" width="170" height="170" data-egg="22" style="border-radius:24px">
    <h2 style="font-size:26px">${t('appName')}</h2><div class="mut">${t('tagShort')}</div><span class="pill c-green">${t('version')} ${VERSION}</span></div>
   <div class="card col"><b>${t('madeBy')}</b><p class="mut" style="margin:0">${t('aboutText')}</p>
    <a class="btn" href="${WEB()}">🌿 ${t('moreOnWeb')}</a><a class="btn soft" href="https://decelio.com/?lang=${D.lang || 'en'}">decelio.com</a></div>
@@ -90,7 +90,7 @@ function vAbout() {
   <div class="card col"><b>${t('openSource')}</b><p class="mut" style="margin:0">${t('osText')}</p>
    <div class="mut">• MapLibre GL JS (BSD-3-Clause)<br>• OpenFreeMap, © OpenMapTiles<br>• OpenStreetMap ${t('mapData')} (ODbL)<br>• Capacitor (MIT)<br>• QR Code Generator, Kazuhiko Arase (MIT)<br>• Nunito, Vazirmatn (SIL OFL 1.1)</div></div>
   <div class="card col"><b>${t('privacyTitle')}</b><p class="mut" style="margin:0">${t('privacyShort')}</p>
-   <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a></div>`;
+   <a class="btn soft" href="https://decelio.com/privacy.html">${t('readPrivacy')}</a><a class="btn soft" href="${termsUrl()}">${t('tmRead')}</a></div>`;
 }
 // Where do my steps come from, how often were they read, how long did Android let Breath sleep? The same page in two copies of the app (Dual) shows at once why they differ.
 async function loadStepDiag() { if (Steps && Steps.getDaily) { try { S.stepDiag = await Steps.getDaily(); } catch (e) { S.stepDiag = {}; } } else S.stepDiag = {}; S.stepHc = await healthDays(); await loadDet(); if (S.meSub === 'steps') render(true); }
@@ -98,12 +98,14 @@ async function loadStepDiag() { if (Steps && Steps.getDaily) { try { S.stepDiag 
 async function loadDet() { if (!AutoDet) { S.det = null; return; } try { const [st, ev] = await Promise.all([AutoDet.state().catch(() => ({})), AutoDet.getEvents()]); S.det = { st, ev: ev.events || [] }; if (st.always !== undefined) S.gpsOk = !!st.always; } catch (e) { S.det = null; } }
 const detPieces = () => { const X = S.det; if (!X) return null; const from = Date.now() - 2 * 864e5, P = autoPieces(X.ev, from); return { L: P.L.filter((g) => g.en - g.st >= 5 * 60e3), open: Object.entries(P.open).map(([k, o]) => ({ k, st: o.t })), lost: P.lost }; };
 const detTaken = (g) => D.acts.find((a) => a.ts < g.en && (a.end || a.ts + a.secs * 1000) > g.st);
+// Android refused to begin a recording with the app closed, and battery saving still holds Breath back
+const detBatt = (st) => st.free === false && D.settings.autoGps && /ForegroundService/.test(st.refused || '') && Date.now() - parseInt(st.refused, 10) < 7 * 864e5;
 function vDet() { const P = detPieces(); if (!P) return ''; const st = S.det.st || {}, ti = (x) => new Date(x).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit' }), hm = (x) => hhmm(new Date(x)), on = D.settings.auto && st.enabled !== false && st.askOk !== false;
   const row = (i, a, b, r) => `<div class="row" style="padding:11px 0;border-bottom:1.5px solid var(--line);gap:12px"><div class="icon" style="width:38px;height:38px;flex:none">${ic(i, 18)}</div><div class="grow"><b>${a}</b><div class="mut" style="font-size:13px">${b}</div></div>${r || ''}</div>`;
   const L = P.L.slice().reverse().map((g) => { const car = g.k === 'vehicle', a = detTaken(g), n = num(Math.round((g.en - g.st) / 60e3)) + ' ' + t('uMin'); return row(car ? 'tram' : KINDS[g.k].ic, t(car ? 'detCar' : g.k), `${ti(g.st)} – ${hm(g.en)} · ${n}`, a ? `<span class="pill c-green">${t('detIn')}</span>` : car ? `<button class="btn sm soft" data-a="det-bike" data-v="${g.st}">${t('detWasBike')}</button>` : `<button class="btn sm" data-a="det-add" data-v="${g.st}">${t('detAdd')}</button>`); })
     .concat(P.open.map((o) => row(o.k === 'vehicle' ? 'tram' : KINDS[o.k].ic, t(o.k === 'vehicle' ? 'detCar' : o.k), tf('detOpen', { t: ti(o.st) }))), P.lost.map((o) => row(o.k === 'vehicle' ? 'tram' : KINDS[o.k].ic, t(o.k === 'vehicle' ? 'detCar' : o.k), tf('detLost', { t: ti(o.t) }))));
-  return `<div class="card col" id="detCard" style="gap:0;padding:14px 16px"><b>${t('detT')}</b><p class="mut" style="margin:4px 0 6px;line-height:1.7">${t(on ? 'detOn' : D.settings.auto ? 'detBad' : 'detOff')}</p>${on ? '' : `<button class="btn sm" data-a="det-on">${t('detTry')}</button>`}${on && st.always !== undefined && !(D.settings.autoGps && st.always) ? `<div class="tint col" id="detMap" style="gap:8px;margin:4px 0 6px"><span style="line-height:1.7">${t(D.settings.autoGps ? 'detNoLoc' : 'detNoGps')}</span><button class="btn sm" data-a="autogps">${t('detGpsOn')}</button></div>` : ''}${L.join('') || `<div class="mut" style="padding:10px 0;line-height:1.7">${t('detNone')}</div>`}</div>`; }
-function detReport() { const X = S.det; if (!X) return []; const iso = (v) => (v ? new Date(v).toISOString().slice(5, 16) : '-'), s = X.st || {}; return [`detection: ${s.enabled ? 'on' : 'off'} | asked ${iso(s.askAt)} ${s.askOk ? 'ok' : 'FAILED ' + (s.askErr || '')} | app updated ${iso(s.updated)} | refused ${s.refused || '-'} | seen ${iso(D.autoSeen)}`, `routes: ${s.gps ? 'on' : 'off'} | location ${s.always ? 'all the time' : s.fine ? 'only while open' : 'none'} | profile ${s.user == null ? '-' : s.user} | standby ${s.bucket == null ? '-' : s.bucket} | broken off by Android and saved ${s.rescued || 0} (${iso(s.rescuedAt)})`].concat(X.ev.filter((e) => e.t > Date.now() - 2 * 864e5).slice(-60).map((e) => `${iso(e.t)} ${e.k} ${e.e ? 'start' : 'end'}`)); }
+  return `<div class="card col" id="detCard" style="gap:0;padding:14px 16px"><b>${t('detT')}</b><p class="mut" style="margin:4px 0 6px;line-height:1.7">${t(on ? 'detOn' : D.settings.auto ? 'detBad' : 'detOff')}</p>${on ? '' : `<button class="btn sm" data-a="det-on">${t('detTry')}</button>`}${on && st.always !== undefined && !(D.settings.autoGps && st.always) ? `<div class="tint col" id="detMap" style="gap:8px;margin:4px 0 6px"><span style="line-height:1.7">${t(D.settings.autoGps ? 'detNoLoc' : 'detNoGps')}</span><button class="btn sm" data-a="autogps">${t('detGpsOn')}</button></div>` : ''}${detBatt(st) ? `<div class="tint col" id="detBatt" style="gap:8px;margin:4px 0 6px"><span style="line-height:1.7">${t('detBattP')}</span><button class="btn sm" data-a="gps-fix" data-v="battery">${t('ghAllow')}</button></div>` : ''}${L.join('') || `<div class="mut" style="padding:10px 0;line-height:1.7">${t('detNone')}</div>`}</div>`; }
+function detReport() { const X = S.det; if (!X) return []; const iso = (v) => (v ? new Date(v).toISOString().slice(5, 16) : '-'), s = X.st || {}; return [`detection: ${s.enabled ? 'on' : 'off'} | asked ${iso(s.askAt)} ${s.askOk ? 'ok' : 'FAILED ' + (s.askErr || '')} | app updated ${iso(s.updated)} | refused ${s.refused || '-'} | seen ${iso(D.autoSeen)}`, `routes: ${s.gps ? 'on' : 'off'} | location ${s.always ? 'all the time' : s.fine ? 'only while open' : 'none'} | profile ${s.user == null ? '-' : s.user} | standby ${s.bucket == null ? '-' : s.bucket} | broken off by Android and saved ${s.rescued || 0} (${iso(s.rescuedAt)}) | begun by steps ${s.stepGo ? s.stepGo.split(',').slice(-5).map((x) => iso(+x)).join(', ') : '-'}`, `walks out of steps: minutes ${(S.stepSrc || {}).mins ?? '-'} | marks ${(S.stepSrc || {}).marks ?? '-'} | recorder ${(S.stepSrc || {}).state || '-'} | looked until ${iso(D.stepSeen)} | saved ${D.acts.filter((a) => a.sw).length}`].concat(X.ev.filter((e) => e.t > Date.now() - 2 * 864e5).slice(-60).map((e) => `${iso(e.t)} ${e.k} ${e.e ? 'start' : 'end'}`)); }
 const stepRows = () => { const X = S.stepDiag || {}, N = X.days || {}, H = S.stepHc || null, G = X.seen || {}; return [...Array(8)].map((_, i) => { const k = daysAgo(i), g = G[k] || {}; return { k, own: Math.round(N[k] || 0), hc: H ? Math.round(H[k] || 0) : null, shown: i ? D.stepHist[k] || 0 : stepsToday(), n: g.n || 0, gap: g.g || 0 }; }); };
 function stepReport() { const X = S.stepDiag || {}, iso = (v) => (v ? new Date(v).toISOString().slice(0, 16) : '-'); return ['Breath ' + VERSION + ' step check', 'installed ' + iso(X.first) + ' | last step ' + iso(X.last) + ' | counter ' + Math.round(X.raw || 0) + ' | restarts ' + X.boot + ' | refused ' + (X.rejected || 0), 'battery free: ' + (X.free ? 'yes' : 'no') + ' | Health Connect: ' + (D.settings.health ? 'on' : 'off') + ' | auto: ' + (D.settings.auto ? 'on' : 'off') + ' gps ' + (D.settings.autoGps ? 'on' : 'off')].concat(stepRows().map((r) => `${r.k}: shown ${r.shown} | own ${r.own} | HC ${r.hc == null ? '-' : r.hc} | readings ${r.n} | longest sleep ${r.gap} min | activities ${onDay(r.k).map((a) => a.kind + ' ' + a.km.toFixed(1) + (a.est ? ' est' : a.auto ? ' auto' : '')).join(', ') || 0}`)).concat(detReport()).join('\n'); }
 function vStepCheck() { const X = S.stepDiag; if (!X) return `${subHead(t('stT'), 'stepcheck')}<div class="skel" style="height:120px"></div>`; const R2 = stepRows(), sl = R2.some((r) => r.gap > 180), dn = (k) => new Date(k + 'T12:00').toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', month: 'short' });
@@ -121,14 +123,13 @@ async function syncNotify() { const SE = D.settings, j = { lvl: nLevel(), from: 
 
 function vSettings() {
   const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
-  return `${subHead(t('settings'))}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
+  return `${subHead(t('settings')).replace('<h2', '<h2 data-egg="7"')}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
   <div class="row" style="gap:6px"><h3>${t('setGeneral')}</h3>${ib('general')}</div><div class="card" style="padding:4px 18px">
    <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${c.toUpperCase()} · ${n}</option>`).join('')}</select></div>
    ${D.lang === 'fa' ? pickRow('calT', 'cal-set', [['jalali', t('calJ')], ['greg', t('calG')]], jalali() ? 'jalali' : 'greg') : ''}
    ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
    ${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}
-   <button class="set" data-a="me-sub" data-v="themes" style="width:100%;text-align:start;color:inherit"><div class="grow"><b>${t('skT')}</b><div class="mut">${t('skRow')}</div></div><b style="color:var(--green-d)">${!skinNow() ? t('sk_breath') : myLook(skinNow().id) ? esc(lookName(skinNow())) : t('sk_' + skinNow().id)}</b>${ic('chev', 18)}</button>
-   <div class="col" style="padding:12px 0;gap:10px;border-bottom:1.5px solid var(--line)"><b>${t('theme')}</b><div class="g3" style="gap:10px">${THEMES.map(([th, g]) => `<button class="col" data-a="theme" data-v="${th}" aria-pressed="${!skinNow() && SE.theme === th}" style="align-items:center;gap:6px;font-weight:700;font-size:13px"><span style="width:48px;height:48px;border-radius:50%;background:${g};display:block;${!skinNow() && SE.theme === th ? 'box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cd)' : ''}"></span>${t('th_' + th)}</button>`).join('')}</div></div>
+   <div class="col" style="padding:4px 0 14px;gap:8px;border-bottom:1.5px solid var(--line)"><button class="set" data-a="me-sub" data-v="themes" style="width:100%;text-align:start;color:inherit;border:0"><div class="grow"><b>${t('skT')}</b><div class="mut">${t('skRow')}</div></div><b style="color:var(--green-d)">${t('skAll')}</b>${ic('chev', 18)}</button>${lookRow()}</div>
    <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>
   <div class="row" style="gap:6px"><h3>${t('setTracking')}</h3>${ib('tracking')}</div><div class="card" style="padding:4px 18px">
    ${IOS ? '' : sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}

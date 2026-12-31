@@ -44,9 +44,11 @@ window.Tree = (() => {
   // ---------- the button on every main screen ----------
   function fab() {
     // only on the main pages (not in settings lists or sheets, where it would cover buttons)
-    if (!MAIN.includes(S.screen) || S.meSub || S.cv || S.tt || S.group || S.person || S.post || S.posting || S.chNew || S.detail || S.remFor || D.settings.ttOff) return '';
-    return `<button class="tt-fab ${S.ttReact ? 'react' : ''}" data-a="tt-open" aria-label="${t('ttAsk')}">${window.Nafi(mood(), 62, level())}</button>${S.ttSay ? `<div class="tt-say" role="status" data-a="tt-open">${esc(S.ttSay)}</div>` : ''}`;
+    if (!MAIN.includes(S.screen) || (S.screen === 'together' && ['guard', 'chats', 'ranks'].includes(S.togTab)) || S.meSub || S.cv || S.tt || S.group || S.person || S.post || S.posting || S.chNew || S.detail || S.remFor || D.settings.ttOff) return '';
+    return `<button class="tt-fab ${S.ttReact ? 'react' : ''}" data-a="tt-open" aria-label="${t('ttAsk')}">${window.Nafi(mood(), 62, level())}</button>${S.ttSay && S.screen !== 'together' ? `<div class="tt-say" role="status" data-a="tt-open">${esc(S.ttSay)}</div>` : ''}`;
   }
+  // Guardian and Together are full of buttons: there it stands at the end of the page (1.0.58)
+  const row = () => D.settings.ttOff ? '' : `<button class="tt-row" data-a="tt-open">${window.Nafi(mood(), 56, level())}<span>${t('ttAsk')}</span></button>`;
   // a short line the first time you open each screen today, then it stays quiet
   function greet(screen) {
     if (!MAIN.includes(screen) || D.settings.ttOff) return;
@@ -75,6 +77,7 @@ window.Tree = (() => {
   const AI = !!(window.BREATH_CONFIG || {}).assistant;   // the paid AI answers are off until the owner turns them on in config.js
   async function ask(q, key) {
     const T = S.tt; if (!T || !q.trim() || T.busy) return;
+    if (!key && window.BreathApp.eggAsk(q)) return;
     T.msgs.push({ me: true, text: q.trim() }); T.busy = true; render(true); bottom();
     const local = (key && answerKey(key)) || answerLocal(q);
     if (local) { await new Promise((r) => setTimeout(r, 350)); T.msgs.push({ text: local }); }
@@ -106,19 +109,20 @@ window.Tree = (() => {
     if (k === 'health') return t('ta_health'); if (k === 'week') return t('ta_week');
     if (k === 'co2') return tf('ta_co2', { co2: num(s.totalCo2, 1) });
     if (k === 'who') return tf('ta_who', { l: t('lv' + s.level) });
-    const I = { soil: 'soil', earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges', daily: 'daily', trips: 'trips', ten: 'ten' }[k];
+    const I = { hide: 'hide', soil: 'soil', earth: 'earth', ranks: 'ranks', guardian: 'guardians', groups: 'groups', rewards: 'rewards', challenge: 'challenges', daily: 'daily', trips: 'trips', ten: 'ten' }[k];
     if (I) return t('info_' + I); if (k === 'forgot') return t('gAccP');
     return ['rest', 'tips', 'invite', 'safety', 'privacy', 'notif', 'data', 'share', 'page', 'hi', 'thanks', 'water', 'voice', 'auto', 'battery', 'mutual'].includes(k) ? t('ta_' + k) : ''; }
   // words that point to one answer, in all five languages (checked in this order)
   const KNOW = [
-    ['week', ['last week', 'start of the week', 'motivat', 'اول هفته', 'شروع هفته', 'هفته پیش', 'هفتهٔ پیش', 'جمله انگیزشی', 'جملهٔ انگیزشی']],
-    ['health', ['calorie', 'kcal', 'health', 'healthy', 'weight', 'کالری', 'سلامت', 'سالم', 'وزنم']],
-    ['forgot', ['forgot', 'password', 'رمزم', 'رمز عبور', 'فراموش']], ['daily', ['everyday way', 'commute', 'way to work', 'راه هر روز', 'محل کار', 'دانشگاه']], ['ten', ['one in ten', '10 percent', 'ten percent', 'یکی از ده', 'از هر ده', 'ده درصد', '۱۰ درصد', '10 درصد']], ['trips', ['instead of the car', 'instead of a car', 'به جای ماشین', 'سفر بدون ماشین']],
+    ['week', ['last week', 'start of the week', 'motivat', 'اول هفته', 'شروع هفته', 'هفته پیش', 'هفتهٔ پیش', 'جمله انگیزشی', 'جملهٔ انگیزشی', 'settimana scorsa', 'letzte woche', 'vorige week']],
+    ['health', ['calorie', 'kcal', 'health', 'healthy', 'weight', 'کالری', 'سلامت', 'سالم', 'وزنم', 'calori', 'salute', 'il mio peso', 'kalori', 'gesund', 'gewicht', 'gezond']],
+    ['forgot', ['forgot', 'password', 'رمزم', 'رمز عبور', 'فراموش', 'dimenticat', 'vergessen', 'vergeten', 'passwort', 'wachtwoord']], ['daily', ['everyday way', 'commute', 'way to work', 'راه هر روز', 'محل کار', 'دانشگاه', 'ogni giorno', 'täglicher weg', 'täglichen weg', 'arbeitsweg', 'dagelijkse weg']], ['ten', ['one in ten', '10 percent', 'ten percent', 'یکی از ده', 'از هر ده', 'ده درصد', '۱۰ درصد', '10 درصد', 'una su dieci', 'eine von zehn', 'een op tien', 'één op tien']], ['trips', ['instead of the car', 'instead of a car', 'به جای ماشین', 'سفر بدون ماشین']],
     ['rest', ['ill', 'sick', 'travel', 'مریض', 'بیمار', 'سفر', 'حالم', 'malat', 'viaggio', 'krank', 'reise', 'ziek', 'op reis']], ['soil', ['missed', 'miss a day', 'streak lost', 'قطره', 'صفر شد', 'یک روز نر', 'یه روز نر', 'جا ماند', 'جا موند', 'persa', 'verpasst', 'gemist']],
+    ['hide', ['hide', 'hidden day', 'پنهان', 'قایم', 'مخفی', 'nascond', 'verberg', 'verbirg']],
     ['notif', ['notif', 'اعلان', 'نوتیف', 'benachricht', 'melding']], ['privacy', ['who can see', 'privacy', 'private', 'حریم', 'چه کسی', 'کی میبین', 'کی می بین', 'chi vede', 'wer sieht', 'privat', 'wie ziet', 'zichtbaar']],
     ['data', ['delete', 'my data', 'حذف', 'پاک کن', 'داده', 'cancell', 'miei dati', 'lösch', 'daten', 'verwijder', 'gegevens']], ['safety', ['safe', 'kids', 'child', 'امن', 'کودک', 'بچه', 'sicur', 'bambin', 'sicher', 'kinder', 'veilig', 'kinderen']],
     ['guardian', ['guardian', 'نگاهبان', 'نگهبان', 'guardian', 'bewaker', 'begleiter']], ['invite', ['invite', 'contacts', 'مخاطب', 'دعوت', 'invit', 'einlad', 'uitnodig']], ['groups', ['group', 'گروه', 'grupp', 'groep']], ['challenge', ['challenge', 'چالش', 'sfid', 'herausforder', 'uitdaging']],
-    ['page', ['my page', 'public page', 'follow', 'صفحه', 'دنبال', 'pagina', 'seite', 'folg', 'volg']], ['share', ['share', 'video', 'film', 'ویدئو', 'ویدیو', 'فیلم', 'instagram', 'story', 'اشتراک', 'استوری', 'اینستا', 'condivid', 'storia', 'teilen', 'delen']],
+    ['page', ['my page', 'public page', 'change my name', 'edit my name', 'follow', 'اسمم', 'اسم خودم', 'صفحه', 'دنبال', 'pagina', 'seite', 'folg', 'volg']], ['share', ['share', 'video', 'film', 'ویدئو', 'ویدیو', 'فیلم', 'instagram', 'story', 'اشتراک', 'استوری', 'اینستا', 'condivid', 'storia', 'teilen', 'delen']],
     ['mutual', ['mutual', 'همیاری', 'mutualis', 'gegenseit', 'wederker']], ['rewards', ['reward', 'coffee', 'discount', 'پاداش', 'جایزه', 'قهوه', 'تخفیف', 'premi', 'scont', 'belohn', 'rabatt', 'beloning', 'korting']], ['ranks', ['rank', 'رتبه', 'classific', 'rangliste', 'ranglijst']],
     ['earth', ['earth score', 'امتیاز زمین', 'earth', 'punteggio terra', 'erd', 'aarde']], ['voice', ['voice', 'صوتی', 'صدا', 'vocal', 'sprach', 'spraak']], ['water', ['water', 'drink', 'آب', 'acqua', 'wasser', 'trink']], ['battery', ['battery', 'باتری', 'batteri', 'akku', 'batterij']],
     ['auto', ['automatic', 'by itself', 'خودکار', 'خودش', 'automatic', 'automatisch', 'da solo', 'vanzelf']], 
@@ -151,6 +155,6 @@ window.Tree = (() => {
     'tt-show': () => { D.settings.ttOff = false; save(); render(true); }
   });
   document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'ttIn' && e.key === 'Enter') A['tt-send'](); });
-  return { fab, vSheet, greet, react, say, answerLocal, stats };
+  return { row, fab, vSheet, greet, react, say, answerLocal, stats };
 })();
 }

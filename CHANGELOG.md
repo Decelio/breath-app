@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.59 (2026-12-31, built, not released yet)
+**Server: run supabase/update-1.0.59.sql (from 1.0.55), and deploy the push function again (a new kind of message).**
+- Installed again without losing anything (his report of 31 December: he removed Breath, installed it from Google Play, signed in, and others no longer saw his posts). (1) A Guardian who is not also a friend saw an empty page: now a Guardian sees what a friend sees. (2) An error looked like "no posts": now it is said, with "try again". (3) A new installation overwrote the settings of the account with its own first ones (age, who sees what, pictures of the page): now the account wins, and the server never lets a known age be wiped. (4) After signing in one page says what came back and what did not. (5) Routes that were in posts come back from there. (6) tests/e2e_again.py plays "remove, install, sign in" before every release.
+- A deleted post can be brought back for 30 days: My page, "Removed posts".
+- Social has four tabs (his plan, his yes): Guardian, Chat, Social, Rankings. Each searches its own things. Guardian: the people I guard first, whoever waits for my answer on top, then my Guardians, my promise and what they said to me. Chat: friends in a row, a tap writes to them. Social: friends or everybody (explore), tiles or one below the other. Rankings: challenges first, then people, groups, cities, countries.
+- Explore: posts of adults with a public page, for adults only, with report and block.
+- A bell on a friend's page: a message when that friend posts. Off until turned on.
+- My Breath ID stands on my page and in "new chat". The plus for a new post stands at the top of my page and of Social, no longer among the posts (his words, 31 December).
+- The e-mail address is proved by a code; a wrong one can be corrected there. Nobody is locked out without it.
+- "This week 0.0 km" for a person I guard is now a sentence: no walk yet this week.
+- Battery in "map and route check": allowed in the background is no longer a red cross. It says what "Unrestricted" adds and where to tap.
+- Surprises: 22, and 6 days of the year. The button stands at the bottom and sleeps for a moment, so that quick taps do not close it.
+Moved: "Together" is now Rankings (challenges) and Chat (groups, invitations to a group); people behind "Add" in Chat; public pages behind Explore; my ID (see above); new post. Removed: the search button in the head of Social, "All rankings" (the tab is it), the coloured rings in the feed (friends stand in Chat).
+
 ## 1.0.58 (2026-12-31)
 Server unchanged (1.0.55).
 - What a Guardian sees is right (his report of 31 December: days with a zero although he had been active; only minutes). (1) Steps and calories of a day are shared only after a yes; without it the days without a recorded way were drawn as 0. Now they are "?" = no news, with one sentence. (2) A new installation, where nobody had answered yet, switched that yes off on the server: no longer. (3) An error or a list that was still on its way looked like fourteen zeros: now it is said. (4) Two uploads at the same moment could drop an activity that was saved in between: repaired, and every six hours the last 14 days are compared with the server and sent again if missing.

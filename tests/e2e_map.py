@@ -7,7 +7,7 @@ with sync_playwright() as p:
     for lang in ['fa', 'en']:
         errs = []; reset(guardian=True); b, pg = start(p, errs, lang)
         for W in WAYS:
-            pg.evaluate("() => { const S = BreathTest.S; for (const k of ['person','more','prom','cof','plan','pick','info','bell','coffee','tt','gp','post','chSee','race','mon']) S[k] = null; S.meSub = null; S.togTab = 'guard'; S.insTab = 'history'; S.toast = null; BreathTest.D.settings.skin = ''; }"); pg.evaluate("BreathTest.A.nav({ dataset: { v: 'home' } })"); pg.wait_for_timeout(120)
+            pg.evaluate("() => { const S = BreathTest.S; for (const k of ['person','gone','cvNew','mailQ','back','more','prom','cof','plan','pick','info','bell','coffee','tt','gp','post','chSee','race','mon']) S[k] = null; S.meSub = null; S.togTab = 'guard'; S.soc = ''; S.insTab = 'history'; S.toast = null; BreathTest.D.settings.skin = ''; }"); pg.evaluate("BreathTest.A.nav({ dataset: { v: 'home' } })"); pg.wait_for_timeout(120)
             for i, sel in enumerate(W['taps']):
                 L = pg.locator(sel).first
                 if not L.count() or not L.is_visible(): fail(f"[{lang}] {W['id']}: tap {i + 1} is gone ({sel})"); break

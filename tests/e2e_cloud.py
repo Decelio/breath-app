@@ -9,8 +9,8 @@ PROBLEMS, CALLS = [], []
 UID = '00000000-0000-0000-0000-00000000000a'
 def tog(pg, tab):   # 1.0.59: Guardian, Chat, Social, Rankings are the first layer; people behind "Add" in the row of friends, groups behind the row in Rankings, the switches behind the last row of Guardian
     if not pg.locator('.stabs').count(): pg.evaluate("BreathTest.A['tog-tab']({ dataset: { v: 'guard' } })"); pg.wait_for_timeout(120)
-    up = {'challenges': 'ranks', 'groups': 'ranks', 'gset': 'guard', 'people': 'chats', 'pages': 'feed'}.get(tab, tab); pg.click(f'.stabs [data-v={up}]'); pg.wait_for_timeout(120)
-    if tab == 'people': return pg.locator('.scr [data-a=tog-tab][data-v=people]').last.click()
+    up = {'with': 'ranks', 'challenges': 'ranks', 'groups': 'ranks', 'gset': 'guard', 'people': 'chats', 'pages': 'feed'}.get(tab, tab); pg.click(f'.stabs [data-v={up}]'); pg.wait_for_timeout(120)
+    if tab == 'people': return pg.locator('.scr [data-a=tog-tab][data-v=people]').last.click() if pg.locator('#frRow').count() else None
     if tab == 'pages': pg.click('[data-a=soc-k][data-v=all]'); pg.wait_for_timeout(120)
     if tab in ('groups', 'gset', 'pages'): pg.locator(f'.scr [data-a=tog-tab][data-v={tab}]').last.click()
 

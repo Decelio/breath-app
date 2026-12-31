@@ -63,3 +63,10 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 - His decisions of 2026-12-31, 10:51: the two Alex accounts are left alone; no more countries needed (most installed after a few tries); from now on DEBUGGING before anything new, so the five proposals for simplicity wait. 7 of 12 testers; he hopes for 12 the same day. The video for Google stays as it is (Google's page asks for nothing about icons).
 - For iPhone visitors (10:53): every address on the site is a link; inside Telegram, Instagram or Chrome one tap opens Safari (x-safari-https), copying stays beside it. The one-tap link was not tried on a real iPhone.
 - Checked on 2026-12-31: the push function on the server has all five languages; the worker is pasted (join.html leads to the group and the test).
+
+## 1.0.59 (his messages of 2026-12-31, 14:30, 15:25, 16:03: one big version, take longer, both things together)
+- 1.0.58 is live in the closed test and on his phone (installed from Google Play after removing the APK; the old routes went with it).
+- Owner to do before or with the release: update-1.0.59.sql, push function again, upload the aab. No change in Supabase > Authentication is needed for the code by mail (it is the mail for a forgotten password).
+- Waits for his yes: a copy of the routes in the cloud, only for those who want it (the privacy text would change). A daily backup of the database: Supabase gives it only in a paid plan, or a private repo with a weekly encrypted copy.
+- The page "Social" of friends shows posts one below the other at first and explore as tiles; the button changes it.
+- Why the friends of 31 December did not see the posts is not proven: on the server each of the five friends could read all six; only the Guardian who is no friend could not.

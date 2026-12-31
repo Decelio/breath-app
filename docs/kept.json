@@ -882,6 +882,7 @@
   "e2e.py",
   "e2e_account.py",
   "e2e_admin.py",
+  "e2e_again.py",
   "e2e_chat.py",
   "e2e_cloud.py",
   "e2e_coffee.py",

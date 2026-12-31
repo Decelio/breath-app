@@ -12,8 +12,8 @@ CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read
 PROBLEMS = []
 def tog(pg, tab):   # 1.0.59: Guardian, Chat, Social, Rankings are the first layer; people behind "Add" in the row of friends, groups behind the row in Rankings, the switches behind the last row of Guardian
     if not pg.locator('.stabs').count(): pg.evaluate("BreathTest.A['tog-tab']({ dataset: { v: 'guard' } })"); pg.wait_for_timeout(120)
-    up = {'challenges': 'ranks', 'groups': 'ranks', 'gset': 'guard', 'people': 'chats', 'pages': 'feed'}.get(tab, tab); pg.click(f'.stabs [data-v={up}]'); pg.wait_for_timeout(120)
-    if tab == 'people': return pg.locator('.scr [data-a=tog-tab][data-v=people]').last.click()
+    up = {'with': 'ranks', 'challenges': 'ranks', 'groups': 'ranks', 'gset': 'guard', 'people': 'chats', 'pages': 'feed'}.get(tab, tab); pg.click(f'.stabs [data-v={up}]'); pg.wait_for_timeout(120)
+    if tab == 'people': return pg.locator('.scr [data-a=tog-tab][data-v=people]').last.click() if pg.locator('#frRow').count() else None
     if tab == 'pages': pg.click('[data-a=soc-k][data-v=all]'); pg.wait_for_timeout(120)
     if tab in ('groups', 'gset', 'pages'): pg.locator(f'.scr [data-a=tog-tab][data-v={tab}]').last.click()
 
@@ -26,7 +26,7 @@ def back_checks(p):
     pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
     if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'ask']: fail(f'{tag} back does not walk through the visited pages')
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.exit'): fail(f'{tag} back does not close the question before leaving')
-    ov = {'chSee': "S.chs = [{ id: 'c1', type: 'distance', title: 'x', goal_km: 5, total_km: 1, my_km: 1, joined: 1, my_status: 'joined', ends_at: new Date(Date.now() + 864e5).toISOString(), creator_name: 'A' }]; S.chSee = 'c1'", 'race': "S.race = 1", 'back': "S.back = { acts: 3, n: { posts: 6, friends: 5, guards: 1 }, routes: 1 }", 'gone': "S.gone = []", 'mailQ': "T.D.cloud.email = 'a@b.co'; S.mailQ = { step: 'code', sent: 1 }", 'egg': "S.egg = 1", 'hd': "S.hd = { sel: {}, m: 0, all: true, who: {} }", 'hold': "S.hold = { k: 'act', id: 'b1', n: '' }", 'mon': "S.mon = 1", 'ten': "S.ten = { ed: true, n: 7 }", 'sure': "S.sure = { a: 'zone-rm', d: { v: '0' } }", 'exit': "S.exit = 1", 'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
+    ov = {'chSee': "S.chs = [{ id: 'c1', type: 'distance', title: 'x', goal_km: 5, total_km: 1, my_km: 1, joined: 1, my_status: 'joined', ends_at: new Date(Date.now() + 864e5).toISOString(), creator_name: 'A' }]; S.chSee = 'c1'", 'race': "S.race = 1", 'back': "S.back = { acts: 3, n: { posts: 6, friends: 5, guards: 1 }, routes: 1 }", 'gone': "S.gone = []", 'mailQ': "BreathTest.D.cloud.email = 'a@b.co'; S.mailQ = { step: 'code', sent: 1 }", 'egg': "S.egg = 1", 'hd': "S.hd = { sel: {}, m: 0, all: true, who: {} }", 'hold': "S.hold = { k: 'act', id: 'b1', n: '' }", 'mon': "S.mon = 1", 'ten': "S.ten = { ed: true, n: 7 }", 'sure': "S.sure = { a: 'zone-rm', d: { v: '0' } }", 'exit': "S.exit = 1", 'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
     for k, js in ov.items():
         pg.evaluate("(js) => { const T = window.BreathTest, S = T.S; new Function('S', js)(S); T.render(); }", js); n = pg.locator('.ov').count(); r = back()
         if n != 1 or r != 'closed' or pg.locator('.ov').count() != 0: fail(f'{tag} {k}: back gave {r}, sheets before {n}, after {pg.locator(".ov").count()}')
@@ -555,10 +555,11 @@ def cloud_flow(p, lang):
     pg.click('[data-a=req-yes][data-v=r1]'); pg.wait_for_timeout(900)
     if state['answered'] != [{'id': 'r1', 'accept': True}]: fail(f'{tag} accepting the request failed: {state["answered"]}')
     if 'luca.b' not in pg.inner_text('body'): fail(f'{tag} accepted friend not listed')
-    pg.click('[data-a=id-edit]'); pg.fill('#idInput', 'taken.id'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
+    pg.evaluate('BreathTest.goBack()'); tog(pg, 'chats'); pg.click('[data-a=cv-new]'); pg.click('[data-a=id-edit]'); pg.fill('#idInput', 'taken.id'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
     if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'idTaken') not in pg.inner_text('body'): fail(f'{tag} taken Breath ID message missing')
     pg.fill('#idInput', 'Hadi.T'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
     if '@hadi.t' not in pg.inner_text('body'): fail(f'{tag} new Breath ID not shown')
+    pg.evaluate('BreathTest.goBack()'); tog(pg, 'people'); pg.wait_for_timeout(300)
     # profiles, messages, Guardian nudge, notifications bell (1.0.10)
     pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.wait_for_timeout(600); check(pg, tag + ' profile')
     txt = pg.inner_text('body')

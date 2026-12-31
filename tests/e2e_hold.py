@@ -44,8 +44,8 @@ with sync_playwright() as p:
         # the surprises
         J("BreathTest.A.nav({ dataset: { v: 'home' } })"); w(300); r = pg.locator('.home .hh').bounding_box()
         for i in range(9): pg.mouse.click(r['x'] + 14, r['y'] + 150); w(60)
-        ok(not J("BreathTest.S.egg"), f'{tag} nine taps are not ten'); pg.mouse.click(r['x'] + 14, r['y'] + 150); w(300); ok(J("BreathTest.S.egg") == 1, f'{tag} ten taps'); check(pg, tag + ' surprise'); shot('egg'); pg.click('[data-a=egg-x]'); w()
-        hold(pg, '.home .tree', 1800); ok(J("BreathTest.S.egg") == 3 and not J("BreathTest.S.tt"), f'{tag} holding the sapling'); pg.click('[data-a=egg-x]'); w()
+        ok(not J("BreathTest.S.egg"), f'{tag} nine taps are not ten'); pg.mouse.click(r['x'] + 14, r['y'] + 150); w(300); ok(J("BreathTest.S.egg") == 1, f'{tag} ten taps'); check(pg, tag + ' surprise'); shot('egg'); w(1300); pg.click('[data-a=egg-x]'); w()
+        hold(pg, '.home .tree', 1800); ok(J("BreathTest.S.egg") == 3 and not J("BreathTest.S.tt"), f'{tag} holding the sapling'); w(1500); pg.click('[data-a=egg-x]'); w()
         J("BreathTest.A.nav({ dataset: { v: 'me' } })"); w(300); [(pg.locator('#verT').click(), w(60)) for _ in range(7)]; w(200); ok(J("BreathTest.S.egg") == 2, f'{tag} seven taps on the version'); pg.click('[data-a=egg-x]')
         ok(not [e for e in errs if '404' not in e and '400' not in e], f'{tag} errors {errs[:3]}')
         b.close()

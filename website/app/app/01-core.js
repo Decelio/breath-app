@@ -21,6 +21,8 @@ const Geo = plug('Geolocation') || webGeo, Notif = plug('LocalNotifications'), H
   AutoDet = plug('AutoDetect'), Voice = plug('BreathVoice'), TTS = plug('TextToSpeech'), Launcher = plug('AppLauncher'), MotionP = plug('Motion'), Health = plug('Health');
 const CFG = window.BREATH_CONFIG || {};
 const DOWNLOAD_URL = CFG.downloadUrl || 'https://github.com/Decelio/breath-app/releases/latest/download/Breath.apk';
+// an app that came from Google Play invites to our page, never to an APK beside the store (1.0.54); D.play is set by checkSource() in 17-start
+const getUrl = () => 'https://decelio.com/breath.html?lang=' + D.lang + '#get';   // his wish of 2026-12-31: first the group of testers, then the test version on Google Play
 const JOIN_URL = CFG.joinUrl || 'https://decelio.com/join.html';
 const CO2_PER_KM = 0.17;                       // kg CO2 of an average car
 const carCo2 = (a) => (a.car === 'car' ? a.km * CO2_PER_KM : 0);   // only a way that replaced a car saves anything (1.0.35)
@@ -50,7 +52,7 @@ const KEY = 'breath.v1';
 // ---------- data ----------
 function defaults() {
   return {
-    lang: (navigator.language || '').startsWith('fa') ? 'fa' : 'en',
+    lang: ['fa', 'it', 'de', 'nl'].find((l) => (navigator.language || '').startsWith(l)) || 'en',
     profile: { name: '', sex: '', age: '', goalSteps: 6000, focus: '', offer: null, want: null, onboarded: false },
     settings: { health: false, notif: true, autoNotify: false, fusion: true, auto: true, autoSave: true, autopause: true, voiceUpdates: true, checkin: { on: false, day: 0, time: '19:00' }, moveOn: false, moveMins: 60, waterEvery: 3, wakeH: 8, sleepH: 22, quiet: 3, milestoneShare: true, sees: { km: true, streak: true, score: true, last: true }, theme: 'nature', theme19: true, playful: null, remind: true, remindAt: '18:00', water: false, saver: false, showLb: null, ghost: true, stepsOn: false, shareGuardian: false },
     acts: [], stepHist: {}, guardians: [], supported: [], photos: [], avatar: 0, inbox: [], autoSeen: 0, shielded: {}, wet: {}, goalHint: '', checkins: [], steps: { date: '', base: 0, last: 0, today: 0 },
@@ -62,10 +64,9 @@ const D = (() => {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   const b = defaults(); if (!d) return b;
   for (const k of Object.keys(b)) if (d[k] === undefined) d[k] = b[k];
-  if (d.settings) { if (d.settings.theme === 'happy') d.settings.theme = 'rainbow'; if (d.settings.theme === 'calm') d.settings.theme = 'ocean'; }
   d.profile = Object.assign(b.profile, d.profile); d.settings = Object.assign(b.settings, d.settings); d.cloud = Object.assign(b.cloud, d.cloud);
-  // 1.0.19: the calm nature palette replaces the old default; other colours stay in Settings
-  if (!d.settings.theme19) { d.settings.theme19 = true; if (d.settings.theme === 'rainbow') d.settings.theme = 'nature'; }
+  // 1.0.51 (his word): the colour themes are gone, looks took their place. 'dark' lives on as the look "Breath at night"
+  if (d.settings.theme !== 'dark') d.settings.theme = 'nature';
   // 1.0.16: walks and rides that Breath detects are saved by themselves (no question each time); can be turned off in Settings
   if (!d.settings.autoSave16) { d.settings.autoSave16 = true; d.settings.autoSave = true; }
   // 1.0.35: until 1.0.34 every kilometre counted as saved CO2; now only the ones that replaced a car
@@ -83,21 +84,29 @@ function tinyAct(a) { return !a.sim && !(a.photos || []).length && !a.title && a
 if (!D.tiny) { D.tiny = D.acts.filter(tinyAct); D.acts = D.acts.filter((a) => !tinyAct(a)); save(); }
 
 // ---------- ui state ----------
-const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'history', togTab: Cloud.enabled ? 'feed' : 'people', gTab: 'members', range: 'week', rankKind: 'total', histKind: 'all', histDays: 30, scoreOpen: false,
+const S = { screen: D.profile.onboarded ? 'home' : 'ob', ob: 0, obEdit: false, insTab: 'history', togTab: 'guard', gTab: 'members', range: 'week', rankKind: 'total', histKind: 'all', histDays: 30, scoreOpen: false,
   breathe: false, bt: 0, toast: '', trk: null, sum: null, report: null, cheerFor: null, board: null, circle: null, cheersIn: null,
   confirmDel: false, stepsState: native ? 'off' : 'demo', busy: false, joinMsg: '', share: null, mapKind: 'all', slide: 0, impactFirst: false, detail: null, confirmDelAct: false };
 let map = null, mapLayer = null, toastTimer = null;
 
 // ---------- helpers ----------
-if (!I18N[D.lang]) D.lang = 'en';   // a phone that had Italian, German or Dutch until 1.0.34
-const t = (k) => (I18N[D.lang] && I18N[D.lang][k] !== undefined ? I18N[D.lang][k] : (I18N.en[k] !== undefined ? I18N.en[k] : k));
+if (!I18N[D.lang]) D.lang = 'en';
+// a text play_<key> takes the place of <key> in an app from Google Play (there without timetables)
+const t = (k) => D.play && I18N.en['play_' + k] !== undefined && !k.startsWith('play_') ? t('play_' + k) : (I18N[D.lang] && I18N[D.lang][k] !== undefined ? I18N[D.lang][k] : (I18N.en[k] !== undefined ? I18N.en[k] : k));
 const tf = (k, o) => t(k).replace(/\{(\w+)\}/g, (m, x) => (o[x] !== undefined ? o[x] : m));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOCALE = { en: 'en-GB', fa: 'fa-IR', it: 'it-IT', de: 'de-DE', nl: 'nl-NL' };
-const LANGS = [['en', 'English'], ['fa', 'فارسی']];   // it, de, nl: later/README.md
+const LANGS = [['en', 'English'], ['fa', 'فارسی'], ['it', 'Italiano'], ['de', 'Deutsch'], ['nl', 'Nederlands']];   // back since 1.0.57 (his wish, 2026-12-30)
 const LOC = () => (D.lang === 'fa' && D.settings.cal === 'greg' ? 'fa-IR-u-ca-gregory' : LOCALE[D.lang] || 'en-GB');
 const WEB = (h) => 'https://decelio.com/breath.html?lang=' + (D.lang || 'en') + (h ? '#' + h : ''); // more about Breath on the website, in the app's language
 const NF = {};   // making a formatter is slow and a page shows hundreds of numbers: one for each language and number of digits
+// What people type, in one way of writing (tests/e2e_typed.py). digits: numbers of a Persian or Arabic keyboard become 0-9, invisible direction signs of pasted text go. phoneTxt: a number as it is pasted from anywhere.
+const digits = (v) => String(v == null ? '' : v).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '');
+const phoneTxt = (v) => digits(v).replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\s./]+/g, ' ').trim();
+// seekIn(text, what): looking for something on the phone; ي = ی, ك = ک, é = e, a half space may be a space or nothing. bothWays(q, ask): the server knows only what is written there, so it is asked as typed, and once more in plain letters when nothing was found.
+const seekTxt = (v) => digits(v).toLowerCase().normalize('NFKD').replace(/[\p{M}ـ]/gu, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[ةەۀ]/g, 'ه').replace(/ß/g, 'ss');
+const seekIn = (text, what) => { const a = seekTxt(text), b = seekTxt(what).trim(); return !!b && [' ', ''].some((z) => a.replace(/\u200c/g, z).includes(b.replace(/\u200c/g, z))); };
+const bothWays = async (q, ask) => { const L = await ask(q), p = digits(q).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ـ/g, ''); return p !== q && !(L && L.length) ? ask(p) : L; };
 const num = (n, d) => { d = d || 0; try { const l = LOC(), k = l + d; return (NF[k] || (NF[k] = new Intl.NumberFormat(l, { minimumFractionDigits: d, maximumFractionDigits: d }))).format(Number(n || 0)); }
   catch (e) { return Number(n || 0).toFixed(d); } };
 const dk = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -206,8 +215,10 @@ const ICON = {
   download: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/>',
   copy: '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
   photo: '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
+  rows: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="6" rx="2"/>',
   grid: '<path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/>',
   dots: '<path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
+  eyeOff: '<path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87"/><path d="M3 3l18 18"/>',
   eye: '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/>',
   compass: '<path d="M8 16l2 -6l6 -2l-2 6l-6 2"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 3l0 2"/><path d="M12 19l0 2"/><path d="M3 12l2 0"/><path d="M19 12l2 0"/>',
   route: '<path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/>',
@@ -222,12 +233,12 @@ const ICON = {
   stats: '<path d="M3 3v18h18"/><path d="M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M12 15a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M10.16 10.62l2.34 2.88"/><path d="M15.088 13.328l2.837 -4.586"/>'
 };
 // Small "i" button next to a section title; opens a gentle explanation (texts: info_<key>).
-const INFO_T = { daily: 'dlHead', trips: 'trInfoT', garden: 'ggT', look: 'glGuide', later: 'ltT', pages: 'tog_pages', soil: 'soilT', steps: 'stepsForEarthToday', earth: 'earthScore', missions: 'missions', moving: 'startMoving', tiers: 'impactBanner', week: 'thisWeek', breathe: 'breatheTitle', report: 'reportTitle', recent: 'recent',
+const INFO_T = { hide: 'hdT', daily: 'dlHead', trips: 'trInfoT', garden: 'ggT', look: 'glGuide', later: 'ltT', pages: 'tog_pages', soil: 'soilT', steps: 'stepsForEarthToday', earth: 'earthScore', missions: 'missions', moving: 'startMoving', tiers: 'impactBanner', week: 'thisWeek', breathe: 'breatheTitle', report: 'reportTitle', recent: 'recent',
   ranks: 'ranks', patterns: 'patterns', health: 'health', themes: 'skT', map: 'mapTab', race: 'weekRace', rewards: 'cofT', guardians: 'myGuardians', keep: 'keepOnTrack', support: 'iSupport', live: 'liveCircle', month: 'monthChallenge',
   gpage: 'gpT', duel: 'duT', ranking: 'rkT', stepcheck: 'stT', sapling: 'inSapT', history: 'scrHistory', planner: 'planTo', feed: 'scrSocial', chats: 'tog_chats', reminders: 'setReminders', account: 'accT', general: 'setGeneral',
   badges: 'badges', friends: 'friends', groups: 'myGroups', challenges: 'chTitle', tracking: 'setTracking', privacy: 'setPrivacy', share: 'shareTitle' };
 // where each thing is changed, and a small picture
-const INFO_C = { daily: 'chgDaily', trips: 'chgTrips', rewards: 'chgCof', garden: 'chgGarden', look: 'chgGarden', later: 'chgRem', pages: 'chgPage', soil: 'chgRem', gpage: 'chgGPage', duel: 'chgRem', ranking: 'chgPriv', stepcheck: 'chgTrack', sapling: 'chgGen', week: 'chgGen', history: 'chgTrack', moving: 'chgTrack', planner: 'chgPlan', patterns: 'chgTrack', health: 'chgHere', themes: 'chgHere', map: 'chgPriv', ranks: 'chgPriv', feed: 'chgPost', chats: 'chgRem', friends: 'chgPriv', groups: 'chgRem', challenges: 'chgRem', guardians: 'chgPeople', support: 'chgPeople', live: 'chgPeople', keep: 'chgHere', race: 'chgPriv', report: 'chgHere', breathe: 'chgRem', tracking: 'chgHere', privacy: 'chgHere', reminders: 'chgHere', account: 'chgHere', general: 'chgHere' };
-const INFO_A = { daily: 'stop', trips: 'bike', rewards: 'done', garden: 'heart', look: 'heart', later: 'air', pages: 'heart', soil: 'done', gpage: 'heart', duel: 'bike', ranking: 'bike', stepcheck: 'stop', week: 'done', history: 'done', moving: 'stop', planner: 'stop', map: 'stop', race: 'bike', month: 'bike', health: 'done', challenges: 'bike', friends: 'heart', guardians: 'heart', support: 'heart', live: 'heart', groups: 'heart', feed: 'heart', breathe: 'air', report: 'fix' };
+const INFO_C = { hide: 'chgHide', daily: 'chgDaily', trips: 'chgTrips', rewards: 'chgCof', garden: 'chgGarden', look: 'chgGarden', later: 'chgRem', pages: 'chgPage', soil: 'chgRem', gpage: 'chgGPage', duel: 'chgRem', ranking: 'chgPriv', stepcheck: 'chgTrack', sapling: 'chgGen', week: 'chgGen', history: 'chgTrack', moving: 'chgTrack', planner: 'chgPlan', patterns: 'chgTrack', health: 'chgHere', themes: 'chgHere', map: 'chgPriv', ranks: 'chgPriv', feed: 'chgPost', chats: 'chgRem', friends: 'chgPriv', groups: 'chgRem', challenges: 'chgRem', guardians: 'chgPeople', support: 'chgPeople', live: 'chgPeople', keep: 'chgHere', race: 'chgPriv', report: 'chgHere', breathe: 'chgRem', tracking: 'chgHere', privacy: 'chgHere', reminders: 'chgHere', account: 'chgHere', general: 'chgHere' };
+const INFO_A = { hide: 'heart', daily: 'stop', trips: 'bike', rewards: 'done', garden: 'heart', look: 'heart', later: 'air', pages: 'heart', soil: 'done', gpage: 'heart', duel: 'bike', ranking: 'bike', stepcheck: 'stop', week: 'done', history: 'done', moving: 'stop', planner: 'stop', map: 'stop', race: 'bike', month: 'bike', health: 'done', challenges: 'bike', friends: 'heart', guardians: 'heart', support: 'heart', live: 'heart', groups: 'heart', feed: 'heart', breathe: 'air', report: 'fix' };
 const ib = (k) => `<button class="ibtn" data-a="info" data-v="${k}" aria-label="${t('moreInfo')}: ${esc(t(INFO_T[k]))}">i</button>`;
 const ic = (n, s) => `<svg aria-hidden="true"${n === 'back' && D.lang === 'fa' ? ' style="transform:scaleX(-1)"' : ''} width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;

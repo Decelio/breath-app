@@ -14,6 +14,8 @@ class Server:   # one account database for all phones of a test
         if s.down: return route.abort()
         ses = lambda i, mail='': {'access_token': i + ':x', 'refresh_token': i, 'expires_in': 3600, 'user': {'id': i, 'email': mail}}
         if '/auth/v1/signup' in u: s.n += 1; out = ses(f'u{s.n}')
+        elif '/auth/v1/recover' in u: out = {}
+        elif '/auth/v1/user' in u and 'password' not in b: out = {'id': me, 'email': next((k for k, v in s.users.items() if v[0] == me), '')}
         elif '/auth/v1/user' in u:
             if b.get('email') in s.users: st = 422; out = {'error_code': 'email_exists', 'msg': 'taken'}
             else:
@@ -45,7 +47,7 @@ with sync_playwright() as p:
         # the first questions: name, age, e-mail
         pg.click('[data-a=ob-next]'); pg.click(f'[data-a=lang][data-v={lang}]'); pg.click('[data-a=ob-next]'); pg.fill('#obName', 'Hadi'); pg.fill('#acMail', 'hadi@example'); pg.fill('#acPass', 'secret-99'); pg.click('[data-a=ob-set][data-v="25-34"]'); check(pg, tag + ' about you'); shot(pg, 1)
         ok(pg.input_value('#acMail') == 'hadi@example' and pg.input_value('#acPass') == 'secret-99', f'{tag} choosing the age wipes the e-mail'); pg.click('[data-a=ob-next]'); pg.wait_for_timeout(200); ok(pg.locator('[role=alert]').inner_text() == Tx('accMailBad'), f'{tag} a wrong e-mail is accepted')
-        pg.fill('#acMail', 'hadi@example.com'); pg.click('[data-a=ob-next]'); pg.wait_for_timeout(600); ok(SV.users.get('hadi@example.com', [0])[0] == 'u1', f'{tag} the e-mail was not saved: {SV.users}'); ok(pg.locator('#obInv').count() == 1, f'{tag} not on the Guardian page'); check(pg, tag + ' guardian'); shot(pg, 2)
+        pg.fill('#acMail', 'hadi@example.com'); pg.click('[data-a=ob-next]'); pg.wait_for_timeout(600); ok(SV.users.get('hadi@example.com', [0])[0] == 'u1', f'{tag} the e-mail was not saved: {SV.users}'); ok(pg.locator('#obInv').count() == 1, f'{tag} not on the Guardian page'); check(pg, tag + ' the code for the address'); pg.click('[data-a=mq-x]'); pg.wait_for_timeout(100); check(pg, tag + ' guardian'); shot(pg, 2)
         ok('secret-99' not in J("JSON.stringify(localStorage)"), f'{tag} the password is stored on the phone')
         for _ in range(3): pg.click('[data-a=ob-next]'); pg.wait_for_timeout(80)
         for _ in range(4): pg.click('[data-a=impact-next]'); pg.wait_for_timeout(60)
@@ -68,7 +70,7 @@ with sync_playwright() as p:
         J("BreathTest.S.screen = 'insights'; BreathTest.S.detail = 'a12'; BreathTest.render()"); pg.click('[data-a=detail-del]'); pg.click('[data-a=detail-del]'); pg.wait_for_timeout(400); ok('a12' not in SV.acts['u1'], f'{tag} a deleted activity stays on the server')
         # a new phone
         b2, q = new_page(p, errs, SV); Q = q.evaluate; q.click('[data-a=ob-next]'); q.click(f'[data-a=lang][data-v={lang}]'); q.click('[data-a=ob-back]'); q.click('[data-a=login-open]'); check(q, tag + ' sign in'); shot(q, 7); q.fill('#acMail', 'hadi@example.com'); q.fill('#acPass', 'wrong-one'); q.click('[data-a=acc-in]'); q.wait_for_timeout(400); ok(q.locator('[role=alert]').inner_text() == Tx('accBad'), f'{tag} a wrong password'); q.fill('#acPass', 'new-secret-1'); q.click('[data-a=acc-in]'); q.wait_for_timeout(1500)
-        ok(Q("[BreathTest.D.acts.length, BreathTest.D.profile.name, BreathTest.D.cloud.uid, BreathTest.S.screen, BreathTest.D.profile.goalSteps, Object.values(BreathTest.D.stepHist).includes(8123), BreathTest.D.points > 0]") == [4, 'Hadi', 'u1', 'home', 7000, True, True], f'{tag} the new phone: ' + str(Q("[BreathTest.D.acts.length, BreathTest.D.profile.name, BreathTest.D.cloud.uid, BreathTest.S.screen, BreathTest.D.profile.goalSteps, BreathTest.D.points]"))); check(q, tag + ' home again'); Q("BreathTest.S.screen = 'insights'; BreathTest.S.detail = 'a1'; BreathTest.render()"); check(q, tag + ' without a map'); Q("BreathTest.goBack()")
+        ok(Q("[BreathTest.D.acts.length, BreathTest.D.profile.name, BreathTest.D.cloud.uid, BreathTest.S.screen, BreathTest.D.profile.goalSteps, Object.values(BreathTest.D.stepHist).includes(8123), BreathTest.D.points > 0]") == [4, 'Hadi', 'u1', 'home', 7000, True, True], f'{tag} the new phone: ' + str(Q("[BreathTest.D.acts.length, BreathTest.D.profile.name, BreathTest.D.cloud.uid, BreathTest.S.screen, BreathTest.D.profile.goalSteps, BreathTest.D.points]"))); check(q, tag + ' home again'); q.click('[data-a=back-x]'); q.wait_for_timeout(80); Q("BreathTest.S.screen = 'insights'; BreathTest.S.detail = 'a1'; BreathTest.render()"); check(q, tag + ' without a map'); Q("BreathTest.goBack()")
         # both phones record the same walk
         for x in (pg, q): x.evaluate("BreathTest.openTrack('walk'); BreathTest.trkStart()"); x.wait_for_timeout(500)
         ok(q.locator('[data-a=twin-x]').count() >= 1, f'{tag} the second phone says nothing'); check(q, tag + ' two phones'); shot(q, 8); q.locator('[data-a=twin-x]').first.click(); J("BreathTest.twinPing(true)"); pg.wait_for_timeout(300)

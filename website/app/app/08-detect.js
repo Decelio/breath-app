@@ -88,6 +88,42 @@ async function autoSteps(st, en) {
   try { const r = await Health.readSamples({ dataType: 'steps', startDate: new Date(st).toISOString(), endDate: new Date(en).toISOString(), limit: 2000, ascending: true });
     const d = dedupHourly(r.samples); return Math.round(sum(Object.values(d), (v) => v)); } catch (e) { return 0; }
 }
+// ---------- walks out of the steps themselves (1.0.52) ----------
+// On 29 December two walks of more than a kilometre were in the steps but not in History: Android had not told Breath that a walk began, and nothing else was asked.
+// parts = [[from, to, steps], ...] of ONE source. Minutes (or shorter) give the walk exactly; pieces up to 40 minutes only how long it must have been.
+const STEP_MIN = 105;   // steps a minute of an ordinary walk
+function stepWalks(parts) {
+  const P = (parts || []).map(([a, b, n]) => ({ a: +a, b: +b, n: +n, m: (b - a) / 6e4 })).filter((p) => p.n > 0 && p.m > 0 && p.m <= 40 && p.n / Math.max(1, p.m) <= 240).sort((x, y) => x.a - y.a), G = [];
+  for (const p of P) { const fine = p.m <= 2.5; if (fine ? p.n / Math.max(1, p.m) < 55 : p.n < 300 || p.n / p.m < 20) continue;
+    const g = G[G.length - 1]; if (g && g.fine === fine && p.a - g.L[g.L.length - 1].b <= (fine ? 3 : 1) * 6e4) g.L.push(p); else G.push({ fine, L: [p] }); }
+  return G.map(({ fine, L }) => { const n = sum(L, (p) => p.n), f = L[0], l = L[L.length - 1], len = (p) => Math.min(p.b - p.a, p.n / STEP_MIN * 6e4); let st, en;
+    if (fine) { st = f.a; en = l.b; if (n < 900 || en - st < 7 * 6e4) return null; }
+    else { if (n < 1000 || !L.some((p) => p.n / p.m >= 40 || p.n >= 1000)) return null; if (L.length > 1) { st = f.b - len(f); en = l.a + len(l); } else { const c = (f.a + f.b) / 2; st = c - len(f) / 2; en = c + len(f) / 2; } }
+    return { st: Math.round(st), en: Math.round(en), n: Math.round(n), end: l.b, fine }; }).filter(Boolean);
+}
+async function stepSources(from) {
+  const out = []; if (typeof Steps !== 'undefined' && Steps && Steps.getPieces) { try { const r = await Steps.getPieces({ from }); S.stepSrc = { mins: (r.mins || []).length, marks: (r.marks || []).length, state: r.state }; out.push(r.mins || []); out.marks = r.marks || []; } catch (e) {} }
+  if (Health && D.settings.health) { try { const r = await Health.readSamples({ dataType: 'steps', startDate: new Date(from).toISOString(), endDate: new Date().toISOString(), limit: 2000, ascending: true }), by = {};
+    (r.samples || []).forEach((x) => { const a = +new Date(x.startDate), b = +new Date(x.endDate); (by[x.sourceId || 'x'] = by[x.sourceId || 'x'] || []).push([a, Math.max(b, a + 1000), +x.value || 0]); }); Object.values(by).forEach((L) => out.push(L)); } catch (e) {} }
+  if (out.marks) out.push(out.marks); return out;
+}
+// A recording that began or ended in the middle of a walk: what the steps know more is added to its distance and time. The line on the map stays as it was measured.
+function stepsBefore(found, w) {
+  const f = found.find((x) => String(x.id)[0] === 't' && x.kind !== 'bike' && Math.min(w.en, x.ts + x.secs * 1000) > Math.max(w.st, x.ts)); if (!f) return false;
+  const m = STRIDE[f.kind] * (D.profile.sex === 'f' ? 0.93 : 1), more = w.n - f.km * 1000 / m; if (f.half || more < 250) return true;
+  const en = f.ts + f.secs * 1000, st2 = w.fine ? Math.min(f.ts, w.st) : f.ts - more / STEP_MIN * 6e4, en2 = w.fine ? Math.max(en, w.en) : en;
+  Object.assign(f, { gps: false, half: true, kmMix: f.km + more * m / 1000, hcSteps: w.n, ts: Math.round(st2), secs: (en2 - st2) / 1000 }); return true;
+}
+// Only what nobody else knows: no recorded or found way, no bus, car or ride at that time, ended at least 20 minutes ago (Android's own signal may still come). Looked at once: a deleted walk does not come back.
+async function walksOfSteps(ev, found) {
+  if (!D.stepSeen) { const d = new Date(); d.setHours(0, 0, 0, 0); D.stepSeen = d.getTime(); }
+  const now = Date.now(), seen = Math.max(D.stepSeen, now - 36 * 36e5), srcs = await stepSources(seen), out = [], over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c)), other = autoPieces(ev, now - 40 * 36e5).L.filter((g) => g.k === 'vehicle' || g.k === 'bike');
+  const busy = D.acts.concat(D.inbox, found).map((a) => [a.ts, a.end || a.ts + a.secs * 1000]); let to = D.stepSeen;
+  for (const src of srcs) for (const w of stepWalks(src)) { if (w.st < seen || w.end > now - 20 * 6e4) continue; to = Math.max(to, w.end); if (stepsBefore(found, w)) continue; const len = w.en - w.st, m = w.fine ? 0 : 10 * 6e4;
+    if (busy.some(([a, b]) => over(w.st, w.en, a - m, b + m) > 0.3 * len) || other.some((g) => over(w.st, w.en, g.st, g.en) > 0.4 * len)) continue;
+    busy.push([w.st - 5 * 6e4, w.end + 5 * 6e4]); out.push({ id: 'a' + w.st, kind: w.fine && w.n / (len / 6e4) > 150 ? 'run' : 'walk', ts: w.st, secs: len / 1000, hcSteps: w.n, sw: true, commute: false }); }
+  D.stepSeen = to; return out;
+}
 async function startAuto(ask) { if (!AutoDet || !D.settings.auto) return false; try { await AutoDet.start({ ask: !!ask }); S.autoOn = true; return true; } catch (e) { S.autoOn = false; return false; } }
 // Which way does each recording belong to? The phone starts a new recording after every stop, so one ride can have several (1.0.47: the second one was counted as a ride of its own).
 // Of the same kind: the way it lies over most, or the nearest one within three minutes. Of another kind: only when at least half of it lies inside.
@@ -106,6 +142,8 @@ async function pullOnce() {
   if (!AutoDet) return; let ev = []; try { ev = (await AutoDet.getEvents()).events || []; } catch (e) { return; }
   const r = autoSegments(ev, D.autoSeen, D.acts), del = new Set(D.autoDel || []); r.found = r.found.filter((f) => !del.has(f.id));
   let tracks = []; if (D.settings.autoGps) { try { tracks = (await AutoDet.getTracks()).tracks || []; } catch (e) { tracks = []; } }
+  // begun by the steps, and then Android spoke after all: its beginning is the late one, so the recording is kept and waits for the steps
+  const lateT = tracks.filter((x) => x.late); if (lateT.length) r.found = r.found.filter((f) => !lateT.some((x) => x.kind === f.kind && x.start < f.ts + f.secs * 1000 && x.end > f.ts));
   const used = new Set(), mine = tracksOf(r.found, tracks), within = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
   mine.forEach((L, f) => { L.forEach((tr) => used.add(tr.name));
     const en = f.ts + f.secs * 1000, first = L[0], end = Math.max(...L.map((x) => x.end)), g = trackToAct({ kind: f.kind, start: first.start, end, pts: [].concat(...L.map((x) => x.pts || [])) });   // over a stop the straight line counts
@@ -115,12 +153,14 @@ async function pullOnce() {
     else Object.assign(f, { pts: g.pts, half: true }); });
   // a recording without a matching detection (Android missed the end) still becomes a suggestion
   for (const tr of tracks) { if (used.has(tr.name) || Date.now() - tr.end < 120e3) continue; used.add(tr.name);
+    if (tr.late && Date.now() - tr.end < 21 * 6e4) { used.delete(tr.name); continue; }   // begun by the steps (1.0.56): its first minutes are read out of the steps, and those are only looked at 20 minutes after the end
     const g = trackToAct(tr), busy = D.acts.concat(D.inbox).some((a) => a.ts < tr.end && (a.end || a.ts + a.secs * 1000) > tr.start);
     if (!busy && g.km >= 0.3 && g.secs >= 300) r.found.push({ id: 't' + tr.start, kind: tr.kind, ts: tr.start, secs: g.secs, gps: true, km: g.km, pts: g.pts, commute: false }); }
   for (const n of used) AutoDet.deleteTrack({ name: n }).catch(() => {});
   if (tracks.length) AutoDet.clearTracksBefore({ t: Date.now() - 2 * 864e5 }).catch(() => {});
+  try { const L = await walksOfSteps(ev, r.found); r.found.push(...L.filter((f) => !del.has(f.id))); } catch (e) {}
   for (const f of r.found) {
-    if (f.kind !== 'bike' && !f.gps) { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
+    if (f.kind !== 'bike' && !f.gps && !f.sw && !f.kmMix) { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
     const fe = f.ts + f.secs * 1000, same = D.inbox.find((x) => x.kind === f.kind && within(f.ts, fe, x.ts, x.ts + x.secs * 1000) > 1000);   // told again, while something before it has no end yet: only what came after is new
     if (same) { const more = fe - same.ts - same.secs * 1000; if (more > AUTO_GAP) { const k0 = autoKm(same); if (same.gps || same.half || same.hcSteps) Object.assign(same, { gps: false, half: true, kmMix: k0 + AUTO_SPEED[f.kind] * more / 36e5 }); same.secs += more / 1000; } continue; }
     const prev = D.inbox.find((x) => x.kind === f.kind && f.ts - (x.ts + x.secs * 1000) < AUTO_GAP && f.ts >= x.ts);   // continues one already waiting
@@ -129,12 +169,12 @@ async function pullOnce() {
   }
   D.autoSeen = r.seen;
   if (D.settings.autoSave && D.inbox.length) { D.inbox = D.inbox.filter((f) => autoKm(f) >= TINY_AUTO); const n = D.inbox.length; D.inbox.splice(0).forEach(saveDetected); checkMissions(); checkBadges(); S.autoSavedN = (S.autoSavedN || 0) + n; if (n && window.Tree) setTimeout(() => Tree.react('saved'), 800); }
-  save(); if (r.seen) AutoDet.clearBefore({ t: r.seen - 864e5 }).catch(() => {});
+  save(); seenBar('detected'); if (r.seen) AutoDet.clearBefore({ t: r.seen - 864e5 }).catch(() => {});
   if (r.found.length && S.screen === 'home') render(true);
 }
 function saveDetected(f) {
   const km = autoKm(f);
-  const a = { id: f.id, kind: f.kind, km, secs: f.secs, co2: 0, ts: f.ts, end: f.ts + f.secs * 1000, auto: true, est: !f.hcSteps && !f.gps, gps: !!f.gps, commute: !!f.commute, gain: 0,
+  const a = { id: f.id, kind: f.kind, km, secs: f.secs, co2: 0, ts: f.ts, end: f.ts + f.secs * 1000, auto: true, est: !f.hcSteps && !f.gps, gps: !!f.gps, commute: !!f.commute, ...(f.sw ? { sw: true } : {}), gain: 0,
     steps: f.kind === 'bike' ? 0 : (f.hcSteps || Math.round(km * 1000 / (STRIDE[f.kind] || 0.76))), pts: simplify(f.pts || []) };
   D.acts.push(a); keepRoutes([a]); addPoints(Math.round(km * PTS_PER_KM[f.kind])); if (Cloud.enabled) Cloud.queue(a); save();
 }
