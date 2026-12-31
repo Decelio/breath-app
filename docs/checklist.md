@@ -50,3 +50,12 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 - StepStart on his phone: does a walk that Android misses get its route? Report line "begun by steps".
 - Data safety form in the Play Console: steps and activity are sent by themselves from 13 on, so "required", and e-mail is in the list. Compare the preview.
 - Later: change the password of the key file (it was seen in a picture), then the two secrets.
+
+## Added on 2026-12-31
+- Google Play: the closed test (Alpha) is live with 1.0.57; 4 of 12 testers; countries Germany, Iran, Italy, Netherlands. He has installed it from Google Play himself. From now on every version comes as an aab into the same closed test.
+- "Item not found" for some testers. To check in this order: member of the group (not only invited), opted in through the link, the same Google account in the Play Store, the country of that account is in the list, still opted in to the internal test (Google: then not eligible for the closed one until they leave it).
+- Proposed for 1.0.58, WAITS FOR HIS YES (nothing built): (1) rankings at the top of Social > Together, the way through History stays, the step race stays; (2) Guardian page in two parts, "my Guardian" and "I am the Guardian of", each person with three steps promise, seen, result, one wide button under it; (3) ten taps on the sapling itself.
+- Seen in the pictures of e2e_guard.py: the floating sapling (.tt-fab, 62 px, bottom 92 px) covers "ask for a promise" on the Guardian page. Proposal: on Guardian and Together it stands at the end of the page.
+- Why ten taps on the sapling did nothing: the first tap opens the assistant (tt-open), and the counter in 16l-hold.js goes back to 0 on everything with data-a. Holding it for 1.6 s works. Proposal: open the assistant 0.3 s later when no second tap follows.
+- Routes that did not come in 1.0.55: to be tried by him with 1.0.57 and Breath closed.
+- Push function: one more deploy for Italian, German, Dutch (not known whether he did it).
