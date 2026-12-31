@@ -10,6 +10,11 @@ His report of the evening: "strange new faults in this version". **Server unchan
 - Guardian has two tabs beside each other: the people I guard, my Guardians. Each shows its own number, a message opens the right one.
 - Chat has two tabs: private, groups. My Breath ID stands on top.
 - Social begins with my own page, then friends, then explore.
+- Night of 2026-12-31, in Persian "this month" is the month of the calendar everywhere: the map (this month, 3 months), its bars, the voice and the challenge of the month still counted from the 1st of the other calendar (on 1 January one day instead of eleven). Each bar now holds the month it is called after, weeks begin on Saturday. Choosing days to hide: "next month" showed the same month again.
+- A shared day without a recorded way said "0 km"; now the kilometres of its page.
+- Signing in a second time on the same day lost the steps of the morning (only in 1.0.60, never released).
+- "Older posts" is there again after a page was read to its end and opened anew, or another person's page after it.
+- History draws faster again (90 days on a slowed computer: 320 to 268 ms).
 Moved: my page from the small picture into Social (the picture leads there); my ID from "new chat" to the top of Chat; the plus into the head of Social. Removed: nothing.
 
 ## 1.0.59 (2026-12-31)

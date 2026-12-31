@@ -899,6 +899,7 @@
   "e2e_iphone.py",
   "e2e_letters.py",
   "e2e_map.py",
+  "e2e_month.py",
   "e2e_moving.py",
   "e2e_plan.py",
   "e2e_play.py",

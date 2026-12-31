@@ -405,7 +405,7 @@ const A = {
   'be-guardian': async () => { D.profile.offer = true; save();
     if (Cloud.enabled) { try { await cloudSync(); } catch (e) {} if (D.cloud.code) { shareText(tf('beGuardianLink', { link: joinLink('g') })); return; } }
     shareText(tf('beGuardianText', { url: getUrl() })); },
-  'ch-join': () => { const n = new Date(), ym = n.getFullYear() + '-' + n.getMonth(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
+  'ch-join': () => { const ym = monKey(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
   skin: (el) => { if (skinCur() !== el.dataset.v) { S.skTry = { id: el.dataset.v }; render(true); } }, 'skin-yes': () => { const X = S.skTry; S.skTry = null; if (X) pickSkin(X.id); }, 'skt-x': () => { S.skTry = null; render(true); }, 'look-move': () => { D.settings.skinStill = !D.settings.skinStill; save(); render(true); }, 'look-name': () => lookName2(), 'look-nav': (el) => lookSet('nav', el.dataset.v), 'look-del': () => lookDel(), 'look-mot': (el) => lookSet('mot', el.dataset.v), 'look-still': () => lookSet('still', !(skinNow() || {}).still), 'look-reset': () => lookReset(), 'look-flip': () => { const x = myLook(D.settings.skin); if (x) { x.ed = Object.assign({}, x.ed, { m: !(x.ed || {}).m }); save(); render(true); } },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
   remind: async () => { D.settings.remind = !D.settings.remind; save(); const ok = await scheduleReminders(true); if (D.settings.remind && !ok && native) toast(t('notifDenied')); render(true); },

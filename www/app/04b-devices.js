@@ -40,7 +40,7 @@ function restoreMine(R) { const P = R.profile || {}, has = new Set(D.acts.map((a
   const mineOnly = D.acts.filter((a) => !on.has(String(a.id)) && !D.cloud.queue.some((q) => q.client_id === String(a.id)));
   const add = R.acts.filter((a) => a.client_id && /^[\w-]{1,60}$/.test(a.client_id) && !has.has(a.client_id) && KIND_IDS.includes(a.kind) && !tinyAct({ id: a.client_id, km: +a.km })).map((a) => { const ts = Date.parse(a.started_at), o = { id: a.client_id, kind: a.kind, km: +a.km, secs: +a.seconds, ts, end: ts + a.seconds * 1000, gain: a.elevation_gain_m || 0, noMap: 'cloud' }; if (a.car) o.car = 'car'; else if (a.car === false) o.car = 'no'; o.co2 = carCo2(o); if (a.estimated) o.est = true; return o; });
   D.acts = D.acts.concat(add).sort((x, y) => x.ts - y.ts); mineOnly.forEach((a) => Cloud.queue(a));   // what this phone already had joins the account
-  const now = R.steps.find((s) => s.day === today()); if (now && okSteps(now.steps)) { const had = stepsToday(), n = Math.max(0, okSteps(now.steps) - had); if (n) { D.stepPlus = { d: today(), n }; D.steps.date = today(); D.steps.today = D.stepHist[today()] = had + n; } }
+  const now = R.steps.find((s) => s.day === today()); if (now && okSteps(now.steps)) { const had = stepsToday(), n = Math.max(0, okSteps(now.steps) - had); if (n) { D.stepPlus = { d: today(), n: plusOf(today()) + n }; D.steps.date = today(); D.steps.today = D.stepHist[today()] = had + n; } }
   R.steps.forEach((s) => { if (s.day !== today()) D.stepHist[s.day] = Math.max(D.stepHist[s.day] || 0, s.steps); });
   D.points = Math.max(D.points || 0, Math.round(sum(D.acts, (a) => (a.est ? 0 : a.km * PTS_PER_KM[a.kind])))); save(); checkBadges(); return add.length; }
 

@@ -204,7 +204,7 @@ const MR = () => S.mr || (S.mr = { r: 'month', mode: '', met: 'km', ids: null, f
 function multiActs() { const m = MR(), n = new Date(dayStart(0)); let L, from, to = Date.now();
   if (m.r === 'sel' && m.ids) { L = D.acts.filter((a) => m.ids[a.id]); from = Math.min(...L.map((a) => a.ts)); to = Math.max(...L.map((a) => a.ts)); if (!L.length) from = to; }
   else { const c = (x, end) => new Date(x + (end ? 'T23:59:59' : 'T00:00:00')).getTime();
-    from = m.r === 'week' ? dayStart(6) : m.r === 'month' ? new Date(n.getFullYear(), n.getMonth(), 1).getTime() : m.r === 'm3' ? new Date(n.getFullYear(), n.getMonth() - 2, 1).getTime() : m.r === 'own' && m.from ? c(m.from) : D.acts.length ? Math.min(...D.acts.map((a) => a.ts)) : n.getTime();
+    from = m.r === 'week' ? dayStart(6) : m.r === 'month' ? monthStart() : m.r === 'm3' ? monthStart(-2) : m.r === 'own' && m.from ? c(m.from) : D.acts.length ? Math.min(...D.acts.map((a) => a.ts)) : n.getTime();
     if (m.r === 'own' && m.to) to = c(m.to, true); if (to < from) [from, to] = [c(m.to), c(m.from, true)];
     L = D.acts.filter((a) => a.ts >= from && a.ts <= to && (S.mapKind === 'all' || a.kind === S.mapKind)); }
   return { L: L.slice().sort((x, y) => x.ts - y.ts), from, to }; }
@@ -222,8 +222,8 @@ const metTxt = (k, v) => k === 'km' ? num(v, 1) + ' ' + t('km') : k === 'time' ?
 // every chart has a scale people can read (his question of 2026-12-28): 0, the middle and the top line on round numbers; minutes in quarters and halves of an hour
 const roundTop = (v, mins) => { if (mins) { const m = [10, 20, 30, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720, 960, 1200, 1440].find((x) => x >= v); return m || Math.ceil(v / 600) * 600; } const p = 10 ** Math.floor(Math.log10(Math.max(0.1, v))); return +([1, 2, 3, 4, 5, 6, 8, 10].find((x) => x * p >= v * 0.999) * p).toFixed(3); };
 function scaled(top, met, bars) { const L = [0, top / 2, top].filter((v) => met !== 'acts' || v === Math.round(v)), pc = (v) => (v / top * 100).toFixed(1) + '%'; return `<div class="rscale"><div class="rax" aria-hidden="true">${L.map((v) => `<span style="bottom:${pc(v)}">${num(v, met === 'km' && v !== Math.round(v) ? (top < 1 ? 2 : 1) : 0)}</span>`).join('')}</div><div class="rbox">${L.slice(1).map((v) => `<s style="bottom:${pc(v)}"></s>`).join('')}${bars}</div></div>`; }
-function vRangeBars(M) { const m = MR(), B = Routes.bins(M.L, M.from, M.to, MET[m.met]), n = B.bins.length, top = roundTop(B.max || 1, m.met === 'time'), f = (b, o) => new Date(b.from).toLocaleDateString(LOC(), o || (B.unit === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' })), hit = B.bins[m.bar];
-  const best = B.bins.reduce((x, b) => (!x || b.sum > x.sum ? b : x), null), say = (b) => `${B.unit === 'week' ? tf('weekOf', { d: f(b) }) : f(b, B.unit === 'month' ? { month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' })}: ${metTxt(m.met, b.sum)}`;
+function vRangeBars(M) { const m = MR(), B = Routes.bins(M.L, M.from, M.to, MET[m.met], calBins), n = B.bins.length, top = roundTop(B.max || 1, m.met === 'time'), f = (b, o) => new Date(b.from).toLocaleDateString(LOC(), o || (B.unit === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' })), hit = B.bins[m.bar];
+  const best = B.bins.reduce((x, b) => (!x || b.sum > x.sum ? b : x), null), say = (b) => `${B.unit === 'week' ? tf('weekOf', { d: f(b) }) : B.unit === 'month' ? monthName(new Date(b.from)) : f(b, { weekday: 'long', day: 'numeric', month: 'long' })}: ${metTxt(m.met, b.sum)}`;
   return `<div class="card col" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3>${t('rangeBars')}</h3><div class="row" style="gap:6px">${['km', 'time', 'acts'].map((k) => `<button class="chip${m.met === k ? ' on' : ''}" data-a="mr-met" data-v="${k}" style="min-height:40px;padding:0 12px">${t(k === 'acts' ? 'pActs' : k)}</button>`).join('')}</div></div>
    <div class="mut" role="status" style="min-height:22px">${B.max ? say(hit && hit.sum ? hit : best) : t('histNone')}</div>
    ${scaled(top, m.met, `<div class="rbars">${B.bins.map((b, i) => `<div role="button" tabindex="0" data-a="mr-bar" data-v="${i}" aria-label="${esc(say(b))}" class="${m.bar === i ? 'on' : ''}"><div style="height:${B.max ? (b.sum / top * 100).toFixed(1) : 0}%">${b.parts.slice().reverse().map(([id, v]) => `<i style="flex:${v};background:${M.mode !== 'heat' && M.col[id] || 'var(--green)'}"></i>`).join('')}</div></div>`).join('')}</div>`)}
@@ -265,18 +265,21 @@ function dayData(k) { const acts = onDay(k).sort((x, y) => x.ts - y.ts), real = 
 const jalali = () => D.lang === 'fa' && D.settings.cal !== 'greg', wkDay = (d) => (d.getDay() + (jalali() ? 1 : 6)) % 7;
 const JF = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { day: 'numeric' }), jDay = (d) => +JF.formatToParts(d).find((p) => p.type === 'day').value;
 const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
-// first day and number of days of the month, off months from now (off is 0 or less)
+// first day of the month a day lies in
+const monthFirst = (d) => (jalali() ? plusDays(d, 1 - jDay(plusDays(d, 0))) : new Date(d.getFullYear(), d.getMonth(), 1, 12));
+const calBins = { wd: (d) => wkDay(d), first: (d) => monthFirst(d) };   // for the bars in routes.js
+// first day and number of days of the month, off months from now (before: less than 0, ahead: more)
 function monthOf(off) { let d = plusDays(new Date(), 0); if (!jalali()) { const a = new Date(d.getFullYear(), d.getMonth() + off, 1, 12); return { first: a, n: new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate() }; }
-  d = plusDays(d, 1 - jDay(d)); for (let i = off; i < 0; i++) { d = plusDays(d, -1); d = plusDays(d, 1 - jDay(d)); } const e = plusDays(d, 31); return { first: d, n: 32 - jDay(e) }; }
+  d = monthFirst(d); for (let i = off; i < 0; i++) d = monthFirst(plusDays(d, -1)); for (let i = 0; i < off; i++) d = monthFirst(plusDays(d, 31)); const e = plusDays(d, 31); return { first: d, n: 32 - jDay(e) }; }
 // the month a person reads in the calendar is the month every sum on the phone uses (1.0.49: the card above counted from the 1st of the other calendar)
-const monthStart = () => new Date(monthOf(0).first).setHours(0, 0, 0, 0);
+const monthStart = (off) => new Date(monthOf(off || 0).first).setHours(0, 0, 0, 0);
 const monthName = (d) => { const p = new Intl.DateTimeFormat(LOC(), { month: 'long', year: 'numeric' }).formatToParts(d), g = (k) => (p.find((x) => x.type === k) || {}).value || ''; return g('month') + ' ' + g('year'); };
-// kilometres of a day: dayWay() in 03-numbers
-const dayKmTxt = (x) => { const w = dayWay(x.k); return w.km >= 0.05 ? (w.est ? '≈\u00a0' : '') + num(w.km, 1) : ''; };
+// kilometres of a day: dayWay() in 03-numbers. w = its answer when the caller has it already: a month and a long list ask for many days
+const dayKmTxt = (x, w = dayWay(x.k, x.acts)) => { return w.km >= 0.05 ? (w.est ? '≈\u00a0' : '') + num(w.km, 1) : ''; };
 // the whole day in one line above its ways, and under them the steps that belong to no way: together they are the number on Home
-/* the small number under a day of the calendar: no room for a decimal once an estimate has two digits */ const calKm = (x) => { const w = dayWay(x.k); return w.est && w.km >= 9.95 ? '≈' + num(w.km, 0) : dayKmTxt(x).replace('\u00a0', ''); };
-const daySum = (k) => { const w = dayWay(k); return w.steps || w.km ? `<span class="mut hsum">${num(w.steps)} ${t('steps')} · ${dayKmTxt({ k })} ${t('km')}</span>` : ''; };
-const dayRest = (k) => { const w = dayWay(k); return w.rest < 0.2 ? '' : `<div class="row hrest" data-a="day-open" data-v="${k}" role="button" tabindex="0"><div class="icon">${ic('walk', 20)}</div><div class="grow"><b>${t('hRest')} · ≈\u00a0${num(w.rest, 1)} ${t('km')}</b><div class="mut">${t('hRestH')}</div></div></div>`; };
+/* the small number under a day of the calendar: no room for a decimal once an estimate has two digits */ const calKm = (x) => { const w = dayWay(x.k, x.acts); return w.est && w.km >= 9.95 ? '≈' + num(w.km, 0) : dayKmTxt(x, w).replace('\u00a0', ''); };
+const daySum = (k, w = dayWay(k)) => { return w.steps || w.km ? `<span class="mut hsum">${num(w.steps)} ${t('steps')} · ${dayKmTxt({ k }, w)} ${t('km')}</span>` : ''; };
+const dayRest = (k, w = dayWay(k)) => { return w.rest < 0.2 ? '' : `<div class="row hrest" data-a="day-open" data-v="${k}" role="button" tabindex="0"><div class="icon">${ic('walk', 20)}</div><div class="grow"><b>${t('hRest')} · ≈\u00a0${num(w.rest, 1)} ${t('km')}</b><div class="mut">${t('hRestH')}</div></div></div>`; };
 function vCalendar() {
   const M = monthOf(S.calM || 0), first = wkDay(M.first), goal = D.profile.goalSteps || 6000, tk = today();
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (jalali() ? 6 : 1) + i, 12).toLocaleDateString(LOC(), { weekday: 'narrow' }));
@@ -324,7 +327,7 @@ function vHistory() {
   ${mine.length || dayRest(tk) ? `<div class="card col" style="padding:6px 16px;gap:0">${dayRows(mine, tk)}${dayRest(tk)}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('todayNone')}</div></div>`}
   ${AutoDet && !IOS ? `<button class="hlost" data-a="h-lost">${ic('search', 16)}${t('hLost')}</button>` : ''}
   ${older2 ? `<button class="btn soft" data-a="h-old" aria-expanded="${!!S.hOld}">${t(S.hOld ? 'hOldHide' : 'hOldShow')}<span style="display:inline-flex;${S.hOld ? 'transform:scaleY(-1)' : ''}">${ic('down', 18)}</span></button>` : ''}
-  ${S.hOld ? (oldD.map((k) => `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${dName(k)}</b>${daySum(k)}</div><div class="card col" style="padding:6px 16px;gap:0">${dayRows(old[k].sort((x, y) => y.ts - x.ts), k)}${dayRest(k)}</div></div>`).join('') || `<p class="mut" style="margin:0;text-align:center">${t('hOldNone')}</p>`) + (further ? `<button class="btn soft" data-a="h-older">${t('histMore')}</button>` : '') + `<button class="btn" data-a="h-sel">${ic('share', 18)}${t('hSelect')}</button>` : ''}`;
+  ${S.hOld ? (oldD.map((k) => { const w = dayWay(k, old[k]); return `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${dName(k)}</b>${daySum(k, w)}</div><div class="card col" style="padding:6px 16px;gap:0">${dayRows(old[k].sort((x, y) => y.ts - x.ts), k)}${dayRest(k, w)}</div></div>`; }).join('') || `<p class="mut" style="margin:0;text-align:center">${t('hOldNone')}</p>`) + (further ? `<button class="btn soft" data-a="h-older">${t('histMore')}</button>` : '') + `<button class="btn" data-a="h-sel">${ic('share', 18)}${t('hSelect')}</button>` : ''}`;
   const dSteps = (k) => k === tk ? stepsToday() : D.stepHist[k] || 0, dOn = (d) => d.acts.length ? d.acts.every((a) => S.hSel[a.id]) : !!(S.hDay || {})[d.k];
   return `<div class="row between" style="gap:8px"><b>${t('hPickHint')}</b>${pick}</div>${vPickBars()}<div class="row wrap" style="gap:8px">${chips}</div>
   ${days.length ? days.map((d) => `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}<br><small class="mut" style="font-weight:600">${num(dSteps(d.k))} ${t('steps')}</small></b><button class="btn sm ${dOn(d) ? '' : 'soft'}" data-a="h-day" data-v="${d.k}" aria-pressed="${dOn(d)}">${t(dOn(d) ? 'dayOff' : 'dayAll')}</button></div>

@@ -28,8 +28,8 @@ function dayKm(key) { return sum(onDay(key), (a) => a.km); }
 // 1.0.60: ONE number of kilometres for a day, on Home, in History, in the calendar and on the page of the day (his report of 2026-12-31: 6.7 here, 2.2 there).
 // Rides as recorded; on foot the larger of the recorded ways and all steps of the day. est = the steps decide, or a way was only estimated.
 const STEP_KM = 0.00075;
-function dayWay(k) { const L = onDay(k), foot = sum(L.filter((a) => a.kind !== 'bike'), (a) => a.km), ride = sum(L.filter((a) => a.kind === 'bike'), (a) => a.km), st = daySteps(k) * STEP_KM, km = ride + Math.max(foot, st);
-  return { km, est: st > foot || L.some((a) => a.est), rest: Math.max(0, st - foot), steps: daySteps(k) }; }
+function dayWay(k, list) { const L = list || onDay(k), steps = daySteps(k), st = steps * STEP_KM; let foot = 0, ride = 0, est = false; for (const a of L) { if (a.kind === 'bike') ride += a.km; else foot += a.km; if (a.est) est = true; }
+  return { km: ride + Math.max(foot, st), est: est || st > foot, rest: Math.max(0, st - foot), steps }; }
 // A day on which the sapling was looked after: enough steps, ten minutes or a kilometre of activity, or the goal. Once noted in D.wet it stays, also if the daily minimum changes later.
 const soilMin = () => D.settings.soilMin || 1000, enoughAct = (a) => (a.secs || 0) >= 600 || (a.km || 0) >= 1 || a.ts < (D.soilFrom || 0);
 // after a rest of three days or more, half is enough for three days
