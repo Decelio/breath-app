@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.59 (2026-12-31, built, not released yet)
+## 1.0.59 (2026-12-31)
 **Server: run supabase/update-1.0.59.sql (from 1.0.55), and deploy the push function again (a new kind of message).**
 - Installed again without losing anything (his report of 31 December: he removed Breath, installed it from Google Play, signed in, and others no longer saw his posts). (1) A Guardian who is not also a friend saw an empty page: now a Guardian sees what a friend sees. (2) An error looked like "no posts": now it is said, with "try again". (3) A new installation overwrote the settings of the account with its own first ones (age, who sees what, pictures of the page): now the account wins, and the server never lets a known age be wiped. (4) After signing in one page says what came back and what did not. (5) Routes that were in posts come back from there. (6) tests/e2e_again.py plays "remove, install, sign in" before every release.
 - A deleted post can be brought back for 30 days: My page, "Removed posts".
