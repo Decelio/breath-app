@@ -58,8 +58,8 @@ Take a line out when it is finished. Money, looks for sale and clubs are not in 
 - Seen in the pictures of e2e_guard.py: the floating sapling (.tt-fab, 62 px, bottom 92 px) covers "ask for a promise" on the Guardian page. Proposal: on Guardian and Together it stands at the end of the page.
 - Why ten taps on the sapling did nothing: the first tap opens the assistant (tt-open), and the counter in 16l-hold.js goes back to 0 on everything with data-a. Holding it for 1.6 s works. Proposal: open the assistant 0.3 s later when no second tap follows.
 - Routes that did not come in 1.0.55: to be tried by him with 1.0.57 and Breath closed.
-- Push function: one more deploy for Italian, German, Dutch (not known whether he did it).
 - His walk of 31 December (1.0.57 from Google Play, 20 minutes) had no route: the location was not on "all the time", he checked it himself. Not a fault of the recorder; the fault was that nothing told him. To be tried again with the permission.
 - Proposals for simplicity that need his yes (told to him on 2026-12-31): one kind of points instead of several; Settings inside Settings; the old "circle" with its own code beside Guardians.
 - His decisions of 2026-12-31, 10:51: the two Alex accounts are left alone; no more countries needed (most installed after a few tries); from now on DEBUGGING before anything new, so the five proposals for simplicity wait. 7 of 12 testers; he hopes for 12 the same day. The video for Google stays as it is (Google's page asks for nothing about icons).
 - For iPhone visitors (10:53): every address on the site is a link; inside Telegram, Instagram or Chrome one tap opens Safari (x-safari-https), copying stays beside it. The one-tap link was not tried on a real iPhone.
+- Checked on 2026-12-31: the push function on the server has all five languages; the worker is pasted (join.html leads to the group and the test).

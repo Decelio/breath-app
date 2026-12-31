@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.58 (2026-12-31, built, waits for his yes)
+## 1.0.58 (2026-12-31)
 Server unchanged (1.0.55).
 - What a Guardian sees is right (his report of 31 December: days with a zero although he had been active; only minutes). (1) Steps and calories of a day are shared only after a yes; without it the days without a recorded way were drawn as 0. Now they are "?" = no news, with one sentence. (2) A new installation, where nobody had answered yet, switched that yes off on the server: no longer. (3) An error or a list that was still on its way looked like fourteen zeros: now it is said. (4) Two uploads at the same moment could drop an activity that was saved in between: repaired, and every six hours the last 14 days are compared with the server and sent again if missing.
 - The chart of a Guardian shows kilometres, steps, calories or minutes, whatever is shared; the day shows all of them.
