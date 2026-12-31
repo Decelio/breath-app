@@ -44,7 +44,7 @@ window.Tree = (() => {
   // ---------- the button on every main screen ----------
   function fab() {
     // only on the main pages (not in settings lists or sheets, where it would cover buttons)
-    if (!MAIN.includes(S.screen) || (S.screen === 'together' && ['guard', 'with'].includes(S.togTab)) || S.meSub || S.cv || S.tt || S.group || S.person || S.post || S.posting || S.chNew || S.detail || S.remFor || D.settings.ttOff) return '';
+    if (!MAIN.includes(S.screen) || (S.screen === 'together' && ['guard', 'chats', 'ranks'].includes(S.togTab)) || S.meSub || S.cv || S.tt || S.group || S.person || S.post || S.posting || S.chNew || S.detail || S.remFor || D.settings.ttOff) return '';
     return `<button class="tt-fab ${S.ttReact ? 'react' : ''}" data-a="tt-open" aria-label="${t('ttAsk')}">${window.Nafi(mood(), 62, level())}</button>${S.ttSay && S.screen !== 'together' ? `<div class="tt-say" role="status" data-a="tt-open">${esc(S.ttSay)}</div>` : ''}`;
   }
   // Guardian and Together are full of buttons: there it stands at the end of the page (1.0.58)

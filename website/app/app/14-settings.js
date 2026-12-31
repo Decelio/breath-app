@@ -72,7 +72,7 @@ function vSupport() {
 const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gCar', 'car', 'bike'], ['gTen', 'walk', 'bike'], ['gHist', 'cal', 'done'], ['gHealth', 'pulse', 'done'], ['gWeek', 'sparkle', 'stop'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['gSkin', 'sparkle', 'done'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
 const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gTen: ['ten', '', 'tenT'], gSoil: ['life', '', 'lifeB'], g4: ['wk-guard', '', 'tog_guard'], gHealth: ['wk-body', '', 'health'], gWeek: ['me-sub', 'settings', 'settings'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
-  return `${subHead(t('guide'))}
+  return `${subHead(t('guide')).replace('<h2', '<h2 data-egg="20"')}
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
   <div class="card col c-sun" style="gap:8px"><h3>${ic('sparkle', 20)} ${tf('gNewT', { v: window.BREATH_CONFIG.guide })}</h3><ul class="gnew">${t('gNew').split('|').map((x) => `<li>${x}</li>`).join('')}</ul></div>
   <div class="card" style="padding:4px 16px">${GUIDE.map(([k, i, art]) => `<div class="gi"><button data-a="g-tog" data-v="${k}" aria-expanded="${o === k}"><span class="icon" style="width:40px;height:40px">${ic(i, 20)}</span><b class="grow">${t(k + 'T').replace(/^[۰-۹\d]+ · /, '')}</b><span style="display:inline-flex;${o === k ? 'transform:scaleY(-1)' : ''}">${ic('down', 18)}</span></button>${o === k ? `<div class="col" style="gap:10px;padding:0 0 16px"><div class="ipic" aria-hidden="true">${Scene.art(art)}</div><p style="margin:0;line-height:1.75">${t(k + 'P')}</p>${GUIDE_GO[k] ? `<button class="btn soft" data-a="${GUIDE_GO[k][0]}" data-v="${GUIDE_GO[k][1]}">${t(GUIDE_GO[k][2])}</button>` : ''}</div>` : ''}</div>`).join('')}</div>
@@ -81,7 +81,7 @@ function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
 function vAbout() {
   const yr = new Date().getFullYear();
   return `${subHead(t('about'))}
-  <div class="card col" style="align-items:center;text-align:center"><img src="breath-logo.webp" alt="Breath" width="170" height="170" style="border-radius:24px">
+  <div class="card col" style="align-items:center;text-align:center"><img src="breath-logo.webp" alt="Breath" width="170" height="170" data-egg="22" style="border-radius:24px">
    <h2 style="font-size:26px">${t('appName')}</h2><div class="mut">${t('tagShort')}</div><span class="pill c-green">${t('version')} ${VERSION}</span></div>
   <div class="card col"><b>${t('madeBy')}</b><p class="mut" style="margin:0">${t('aboutText')}</p>
    <a class="btn" href="${WEB()}">🌿 ${t('moreOnWeb')}</a><a class="btn soft" href="https://decelio.com/?lang=${D.lang || 'en'}">decelio.com</a></div>

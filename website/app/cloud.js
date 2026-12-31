@@ -62,17 +62,22 @@ window.Cloud = (() => {
     if (u.email) { D.cloud.email = u.email; delete D.cloud.mailWait; save(); } return u.email; }
   async function signIn(email, password) {
     const s = await call('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password } });
-    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (s.user && s.user.email) || email }); keep(s); return D.cloud.uid; }
+    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (s.user && s.user.email) || email, mailOk: (s.user && s.user.user_metadata && s.user.user_metadata.mail_ok) || '' }); keep(s); return D.cloud.uid; }
   // forgot the password: a code by e-mail, then a new password. The session of the code is used only for that; this phone changes its account when the new password is saved.
   let rec = null;
   const resetMail = (email) => { rec = null; return call('/auth/v1/recover', { method: 'POST', auth: false, body: { email } }); };
   async function resetCode(email, token) { rec = await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'recovery', email, token } }); if (!rec || !rec.access_token) { rec = null; const e = new Error('code'); e.code = 'otp_expired'; throw e; } }
   async function resetPass(email, password) { if (!rec) { const e = new Error('code'); e.code = 'otp_expired'; throw e; }
     await call('/auth/v1/user', { method: 'PUT', auth: false, bearer: rec.access_token, body: { password } }).catch((e) => { if (e.code !== 'same_password') throw e; });
-    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (rec.user && rec.user.email) || email }); keep(rec); rec = null; return D.cloud.uid; }
+    Object.assign(D.cloud, { code: '', handle: '', photoSent: '', allowNew: false, email: (rec.user && rec.user.email) || email }); D.cloud.mailOk = D.cloud.email; keep(rec); rec = null; call('/auth/v1/user', { method: 'PUT', body: { data: { mail_ok: D.cloud.email } } }).catch(() => {}); return D.cloud.uid; }
+  // 1.0.59: is the address mine? The same mail with a code as for a forgotten password; the session it gives is not used, only the proof is kept with the account.
+  const mailCode = (email) => call('/auth/v1/recover', { method: 'POST', auth: false, body: { email } });
+  async function mailProve(email, token) { const r = await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'recovery', email, token } }); if (!r || !r.access_token || (r.user && r.user.id && r.user.id !== D.cloud.uid)) { const e = new Error('code'); e.code = 'otp_expired'; throw e; }
+    await session(); await call('/auth/v1/user', { method: 'PUT', body: { data: { mail_ok: email } } }).catch(() => {}); }
+  async function setMail(email) { await session(); const u = await call('/auth/v1/user', { method: 'PUT', body: { email } }); if (String(u.email || '').toLowerCase() !== email.toLowerCase()) { const e = new Error('confirm'); e.code = 'confirm'; throw e; } D.cloud.email = u.email; D.cloud.mailOk = ''; save(); }
   // what the server knows about me: profile, activities (numbers, no routes) and steps
   async function mine() { await session(); const me = 'eq.' + D.cloud.uid, acts = []; let car = ',car';
-    const p = await call('/rest/v1/profiles?select=display_name,age_band,goal_steps,avatar,invite_code,handle,lang&id=' + me);
+    const p = await call('/rest/v1/profiles?select=display_name,age_band,goal_steps,avatar,invite_code,handle,lang,phone,avatar_vis,stats_vis,phone_vis,share_km,share_last,searchable,show_on_board,shares_circle,offers_support,wants_support,city,country,terms_v&id=' + me);
     for (let i = 0; i < 6; i++) { const x = await call(`/rest/v1/activities?select=client_id,kind,km,seconds,co2_kg,elevation_gain_m,started_at,estimated${car}&user_id=${me}&order=started_at.desc&limit=500&offset=${i * 500}`).catch((e) => { if (e.status === 400 && car) { car = ''; i--; return null; } throw e; }); if (!x && !car && i < 0) continue; acts.push(...(x || [])); if (!x || x.length < 500) break; }
     const steps = await call('/rest/v1/daily_steps?select=day,steps&user_id=' + me + '&order=day.desc&limit=400'); return { profile: (p && p[0]) || null, acts, steps: steps || [] }; }
   // the last days as the server has them: what a Guardian is shown comes from here, so this is also how I see it myself (1.0.58)
@@ -192,7 +197,7 @@ window.Cloud = (() => {
   async function reportStatus() { await session(); return call('/rest/v1/reports?select=id,status&order=created_at.desc&limit=50'); }
 
   return {
-    get enabled() { return enabled && !kid(); }, server: enabled, init, dropAct, flushDels, carAct, flushCars, setLogin, signIn, resetMail, resetCode, resetPass, mine, device, uuid,
+    get enabled() { return enabled && !kid(); }, server: enabled, init, dropAct, flushDels, carAct, flushCars, setLogin, signIn, resetMail, resetCode, resetPass, mailCode, mailProve, setMail, mine, counts: () => rpc('my_counts'), postsRemoved: () => rpc('posts_removed'), postRestore: (id) => rpc('post_restore', { id }), postErase: (id) => rpc('post_erase', { id }), explore: (before) => ask(() => rpc('explore', { before: before || null })), postBell: (uid, on_) => rpc('post_bell', { uid, on_: on_ == null ? null : !!on_ }), device, uuid,
     statPing: (r) => rpc('stat_ping', r), statStop: (sid) => rpc('stat_stop', { sid }), statReport: () => rpc('stat_report'),
     ping: (kind, live) => rpc('rec_ping', { dev: device(), nm: deviceName(), k: kind, live }),
     trackPut: (id, st, en, d) => rpc('track_put', { cid: String(id), dev: device(), st: new Date(st).toISOString(), en: new Date(en).toISOString(), d }),

@@ -40,7 +40,7 @@ async function handIn() { if (!native || IOS || !Sys || !Sys.setHandIn) return; 
     await Sys.setHandIn(Object.assign(Cloud.where(), { key: C.bg.k, seen: D.autoSeen || 0, ways: !!(D.settings.auto && D.settings.autoSave) })); } catch (e) { /* an older server: steps go when the app opens, as before */ } }
 // My page's gallery: larger copies of my photos, seen by the people who may see my photo. Under-18s only share the small one.
 let galBusy = false;
-async function syncGallery() { if (!Cloud.enabled || !D.cloud.uid || galBusy || !D.profile.onboarded) return; galBusy = true;
+async function syncGallery() { if (!Cloud.enabled || !D.cloud.uid || galBusy || !D.profile.onboarded) return; if (D.galHold) { delete D.galHold; await restorePics(); if (D.galHold) return; } galBusy = true;
   try { const show = !isYoung() && profVis().photo === 'friends'; if (show) for (let i = 0; i < D.photos.length; i++) if (!D.gal[i]) { const src = D.photos[i], path = await Cloud.uploadPost(await (await fetch(await Pics.get(strKey(src)) || src)).blob()), k = D.photos.indexOf(src); if (k >= 0) { D.gal[k] = path; save(); } }
     const L = show ? D.gal.filter(Boolean) : [], sig = L.join(); if (D.galSent !== sig) { await Cloud.pagePhotos(L); D.galSent = sig; save(); if (S.myPage) S.myPage.photos = L; } } catch (e) { /* tried again at the next sync */ } galBusy = false; }
 async function photosChanged() { save(); render(true); await cloudSync(); await syncGallery(); if (S.person === D.cloud.uid) openPerson(D.cloud.uid, D.profile.name); }

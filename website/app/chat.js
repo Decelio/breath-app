@@ -516,7 +516,7 @@ window.Chat = (() => {
     c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, author: m.author, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus({ preventScroll: true }); }
 
   // ---------- chats list (Together → Chats) ----------
-  function vChats() {
+  function vChats(top, note) {
     if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
     const Dm = Array.isArray(S.dmchats) ? S.dmchats : [], G = Array.isArray(S.gchats) ? S.gchats : [], q = (S.chatQ || '').trim();
     const rows = Dm.map((x) => ({ k: 'dm', id: x.other, name: x.name, av: x.avatar, at: x.last_at, line: (x.last_mine ? t('you') + ': ' : '') + preview(x.last_kind, x.last_body), mine: x.last_mine, read: x.last_read, un: +x.unread || 0, sub: x.handle ? '@' + x.handle : '' }))
@@ -524,6 +524,7 @@ window.Chat = (() => {
       .filter((r) => !q || seekIn(r.name, q)).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
     return `<div class="card col tg-list" style="gap:0;padding:10px 10px 4px">
       <input id="chatQ" class="txt" style="margin-bottom:6px" placeholder="${t('searchChats')}" aria-label="${t('searchChats')}" value="${esc(S.chatQ || '')}">
+      ${top || ''}${note || ''}
       ${S.dmchats == null ? `<div role="status" aria-label="${t('loading')}"><div class="skel"></div><div class="skel"></div></div>` : S.dmchats === 'error' ? `<div class="mut" style="padding:12px">${t('cloudErr')}</div><button class="btn sm soft" data-a="chats-again">${t('cofRetry')}</button>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
         ${r.k === 'g' ? `<div class="tg-av lg" style="background:${colorOf(r.id)}">${ic('users', 24)}</div>` : avatar(r.av, r.name, r.id, 'lg')}
         <div class="mid"><div class="top"><b>${esc(r.name)}${muted(r.k, r.id) ? ` <span style="color:var(--mut)" aria-label="${t('muted')}">${ic('bellOff', 14)}</span>` : ''}</b><small>${r.mine && r.k === 'dm' ? `<span style="color:#34A853">${r.read ? '✓✓' : '✓'}</span> ` : ''}${esc(listTime(r.at))}</small></div>
@@ -535,7 +536,8 @@ window.Chat = (() => {
   function vNew() {
     const F = Array.isArray(S.friends) ? S.friends : [];
     return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="cv-new-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:20px;gap:8px;max-height:85%;overflow-y:auto">
-      <h3>${t('newChat')}</h3>
+      <h3>${t('newChat')}</h3>${idBox()}
+      <button class="btn soft" data-a="cv-new-find">${ic('search', 18)}${t('socFind')}</button>
       <button class="btn soft" data-a="cv-new-group">${ic('users', 18)}${t('groupNew')}</button>
       <b style="margin-top:6px">${t('gJoinCodeT')}</b>
       <div class="row"><input id="gCode" class="txt grow" dir="ltr" maxlength="200" autocapitalize="characters" placeholder="${t('gCodeHint')}" aria-label="${t('gCodeHint')}"><button class="btn" data-a="g-code-look">${t('joinG')}</button></div>
@@ -580,7 +582,7 @@ window.Chat = (() => {
     'cv-person': (el) => { close(); openPerson(el.dataset.v, el.dataset.n); },
     'shr-close': () => { S.shareTxt = null; S.shareCard = null; S.shareOut = null; render(true); },
     'shr-other': () => { const x = S.shareTxt, out = S.shareOut, cd = S.shareCard; S.shareTxt = null; S.shareCard = null; S.shareOut = null; render(true); if (out) out(); else shareText(cd ? cardText(cd) : x); },
-    'cv-card-ch': () => { close(); A.nav({ dataset: { v: 'together' } }); A['tog-tab']({ dataset: { v: 'with' } }); },
+    'cv-card-ch': () => { close(); A.nav({ dataset: { v: 'together' } }); A['tog-tab']({ dataset: { v: 'ranks' } }); },
     'shr-send': async (el) => { const k = el.dataset.k, id = el.dataset.v, key = k + id; if (S.shareSent[key]) return;
       try { if (k === 'dm') await Cloud.dmPost(id, S.shareTxt); else await Cloud.groupPost(id, S.shareTxt); S.shareSent[key] = true; haptic('light'); render(true); }
       catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } },
@@ -629,6 +631,7 @@ window.Chat = (() => {
     'cv-unview': () => { if (S.cv) { S.cv.view = null; render(true); } },
     'cv-new': () => { S.cvNew = true; render(true); },
     'cv-new-close': () => { S.cvNew = false; render(true); },
+    'cv-new-find': () => { S.cvNew = false; A['tog-tab']({ dataset: { v: 'people' } }); },
     'cv-new-group': () => { S.cvNew = false; S.togTab = 'groups'; S.gNew = true; render(true); loadGroups(); }
   });
   // typing toggles mic/send without a full redraw; Enter sends (Shift+Enter = new line); search filters the list
