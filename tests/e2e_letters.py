@@ -34,7 +34,7 @@ with sync_playwright() as p:
             J("() => { BreathTest.D.keepCar = BreathTest.D.acts.map((a) => a.car); BreathTest.D.acts.forEach((a) => { a.co2 = 0; a.car = undefined; }); }"); to({'screen': 'home'}); look('home-ask'); J("() => { BreathTest.D.acts.forEach((a, i) => { a.car = BreathTest.D.keepCar[i]; }); delete BreathTest.D.keepCar; }")
             to({'screen': 'home', 'daily': {'w': '', 'q': '', 'res': None}}); look('everyday')
             for tab in ['history', 'ranks', 'patterns', 'health']: to({'screen': 'insights', 'insTab': tab}); look(tab)
-            for tab in ['guard', 'with', 'feed', 'chats', 'people', 'groups', 'gset']: to({'screen': 'together', 'togTab': tab}); look(tab)
+            for tab in ['guard', 'ranks', 'feed', 'chats', 'people', 'groups', 'gset']: to({'screen': 'together', 'togTab': tab}); look(tab)
             for sub in [None, 'settings', 'tools', 'guide']: to({'screen': 'me', 'meSub': sub}); look('me' if not sub else sub)
             to({'screen': 'home'}); pg.click('nav .go'); look('recorder')
             if errs: fail(f'{tag} errors {errs[:3]}')

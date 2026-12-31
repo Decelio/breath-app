@@ -7,7 +7,7 @@
     "adjustMarginsForEdgeToEdge": "force",
     "useLegacyBridge": true
   },
-  "appendUserAgent": "BreathApp/1.0.58 (+https://decelio.com)",
+  "appendUserAgent": "BreathApp/1.0.59 (+https://decelio.com)",
   "ios": {
     "contentInset": "never",
     "includePlugins": [

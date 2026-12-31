@@ -86,6 +86,7 @@ const homeNotice = () => [
   () => native && S.hcAvail && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : '',
   mapCard,
   () => Cloud.enabled && !D.cloud.email && D.acts.length >= 3 && !D.accNo ? `<div class="card row c-sky"><div class="icon">${ic('mail', 22)}</div><div class="grow"><b>${t('accNudgeT')}</b><div class="mut">${t('accNudgeH')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="acct">${t('accSave')}</button><button class="btn sm soft" data-a="acc-no">${t('notNow')}</button></div></div>` : '',
+  () => mailOpen() && !(D.mqNo > Date.now()) ? `<div class="card row c-sky" id="mqCard"><div class="icon">${ic('mail', 22)}</div><div class="grow"><b>${t('mqCardT')}</b><div class="mut" dir="ltr" style="text-align:start;overflow-wrap:anywhere">${esc(D.cloud.email)}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="mq-open">${t('mqRowB')}</button><button class="btn sm soft" data-a="mq-no">${t('notNow')}</button></div></div>` : '',
   () => (() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })(),
   statCard,
   vStarter
@@ -280,9 +281,9 @@ function vCalendar() {
     cells.push(fut ? `<span class="cal-d" style="opacity:.35"><b>${num(d)}</b></span>`
       : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${dayKmTxt(x)}</em></button>`); }
   return `<div class="card col" style="gap:10px"><div class="row between"><button class="icon" data-a="cal-m" data-v="-1" aria-label="${t('prevMonth')}">${ic('back', 18)}</button>
-    <b id="calName">${monthName(M.first)}</b>
+    <b id="calName" data-egg="17">${monthName(M.first)}</b>
     <button class="icon" data-a="cal-m" data-v="1" aria-label="${t('nextMonth')}" ${(S.calM || 0) >= 0 ? 'disabled style="opacity:.3"' : ''}><span style="display:inline-block;transform:scaleX(-1)">${ic('back', 18)}</span></button></div>
-    <div class="cal">${wd.map((w) => `<span class="cal-w">${w}</span>`).join('')}${cells.join('')}</div><div class="mut" style="font-size:13px">${t('calHint')}</div></div>`;
+    <div class="cal">${wd.map((w) => `<span class="cal-w" data-egg="18">${w}</span>`).join('')}${cells.join('')}</div><div class="mut" style="font-size:13px">${t('calHint')}</div></div>`;
 }
 function vDay() { const k = S.day, x = dayData(k), d = new Date(k + 'T12:00:00'), goal = D.profile.goalSteps || 6000, tk = today(), more = dayMore(k), all = x.steps + more;
   const prev = dk(d.getTime() - 864e5), next = dk(d.getTime() + 864e5);

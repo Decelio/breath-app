@@ -31,18 +31,21 @@ Object.assign(A, {
   'hd-unf': (el) => A['pg-follow']({ dataset: { v: el.dataset.v, r: 'friend', yes: '1' } }), 'hd-g1': (el) => endOne(el.dataset.v, 'mine'), 'hd-g2': (el) => endOne(el.dataset.v, 'theirs'),
   'acts-del': (el) => { dropActs(String(el.dataset.ids || '').split(',')); S.hSel = null; S.detail = null; render(true); haptic('success'); },
   'h-del': () => { const L = D.acts.filter((a) => S.hSel && S.hSel[a.id]); if (!L.length) { toast(t('selHint')); return; } S.sure = { a: 'acts-del', d: { ids: L.map((a) => a.id).join(',') } }; render(true); },
-  'egg-x': () => { S.egg = null; render(true); }
+  'egg-x': () => { if (Date.now() - (S.eggAt || 0) < 1400) return; S.egg = null; render(true); }
 });
 // ---------- small surprises: found, not announced (his words of 2026-12-29); not in the guide, on purpose ----------
 // 1.0.58 (his wish: more of them, in more places, each with its own words). S.egg = the number; D.eggs = { number: how often }, only on this phone.
 // [picture that falls or rises, colours, rises]. Every one has two texts (P, Q) that take turns. d1 to d4 belong to a day of the year and are found on the sapling.
-const EGGS = { 1: ['', 'g'], 2: ['', 'g'], 3: ['', 'g'], 4: ['🍃', 'g'], 5: ['💚', 'g', 1], 6: ['👣', 'o', 1], 7: ['✨', 'b'], 8: ['⭐', 'n'], 9: ['🌱', 'g', 1], 10: ['♨️', 'o', 1], 11: ['🌳', 'g', 1], 13: ['❤️', 'r', 1], 14: ['🍂', 'o'], d1: ['🎉', 'n'], d2: ['🌷', 'g', 1], d3: ['🌍', 'b'], d4: ['❄️', 'n'] };
-const eggDay = (d) => ({ '1-1': 'd1', '3-20': 'd2', '3-21': 'd2', '4-22': 'd3', '12-21': 'd4' })[(d.getMonth() + 1) + '-' + d.getDate()] || '';
+const EGGS = { 1: ['', 'g'], 2: ['', 'g'], 3: ['', 'g'], 4: ['🍃', 'g'], 5: ['💚', 'g', 1], 6: ['👣', 'o', 1], 7: ['✨', 'b'], 8: ['⭐', 'n'], 9: ['🌱', 'g', 1], 10: ['♨️', 'o', 1], 11: ['🌳', 'g', 1], 13: ['❤️', 'r', 1], 14: ['🍂', 'o'], 15: ['💬', 'n', 1], 16: ['🐌', 'g', 1], 17: ['🍁', 'o'], 18: ['🐈', 'o', 1], 19: ['🎨', 'b'], 20: ['📖', 'g', 1], 21: ['🐦', 'b', 1], 22: ['💨', 'b', 1], 23: ['🌿', 'g', 1], d1: ['🎉', 'n'], d2: ['🌷', 'g', 1], d3: ['🌍', 'b'], d4: ['❄️', 'n'], d5: ['🌍', 'g', 1], d6: ['🚲', 'b', 1] };
+const eggDay = (d) => ({ '1-1': 'd1', '3-20': 'd2', '3-21': 'd2', '4-22': 'd3', '6-5': 'd5', '9-22': 'd6', '12-21': 'd4' })[(d.getMonth() + 1) + '-' + d.getDate()] || '';
+const eggDawn = () => { const h = new Date().getHours(); return h === 5 || h === 6; };
 const eggNight = () => { const h = new Date().getHours(); return h >= 22 || h < 5; };
 function vEgg() { const k = S.egg, [pic, col, up] = EGGS[k] || EGGS[1], n = (D.eggs || {})[k] || 1, N = Object.keys(EGGS).filter((x) => x[0] !== 'd'), got = N.filter((x) => (D.eggs || {})[x]).length, L = [...Array(pic ? 18 : 34)].map((_, i) => { const r = (n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return `<i style="--x:${(r(1) * 100).toFixed(1)}%;--s:${((pic ? 16 : 4) + r(2) * 12).toFixed(0)}px;--d:${(3 + r(3) * 4).toFixed(1)}s;--w:-${(r(4) * 7).toFixed(1)}s;--c:${['#FFE08A', '#B7F0C8', '#FFC2A6', '#C9E8FF', '#FFF6D6'][i % 5]}">${pic}</i>`; }).join('');
-  return `<div class="ov egg e-${col}" role="dialog" aria-label="${t('egg' + k + 'T')}"><div class="eggL${pic ? ' glyph' : ''}${up ? ' rise' : ''}" aria-hidden="true">${L}</div>${Nafi(k === 8 ? 'sleepy' : k === 14 || k === 5 ? 'wave' : 'cheer', 170, level())}<h2>${t('egg' + k + 'T')}</h2><p>${tf('egg' + k + (n % 2 ? 'P' : 'Q'), { km: num(Math.round(sum(D.acts, (a) => a.km))) })}</p><small>${tf('eggN', { a: num(got), b: num(N.length) })}</small><button class="btn" data-a="egg-x">${t('eggOk')}</button></div>`; }
-function egg(k) { S.egg = k; D.eggs = Object.assign({}, D.eggs); D.eggs[k] = (D.eggs[k] || 0) + 1; save(); render(true); haptic('success'); }
+  return `<div class="ov egg e-${col}" role="dialog" aria-label="${t('egg' + k + 'T')}"><div class="eggL${pic ? ' glyph' : ''}${up ? ' rise' : ''}" aria-hidden="true">${L}</div>${Nafi(k === 8 ? 'sleepy' : k === 14 || k === 5 ? 'wave' : 'cheer', 170, level())}<h2>${t('egg' + k + 'T')}</h2><p>${tf('egg' + k + (n % 2 ? 'P' : 'Q'), { km: num(Math.round(sum(D.acts, (a) => a.km))) })}</p><small>${tf('eggN', { a: num(got), b: num(N.length) })}</small><button class="btn eggX" data-a="egg-x">${t('eggOk')}</button></div>`; }
+// quick taps that found it must not close it (his report of 2026-12-31): the button stands at the very bottom and wakes up a moment later
+function egg(k) { S.egg = k; S.eggAt = Date.now(); D.eggs = Object.assign({}, D.eggs); D.eggs[k] = (D.eggs[k] || 0) + 1; save(); render(true); haptic('success'); }
 // a secret word, typed to the sapling or into the search for people
+const EGG_HUG = ['hug', 'بغل', 'بغلم کن', 'abbraccio', 'umarmung', 'knuffel'];
 const EGG_ASK = ['secret', 'easter egg', 'راز', 'ایستر', 'segreto', 'geheimnis', 'geheim'], EGG_FIND = ['sapling', 'tree', 'نهال', 'درخت', 'alberello', 'albero', 'setzling', 'baum', 'boompje', 'boom'];
 const eggWord = (L, q) => L.includes(seekTxt(q).trim().replace(/[?؟!.]+$/, ''));
 { let timer = 0, from = null, done = false, n = 0, last = 0, who = '', tapT = 0, taps = 0;
@@ -57,8 +60,9 @@ const eggWord = (L, q) => L.includes(seekTxt(q).trim().replace(/[?؟!.]+$/, ''))
   document.addEventListener('click', (e) => { if (done) { done = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (!e.target.closest) return;
     // the sapling: one tap opens the assistant, a moment later than before, so that ten quick ones can be counted
-    const tr = e.target.closest('[data-a=tt-open]'); if (tr && e.detail && e.target.closest('.tree, .phb, .tt-fab, .tt-row')) { e.preventDefault(); e.stopImmediatePropagation(); clearTimeout(tapT); taps++; if (taps >= 10) { taps = 0; egg(eggDay(new Date()) || 4); return; } tapT = setTimeout(() => { const k = taps; taps = 0; if (k < 4 && !S.egg) A['tt-open'](tr); }, taps < 3 ? 280 : 700); return; }
-    const el = e.target.closest('.home .hh, #verT, [data-egg], #hlNow, #cofCup'), k = !el || e.target.closest('[data-a]') && !el.dataset.egg ? '' : el.id || el.dataset.egg || 'p'; if (!k) { n = 0; return; }
+    const tr = e.target.closest('[data-a=tt-open]'); if (tr && e.detail && e.target.closest('.tree, .phb, .tt-fab, .tt-row')) { e.preventDefault(); e.stopImmediatePropagation(); clearTimeout(tapT); taps++; if (taps >= 10) { taps = 0; egg(eggDay(new Date()) || (eggDawn() ? 21 : 4)); return; } tapT = setTimeout(() => { const k = taps; taps = 0; if (k < 4 && !S.egg) A['tt-open'](tr); }, taps < 3 ? 280 : 700); return; }
+    if (S.egg) return;
+    const el = e.target.closest('.home .hh, #verT, [data-egg], #hlNow, #cofCup'), k = !el || e.target.closest('[data-a]') && !el.dataset.egg ? '' : el.dataset.egg || el.id || 'p'; if (!k) { n = 0; return; }
     const now = Date.now(), need = k === 'p' ? 10 : k === 'verT' ? 7 : 5; n = k === who && now - last < 1500 ? n + 1 : 1; who = k; last = now; if (n === need) { n = 0; egg({ p: eggNight() ? 8 : 1, verT: 2, hlNow: 13, cofCup: 10 }[k] || +k); } }, true);
   document.addEventListener('contextmenu', (e) => { const el = e.target.closest && e.target.closest('#app [data-a]'); if (!el || !HOLD[el.dataset.a]) return; e.preventDefault(); if (e.pointerType === 'touch' || S.hold) return; stop(); if (fire(el)) done = false; });
 }

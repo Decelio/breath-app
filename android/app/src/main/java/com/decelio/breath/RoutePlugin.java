@@ -88,6 +88,7 @@ public class RoutePlugin extends Plugin {
         o.put("fine", RouteEngine.fine(c)); o.put("coarse", RouteEngine.coarse(c)); o.put("bg", AutoTrackService.allowed(c)); o.put("on", locationOn()); o.put("play", RouteEngine.play(c));
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         o.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName())); o.put("saver", pm != null && pm.isPowerSaveMode());
+        try { android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE); o.put("restricted", Build.VERSION.SDK_INT >= 28 && am != null && am.isBackgroundRestricted()); } catch (Exception e) { o.put("restricted", false); }   // 1.0.59: "allowed in the background" and "free of battery saving" are two things
         o.put("error", RouteService.lastError); o.put("android", Build.VERSION.SDK_INT); o.put("phone", Build.MANUFACTURER + " " + Build.MODEL);
         Location l = RouteEngine.last(c); if (l != null) { o.put("lastAcc", l.getAccuracy()); o.put("lastAge", (System.currentTimeMillis() - l.getTime()) / 1000); }
         call.resolve(o);

@@ -7,6 +7,7 @@
 
 const TEXTS: Record<string, Record<string, string>> = {
  "en": {
+  "friend_post": "{name} posted something new",
   "promise": "{name} made you a promise for this week",
   "promise_ok": "{name} heard your promise",
   "promise_ask": "{name} asks: what do you promise this week?",
@@ -37,6 +38,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} replied to your comment"
  },
  "fa": {
+  "friend_post": "{name} پست تازه گذاشت",
   "promise": "{name} برای این هفته بهت قولی داد",
   "promise_ok": "{name} قولت رو شنید",
   "promise_ask": "{name} می‌پرسه: این هفته چه قولی می‌دی؟",
@@ -67,6 +69,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} به نظرت پاسخ داد"
  },
  "it": {
+  "friend_post": "{name} ha pubblicato qualcosa",
   "promise": "{name} ti ha fatto una promessa per questa settimana",
   "promise_ok": "{name} ha sentito la tua promessa",
   "promise_ask": "{name} chiede: cosa prometti questa settimana?",
@@ -97,6 +100,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} ha risposto al tuo commento"
  },
  "de": {
+  "friend_post": "{name} hat etwas geteilt",
   "promise": "{name} hat dir etwas für diese Woche versprochen",
   "promise_ok": "{name} hat dein Versprechen gehört",
   "promise_ask": "{name} fragt: Was versprichst du diese Woche?",
@@ -127,6 +131,7 @@ const TEXTS: Record<string, Record<string, string>> = {
   "comment_reply": "{name} hat auf deinen Kommentar geantwortet"
  },
  "nl": {
+  "friend_post": "{name} plaatste iets nieuws",
   "promise": "{name} heeft je iets beloofd voor deze week",
   "promise_ok": "{name} heeft je belofte gehoord",
   "promise_ask": "{name} vraagt: wat beloof je deze week?",
