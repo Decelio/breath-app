@@ -69,7 +69,7 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 
 ## Start here in a new chat (written 2026-12-24, night)
 - **Read docs/checklist.md first** (2026-12-28): what is open, removed, and what he was asked. 1.0.59 is released (2026-12-31, site too, commit 456fffe); next work goes to work/1.0.60. Google Play: docs/google-play.md. Breath is not open source (his decision, 2026-12-28).
-Released: APK 1.0.59, site 1.0.59 (schema 1.0.59: ask whether he ran it). (main is ancient.) Site 1.0.48 (branch `site`), unsigned Breath.ipa (prerelease `iphone`).
+Released: APK 1.0.59, site 1.0.59 (schema 1.0.59 is run, checked 2026-12-31). (main is ancient.) Site 1.0.48 (branch `site`), unsigned Breath.ipa (prerelease `iphone`).
 - **Ideas and plans** (his wish 2026-12-25): GitHub issues with the labels بعدی / ایده / بعداً / کنار گذاشته; add new wishes there. His meaning (2026-12-28): کنار گذاشته = decided against, it was no use; بعداً = wanted, only waiting (the languages, for example). The repo is public: nothing about money, investors or premium in it.
 - **Free, ads, paid parts (his words, 2026-12-26: "a very bad tone, neither say we show no ads nor say it is free")**: say NOTHING about free of charge, price, ads or paid parts, not even "for now", in the app, on the site, in the store or by the assistant (static test). Not selling data stays a promise; the legal lines in privacy.html stay.
 - **Name (2026-12-26)**: Breath / نفس stays, do not propose another one. Hashtags, keywords and pages for later: docs/social.md.
