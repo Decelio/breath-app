@@ -22,7 +22,7 @@ const Geo = plug('Geolocation') || webGeo, Notif = plug('LocalNotifications'), H
 const CFG = window.BREATH_CONFIG || {};
 const DOWNLOAD_URL = CFG.downloadUrl || 'https://github.com/Decelio/breath-app/releases/latest/download/Breath.apk';
 // an app that came from Google Play invites to our page, never to an APK beside the store (1.0.54); D.play is set by checkSource() in 17-start
-const getUrl = () => (D.play ? 'https://decelio.com/breath.html?lang=' + D.lang : DOWNLOAD_URL);
+const getUrl = () => 'https://decelio.com/breath.html?lang=' + D.lang + '#get';   // his wish of 2026-12-31: first the group of testers, then the test version on Google Play
 const JOIN_URL = CFG.joinUrl || 'https://decelio.com/join.html';
 const CO2_PER_KM = 0.17;                       // kg CO2 of an average car
 const carCo2 = (a) => (a.car === 'car' ? a.km * CO2_PER_KM : 0);   // only a way that replaced a car saves anything (1.0.35)
@@ -100,6 +100,13 @@ const LANGS = [['en', 'English'], ['fa', 'فارسی'], ['it', 'Italiano'], ['de
 const LOC = () => (D.lang === 'fa' && D.settings.cal === 'greg' ? 'fa-IR-u-ca-gregory' : LOCALE[D.lang] || 'en-GB');
 const WEB = (h) => 'https://decelio.com/breath.html?lang=' + (D.lang || 'en') + (h ? '#' + h : ''); // more about Breath on the website, in the app's language
 const NF = {};   // making a formatter is slow and a page shows hundreds of numbers: one for each language and number of digits
+// What people type, in one way of writing (tests/e2e_typed.py). digits: numbers of a Persian or Arabic keyboard become 0-9, invisible direction signs of pasted text go. phoneTxt: a number as it is pasted from anywhere.
+const digits = (v) => String(v == null ? '' : v).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 1776).replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632).replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '');
+const phoneTxt = (v) => digits(v).replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\s./]+/g, ' ').trim();
+// seekIn(text, what): looking for something on the phone; ي = ی, ك = ک, é = e, a half space may be a space or nothing. bothWays(q, ask): the server knows only what is written there, so it is asked as typed, and once more in plain letters when nothing was found.
+const seekTxt = (v) => digits(v).toLowerCase().normalize('NFKD').replace(/[\p{M}ـ]/gu, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[ةەۀ]/g, 'ه').replace(/ß/g, 'ss');
+const seekIn = (text, what) => { const a = seekTxt(text), b = seekTxt(what).trim(); return !!b && [' ', ''].some((z) => a.replace(/\u200c/g, z).includes(b.replace(/\u200c/g, z))); };
+const bothWays = async (q, ask) => { const L = await ask(q), p = digits(q).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ـ/g, ''); return p !== q && !(L && L.length) ? ask(p) : L; };
 const num = (n, d) => { d = d || 0; try { const l = LOC(), k = l + d; return (NF[k] || (NF[k] = new Intl.NumberFormat(l, { minimumFractionDigits: d, maximumFractionDigits: d }))).format(Number(n || 0)); }
   catch (e) { return Number(n || 0).toFixed(d); } };
 const dk = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };

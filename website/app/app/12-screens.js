@@ -77,6 +77,7 @@ function vLife() { const n = dryRun(), b = (v, i, h) => `<button class="saopt" d
 const homeNotice = () => [
   () => (Cloud.enabled ? serverCard() : ''),
   vUpd,
+  () => (mapNeed() ? mapCard() : ''),   // a walk came without its route and Android still says no: that comes before "we saved your walk" (31 Dec: he walked 20 minutes and nothing told him why there was no route)
   vDry,
   () => S.autoSavedN ? `<div class="card row c-green" style="gap:10px;align-items:center" role="status">${ic('check', 20)}<div class="grow"><b>${tf('autoSavedN', { n: num(S.autoSavedN) })}</b><div class="mut" style="font-size:13px">${t('autoSavedHint')}</div></div><button class="btn sm soft" data-a="auto-seen">${t('autoSavedSee')}</button></div>` : '',
   () => D.inbox.length ? `<div class="card col inbox c-green"><div class="row between"><h3>${ic('inbox', 20)} ${t('detected')} (${num(D.inbox.length)})</h3>${D.inbox.length > 1 ? `<button class="btn sm" data-a="in-all">${t('saveAll')}</button>` : ''}</div>
@@ -193,7 +194,7 @@ function vSummary() {
 }
 
 function vInsights() { const k = S.insTab, V = { history: vHistory, ranks: vRanks, patterns: vPatterns, mapTab: vMapTab, health: vHealth }[k] || vHistory;
-  return `<div class="scr s-purple c-purple">${k === 'history' ? `<div class="row between"><div class="row" style="gap:6px"><h2>${t('scrHistory')}</h2>${ib('history')}</div><button class="btn sm soft" data-a="more" data-v="ins">${t('moreT')}${ic('down', 16)}</button></div>` : moreHead('ins', 'history', t(k), k === 'mapTab' ? 'map' : k)}
+  return `<div class="scr s-purple c-purple">${k === 'history' ? `<div class="row between"><div class="row" style="gap:6px"><h2 data-egg="6">${t('scrHistory')}</h2>${ib('history')}</div><button class="btn sm soft" data-a="more" data-v="ins">${t('moreT')}${ic('down', 16)}</button></div>` : moreHead('ins', 'history', t(k), k === 'mapTab' ? 'map' : k)}
   ${V()}</div>`;
 }
 // ---------- many activities together (1.0.27): one map, a colour for each, thicker where you often go, and bars for the range ----------

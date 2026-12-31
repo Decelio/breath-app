@@ -75,6 +75,10 @@ window.Cloud = (() => {
     const p = await call('/rest/v1/profiles?select=display_name,age_band,goal_steps,avatar,invite_code,handle,lang&id=' + me);
     for (let i = 0; i < 6; i++) { const x = await call(`/rest/v1/activities?select=client_id,kind,km,seconds,co2_kg,elevation_gain_m,started_at,estimated${car}&user_id=${me}&order=started_at.desc&limit=500&offset=${i * 500}`).catch((e) => { if (e.status === 400 && car) { car = ''; i--; return null; } throw e; }); if (!x && !car && i < 0) continue; acts.push(...(x || [])); if (!x || x.length < 500) break; }
     const steps = await call('/rest/v1/daily_steps?select=day,steps&user_id=' + me + '&order=day.desc&limit=400'); return { profile: (p && p[0]) || null, acts, steps: steps || [] }; }
+  // the last days as the server has them: what a Guardian is shown comes from here, so this is also how I see it myself (1.0.58)
+  async function mineDays(n) { await session(); const me = 'eq.' + D.cloud.uid, from = new Date(Date.now() - n * 864e5);
+    const [acts, steps, prof] = await Promise.all([call(`/rest/v1/activities?select=client_id,kind,km,seconds,started_at,estimated&user_id=${me}&started_at=gt.${from.toISOString()}&order=started_at.desc&limit=500`), call(`/rest/v1/daily_steps?select=day,steps&user_id=${me}&day=gte.${from.toISOString().slice(0, 10)}`), call('/rest/v1/profiles?select=guard_full&id=' + me).catch(() => null)]);
+    return { acts: acts || [], steps: steps || [], full: prof && prof[0] ? !!prof[0].guard_full : null }; }
   // this phone, for "recording on two phones": a random name that says nothing about the person
   const device = () => { if (!D.cloud.dev) { D.cloud.dev = 'd-' + uuid().slice(0, 18); save(); } return D.cloud.dev; };
   const deviceName = () => { const m = /Android [\d.]+; ([^;)]+?)(?: Build|\)|;)/.exec(navigator.userAgent); return (m && m[1].length > 1 ? m[1] : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'Phone').slice(0, 40); };
@@ -106,14 +110,17 @@ window.Cloud = (() => {
     return D.cloud.code;
   }
 
-  async function flush() {
-    if (!enabled || !D.cloud.queue.length) return;
+  // One at a time: two at once sent the same batch and then both cut the queue, so whatever was saved in between never reached the server (1.0.58).
+  let flushing = null;
+  function flush() { return flushing || (flushing = flushAll().finally(() => { flushing = null; })); }
+  async function flushAll() { for (let i = 0; i < 20 && enabled && D.cloud.queue.length; i++) await flushOnce(); }
+  async function flushOnce() {
     await session();
     const batch = D.cloud.queue.slice(0, 50); if (!serverOld && !D.cloud.noDev) batch.forEach((a) => { if (!a.device) a.device = device(); });
     try {
       await call('/rest/v1/activities?on_conflict=user_id,client_id', { method: 'POST', prefer: 'return=minimal,resolution=ignore-duplicates', body: batch });
     } catch (e) {
-      if (e.status === 400 && /device/.test(String(e.message))) { D.cloud.noDev = true; batch.forEach((a) => { delete a.device; }); save(); return flush(); }   // a server before 1.0.31
+      if (e.status === 400 && /device/.test(String(e.message))) { D.cloud.noDev = true; batch.forEach((a) => { delete a.device; }); save(); return; }   // a server before 1.0.31
       if (!String(e.message).includes('speed_not_plausible')) throw e;
       // One implausible activity must not block the rest: send one by one, drop the rejected ones.
       for (const a of batch) {
@@ -121,7 +128,7 @@ window.Cloud = (() => {
         catch (e2) { if (!String(e2.message).includes('speed_not_plausible')) throw e2; }
       }
     }
-    D.cloud.queue = D.cloud.queue.slice(batch.length); save();
+    const sent = new Set(batch); D.cloud.queue = D.cloud.queue.filter((q) => !sent.has(q)); save();
   }
 
   // an activity deleted here is deleted there too (otherwise it would come back on the next phone)
@@ -201,8 +208,8 @@ window.Cloud = (() => {
     board: (days, kind) => rpc('board', { days, kind: kind || null }),
     removeAct: async (id) => { D.cloud.queue = D.cloud.queue.filter((q) => q.client_id !== String(id)); save(); await session(); return call('/rest/v1/activities?client_id=eq.' + encodeURIComponent(String(id)), { method: 'DELETE', prefer: 'return=minimal' }); },
     circle: () => rpc('my_circle'),
-    setHandle: async (h) => { const v = await rpc('set_handle', { h }); D.cloud.handle = v; save(); return v; },
-    search: (q) => rpc('search_people', { q }), contactsFind: (hashes) => rpc('contacts_find', { hashes }), setPhoneFind: (number) => rpc('set_phone_find', { number }), phoneFindOn: () => rpc('phone_find_on', {}),
+    setHandle: async (h) => { const v = await rpc('set_handle', { h: digits(h) }); D.cloud.handle = v; save(); return v; },
+    search: (text) => bothWays(text, (q) => rpc('search_people', { q })), contactsFind: (hashes) => rpc('contacts_find', { hashes }), setPhoneFind: (number) => rpc('set_phone_find', { number }), phoneFindOn: () => rpc('phone_find_on', {}),
     request: (to, kind) => rpc('send_request', { to_user: to, kind }),
     answer: (id, accept) => rpc('answer_request', { id, accept }),
     cancelReq: (id) => rpc('cancel_request', { id }),
@@ -233,7 +240,7 @@ window.Cloud = (() => {
     postMediaDelete: async (path) => { await session(); await fetch(base + '/storage/v1/object/post-media/' + path, { method: 'DELETE', headers: { apikey: key, Authorization: 'Bearer ' + D.cloud.token } }); },
     notifs: () => rpc('my_notifications'),
     notifsRead: () => rpc('notifications_read'),
-    nudge: (who) => rpc('nudge', { who }), guardDays: (uid) => rpc('guard_days', { uid }), bgKey: () => rpc('bg_key', { dev: device() }), where: () => ({ url: base, anon: key }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
+    nudge: (who) => rpc('nudge', { who }), guardDays: (uid) => rpc('guard_days', { uid }), mineDays, bgKey: () => rpc('bg_key', { dev: device() }), where: () => ({ url: base, anon: key }), guardGarden: (uid) => rpc('guard_garden', { uid }), setGuardFull: (on_) => rpc('set_guard_full', { on_ }),
     promises: () => rpc('my_promises'), promiseGive: (guardian, kind, target) => rpc('promise_give', { guardian, kind, target }), promiseDrop: (pid) => rpc('promise_drop', { pid }), promiseHeard: (pid) => rpc('promise_heard', { pid }), promiseAsk: (who) => rpc('promise_ask', { who }),
     dmSend: (who, body) => rpc('dm_send', { who, body }),
     dmThread: (who, after) => rpc('dm_thread', { who, after: after || null }),
@@ -292,12 +299,12 @@ window.Cloud = (() => {
     setInsights: (on_) => rpc('set_insights', { on_ }),
     commentDelete: (id) => rpc('comment_delete', { id }),
     reportContent: (target, target_id, reason) => rpc('report_content', { target, target_id, reason: reason || null }),
-    groupPage: (gid) => rpc('group_page', { gid }), groupPagePosts: (gid) => rpc('group_page_posts', { gid }), groupPageSave: (o) => rpc('group_page_save', o), groupFollow: (gid, on) => rpc('group_follow', { gid, on_: on }), groupFind: (q) => rpc('group_find', { q }), pagesFind: (q) => rpc('pages_find', { q: q || '' }),
+    groupPage: (gid) => rpc('group_page', { gid }), groupPagePosts: (gid) => rpc('group_page_posts', { gid }), groupPageSave: (o) => rpc('group_page_save', o), groupFollow: (gid, on) => rpc('group_follow', { gid, on_: on }), groupFind: (text) => bothWays(text, (q) => rpc('group_find', { q })), pagesFind: (text) => bothWays(text || '', (q) => rpc('pages_find', { q })),
     groupBoard: (days, ctry, cty, by_total) => rpc('group_board', { days, ctry: ctry || null, cty: cty || null, by_total: !!by_total }), placeBoard: (scope, days, ctry) => rpc('place_board', { scope, days, ctry: ctry || null }), setPlace: (city, country) => rpc('set_place', { city: city || null, country: country || null }), groupRank: (gid) => rpc('group_rank', { gid, days: 7 }),
     duels: (gid) => rpc('duels', { gid: gid || null }), duelNew: (o) => rpc('duel_new', o), duelAnswer: (id, yes) => rpc('duel_answer', { id, yes }), duelCancel: (id) => rpc('duel_cancel', { id }),
     groupCreate: (name, about, visibility) => rpc('group_create', { name, about: about || null, visibility }),
     myGroups: () => rpc('my_groups'),
-    groupSearch: (q) => rpc('group_search', { q }),
+    groupSearch: (text) => bothWays(text, (q) => rpc('group_search', { q })),
     groupJoin: (id) => rpc('group_join', { id }),
     groupInvite: (group_id, user_id) => rpc('group_invite', { group_id, user_id }),
     groupInvites: () => rpc('my_group_invites'),

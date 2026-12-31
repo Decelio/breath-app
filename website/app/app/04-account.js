@@ -24,9 +24,15 @@ async function cloudSync() {
       ...(D.cloud.photoSent !== pk ? { avatar: await smallAvatar(mainPhoto()) } : {}) });
     if (D.cloud.photoSent !== pk) { D.cloud.photoSent = pk; save(); }
     termsSend(); await Cloud.flush(); await syncReports(); syncGallery(); syncNotify(); syncGuardFull(); twinJoin(); statPing(); Cloud.flushCars().catch(() => {}); Cloud.flushDels().catch(() => {});
-    const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {}); await handIn();
+    const days = {}; for (let i = 0; i < 7; i++) { const k = daysAgo(i); if (D.stepHist[k] != null) days[k] = D.stepHist[k]; } if (native || Object.keys(days).length) await Cloud.pushSteps(days).catch(() => {}); await handIn(); await healDays();
   } catch (e) { /* stays queued, retried next time */ }
 }
+// What the server has is compared with this phone, at most every six hours: an activity of the last 14 days that never arrived is sent again (1.0.58: a Guardian saw 0 on days with walks).
+// Each one is tried once more only: the server may have left it out on purpose (the same walk from a second phone).
+async function healDays(now) { const C = D.cloud; if (!Cloud.enabled || !C.uid || (!now && Date.now() - (C.healAt || 0) < 6 * 36e5)) return 0; let n = 0;
+  try { const R = await Cloud.mineDays(15), on = new Set(R.acts.map((a) => String(a.client_id))), wait = new Set(C.queue.map((q) => q.client_id)), gone = new Set(C.dels || []), tried = new Set(C.healed || []);
+    for (const a of D.acts) { const id = String(a.id); if (a.sim || a.list || a.ts < Date.now() - 14 * 864e5 || on.has(id) || wait.has(id) || gone.has(id) || tried.has(id) || tinyAct(a)) continue; Cloud.queue(a); tried.add(id); n++; }
+    C.healed = [...tried].slice(-200); C.healAt = Date.now(); S.srv = R; guardFullFrom(R.full); save(); if (n) await Cloud.flush(); } catch (e) { /* next time */ } return n; }
 // The phone hands in steps, and rides it noticed, also while Breath is closed (HandIn.java): it gets a key for just that, one for each account.
 async function handIn() { if (!native || IOS || !Sys || !Sys.setHandIn) return; const C = D.cloud;
   try { if (!C.uid || !Cloud.enabled) { await Sys.setHandIn({}); return; }

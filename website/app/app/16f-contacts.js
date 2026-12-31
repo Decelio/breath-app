@@ -24,6 +24,6 @@ function vExit() { return `<div class="ov" style="background:rgba(17,24,39,.5);j
 Object.assign(A, {
   'con-open': () => { S.con = { st: 'ask', L: null, err: '' }; render(true); Cloud.phoneFindOn().then((v) => { if (typeof v === 'boolean' && v !== !!D.settings.phoneFind) { D.settings.phoneFind = v; save(); if (S.con) render(true); } }).catch(() => {}); }, 'con-x': () => { S.con = null; render(true); }, 'con-go': () => conFind(), 'con-set': () => { if (Sys) Sys.openSettings({}).catch(() => {}); },
   'con-me': () => conMe(!D.settings.phoneFind),
-  'con-num': () => { const v = ((document.getElementById('conNum') || {}).value || '').trim(); if (!/^\+?[0-9 ()-]{6,24}$/.test(v)) { toast(t('phoneBad')); return; } D.profile.phone = v; save(); conMe(true); },
+  'con-num': () => { const v = phoneTxt((document.getElementById('conNum') || {}).value); if (!/^\+?[0-9 ()-]{6,24}$/.test(v)) { toast(t('phoneBad')); return; } D.profile.phone = v; save(); conMe(true); },
   'exit-stay': () => { S.exit = null; render(true); }, 'exit-go': () => { S.exit = null; render(true); if (AppP) AppP.minimizeApp(); },
 });

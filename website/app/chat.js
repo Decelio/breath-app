@@ -435,7 +435,7 @@ window.Chat = (() => {
       <button class="tg-ic" data-a="cv-mute" aria-label="${t(muted(c.k, c.id) ? 'unmute' : 'mute')}" aria-pressed="${muted(c.k, c.id)}">${ic(muted(c.k, c.id) ? 'bellOff' : 'bell', 22)}</button></div>
      ${c.muteAsk ? `<div class="tg-menu" data-a="cv-mute-close" style="align-items:flex-start;padding-top:70px"><div class="card c-green" data-a="noop" style="border-radius:20px;margin:0 12px;width:auto;flex:1">${muted(c.k, c.id) ? `<button data-a="cv-mute-set" data-v="0">${ic('bell', 20)}${t('unmute')}</button>` : [[1, 'mute1h'], [8, 'mute8h'], [24, 'mute1d'], [-1, 'muteAlways']].map(([h, k]) => `<button data-a="cv-mute-set" data-v="${h}">${ic('bellOff', 20)}${t(k)}</button>`).join('')}<button data-a="cv-mute-close">${ic('x', 20)}${t('cancel')}</button></div></div>` : ''}
      ${c.search != null ? `<div class="tg-search"><input id="cvQ" type="search" value="${esc(c.search)}" placeholder="${t('searchChat')}" aria-label="${t('searchChat')}"><button class="tg-ic" data-a="cv-search-x" aria-label="${t('close')}">${ic('x', 20)}</button></div>
-       ${c.search.trim().length > 1 ? `<div class="tg-found">${(() => { const q = c.search.trim().toLowerCase(), F = M.filter((m) => m.kind === 'text' && noCard(m.body).toLowerCase().includes(q)).slice(-30).reverse();
+       ${c.search.trim().length > 1 ? `<div class="tg-found">${(() => { const q = c.search.trim(), F = M.filter((m) => m.kind === 'text' && seekIn(noCard(m.body), q)).slice(-30).reverse();
          return F.length ? F.map((m) => `<button data-a="cv-jump" data-v="${esc(m.id)}"><b>${esc(m.mine ? t('you') : (c.k === 'g' ? m.name : c.name))}</b><span dir="auto">${esc(noCard(m.body).slice(0, 90))}</span><small>${hhmm(m.created_at)}</small></button>`).join('') : `<div class="mut" style="padding:12px">${t('searchNone')}</div>`; })()}</div>` : ''}` : ''}
      ${c.pin ? `<button class="tg-pin" data-a="cv-jump" data-v="${esc(c.pin.id)}">${ic('tack', 18)}<span class="grow" style="min-width:0"><b>${t('pinnedMsg')}</b><span dir="auto">${esc(c.pin.body ? noCard(c.pin.body) : preview(c.pin.kind, ''))}</span></span></button>` : ''}
      <div class="tg-body" id="cvBox"><div class="tg-rows" id="cvRows"></div></div><button class="tg-end" id="cvEnd" data-a="cv-end" aria-label="${t('toEnd')}" hidden>${ic('toend', 22)}</button>
@@ -518,10 +518,10 @@ window.Chat = (() => {
   // ---------- chats list (Together → Chats) ----------
   function vChats() {
     if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
-    const Dm = Array.isArray(S.dmchats) ? S.dmchats : [], G = Array.isArray(S.gchats) ? S.gchats : [], q = (S.chatQ || '').trim().toLowerCase();
+    const Dm = Array.isArray(S.dmchats) ? S.dmchats : [], G = Array.isArray(S.gchats) ? S.gchats : [], q = (S.chatQ || '').trim();
     const rows = Dm.map((x) => ({ k: 'dm', id: x.other, name: x.name, av: x.avatar, at: x.last_at, line: (x.last_mine ? t('you') + ': ' : '') + preview(x.last_kind, x.last_body), mine: x.last_mine, read: x.last_read, un: +x.unread || 0, sub: x.handle ? '@' + x.handle : '' }))
       .concat(G.map((x) => ({ k: 'g', id: x.id, name: x.name, at: x.last_at, line: x.last_body != null || x.last_kind ? (x.last_mine ? t('you') : x.last_name) + ': ' + preview(x.last_kind, x.last_body) : tf('nMembers', { n: num(+x.members) }), mine: false, un: +x.unread || 0, sub: tf('nMembers', { n: num(+x.members) }) })))
-      .filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+      .filter((r) => !q || seekIn(r.name, q)).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
     return `<div class="card col tg-list" style="gap:0;padding:10px 10px 4px">
       <input id="chatQ" class="txt" style="margin-bottom:6px" placeholder="${t('searchChats')}" aria-label="${t('searchChats')}" value="${esc(S.chatQ || '')}">
       ${S.dmchats == null ? `<div role="status" aria-label="${t('loading')}"><div class="skel"></div><div class="skel"></div></div>` : S.dmchats === 'error' ? `<div class="mut" style="padding:12px">${t('cloudErr')}</div><button class="btn sm soft" data-a="chats-again">${t('cofRetry')}</button>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
