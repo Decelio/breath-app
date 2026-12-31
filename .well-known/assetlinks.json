@@ -1,8 +1,0 @@
-[{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "com.decelio.breath",
-    "sha256_cert_fingerprints": ["0A:D0:6A:E7:C6:2F:52:E4:05:7B:D4:E4:F1:9A:E3:0D:BD:FC:28:C6:51:6B:D1:D1:3A:99:30:0F:4A:6E:89:30", "87:A9:7C:FB:BE:EA:3F:EA:AE:73:90:AD:10:15:3A:FB:FE:F8:A5:BF:F3:62:0B:1C:A7:FB:52:3B:8D:E3:42:8E"]
-  }
-}]
