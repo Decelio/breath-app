@@ -10,9 +10,12 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent / 'www' / 'index.html'
 CHECK_JS = open(pathlib.Path(__file__).parent / 'e2e.py', encoding='utf-8').read().split('CHECK_JS = r"""')[1].split('"""')[0]
 PROBLEMS = []
-def tog(pg, tab):   # 1.0.59: Guardian, Chat, Social, Rankings are the first layer; people behind "Add" in the row of friends, groups behind the row in Rankings, the switches behind the last row of Guardian
+def tog(pg, tab):   # 1.0.60: Guardian has two sides (I guard | my Guardians), Chat too (private | groups), Social three (my page | friends | explore)
     if not pg.locator('.stabs').count(): pg.evaluate("BreathTest.A['tog-tab']({ dataset: { v: 'guard' } })"); pg.wait_for_timeout(120)
-    up = {'with': 'ranks', 'challenges': 'ranks', 'groups': 'ranks', 'gset': 'guard', 'people': 'chats', 'pages': 'feed'}.get(tab, tab); pg.click(f'.stabs [data-v={up}]'); pg.wait_for_timeout(120)
+    up = {'with': 'ranks', 'challenges': 'ranks', 'groups': 'ranks', 'gset': 'guard', 'gme': 'guard', 'people': 'chats', 'gchats': 'chats', 'pages': 'feed'}.get(tab, tab); pg.click(f'.stabs [data-v={up}]'); pg.wait_for_timeout(120)
+    if up == 'chats' and pg.locator('[data-a=chat-k]').count(): pg.click(f"[data-a=chat-k][data-v={'g' if tab == 'gchats' else 'dm'}]"); pg.wait_for_timeout(60)
+    if up == 'guard' and pg.locator('[data-a=gd-k]').count(): pg.click(f"[data-a=gd-k][data-v={'me' if tab in ('gset', 'gme') else 'i'}]"); pg.wait_for_timeout(60)
+    if tab == 'feed' and pg.locator('[data-a=soc-k]').count(): pg.click('[data-a=soc-k][data-v=friends]'); pg.wait_for_timeout(120)
     if tab == 'people': return pg.locator('.scr [data-a=tog-tab][data-v=people]').last.click() if pg.locator('#frRow').count() else None
     if tab == 'pages': pg.click('[data-a=soc-k][data-v=all]'); pg.wait_for_timeout(120)
     if tab in ('groups', 'gset', 'pages'): pg.locator(f'.scr [data-a=tog-tab][data-v={tab}]').last.click()
@@ -241,7 +244,7 @@ def guardians_flow(p, lang):
     if pg.locator('img[src=x]').count(): fail(f'{tag} names are not escaped (HTML injection)')
     if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} expected 2 Guardians')
     check(pg, tag + ' two guardians')
-    pg.click('#gsetGo'); check(pg, tag + ' guardian settings'); pg.locator('[data-a=g-edit][data-k=g]').first.click(); pg.fill('#gfName', 'Mamma Rosa'); pg.click('[data-a=gf-save]')
+    pg.click('[data-a=gd-k][data-v=me]'); pg.click('#gsetGo'); check(pg, tag + ' guardian settings'); pg.locator('[data-a=g-edit][data-k=g]').first.click(); pg.fill('#gfName', 'Mamma Rosa'); pg.click('[data-a=gf-save]')
     if pg.evaluate("window.BreathTest.D.guardians[0].name") != 'Mamma Rosa': fail(f'{tag} editing a Guardian failed')
     pg.locator('[data-a=g-send]').first.click(); pg.wait_for_timeout(300)
     if pg.evaluate("window.BreathTest.D.checkins.length") < 1: fail(f'{tag} sending an update was not logged')
@@ -253,7 +256,7 @@ def guardians_flow(p, lang):
     got = pg.evaluate("window.BreathTest.D.points") - pts0
     if got > 10 + 5 + 10: fail(f'{tag} cheer points are not capped (+{got})')   # 5 cheers x 2, plus at most a mission and a badge
     if pg.evaluate("window.BreathTest.D.cheersSent.length") != 7: fail(f'{tag} cheers not logged')
-    pg.click('#gsetGo'); pg.click('[data-a=ck-on]'); check(pg, tag + ' check-in on'); pg.select_option('select[data-a=ck-day]', '3')
+    pg.click('[data-a=gd-k][data-v=me]'); pg.click('#gsetGo'); pg.click('[data-a=ck-on]'); check(pg, tag + ' check-in on'); pg.select_option('select[data-a=ck-day]', '3')
     if pg.evaluate("window.BreathTest.D.settings.checkin.day") != 3: fail(f'{tag} check-in day not saved')
     pg.locator('[data-a=g-rm]').nth(1).click(); pg.click('[data-a=g-rm-no]')
     if pg.evaluate("window.BreathTest.D.guardians.length") != 2: fail(f'{tag} "No" still removed a Guardian')
@@ -422,7 +425,7 @@ def cloud_flow(p, lang):
     if pg.input_value('#pgBio') != 'On foot in Turin': fail(f'{tag} the public switch wiped the text')
     pg.click('[data-a=page-save]'); pg.wait_for_timeout(900)
     if state['page'] != {'pub': True, 'bio': 'On foot in Turin'}: fail(f'{tag} page not saved: {state["page"]}')
-    pg.click('[data-a=fl-open][data-v=friends]'); pg.wait_for_timeout(300); check(pg, tag + ' followers'); pg.click('button[data-a=fl-x]'); pg.click('[data-a=ppl-close]')
+    pg.click('[data-a=fl-open][data-v=friends]'); pg.wait_for_timeout(300); check(pg, tag + ' followers'); pg.click('button[data-a=fl-x]')
     # 1.0.49: the row comes by itself, also when my page was never opened since the start
     pg.evaluate("() => { const S = BreathTest.S; S.myPage = null; S.meSub = null; S.screen = 'home'; BreathTest.render(); }"); pg.click('nav [data-a=nav][data-v=me]'); pg.wait_for_timeout(500)
     if pg.locator('[data-a=me-sub][data-v=mod]').count() != 1: fail(f'{tag} the moderator does not see the reports in Settings')
@@ -433,7 +436,7 @@ def cloud_flow(p, lang):
     pg.wait_for_selector('[data-a=post-photo-x]', timeout=8000); check(pg, tag + ' new post'); pg.click('[data-a=post-send]'); pg.wait_for_timeout(1500)
     last = state['posted'][-1] if state['posted'] else {}
     if last.get('visibility') != 'public' or last.get('body') != 'Morning walk' or not str((last.get('photos') or [''])[0]).endswith('.jpg') or not state['up'] or not last.get('route'): fail(f'{tag} public photo post wrong: {str(last)[:200]}')
-    pg.click('[data-a=post-re][data-v=po1]'); pg.wait_for_timeout(400); check(pg, tag + ' reshare'); x = pg.evaluate("(() => { const e = document.querySelector('.ov .porig'); return e ? [e.clientHeight, e.scrollHeight] : [0, 1]; })()")
+    pg.click('[data-a=soc-k][data-v=friends]'); pg.wait_for_timeout(300); pg.click('[data-a=post-re][data-v=po1]'); pg.wait_for_timeout(400); check(pg, tag + ' reshare'); x = pg.evaluate("(() => { const e = document.querySelector('.ov .porig'); return e ? [e.clientHeight, e.scrollHeight] : [0, 1]; })()")
     if x[0] < x[1] - 2: fail(f'{tag} the post that is shared again is cut: {x[0]} of {x[1]} px are seen')
     pg.click('[data-a=post-send]'); pg.wait_for_timeout(900)
     if state['posted'][-1].get('reshare_of') != 'po1': fail(f'{tag} reshare not sent')
@@ -533,7 +536,7 @@ def cloud_flow(p, lang):
         pg.fill('#joinCode', code); pg.click('[data-a=join]'); pg.wait_for_timeout(600)
         exp = pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k] || window.I18N.en[k]", want).split('{')[0].strip()
         if exp and exp not in pg.inner_text('body'): fail(f'{tag} join {code}: message "{exp}" not shown')
-    tog(pg, 'guard'); pg.wait_for_timeout(500); check(pg, tag + ' guardian page'); pg.click(f'.gchips [data-v="{SUP}"]'); pg.wait_for_timeout(600); pg.click('[data-a=prof-more]'); pg.click('[data-a=live-rm-yes]'); check(pg, tag + ' remove confirm'); pg.click('[data-a=sure-yes]'); pg.wait_for_timeout(600)
+    tog(pg, 'gme'); pg.wait_for_timeout(500); check(pg, tag + ' guardian page'); pg.click(f'.gchips [data-v="{SUP}"]'); pg.wait_for_timeout(600); pg.click('[data-a=prof-more]'); pg.click('[data-a=live-rm-yes]'); check(pg, tag + ' remove confirm'); pg.click('[data-a=sure-yes]'); pg.wait_for_timeout(600)
     if not any(c[1].endswith('/rpc/leave_circle') and SUP in (c[2] or '') for c in calls): fail(f'{tag} removing a supporter did not call the server')
     if pg.locator(f'.gchips [data-v="{SUP}"]').count(): fail(f'{tag} removed supporter still listed')
     tog(pg, 'gset')
@@ -555,11 +558,11 @@ def cloud_flow(p, lang):
     pg.click('[data-a=req-yes][data-v=r1]'); pg.wait_for_timeout(900)
     if state['answered'] != [{'id': 'r1', 'accept': True}]: fail(f'{tag} accepting the request failed: {state["answered"]}')
     if 'luca.b' not in pg.inner_text('body'): fail(f'{tag} accepted friend not listed')
-    pg.evaluate('BreathTest.goBack()'); tog(pg, 'chats'); pg.click('[data-a=cv-new]'); pg.click('[data-a=id-edit]'); pg.fill('#idInput', 'taken.id'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
+    pg.evaluate('BreathTest.goBack()'); tog(pg, 'chats'); pg.click('[data-a=id-edit]'); pg.fill('#idInput', 'taken.id'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
     if pg.evaluate("(k) => window.I18N[window.BreathTest.D.lang][k]", 'idTaken') not in pg.inner_text('body'): fail(f'{tag} taken Breath ID message missing')
     pg.fill('#idInput', 'Hadi.T'); pg.click('[data-a=id-save]'); pg.wait_for_timeout(400)
     if '@hadi.t' not in pg.inner_text('body'): fail(f'{tag} new Breath ID not shown')
-    pg.evaluate('BreathTest.goBack()'); tog(pg, 'people'); pg.wait_for_timeout(300)
+    tog(pg, 'people'); pg.wait_for_timeout(300)
     # profiles, messages, Guardian nudge, notifications bell (1.0.10)
     pg.click('[data-a=ppl-open][data-v=p-ana]'); pg.wait_for_timeout(600); check(pg, tag + ' profile')
     txt = pg.inner_text('body')
@@ -631,7 +634,8 @@ def cloud_flow(p, lang):
     if pg.input_value('#cvIn') != 'half-typed': fail(f'{tag} a background refresh wiped the text being typed')
     pg.click('[data-a=cv-close]'); pg.wait_for_timeout(300)
     tog(pg, 'chats'); pg.wait_for_timeout(500)
-    if 'See you at 8' not in pg.inner_text('body') or 'Turin commuters' not in pg.inner_text('body'): fail(f'{tag} chats list does not show the conversation and the group')
+    one = pg.inner_text('body'); tog(pg, 'gchats'); two = pg.inner_text('.scr')
+    if 'See you at 8' not in one or 'Turin commuters' not in two or 'See you at 8' in two: fail(f'{tag} chats list does not show the conversation and the group')
     else: check(pg, tag + ' chats list')
     tog(pg, 'people'); pg.wait_for_timeout(300)
     pg.click('[data-a=ppl-open][data-v=p-kid]'); pg.wait_for_timeout(600); pg.click('[data-a=p-open]'); pg.wait_for_timeout(100); pg.click('[data-a=gl-all]'); pg.wait_for_timeout(100); check(pg, tag + ' guardian tools')

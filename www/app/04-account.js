@@ -43,7 +43,7 @@ let galBusy = false;
 async function syncGallery() { if (!Cloud.enabled || !D.cloud.uid || galBusy || !D.profile.onboarded) return; if (D.galHold) { delete D.galHold; await restorePics(); if (D.galHold) return; } galBusy = true;
   try { const show = !isYoung() && profVis().photo === 'friends'; if (show) for (let i = 0; i < D.photos.length; i++) if (!D.gal[i]) { const src = D.photos[i], path = await Cloud.uploadPost(await (await fetch(await Pics.get(strKey(src)) || src)).blob()), k = D.photos.indexOf(src); if (k >= 0) { D.gal[k] = path; save(); } }
     const L = show ? D.gal.filter(Boolean) : [], sig = L.join(); if (D.galSent !== sig) { await Cloud.pagePhotos(L); D.galSent = sig; save(); if (S.myPage) S.myPage.photos = L; } } catch (e) { /* tried again at the next sync */ } galBusy = false; }
-async function photosChanged() { save(); render(true); await cloudSync(); await syncGallery(); if (S.person === D.cloud.uid) openPerson(D.cloud.uid, D.profile.name); }
+async function photosChanged() { save(); render(true); await cloudSync(); await syncGallery(); if (S.person === D.cloud.uid) openPerson(D.cloud.uid, D.profile.name); else if (S.screen === 'together') loadMe(); }
 async function syncReports() {
   if (!Cloud.enabled) return;
   for (const r of D.reports) {

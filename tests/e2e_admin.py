@@ -46,10 +46,10 @@ with sync_playwright() as p:
         pg.click('.lrow[data-a=my-page]'); w(500); pg.click('[data-a=page-edit]'); w(100); check(pg, tag + ' name'); shot('5'); pg.fill('#pgName', 'Hadi G'); pg.click('[data-a=page-pub]'); w(100); ok(pg.input_value('#pgName') == 'Hadi G', f'{tag} the switch wipes the name')
         ok(pg.input_value('#pgId') != '', f'{tag} my Breath ID is not on Edit page');
         pg.fill('#pgName', '  '); pg.click('[data-a=page-save]'); w(200); ok(pg.locator('#pgName').count() == 1 and J("BreathTest.D.profile.name") not in ('', '  '), f'{tag} an empty name was taken'); pg.fill('#pgName', 'Hadi G'); pg.click('[data-a=page-save]'); w(900)
-        ok(J("BreathTest.D.profile.name") == 'Hadi G' and DB['prof'].get('display_name') == 'Hadi G', f'{tag} name not saved: {DB["prof"].get("display_name")}'); pg.click('[data-a=ppl-close]')
+        ok(J("BreathTest.D.profile.name") == 'Hadi G' and DB['prof'].get('display_name') == 'Hadi G', f'{tag} name not saved: {DB["prof"].get("display_name")}'); J("BreathTest.goBack()"); ok(J("BreathTest.S.screen") == 'me', f'{tag} back from my page')
         # ---- Guardians: each other's, added by hand, asked
         both = {'user_id': 'g1', 'name': 'Sara', 'role': 'member', 'week_km': 5, 'last_active': None}; fr = {'user_id': 'g1', 'name': 'Sara', 'handle': 'sara', 'guards_me': True, 'i_guard': True, 'since': NOW, 'avatar': None}; one = '1' if lang == 'en' else '۱'
-        def guard(): J("BreathTest.A['tog-tab']({ dataset: { v: 'guard' } })"); pg.click('nav [data-v=home]'); w(100); J("loadPeople().then(() => loadProm(true)).then(() => { go('together'); BreathTest.S.togTab = 'guard'; BreathTest.render(); })"); w(500)
+        def guard(): J("BreathTest.A['tog-tab']({ dataset: { v: 'guard' } })"); pg.click('nav [data-v=home]'); w(100); J("loadPeople().then(() => loadProm(true)).then(() => { go('together'); BreathTest.S.togTab = 'guard'; BreathTest.S.guardK = 'me'; BreathTest.render(); })"); w(500)
         for server in ('new', 'old'):
             DB['circle'] = [dict(both, both_ways=True) if server == 'new' else both]; DB['friends'] = [fr] if server == 'old' else []; guard()
             ok(pg.locator('[data-a=pr-new]').count() == 1 and pg.locator('.prc [data-a=g-add]').count() == 0, f'{tag} {server}: each other\'s Guardian counts as none'); ok(one in pg.inner_text('#guardN'), f'{tag} {server} count'); ok(J("iGuardL().length") == 1, f'{tag} {server}: I guard her too'); check(pg, f'{tag} both {server}')
@@ -64,7 +64,7 @@ with sync_playwright() as p:
             for k in range(1, 7): Tt('touchMove', X + dx * k / 6, Y + k / 3); w(15)
             Tt('touchEnd'); w(250)
         pull(25); ok(pg.locator('.mini:not(.sm)').count() == 1 and J("BreathTest.S.screen") != 'track', f'{tag} a short pull'); pull(-90); ok(pg.locator('.mini:not(.sm)').count() == 1, f'{tag} a pull to the left'); pull(120); ok(pg.locator('.mini.sm').count() == 1, f'{tag} pulling right does not make it small')
-        check(pg, tag + ' small bar'); shot('9'); J("BreathTest.A['my-page']()"); w(500); shot('10'); B, m = pg.locator('[data-a=ppl-close]').bounding_box(), pg.locator('.mini.sm').bounding_box(); ok(m['y'] > B['y'] + B['height'] + 60 and m['x'] + m['width'] >= 355, f'{tag} the small bar covers the way back {B} {m}')
+        check(pg, tag + ' small bar'); shot('9'); J("openPerson(BreathTest.D.cloud.uid, 'x')"); w(500); shot('10'); B, m = pg.locator('[data-a=ppl-close]').bounding_box(), pg.locator('.mini.sm').bounding_box(); ok(m['y'] > B['y'] + B['height'] + 60 and m['x'] + m['width'] >= 355, f'{tag} the small bar covers the way back {B} {m}')
         J("document.elementFromPoint(%f, %f).closest('[data-a]').click()" % (B['x'] + B['width'] / 2, B['y'] + B['height'] / 2)); w(200); ok(J("!BreathTest.S.person"), f'{tag} the way back is not free'); a = pg.inner_text('#miniT'); [w(250) for _ in range(20) if pg.inner_text('#miniT') == a]; ok(pg.inner_text('#miniT') != a, f'{tag} the time stands still'); pg.click('.mini.sm'); w(150); ok(pg.locator('.mini:not(.sm)').count() == 1, f'{tag} it does not come back'); pg.click('[data-a=mini-small]'); w(100); ok(pg.locator('.mini.sm').count() == 1, f'{tag} the button for it')
         errs = [x for x in errs if '404' not in x]   # the older server was asked on purpose
         ok(not errs, f'{tag} errors {errs[:3]}'); b.close()

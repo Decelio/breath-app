@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.60 (2026-12-31, built, not released yet)
+His report of the evening: "strange new faults in this version". **Server unchanged (1.0.59).**
+- Steps after a new installation: the counter of the phone begins at zero, and the steps the account already knew of that day were thrown away. Now the day goes on from there (D.stepPlus).
+- The permission for Health Connect goes with the app, and nobody said so. Now the page "Welcome back" offers to connect the watch, and Home says when the app of a watch is on the phone but its steps do not arrive.
+- One number of kilometres for a day (dayWay): Home counted all steps (6.7), History only the recorded ways (2.2). Now Home, History, the calendar and the page of the day say the same, and History names the rest: "Other steps".
+- The ring at night was white on white when the goal was reached: now gold, with a tick.
+- A fault of 1.0.59: the title of the backup page read "Welcome back". Repaired; the tool that writes texts now refuses a key that exists.
+- Guardian has two tabs beside each other: the people I guard, my Guardians. Each shows its own number, a message opens the right one.
+- Chat has two tabs: private, groups. My Breath ID stands on top.
+- Social begins with my own page, then friends, then explore.
+Moved: my page from the small picture into Social (the picture leads there); my ID from "new chat" to the top of Chat; the plus into the head of Social. Removed: nothing.
+
 ## 1.0.59 (2026-12-31)
 **Server: run supabase/update-1.0.59.sql (from 1.0.55), and deploy the push function again (a new kind of message).**
 - Installed again without losing anything (his report of 31 December: he removed Breath, installed it from Google Play, signed in, and others no longer saw his posts). (1) A Guardian who is not also a friend saw an empty page: now a Guardian sees what a friend sees. (2) An error looked like "no posts": now it is said, with "try again". (3) A new installation overwrote the settings of the account with its own first ones (age, who sees what, pictures of the page): now the account wins, and the server never lets a known age be wiped. (4) After signing in one page says what came back and what did not. (5) Routes that were in posts come back from there. (6) tests/e2e_again.py plays "remove, install, sign in" before every release.

@@ -48,7 +48,7 @@ with sync_playwright() as p:
         N = DB['new'][-1] if DB['new'] else {}; ok(len(N.get('photos') or []) == 6 and N.get('route') and N['extra'].get('ra') == 1, f'{tag} sent: {len(N.get("photos") or [])} photos, extra {N.get("extra")}'); ok(J("BreathTest.D.drafts.length") == 0, f'{tag} the draft stays after sending')
         J("BreathTest.A['post-new']({ dataset: { v: 'w1' } })"); w(300); J("BreathTest.goBack()"); w(80); ok(Sx('posting') is None and Sx('leave') is None, f'{tag} nothing written: no question')
         # a post that is already there: the route first, "Edit" moves photos
-        J("BreathTest.S.screen = 'together'; BreathTest.S.togTab = 'feed'; BreathTest.S.feedList = null; loadFeed()"); w(600); ok(J("[...document.querySelectorAll('.pcard .csl')].findIndex((x) => x.querySelector('.rmap, .rmh, svg'))") == 0, f'{tag} feed: the route is not first')
+        J("BreathTest.S.screen = 'together'; BreathTest.S.togTab = 'feed'; BreathTest.S.soc = 'friends'; BreathTest.S.feedList = null; loadFeed()"); w(600); ok(J("[...document.querySelectorAll('.pcard .csl')].findIndex((x) => x.querySelector('.rmap, .rmh, svg'))") == 0, f'{tag} feed: the route is not first')
         # 1.0.41: two fingers enlarge a photo, a hard swipe moves one photo, the heart is red
         cd = pg.context.new_cdp_session(pg); cd.send('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 5}); J("document.querySelector('.pmw').scrollIntoView({ block: 'center' })"); w(100); q = pg.locator('.pmw').first.bounding_box(); X, Y = q['x'] + q['width'] / 2, q['y'] + q['height'] / 2
         tch = lambda typ, *pt: cd.send('Input.dispatchTouchEvent', {'type': typ, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(pt)]})

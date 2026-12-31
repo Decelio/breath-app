@@ -87,9 +87,9 @@ def run(lang, theme, full):
             click('[data-a=nav][data-v=together]'); check('together empty')
             click('[data-a=g-add]'); check('guardian form'); click('[data-a=gf-via][data-v=email]'); check('guardian form email')
             pg.fill('#gfName', 'Mum'); pg.fill('#gfEmail', 'mum@example.com'); click('[data-a=gf-save]'); check('together with guardian')
-            click('#gsetGo'); check('guardian settings'); click('[data-a=g-add][data-k=s]'); pg.fill('#gfName', 'Luca'); click('[data-a=gf-save]')
-            click('.scr [data-a=tog-tab][data-v=guard]'); check('somebody I support'); click('[data-a=s-cheer]'); check('cheer picker'); click('[data-a=cheerpick-close]')
-            click('#gsetGo'); click('[data-a=ck-on]'); check('check-in on'); click('[data-a=g-rm]'); check('remove confirm'); click('[data-a=g-rm-yes]'); check('after remove'); click('.scr [data-a=tog-tab][data-v=guard]')
+            click('[data-a=gd-k][data-v=me]'); click('#gsetGo'); check('guardian settings'); click('[data-a=g-add][data-k=s]'); pg.fill('#gfName', 'Luca'); click('[data-a=gf-save]')
+            click('.scr [data-a=tog-tab][data-v=guard]'); click('[data-a=gd-k][data-v=i]'); check('somebody I support'); click('[data-a=s-cheer]'); check('cheer picker'); click('[data-a=cheerpick-close]')
+            click('[data-a=gd-k][data-v=me]'); click('#gsetGo'); click('[data-a=ck-on]'); check('check-in on'); click('[data-a=g-rm]'); check('remove confirm'); click('[data-a=g-rm-yes]'); check('after remove'); click('.scr [data-a=tog-tab][data-v=guard]')
             click('.stabs [data-v=ranks]'); click('[data-a=ch-join]'); check('challenge joined')
             click('[data-a=nav][data-v=me]'); check('me')
             for sub in ['photos', 'badges', 'reports', 'settings', 'tools', 'data', 'support', 'about']:

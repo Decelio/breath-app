@@ -9,7 +9,7 @@ function stepsToday() { return native ? (D.steps.date === today() ? D.steps.toda
 // One place computes the numbers that several screens show, so they can never disagree.
 // Asked every five seconds, so each number is worked out only when it is on the screen.
 const LIVE = {
-  stepsToday: () => num(stepsToday()), stepsLeft: () => stepsLeft(), stepsGoal: () => num(D.profile.goalSteps || 6000), stepsKm: () => num(stepsToday() * 0.00075, 1) + ' ' + t('km'), kcal: () => kcalTxt(dayKcal(today())),
+  stepsToday: () => num(stepsToday()), stepsLeft: () => stepsLeft(), stepsGoal: () => num(D.profile.goalSteps || 6000), stepsKm: () => num(dayWay(today()).km, 1) + ' ' + t('km'), kcal: () => kcalTxt(dayKcal(today())),
   weekCo2: () => co2Txt(sum(weekActs(), (a) => a.co2 || 0)),
   actSteps: () => num(S.trk ? trkSteps() : 0), streak: () => num(streak()), points: () => num(D.points),
   score: () => num(earth().score), weekKm: () => num(earth().km, 1), totalKm: () => num(sum(D.acts, (a) => a.km), 1),
@@ -20,10 +20,16 @@ function refreshLive() {
   document.querySelectorAll('[data-live]').forEach((el) => { const k = el.dataset.live, x = k in v ? v[k] : v[k] = LIVE[k] && LIVE[k](); if (x !== undefined && el.textContent !== x) el.textContent = x; });
   document.querySelectorAll('[data-ring]').forEach((el) => {
     const pct = el.dataset.ring === 'steps' ? Math.min(1, stepsToday() / (D.profile.goalSteps || 6000)) : 0;
+    const dn = document.querySelector('.rdone'); if (dn) dn.hidden = pct < 1;
     const C = 2 * Math.PI * (+el.getAttribute('r') || 54); el.setAttribute('stroke-dasharray', (pct * C).toFixed(1) + ' ' + C.toFixed(1));
   });
 }
 function dayKm(key) { return sum(onDay(key), (a) => a.km); }
+// 1.0.60: ONE number of kilometres for a day, on Home, in History, in the calendar and on the page of the day (his report of 2026-12-31: 6.7 here, 2.2 there).
+// Rides as recorded; on foot the larger of the recorded ways and all steps of the day. est = the steps decide, or a way was only estimated.
+const STEP_KM = 0.00075;
+function dayWay(k) { const L = onDay(k), foot = sum(L.filter((a) => a.kind !== 'bike'), (a) => a.km), ride = sum(L.filter((a) => a.kind === 'bike'), (a) => a.km), st = daySteps(k) * STEP_KM, km = ride + Math.max(foot, st);
+  return { km, est: st > foot || L.some((a) => a.est), rest: Math.max(0, st - foot), steps: daySteps(k) }; }
 // A day on which the sapling was looked after: enough steps, ten minutes or a kilometre of activity, or the goal. Once noted in D.wet it stays, also if the daily minimum changes later.
 const soilMin = () => D.settings.soilMin || 1000, enoughAct = (a) => (a.secs || 0) >= 600 || (a.km || 0) >= 1 || a.ts < (D.soilFrom || 0);
 // after a rest of three days or more, half is enough for three days
@@ -99,6 +105,8 @@ const okSteps = (v) => { v = Math.round(+v || 0); return v > 0 && v <= 1e5 ? v :
 // 1.0.23: clear the impossible days an older version may have written (and the goal they 'reached')
 for (const k of Object.keys(D.stepHist || {})) if (D.stepHist[k] > 1e5) { D.stepHist[k] = 0; if (D.goalDays && D.goalDays[k]) { delete D.goalDays[k]; D.points = Math.max(0, D.points - 20); } }
 if (D.steps && D.steps.today > 1e5) D.steps.today = 0;
+// 1.0.60: a new installation counts from zero. What the account already knew of this day (before the app was removed) is added, so the day is not cut in two.
+const plusOf = (k) => (D.stepPlus && D.stepPlus.d === k ? D.stepPlus.n : 0);
 function applyDaily(today, key, days) {
   const st = D.steps; if (days) for (const k of Object.keys(days)) { const v = okSteps(days[k]); if (v > (D.stepHist[k] || 0) || k !== key) D.stepHist[k] = v; }
   if (key) { st.date = key; st.today = okSteps(today); D.stepHist[key] = st.today; }
@@ -108,7 +116,7 @@ function applyDaily(today, key, days) {
 }
 function onSteps(v, today, key) {
   D.steps.last = v;
-  if (today != null) { applyDaily(Math.max(today, key === D.steps.date ? (S.hcToday || 0) : 0), key); return; }
+  if (today != null) { applyDaily(Math.max(today + plusOf(key), key === D.steps.date ? (S.hcToday || 0) : 0), key); return; }
   // fallback for an old native build without the log
   const st = D.steps, k = dk(Date.now());
   if (st.date !== k) { st.date = k; st.base = v; } else if (v < (st.lastRaw || 0)) { st.base = v - ((st.lastRaw || 0) - st.base); }
@@ -153,6 +161,8 @@ const hcName = (x) => HC_APPS[x.id] || HC_APPS[x.name] || (/^android$|healthdata
 // the way of the steps, one line for each station (1.0.47): the app of the watch, its permission, Breath's permission, the last steps. The first station that fails says what to do.
 const WATCHERS = ['com.sec.android.app.shealth', 'com.google.android.apps.fitness', 'com.fitbit.FitbitMobile', 'com.garmin.android.apps.connectmobile', 'com.huami.watch.hmwatchmanager', 'com.xiaomi.wearable', 'com.mi.health', 'com.withings.wiscale2', 'fi.polar.polarflow'];
 async function watchLook() { if (!Sys || !Sys.watchApps) return; try { S.hcApps = await Sys.watchApps(); } catch (e) { S.hcApps = null; } }
+// the phone has the app of a watch, but its steps do not reach Breath: said on Home (1.0.60), not only on a page nobody opens
+function watchGap() { if (!native || !Health || !S.hcApps || D.hwNo > Date.now()) return null; const L = S.hcApps.apps || [], w = L.find((a) => WATCHERS.includes(a.id)); if (!w) return null; if (!D.settings.health) return { name: w.name, off: 1 }; if (!Array.isArray(S.hcSrc)) return null; const g = S.hcSrc.find((x) => x.id === w.id); return g && g.day > 0 || stepsToday() < 1000 ? null : { name: w.name }; }
 function vHcChain() { const Q = S.hcApps; if (!Q) return ''; const L = Q.apps || [], w = WATCHERS.map((id) => L.find((a) => a.id === id)).filter(Boolean).sort((a, b) => (b.state === 'ok') - (a.state === 'ok') || (b.state !== 'no') - (a.state !== 'no'))[0], wear = L.find((a) => a.id === 'com.samsung.android.app.watchmanager'), n = w ? w.name : 'Samsung Health', got = (S.hcSrc || []).find((x) => w && x.id === w.id);
   const row = (ok, txt, bad, help, btn) => `<div class="row" style="gap:10px;align-items:flex-start"><span class="pill ${ok ? 'c-green' : 'c-sun'}" style="flex:none">${ok ? ic('check', 14) : '!'}</span><div class="grow"><b>${ok ? txt : bad}</b>${ok || !help ? '' : `<div style="line-height:1.7">${help}</div>${btn || ''}`}</div></div>`, open = (id, l) => `<button class="btn sm soft" data-a="hc-open" data-v="${id}" style="margin-top:6px">${l}</button>`, sam = !w || w.id === WATCHERS[0];
   const R = [row(!!w, tf('hwApp', { n }), tf('hwAppX', { n }), tf(wear ? 'hwAppNo' : 'hwAppNo2', { n }), `<button class="btn sm soft" data-a="hc-shop" style="margin-top:6px">${t('hwShop')}</button>`)];
@@ -164,7 +174,7 @@ function vHcState() { if (!D.settings.health) return ''; const L = S.hcSrc;
   if (S.hcErr) return `<div class="tint c-sun col" style="gap:8px"><b>${t('hcStop')}</b><div>${t('hcStopH')}</div><button class="btn sm" data-a="hc">${t('hcAgain')}</button><small class="mut" dir="ltr" style="overflow-wrap:anywhere">${esc(S.hcErr)}</small></div>`;
   if (!L) return '<div class="skel"></div>';
   return `<div class="tint c-green col" style="gap:8px"><b>${t('hcFrom')}</b>${L.length ? L.map((x) => `<div class="row between" style="gap:10px"><span class="grow"><b dir="auto">${esc(hcName(x))}</b><br><small class="mut">${ago(x.at)}</small></span><b>${num(Math.round(x.day))} ${t('steps')}</b></div>`).join('') : `<div>${t('hcEmpty')}</div>`}<div class="mut" style="line-height:1.7">${t('hcNoWatch')}</div></div>${L.length ? `<div class="tint c-sky" style="line-height:1.7"><b>${t('hcSureT')}</b> ${t('hcSure')}</div>` : ''}`; }
-function pushWidget() { if (!Steps || !Steps.setWidget) return; Steps.setWidget({ goal: D.profile.goalSteps || 6000, title: t('stepsForEarthToday'), sub: t('wSub'), hcToday: S.hcToday || 0 }).catch(() => {}); }
+function pushWidget() { if (!Steps || !Steps.setWidget) return; Steps.setWidget({ goal: D.profile.goalSteps || 6000, title: t('stepsForEarthToday'), sub: t('wSub'), hcToday: Math.max(S.hcToday || 0, plusOf(today()) ? stepsToday() : 0) }).catch(() => {}); }
 // Final daily steps = the larger of Breath's own sensor log and Health Connect (never both added).
 async function syncDaily() {
   let own = null, hc = null;
@@ -174,9 +184,10 @@ async function syncDaily() {
   if (hc) for (const [d, v] of Object.entries(hc)) days[d] = Math.max(days[d] || 0, v);
   // days that came from the watch stay when the phone counted less, or when Health Connect does not answer once
   if (D.settings.health) for (const d of Object.keys(days)) if (d !== key) days[d] = Math.max(days[d] || 0, okSteps(D.stepHist[d]));
+  if (own && days[D.stepPlus && D.stepPlus.d] != null) days[D.stepPlus.d] = Math.max(days[D.stepPlus.d], ((own.days || {})[D.stepPlus.d] || 0) + D.stepPlus.n);
   if (hc) S.hcToday = Math.round(hc[key] || 0);
   pushWidget();
-  if (own || hc) { S.stepSrc = hc && (hc[key] || 0) > ((own && own.today) || 0) ? 'hc' : 'phone'; applyDaily(Math.max((own && own.today) || 0, (hc && hc[key]) || 0), key, days); }
+  if (own || hc) { S.stepSrc = hc && (hc[key] || 0) > ((own && own.today) || 0) ? 'hc' : 'phone'; applyDaily(Math.max(((own && own.today) || 0) + plusOf(key), (hc && hc[key]) || 0), key, days); }
 }
 let stepsListening = false;
 async function startSteps() {

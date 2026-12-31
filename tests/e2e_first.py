@@ -25,13 +25,13 @@ with sync_playwright() as p:
         for _ in range(4): pg.click('[data-a=impact-next]'); w(60)
         if n % 3:
             for _ in range(8): drain(); w(150)
-        J("() => { BreathTest.S.feedList = null; BreathTest.S.togTab = 'feed'; BreathTest.A.nav({ dataset: { v: 'together' } }); }")
+        J("() => { BreathTest.S.feedList = null; BreathTest.S.togTab = 'feed'; BreathTest.S.soc = 'friends'; BreathTest.A.nav({ dataset: { v: 'together' } }); }")
         for _ in range(40): w(50); drain(2)
         for _ in range(8): drain(); w(120)
         x = pg.inner_text('.scr'); ok('Loading' not in x and 'post 1' in x, f'[{n}] the posts are there but not on the screen: {x[:80]!r} {J("typeof BreathTest.S.feedList")}'); ok(not [e for e in errs if 'JS' in e], f'[{n}] {errs[:2]}')
         if n < 2:   # the first question is never answered: it is asked again by itself; the next start shows the last posts at once; no answer at all: a button, no endless waiting
-            hold.clear(); feeds.clear(); J("() => { BreathTest.S.feedList = null; BreathTest.A.nav({ dataset: { v: 'home' } }); BreathTest.S.togTab = 'feed'; BreathTest.A.nav({ dataset: { v: 'together' } }); }"); w(500); hold.clear(); ok(pg.locator('.scr .skel').count() > 0 or 'post 1' in pg.inner_text('.scr'), f'[{n}] nothing is shown while it waits'); w(3200); ok(len(feeds) == 2, f'[{n}] asked {len(feeds)} times'); drain(); w(300); drain(); w(300); ok('post 1' in pg.inner_text('.scr'), f'[{n}] the second question did not help'); w(1800)
-            hold.clear(); pg.reload(); w(900); J("() => { BreathTest.S.togTab = 'feed'; BreathTest.A.nav({ dataset: { v: 'together' } }); }"); w(250); ok('post 1' in pg.inner_text('.scr'), f'[{n}] the last posts are not there at once: {pg.inner_text(".scr")[:90]!r}')
+            hold.clear(); feeds.clear(); J("() => { BreathTest.S.feedList = null; BreathTest.A.nav({ dataset: { v: 'home' } }); BreathTest.S.togTab = 'feed'; BreathTest.S.soc = 'friends'; BreathTest.A.nav({ dataset: { v: 'together' } }); }"); w(500); hold.clear(); ok(pg.locator('.scr .skel').count() > 0 or 'post 1' in pg.inner_text('.scr'), f'[{n}] nothing is shown while it waits'); w(3200); ok(len(feeds) == 2, f'[{n}] asked {len(feeds)} times'); drain(); w(300); drain(); w(300); ok('post 1' in pg.inner_text('.scr'), f'[{n}] the second question did not help'); w(1800)
+            hold.clear(); pg.reload(); w(900); J("() => { BreathTest.S.togTab = 'feed'; BreathTest.S.soc = 'friends'; BreathTest.A.nav({ dataset: { v: 'together' } }); }"); w(250); ok('post 1' in pg.inner_text('.scr'), f'[{n}] the last posts are not there at once: {pg.inner_text(".scr")[:90]!r}')
             J("() => { BreathTest.S.feedList = 'error'; BreathTest.render(); }"); ok(pg.locator('[data-a=feed-again]').count() == 1, f'[{n}] no way to try again')
         b.close()
 print('first visit checks passed' if not BAD else f'{len(BAD)} failed'); sys.exit(bool(BAD))
