@@ -1,11 +1,21 @@
 # Changelog
 
-## 1.0.58 (not released; branch work/1.0.58, the number inside the app is still 1.0.57)
+## 1.0.58 (2026-12-31, built, waits for his yes)
 Server unchanged (1.0.55).
+- What a Guardian sees is right (his report of 31 December: days with a zero although he had been active; only minutes). (1) Steps and calories of a day are shared only after a yes; without it the days without a recorded way were drawn as 0. Now they are "?" = no news, with one sentence. (2) A new installation, where nobody had answered yet, switched that yes off on the server: no longer. (3) An error or a list that was still on its way looked like fourteen zeros: now it is said. (4) Two uploads at the same moment could drop an activity that was saved in between: repaired, and every six hours the last 14 days are compared with the server and sent again if missing.
+- The chart of a Guardian shows kilometres, steps, calories or minutes, whatever is shared; the day shows all of them.
+- "See what my Guardians see" (Social, Guardian): the same page, filled with what the server really has. There Breath asks once, in plain words, whether steps may be seen too.
+- A promise has three steps on both sides: promise, seen, result; one wide button for each person.
+- Rankings also at the top of Social, Together (the race of the week stands in the same card); the way through History stays.
+- On Guardian and Together the sapling stands at the end of the page and no longer over the buttons.
+- A walk that came without its route while Android does not allow "all the time": Home says so first, before "we saved your walk"; looked at again each time Breath is opened.
+- "This week" in Health begins on the same day as on Home (Saturday in the Persian calendar): Home said 142 minutes, Health 85.
+- Surprises: thirteen, and four that belong to a day of the year, each with two texts. The sapling opens the assistant 0.3 s later so that ten taps can be counted.
+- Invitations lead to decelio.com/breath.html#get: first the group of testers, then the test version on Google Play.
 - Night of 2026-12-30, what a person types is understood: a phone number written with Persian or Arabic digits, or pasted with invisible signs, dots or slashes, was refused; the number of a Guardian written like that opened WhatsApp without a person. The same digits work now in invitation codes, in the Breath ID, in the e-mail address and in the weight (Arabic ones).
 - Looking for a group whose name has exactly eight letters or digits ("Cyclists") said "link not valid", because it was taken for a code. Now a code is tried first and then the name.
 - Search in chats and messages: ي and ی, ك and ک, a half space, a space or nothing, é and e, ۱۲ and 12 are the same. People, groups, pages, cities and addresses: asked as typed, and once more with plain letters when nothing was found.
-Moved or removed: nothing.
+Moved: the race of the week, inside the same page, from "Your challenges" into the card of the rankings; the sapling on two pages. Without the yes for steps, "quiet days" and "days in a row" are no longer shown to a Guardian, because they cannot be known. Removed: nothing.
 
 ## 1.0.57 (2026-12-30)
 Server unchanged (1.0.55). The push function has the three languages again: deploy it once more, until then notifications in Italian, German and Dutch come in English.

@@ -44,9 +44,11 @@ window.Tree = (() => {
   // ---------- the button on every main screen ----------
   function fab() {
     // only on the main pages (not in settings lists or sheets, where it would cover buttons)
-    if (!MAIN.includes(S.screen) || S.meSub || S.cv || S.tt || S.group || S.person || S.post || S.posting || S.chNew || S.detail || S.remFor || D.settings.ttOff) return '';
+    if (!MAIN.includes(S.screen) || (S.screen === 'together' && ['guard', 'with'].includes(S.togTab)) || S.meSub || S.cv || S.tt || S.group || S.person || S.post || S.posting || S.chNew || S.detail || S.remFor || D.settings.ttOff) return '';
     return `<button class="tt-fab ${S.ttReact ? 'react' : ''}" data-a="tt-open" aria-label="${t('ttAsk')}">${window.Nafi(mood(), 62, level())}</button>${S.ttSay && S.screen !== 'together' ? `<div class="tt-say" role="status" data-a="tt-open">${esc(S.ttSay)}</div>` : ''}`;
   }
+  // Guardian and Together are full of buttons: there it stands at the end of the page (1.0.58)
+  const row = () => D.settings.ttOff ? '' : `<button class="tt-row" data-a="tt-open">${window.Nafi(mood(), 56, level())}<span>${t('ttAsk')}</span></button>`;
   // a short line the first time you open each screen today, then it stays quiet
   function greet(screen) {
     if (!MAIN.includes(screen) || D.settings.ttOff) return;
@@ -75,6 +77,7 @@ window.Tree = (() => {
   const AI = !!(window.BREATH_CONFIG || {}).assistant;   // the paid AI answers are off until the owner turns them on in config.js
   async function ask(q, key) {
     const T = S.tt; if (!T || !q.trim() || T.busy) return;
+    if (!key && window.BreathApp.eggAsk(q)) return;
     T.msgs.push({ me: true, text: q.trim() }); T.busy = true; render(true); bottom();
     const local = (key && answerKey(key)) || answerLocal(q);
     if (local) { await new Promise((r) => setTimeout(r, 350)); T.msgs.push({ text: local }); }
@@ -152,6 +155,6 @@ window.Tree = (() => {
     'tt-show': () => { D.settings.ttOff = false; save(); render(true); }
   });
   document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'ttIn' && e.key === 'Enter') A['tt-send'](); });
-  return { fab, vSheet, greet, react, say, answerLocal, stats };
+  return { row, fab, vSheet, greet, react, say, answerLocal, stats };
 })();
 }

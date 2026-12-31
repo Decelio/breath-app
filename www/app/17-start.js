@@ -18,11 +18,11 @@ if (AppP) {
   if (IOS && Notif && Notif.addListener) Notif.addListener('localNotificationActionPerformed', (a) => { let i = +((a && a.notification) || {}).id; if (i > 1000 && i < 2000) i -= 1000; if (i === 101 || (i >= 210 && i <= 217)) onLink('breath://open?care=' + i); });
   AppP.addListener('appUrlOpen', (e) => onLink(e && e.url));
   try { AppP.getLaunchUrl().then((r) => { if (r && r.url) onLink(r.url); }).catch(() => {}); } catch (e) {}
-  AppP.addListener('resume', () => { updLook(); if (S.hcHelp) watchLook().then(syncDaily).then(() => S.hcHelp && render(true)); else syncDaily(); pullAuto(); updateSoil(); refreshLive(); if (S.screen === 'home') render(true); if (S.screen === 'together' && !Array.isArray(S.feedList)) loadFeed(); cloudSync(); });
+  AppP.addListener('resume', () => { updLook(); if (D.settings.autoGps) gpsLook(); if (S.hcHelp) watchLook().then(syncDaily).then(() => S.hcHelp && render(true)); else syncDaily(); pullAuto(); updateSoil(); refreshLive(); if (S.screen === 'home') render(true); if (S.screen === 'together' && !Array.isArray(S.feedList)) loadFeed(); cloudSync(); });
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).
 // what chat.js (loaded next) needs from inside this block
-window.BreathApp = { morph, chatSeen, face, loadFaces, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText, cardTag, cardMap, socKeep: () => socKeep(), fillCards: () => { fillCards(); fillMoving(); } };
+window.BreathApp = { eggAsk: (q) => eggWord(EGG_ASK, q) && (egg(9), true), morph, chatSeen, face, loadFaces, S, D, t, tf, esc, ic, num, LOC, render, toast, haptic, ICON, A, openPerson, loadGroups, loadGroupTab, isYoung, go, plug, native, save, onLink, openLink, stepsToday, streak, level, INFO_T, shareText, KINDS, cardText, cardTag, cardMap, socKeep: () => socKeep(), fillCards: () => { fillCards(); fillMoving(); } };
 if (!native && (!WEBAPP || location.hostname === 'localhost')) window.BreathTest = { cofDays, tinyAct, A, rangeActs, voiceRange, dailyDir, statPing, backupText, planTick, gpOpen, loadGroups, loadDuels, daysAgo, stepReport, cloudSync, openTrack, trkStart, trkFinish, monthOf, INFO_T, twinPing, twinJoin, planOpen, planFind, planHere, postRoute, postSk, doVoice, voiceHeard, simplify, feed, parseLine, openShare, shareTpls, cropAsk, D, S, refreshNow, privateRoute, hav, drawShare, render, save, autoSegments, autoKm, onLink, trackToAct, goBack, BACK, combineActs, partAct, handleVoice, onVoice };
 document.addEventListener('visibilitychange', () => { if (WEBAPP && recording() && S.trk.state === 'run') { const T = S.trk; if (document.hidden) T.hidAt = Date.now(); else { keepAwake(true); if (T.hidAt && Date.now() - T.hidAt > 15000) { T.brk = true; toast(t('webGap')); } T.hidAt = 0; } } if (!document.hidden) { seenBack(); if (S.trk && RouteP) { if (recording()) catchUp(); else gpsReady(false); } if (S.meSub === 'gps') loadGpsState(); if (S.pushPerm === 'denied') setupPush(false).then(() => render(true)); refreshLive(); loadNotifs().then(() => { if (unreadN()) render(true); }); if (S.screen === 'home' || S.screen === 'insights') render(true); } });
 render();
@@ -31,7 +31,7 @@ if (D.settings.stepsOn) startSteps(); else syncDaily();
 if (IOS) { D.settings.auto = false; D.settings.health = false; }   // no recording by itself and no Health yet on the iPhone
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateSoil(); if (D.settings.auto) startAuto(false).then(pullAuto);
 resumeRoute().catch(() => {});
-if (AutoDet && D.settings.autoGps) AutoDet.gpsState().then((r) => { S.gpsOk = !!r.granted; }).catch(() => {}); scheduleReminders(false); }
+if (D.settings.autoGps) gpsLook(); scheduleReminders(false); }
 // ask for notifications right at the first start (once), before onboarding — like other messengers
 if (Push && !D.settings.askedNotif) { D.settings.askedNotif = true; save();
   Push.checkPermissions().then((p) => (p.receive === 'granted' || p.receive === 'denied') ? p : Push.requestPermissions()).then((p) => { S.pushPerm = p.receive; if (p.receive === 'granted' && D.profile.onboarded) setupPush(false); }).catch(() => {}); }

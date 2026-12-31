@@ -91,6 +91,7 @@ const A = {
   'pgs-follow': async (el) => { const x = (Array.isArray(S.pagesL) ? S.pagesL : [])[+el.dataset.v]; if (!x || x.busy) return; const on = !x.i_follow, set = (v) => { x.i_follow = v; x.followers = Math.max(0, +x.followers + (v ? 1 : -1)); }; x.busy = true; set(on); render(true); haptic('light');
     try { await (x.sort === 'group' ? Cloud.groupFollow(x.id, on) : Cloud.personFollow(x.id, on)); loadFeed(); } catch (e) { set(!on); gErr(e); } x.busy = false; render(true); },
   'ppl-search': async () => { S.pplQ = ((document.getElementById('pplQ') || {}).value || '').trim(); if (S.pplQ.length < 2) { S.found = null; render(true); return; }
+    if (eggWord(EGG_FIND, S.pplQ)) egg(11);
     S.pplBusy = true; render(true);
     try { S.found = await Cloud.search(S.pplQ); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } S.pplBusy = false; render(true); const q = document.getElementById('pplQ'); if (q) q.value = S.pplQ; },
   'cloud-new-q': () => { S.newSure = true; render(true); },
@@ -459,7 +460,7 @@ app.addEventListener('focusin', (e) => { const x = e.target; if (/^(TEXTAREA|INP
 app.addEventListener('click', (e) => { const a = e.target.closest('a[href^="https://"]'); if (a && native) { e.preventDefault(); openLink(a.href); return; }
   const h3 = e.target.closest('h3'), ib2 = h3 && !e.target.closest('[data-a]') && h3.parentElement && h3.parentElement.querySelector(':scope > .ibtn'); if (ib2) { A.info(ib2); return; }
   const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT') return;
-  if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; save(); render(true); if (k === 'garden') syncGuardFull(); else cloudSync(); return; }
+  if (el.dataset.a.startsWith('sees-')) { const k = el.dataset.a.slice(5); D.settings.sees[k] = !D.settings.sees[k]; if (k === 'garden') D.settings.seesG = 1; save(); render(true); if (k === 'garden') syncGuardFull(); else cloudSync(); return; }
   if (SURE[el.dataset.a]) { S.sure = { a: el.dataset.a, d: Object.assign({}, el.dataset) }; render(true); return; }
   const f = A[el.dataset.a]; if (f) f(el); });
 app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'vtIn') A['vt-go'](); if (e.key === 'Enter' && e.target.id === 'gfQ') A['gf-search'](); if (e.key === 'Enter' && e.target.id === 'pplQ') A['ppl-search'](); if (e.key === 'Enter' && e.target.id === 'pgsQ') loadPages(); if (e.key === 'Enter' && e.target.id === 'chatIn') A['chat-send'](); if (e.key === 'Enter' && e.target.id === 'cmtIn') A['cmt-send'](); if (e.key === 'Enter' && e.target.id === 'gQ') A['g-search'](); if (e.key === 'Enter' && e.target.id === 'cityQ') cityGo(); if (e.key === 'Enter' && e.target.id === 'duQ') A['duel-find'](); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.a === 'detail') A.detail(e.target); });

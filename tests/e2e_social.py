@@ -260,7 +260,7 @@ def guardians_flow(p, lang):
     if pg.evaluate("window.BreathTest.D.guardians.length") != 1: fail(f'{tag} removing a Guardian failed')
     pg.click('[data-a=be-guardian]'); n = pg.locator('.ibtn').count(); tog(pg, 'people'); pg.click('[data-a=invite]'); pg.wait_for_timeout(300)
     copied = pg.evaluate('window.__copied')
-    if not copied or not all('releases/latest/download/Breath.apk' in c for c in copied[-2:]): fail(f'{tag} invite texts must contain the download link: {copied[-2:]}')
+    if not copied or not all('decelio.com/breath.html?lang=' in c and '#get' in c for c in copied[-2:]): fail(f'{tag} invite texts must contain the download link: {copied[-2:]}')
     tog(pg, 'with'); n0 = n; n = pg.locator('.ibtn').count()
     if n + n0 < 6: fail(f'{tag} expected info buttons on every Together section, found {n + n0}')
     for i in range(n):
@@ -730,7 +730,7 @@ def tree_check(p):
         if not pg.evaluate("window.BreathTest.D.guideSeen"): fail(f'{tag} reading the guide was not noted')
         pg.click('[data-a=me-back]')
         pg.click('[data-a=nav][data-v=together]'); pg.wait_for_timeout(300)
-        if pg.locator('.tt-fab').count() != 1: fail(f'{tag} Tiny Tree missing on Together')
+        if pg.locator('.tt-row').count() != 1 or pg.locator('.tt-fab').count(): fail(f'{tag} Tiny Tree is not at the end of the Guardian page')
         PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs)) if 'status of 404' not in e); b.close()
 
 # ---------------------------------------------------------------- 6. server still on an older schema.sql (1.0.11)
@@ -741,6 +741,7 @@ def old_server_check(p):
         if '/auth/v1/' in u: route.fulfill(status=200, content_type='application/json', body=json.dumps({'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': UID}})); return
         if path.endswith('/rpc/breath_schema'): route.fulfill(status=404, content_type='application/json', body='{"code":"PGRST202","message":"Could not find the function public.breath_schema"}'); return
         if path.endswith('/rest/v1/profiles'):
+            if route.request.method == 'GET': route.fulfill(status=200, content_type='application/json', body='[]'); return
             row = json.loads(route.request.post_data)[0]; saved.append(row)
             if 'lang' in row: route.fulfill(status=400, content_type='application/json', body='{"code":"PGRST204","message":"Could not find the \'lang\' column of \'profiles\' in the schema cache"}'); return
             route.fulfill(status=201, content_type='application/json', body=json.dumps([{'invite_code': 'ABCD2345', 'handle': 'ana.k'}])); return

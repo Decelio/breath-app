@@ -1,6 +1,6 @@
 // Builds website/cloudflare-worker.js. The worker serves the Breath/Decelio site straight from this repository's
 // "site" branch (folder website/), so publishing a new site = pushing that branch; Cloudflare never needs editing again.
-// join.html and assetlinks.json are also built in, so invite links keep working even if GitHub is slow.
+// join.html and assetlinks.json are also built in, so invite links keep working even if GitHub does not answer; normally join.html comes from the branch like every page (1.0.58).
 // Run: node website/make-worker.js   (tests/static.test.js checks the worker is up to date)
 const fs = require('fs'), path = require('path');
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
@@ -15,7 +15,7 @@ export default {
   async fetch(req) {
     const url = new URL(req.url); let p = url.pathname;
     if (p === '/.well-known/assetlinks.json') return new Response(ASSETLINKS, { headers: { 'content-type': TYPES.json, 'cache-control': 'public, max-age=3600' } });
-    if (p === '/join' || p === '/join/' || p === '/join.html') return new Response(JOIN, { headers: { 'content-type': TYPES.html, 'cache-control': 'public, max-age=300' } });
+    if (p === '/join' || p === '/join/' || p === '/join.html') return new Response(await fetch(SRC + '/join.html', { cf: { cacheTtl: 300, cacheEverything: true } }).then((r) => (r.ok ? r.text() : JOIN)).catch(() => JOIN), { headers: { 'content-type': TYPES.html, 'cache-control': 'public, max-age=300' } });
     if (p === '/' || p === '') p = '/index.html';
     if (!/^\\/[A-Za-z0-9._\\/-]+$/.test(p) || p.includes('..')) return fetch(req);
     const r = await fetch(SRC + p, { cf: { cacheTtl: 300, cacheEverything: true } });

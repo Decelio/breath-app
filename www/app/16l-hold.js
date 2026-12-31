@@ -34,10 +34,18 @@ Object.assign(A, {
   'egg-x': () => { S.egg = null; render(true); }
 });
 // ---------- small surprises: found, not announced (his words of 2026-12-29); not in the guide, on purpose ----------
-function vEgg() { const k = S.egg, L = [...Array(34)].map((_, i) => { const r = (n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return `<i style="--x:${(r(1) * 100).toFixed(1)}%;--s:${(4 + r(2) * 12).toFixed(0)}px;--d:${(3 + r(3) * 4).toFixed(1)}s;--w:-${(r(4) * 7).toFixed(1)}s;--c:${['#FFE08A', '#B7F0C8', '#FFC2A6', '#C9E8FF', '#FFF6D6'][i % 5]}"></i>`; }).join('');
-  return `<div class="ov egg" role="dialog" aria-label="${t('egg' + k + 'T')}"><div class="eggL" aria-hidden="true">${L}</div>${Nafi('cheer', 170, level())}<h2>${t('egg' + k + 'T')}</h2><p>${t('egg' + k + 'P')}</p><button class="btn" data-a="egg-x">${t('eggOk')}</button></div>`; }
-function egg(k) { S.egg = k; render(true); haptic('success'); }
-{ let timer = 0, from = null, done = false, n = 0, last = 0, who = '';
+// 1.0.58 (his wish: more of them, in more places, each with its own words). S.egg = the number; D.eggs = { number: how often }, only on this phone.
+// [picture that falls or rises, colours, rises]. Every one has two texts (P, Q) that take turns. d1 to d4 belong to a day of the year and are found on the sapling.
+const EGGS = { 1: ['', 'g'], 2: ['', 'g'], 3: ['', 'g'], 4: ['🍃', 'g'], 5: ['💚', 'g', 1], 6: ['👣', 'o', 1], 7: ['✨', 'b'], 8: ['⭐', 'n'], 9: ['🌱', 'g', 1], 10: ['♨️', 'o', 1], 11: ['🌳', 'g', 1], 13: ['❤️', 'r', 1], 14: ['🍂', 'o'], d1: ['🎉', 'n'], d2: ['🌷', 'g', 1], d3: ['🌍', 'b'], d4: ['❄️', 'n'] };
+const eggDay = (d) => ({ '1-1': 'd1', '3-20': 'd2', '3-21': 'd2', '4-22': 'd3', '12-21': 'd4' })[(d.getMonth() + 1) + '-' + d.getDate()] || '';
+const eggNight = () => { const h = new Date().getHours(); return h >= 22 || h < 5; };
+function vEgg() { const k = S.egg, [pic, col, up] = EGGS[k] || EGGS[1], n = (D.eggs || {})[k] || 1, N = Object.keys(EGGS).filter((x) => x[0] !== 'd'), got = N.filter((x) => (D.eggs || {})[x]).length, L = [...Array(pic ? 18 : 34)].map((_, i) => { const r = (n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return `<i style="--x:${(r(1) * 100).toFixed(1)}%;--s:${((pic ? 16 : 4) + r(2) * 12).toFixed(0)}px;--d:${(3 + r(3) * 4).toFixed(1)}s;--w:-${(r(4) * 7).toFixed(1)}s;--c:${['#FFE08A', '#B7F0C8', '#FFC2A6', '#C9E8FF', '#FFF6D6'][i % 5]}">${pic}</i>`; }).join('');
+  return `<div class="ov egg e-${col}" role="dialog" aria-label="${t('egg' + k + 'T')}"><div class="eggL${pic ? ' glyph' : ''}${up ? ' rise' : ''}" aria-hidden="true">${L}</div>${Nafi(k === 8 ? 'sleepy' : k === 14 || k === 5 ? 'wave' : 'cheer', 170, level())}<h2>${t('egg' + k + 'T')}</h2><p>${tf('egg' + k + (n % 2 ? 'P' : 'Q'), { km: num(Math.round(sum(D.acts, (a) => a.km))) })}</p><small>${tf('eggN', { a: num(got), b: num(N.length) })}</small><button class="btn" data-a="egg-x">${t('eggOk')}</button></div>`; }
+function egg(k) { S.egg = k; D.eggs = Object.assign({}, D.eggs); D.eggs[k] = (D.eggs[k] || 0) + 1; save(); render(true); haptic('success'); }
+// a secret word, typed to the sapling or into the search for people
+const EGG_ASK = ['secret', 'easter egg', 'راز', 'ایستر', 'segreto', 'geheimnis', 'geheim'], EGG_FIND = ['sapling', 'tree', 'نهال', 'درخت', 'alberello', 'albero', 'setzling', 'baum', 'boompje', 'boom'];
+const eggWord = (L, q) => L.includes(seekTxt(q).trim().replace(/[?؟!.]+$/, ''));
+{ let timer = 0, from = null, done = false, n = 0, last = 0, who = '', tapT = 0, taps = 0;
   const stop = () => { clearTimeout(timer); timer = 0; from = null; };
   const fire = (el) => { const h = holdOf(el); if (!h) return false; done = true; S.hold = h; haptic('light'); render(true); return true; };
   document.addEventListener('pointerdown', (e) => { done = false; stop(); if (e.button || !e.isPrimary || !e.target.closest) return; const el = e.target.closest('#app [data-a]'); if (!el) return;
@@ -47,6 +55,10 @@ function egg(k) { S.egg = k; render(true); haptic('success'); }
   ['pointerup', 'pointercancel', 'scroll'].forEach((x) => document.addEventListener(x, stop, true));
   // the finger that opened the sheet is lifted on it: that is not a tap
   document.addEventListener('click', (e) => { if (done) { done = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
-    const el = e.target.closest && e.target.closest('.home .hh, #verT'), k = !el || e.target.closest('[data-a]') ? '' : el.id ? 'v' : 'p'; if (!k) { n = 0; return; } const now = Date.now(); n = k === who && now - last < 1500 ? n + 1 : 1; who = k; last = now; if (n === (k === 'p' ? 10 : 7)) { n = 0; egg(k === 'p' ? 1 : 2); } }, true);
+    if (!e.target.closest) return;
+    // the sapling: one tap opens the assistant, a moment later than before, so that ten quick ones can be counted
+    const tr = e.target.closest('[data-a=tt-open]'); if (tr && e.detail && e.target.closest('.tree, .phb, .tt-fab, .tt-row')) { e.preventDefault(); e.stopImmediatePropagation(); clearTimeout(tapT); taps++; if (taps >= 10) { taps = 0; egg(eggDay(new Date()) || 4); return; } tapT = setTimeout(() => { const k = taps; taps = 0; if (k < 4 && !S.egg) A['tt-open'](tr); }, taps < 3 ? 280 : 700); return; }
+    const el = e.target.closest('.home .hh, #verT, [data-egg], #hlNow, #cofCup'), k = !el || e.target.closest('[data-a]') && !el.dataset.egg ? '' : el.id || el.dataset.egg || 'p'; if (!k) { n = 0; return; }
+    const now = Date.now(), need = k === 'p' ? 10 : k === 'verT' ? 7 : 5; n = k === who && now - last < 1500 ? n + 1 : 1; who = k; last = now; if (n === need) { n = 0; egg({ p: eggNight() ? 8 : 1, verT: 2, hlNow: 13, cofCup: 10 }[k] || +k); } }, true);
   document.addEventListener('contextmenu', (e) => { const el = e.target.closest && e.target.closest('#app [data-a]'); if (!el || !HOLD[el.dataset.a]) return; e.preventDefault(); if (e.pointerType === 'touch' || S.hold) return; stop(); if (fire(el)) done = false; });
 }

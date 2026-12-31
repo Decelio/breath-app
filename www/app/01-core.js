@@ -22,7 +22,7 @@ const Geo = plug('Geolocation') || webGeo, Notif = plug('LocalNotifications'), H
 const CFG = window.BREATH_CONFIG || {};
 const DOWNLOAD_URL = CFG.downloadUrl || 'https://github.com/Decelio/breath-app/releases/latest/download/Breath.apk';
 // an app that came from Google Play invites to our page, never to an APK beside the store (1.0.54); D.play is set by checkSource() in 17-start
-const getUrl = () => (D.play ? 'https://decelio.com/breath.html?lang=' + D.lang : DOWNLOAD_URL);
+const getUrl = () => 'https://decelio.com/breath.html?lang=' + D.lang + '#get';   // his wish of 2026-12-31: first the group of testers, then the test version on Google Play
 const JOIN_URL = CFG.joinUrl || 'https://decelio.com/join.html';
 const CO2_PER_KM = 0.17;                       // kg CO2 of an average car
 const carCo2 = (a) => (a.car === 'car' ? a.km * CO2_PER_KM : 0);   // only a way that replaced a car saves anything (1.0.35)
