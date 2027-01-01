@@ -43,7 +43,7 @@ with sync_playwright() as p:
     # 3. rest days: the run of days waits
     K("""() => { const D = BreathTest.D, day = 864e5, now = Date.now(); D.acts = [0, 4, 5, 6].map((i) => ({ id: 's' + i, kind: 'walk', km: 1, secs: 600, co2: 0, ts: now - i * day })); D.shielded = {}; D.goalDays = {}; D.wet = {}; D.stepHist = {}; const k = (i) => { const d = new Date(now - i * day); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }; D.rests = [[k(3), k(1)]]; }""")
     ok(K("BreathApp.streak()") == 4, f'streak over rest days is {K("BreathApp.streak()")}, not 4'); K("BreathTest.D.rests = []"); ok(K("BreathApp.streak()") == 1, 'streak without rest days is wrong')
-    K("BreathTest.S.detail = null; BreathTest.S.screen = 'me'; BreathTest.S.meSub = 'settings'; BreathTest.render()"); q.select_option('[data-a=rest-set]', '3'); q.wait_for_timeout(300); ok(K("BreathTest.D.rests.length") == 1, 'rest days cannot be set')
+    K("BreathTest.S.detail = null; BreathTest.S.screen = 'me'; BreathTest.S.meSub = 'reminders'; BreathTest.render()"); q.select_option('[data-a=rest-set]', '3'); q.wait_for_timeout(300); ok(K("BreathTest.D.rests.length") == 1, 'rest days cannot be set')
     K("BreathTest.S.meSub = null; BreathTest.S.screen = 'home'; BreathTest.render()"); check(q, 'home while resting'); q.click('[data-a=rest-off]'); q.wait_for_timeout(200); ok(q.locator('[data-a=rest-off]').count() == 0, 'rest cannot be ended')
     # 3b. a quiet day: the water in the soil, the card on Home, "I could not walk"
     for lg in ('fa', 'en'):

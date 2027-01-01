@@ -556,6 +556,7 @@
   "admin",
   "badges",
   "data",
+  "general",
   "groups",
   "gset",
   "guide",
@@ -597,12 +598,14 @@
   "pages",
   "people",
   "photos",
+  "privacy",
+  "reminders",
   "reports",
-  "settings",
   "stat",
   "support",
   "themes",
   "tools",
+  "tracking",
   "voice"
  ],
  "windows": [

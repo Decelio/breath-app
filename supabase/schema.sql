@@ -3492,11 +3492,18 @@ begin if tg_op = 'INSERT' then new.born := now(); else new.born := old.born; end
 drop trigger if exists profiles_born on public.profiles;
 create trigger profiles_born before insert or update of born on public.profiles for each row execute function public.profiles_born();
 
+-- 1.0.62 (his words of 2027-01-01): a cup is filled within one day; what does not fill one ends with the day. Cups earned before stay, counted the old way up to that day.
+create or replace function public.coffee_day_start() returns date language sql immutable as $$ select date '2027-01-04' $$;
 create or replace function public.coffee_points(u uuid) returns numeric language sql stable security definer set search_path = public as $$
-  select coalesce(sum(a.km * kind_points(a.kind)), 0) from activities a where a.user_id = u and not a.estimated and a.started_at >= coffee_start();
+  select coalesce(sum(a.km * kind_points(a.kind)), 0) from activities a where a.user_id = u and not a.estimated and a.started_at >= coffee_start()
+    and case when (now() at time zone 'Europe/Rome')::date < coffee_day_start() then true else (a.started_at at time zone 'Europe/Rome')::date = (now() at time zone 'Europe/Rome')::date end;
+$$;
+create or replace function public.coffee_walked(u uuid) returns int language sql stable security definer set search_path = public as $$
+  with a as (select (x.started_at at time zone 'Europe/Rome')::date as d, x.km * kind_points(x.kind) as p from activities x where x.user_id = u and not x.estimated and x.started_at >= coffee_start())
+  select floor(coalesce((select sum(p) from a where d < coffee_day_start()), 0) / 50)::int + coalesce((select sum(floor(q.s / 50)) from (select sum(p) as s from a where d >= coffee_day_start() group by d) q), 0)::int;
 $$;
 create or replace function public.coffee_cups(u uuid) returns int language sql stable security definer set search_path = public as $$
-  select greatest(0, floor(coffee_points(u) / 50)::int + coalesce((select sum(m.n) from coffee_moves m where m.user_id = u), 0)::int);
+  select greatest(0, coffee_walked(u) + coalesce((select sum(m.n) from coffee_moves m where m.user_id = u), 0)::int);
 $$;
 -- did the new person really move? best day and first week, in points
 create or replace function public.coffee_way(u uuid, since timestamptz) returns table(day numeric, week numeric) language sql stable security definer set search_path = public as $$
@@ -3552,7 +3559,7 @@ begin
   select coalesce(u.email, '') <> '' into m from auth.users u where u.id = me;
   if m then insert into coffee_moves(user_id, n, why) values (me, 1, 'welcome') on conflict do nothing; end if;
   p := coffee_points(me);
-  return jsonb_build_object('cups', coffee_cups(me), 'pts', round(p - floor(p / 50) * 50, 1), 'walked', floor(p / 50)::int, 'mail', coalesce(m, false),
+  return jsonb_build_object('cups', coffee_cups(me), 'pts', round(p - floor(p / 50) * 50, 1), 'walked', coffee_walked(me), 'd', (now() at time zone 'Europe/Rome')::date, 'mail', coalesce(m, false),
     'welcome', exists (select 1 from coffee_moves where user_id = me and why = 'welcome'),
     'gifts', (select coalesce(sum(n), 0) from coffee_moves where user_id = me and why = 'invite'),
     'used', (select coalesce(-sum(n), 0) from coffee_moves where user_id = me and why = 'used'),
@@ -4256,7 +4263,7 @@ begin
   select coalesce(u.email, '') <> '' into m from auth.users u where u.id = me;
   if m then insert into coffee_moves(user_id, n, why) values (me, 1, 'welcome') on conflict do nothing; end if;
   p := coffee_points(me);
-  return jsonb_build_object('cups', coffee_cups(me), 'pts', round(p - floor(p / 50) * 50, 1), 'walked', floor(p / 50)::int, 'mail', coalesce(m, false),
+  return jsonb_build_object('cups', coffee_cups(me), 'pts', round(p - floor(p / 50) * 50, 1), 'walked', coffee_walked(me), 'd', (now() at time zone 'Europe/Rome')::date, 'mail', coalesce(m, false),
     'welcome', exists (select 1 from coffee_moves where user_id = me and why = 'welcome'),
     'gifts', (select coalesce(sum(n), 0) from coffee_moves where user_id = me and why = 'invite'),
     'used', (select coalesce(-sum(n), 0) from coffee_moves where user_id = me and why = 'used'),
@@ -4435,7 +4442,7 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trg, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname <> 'breath_schema' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') loop
     execute 'revoke execute on function ' || f.sig || ' from public, anon';
-    if f.trg or f.proname in ('are_friends', 'blocked_between', 'name_kept', 'name_key', 'day_hidden', 'way_hidden', 'promise_seen', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close', 'bg_tidy', 'posts_tidy') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
+    if f.trg or f.proname in ('are_friends', 'blocked_between', 'name_kept', 'name_key', 'day_hidden', 'way_hidden', 'promise_seen', 'receipts_on', 'push_ok', 'group_km', 'group_is_page', 'duel_now', 'duels_close', 'person_rel', 'followers_of', 'followed_by', 'coffee_points', 'coffee_walked', 'coffee_day_start', 'coffee_cups', 'coffee_way', 'purge_inactive', 'promise_done', 'promises_close', 'bg_tidy', 'posts_tidy') then execute 'revoke execute on function ' || f.sig || ' from authenticated'; end if;
   end loop;
   execute 'revoke all on all tables in schema public from anon';
 end $$;
@@ -4456,7 +4463,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.59' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.62' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

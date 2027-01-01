@@ -36,7 +36,7 @@ with sync_playwright() as p:
             for tab in ['history', 'ranks', 'patterns', 'health']: to({'screen': 'insights', 'insTab': tab}); look(tab)
             for tab in ['guard', 'ranks', 'feed', 'chats', 'people', 'groups', 'gset']: to({'screen': 'together', 'togTab': tab}); look(tab)
             for k, v, tab in [('guardK', 'i', 'guard'), ('guardK', 'me', 'guard'), ('chatK', 'dm', 'chats'), ('chatK', 'g', 'chats'), ('soc', 'me', 'feed'), ('soc', 'friends', 'feed'), ('soc', 'all', 'feed')]: to({'screen': 'together', 'togTab': tab, k: v}); look(f'{tab} {v}')
-            for sub in [None, 'settings', 'tools', 'guide']: to({'screen': 'me', 'meSub': sub}); look('me' if not sub else sub)
+            for sub in [None, 'general', 'tracking', 'reminders', 'privacy', 'tools', 'guide']: to({'screen': 'me', 'meSub': sub}); look('me' if not sub else sub)
             to({'screen': 'home'}); pg.click('nav .go'); look('recorder')
             if errs: fail(f'{tag} errors {errs[:3]}')
             b.close()

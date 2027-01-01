@@ -59,7 +59,7 @@ def run(lang, theme, full):
         for i in range(3): click('[data-a=impact-next]'); check(f'impact {i + 2}')
         click('[data-a=impact-next]'); pg.wait_for_timeout(2600)
         pass
-        click('[data-a=nav][data-v=me]'); click('[data-a=me-sub][data-v=settings]'); pg.evaluate(f"pickSkin('{'' if theme == 'nature' else theme}')"); check('settings'); click('[data-a=me-back]')
+        click('[data-a=nav][data-v=me]'); click('[data-a=me-sub][data-v=general]'); pg.evaluate(f"pickSkin('{'' if theme == 'nature' else theme}')"); check('settings'); click('[data-a=me-back]')
         click('[data-a=nav][data-v=home]'); check('home')
         if full:
             for kind in ['hike', 'bike']:
@@ -92,11 +92,13 @@ def run(lang, theme, full):
             click('[data-a=gd-k][data-v=me]'); click('#gsetGo'); click('[data-a=ck-on]'); check('check-in on'); click('[data-a=g-rm]'); check('remove confirm'); click('[data-a=g-rm-yes]'); check('after remove'); click('.scr [data-a=tog-tab][data-v=guard]')
             click('.stabs [data-v=ranks]'); click('[data-a=ch-join]'); check('challenge joined')
             click('[data-a=nav][data-v=me]'); check('me')
-            for sub in ['photos', 'badges', 'reports', 'settings', 'tools', 'data', 'support', 'about']:
+            for sub in ['photos', 'badges', 'reports', 'general', 'tracking', 'reminders', 'privacy', 'tools', 'data', 'support', 'about']:
                 click(f'[data-a=me-sub][data-v={sub}]'); check('me/' + sub); click('[data-a=me-back]')
-            click('[data-a=me-sub][data-v=settings]')
-            for a in ['playful', 'notif', 'notif', 'autonotify', 'water', 'autosave', 'fusion', 'ghost', 'showlb']: click(f'[data-a={a}]')
-            check('settings toggled'); click('[data-a=me-back]')
+            click('[data-a=me-sub][data-v=general]')
+            for part, L in [('general', ['playful']), ('reminders', ['notif', 'notif', 'autonotify', 'water']), ('tracking', ['autosave', 'fusion']), ('privacy', ['ghost', 'showlb'])]:
+                if part != 'general': click(f'[data-a=me-sub][data-v={part}]')
+                for a in L: click(f'[data-a={a}]')
+                check('toggled ' + part); click('[data-a=me-back]')
             click('[data-a=me-sub][data-v=data]'); click('[data-a=delete]'); check('delete confirm')
         for e in sorted(set(errs)): PROBLEMS.append(f'{tag} {e}')
         b.close()

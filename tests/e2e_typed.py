@@ -15,7 +15,7 @@ with sync_playwright() as p:
     for lang in ['fa', 'en', 'de']:
         errs = []; tag = f'[{lang}]'; CALLS.clear(); ANS.clear(); reset(); b, pg = start(p, errs, lang); J = pg.evaluate; w = lambda n=220: pg.wait_for_timeout(n)
         # my own number, in Settings
-        J("BreathTest.D.profile.age = '25-34'; BreathTest.A['nav']({ dataset: { v: 'me' } }); BreathTest.A['me-sub']({ dataset: { v: 'settings' } })"); w()
+        J("BreathTest.D.profile.age = '25-34'; BreathTest.A['nav']({ dataset: { v: 'me' } }); BreathTest.A['me-sub']({ dataset: { v: 'privacy' } })"); w()
         for typed, want in PHONES:
             J("BreathTest.D.profile.phone = ''; BreathTest.render()"); pg.fill('#phoneIn', typed); pg.click('[data-a=phone-save]'); w(80)
             got = J("BreathTest.D.profile.phone"); ok(got == want and pg.input_value('#phoneIn') == want, f'{tag} my number {typed!r} became {got!r}')

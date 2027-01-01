@@ -1,6 +1,6 @@
 # Checklist of 2026-12-28 (his wish: what is not done, what was removed, what he was asked and did not answer)
 
-**2027-01-01, 21:29:** 1.0.61 released on his words "با بحثایی که شده ورژن بده". Waiting for him: the coffee rule (docs/virtual-coffee.md, 6), Settings inside Settings (the four parts General, Tracking, Reminders, Privacy on the first page instead of the row "Settings"), correcting the old walk of 22 December, the full report of his phone (why no reminder came on 1 January although both switches are on).
+**2027-01-01, 21:29:** 1.0.61 released on his words "با بحثایی که شده ورژن بده". 22:16: his yes to the coffee rule and to Settings without Settings: 1.0.62. Waiting for him: update-1.0.62.sql, the aab, correcting the old walk of 22 December, the full report of his phone (why no reminder came on 1 January although both switches are on).
 
 ## Order (proposed 2026-12-28 evening, waits for his yes)
 1. Google Play: account, declarations, internal test, closed test. The first 12 people of the six-week test are its testers.

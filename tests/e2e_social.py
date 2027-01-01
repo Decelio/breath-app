@@ -26,7 +26,7 @@ def back_checks(p):
     pg.evaluate("() => { const T = window.BreathTest; T.D.acts = [{ id: 'b1', kind: 'walk', km: 2, secs: 1500, co2: .3, ts: Date.now(), pts: [], steps: 2600 }]; T.save(); T.render(); }"); back = lambda: pg.evaluate('window.BreathTest.goBack()')
     pg.click('[data-a=nav][data-v=insights]'); pg.click('[data-a=day-open] >> nth=0')
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.day') or pg.evaluate('window.BreathTest.S.screen') != 'insights': fail(f'{tag} back from a day in History must stay in History')
-    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]')
+    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=general]')
     if [back(), back(), back(), back()] != ['sub', 'prev', 'prev', 'ask']: fail(f'{tag} back does not walk through the visited pages')
     if back() != 'closed' or pg.evaluate('window.BreathTest.S.exit'): fail(f'{tag} back does not close the question before leaving')
     ov = {'chSee': "S.chs = [{ id: 'c1', type: 'distance', title: 'x', goal_km: 5, total_km: 1, my_km: 1, joined: 1, my_status: 'joined', ends_at: new Date(Date.now() + 864e5).toISOString(), creator_name: 'A' }]; S.chSee = 'c1'", 'race': "S.race = 1", 'back': "S.back = { acts: 3, n: { posts: 6, friends: 5, guards: 1 }, routes: 1 }", 'gone': "S.gone = []", 'mailQ': "BreathTest.D.cloud.email = 'a@b.co'; S.mailQ = { step: 'code', sent: 1 }", 'egg': "S.egg = 1", 'hd': "S.hd = { sel: {}, m: 0, all: true, who: {} }", 'hold': "S.hold = { k: 'act', id: 'b1', n: '' }", 'mon': "S.mon = 1", 'ten': "S.ten = { ed: true, n: 7 }", 'sure': "S.sure = { a: 'zone-rm', d: { v: '0' } }", 'exit': "S.exit = 1", 'day': "S.day = new Date().toISOString().slice(0, 10)", 'daily': "S.daily = { w: 'home', q: '', res: null }", 'trAsk': "S.trAsk = true", 'cof': "S.cof = {}", 'detail': "S.detail = 'b1'", 'share': "S.share = { id: 'b1', base: 'b1', f0: 0, f1: 1, img: {}, note: {}, st: {}, tpl: 'meadow', fmt: 'post', col: 'orange' }", 'bgAsk': "S.bgAsk = true", 'up': "S.up = true", 'more': "S.more = 'ins'", 'view': "S.page = { photos: ['x'] }; S.view = { g: 'page', i: 0 }", 'pick': "S.pick = { sel: {} }", 'why': "S.why = 'co2'", 'info': "S.info = 'earth'", 'voice': "S.voice = { st: 'answer', text: 'x', reply: 'y' }", 'breathe': "S.breathe = true", 'tt': "S.tt = { screen: 'home', msgs: [] }", 'voiceText': "S.voiceText = true", 'pageEdit': "S.pageEdit = { pub: false, bio: '' }", 'rep': "S.rep = { target: 'post', id: 'x' }", 'posting': "S.posting = { id: 'b1', photos: [], vis: 'me', body: '' }"}
@@ -195,7 +195,7 @@ def share_flow(p, lang, age='25-34'):
     if pg.evaluate("window.BreathTest.D.settings.zones.length") != zones0 + 1: fail(f'{tag} "hide this start area" did not add a private zone')
     pg.click('[data-a=sh-close]'); pg.click('[data-a=nav][data-v=home]')
     # settings: zones list and young rules
-    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=settings]'); pg.mouse.wheel(0, 4000); check(pg, tag + ' privacy settings')
+    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=privacy]'); pg.mouse.wheel(0, 4000); check(pg, tag + ' privacy settings')
     if pg.locator('[data-a=zone-rm]').count() != zones0 + 1: fail(f'{tag} private zone not listed in settings')
     opts = pg.locator('select[data-a=hide-m] option').all_inner_texts()
     young = age in ('u13', '13-17')

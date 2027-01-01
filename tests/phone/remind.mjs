@@ -23,7 +23,7 @@ for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_BACKG
 adb('shell settings put global hide_error_dialogs 1'); adb('shell settings put secure location_mode 3'); adb('shell svc power stayon true'); adb('logcat -c');
 const start = () => adb(`shell am start -W -n ${PKG}/.MainActivity`); start(); await wait(6000);
 await connect(); await wait(5000); await js("B.D.profile.onboarded=true;B.D.lang='fa';B.D.settings.notif=true;B.D.settings.water=true;B.D.settings.remind=true;B.D.settings.moveOn=true;B.save();B.go('home')"); await js("await window.Capacitor.Plugins.LocalNotifications.requestPermissions()");
-await js("const S=window.Capacitor.Plugins.BreathSystem;await S.setMoveReminder({on:true,minutes:60,from:0,to:24,title:'M',body:'M'})"); await js("B.D.settings.water=false;document.querySelector('[data-v=me]').click()"); await wait(500); await js("document.querySelector('[data-v=settings]').click()"); await wait(500);
+await js("const S=window.Capacitor.Plugins.BreathSystem;await S.setMoveReminder({on:true,minutes:60,from:0,to:24,title:'M',body:'M'})"); await js("B.D.settings.water=false;document.querySelector('[data-v=me]').click()"); await wait(500); await js("document.querySelector('[data-v=reminders]').click()"); await wait(500);
 await js("document.querySelector('[data-a=water]').click()"); await wait(4000); shot('r1-settings');
 const alarms = () => adb('shell dumpsys alarm').split('\n').filter((l) => /HEALTH_FIRE/.test(l)).length, notes = () => adb('shell dumpsys notification --noredact');
 const n0 = alarms(); check('daily alarms are planned', n0 > 0, n0); say(adb('shell dumpsys alarm').split('\n').filter((l) => /HEALTH_|decelio/.test(l)).slice(0, 12).join(' | '));

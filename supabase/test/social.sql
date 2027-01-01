@@ -755,6 +755,7 @@ reset role; insert into auth.users(id, email) select ('00000000-0000-0000-0000-0
 insert into profiles(id, display_name, age_band) select ('00000000-0000-0000-0000-0000000036' || lpad(n::text, 2, '0'))::uuid, 'Cup' || n, '25-34' from generate_series(1, 7) n;
 alter table profiles disable trigger profiles_born; update profiles set born = now() - interval '3 days' where display_name like 'Cup_'; update profiles set born = now() - interval '1 year' where display_name = 'Cup5'; alter table profiles enable trigger profiles_born;
 create or replace function coffee_start() returns timestamptz language sql immutable as $$ select now() - interval '60 days' $$;   -- so that the test does not depend on today
+create or replace function coffee_day_start() returns date language sql immutable as $$ select (now() + interval '30 days')::date $$;   -- first the count of 1.0.34, further down the one of 1.0.62
 create temp table cc as select invite_code as c from profiles where display_name = 'Cup1'; create temp table cc2 as select invite_code as c from profiles where display_name = 'Cup2'; grant all on cc, cc2 to authenticated;
 set role authenticated;
 select t.as_user('00000000-0000-0000-0000-000000003601'); select t.ok((coffee_mine()->>'cups')::int = 1 and (coffee_mine()->>'welcome')::boolean, 'an e-mail gives one welcome cup, once');
@@ -803,6 +804,17 @@ insert into moderators values ('00000000-0000-0000-0000-000000003602') on confli
 select t.ok((select count(*) = 3 and bool_and(guard) from stat_report()) and (select people = 6 and opened = 2 and active = 2 and trips = 0.5 from stat_report() where wk = 1), 'only groups of five and more, only weeks that are over');
 select stat_stop('00000000-0000-4000-8000-000000000001'); reset role; select t.ok(not exists (select 1 from stat_weeks where sid = '00000000-0000-4000-8000-000000000001'), 'stopped: the rows are gone'); delete from moderators where user_id = '00000000-0000-0000-0000-000000003602'; delete from stat_weeks;
 set role authenticated; select t.as_user('00000000-0000-0000-0000-000000003601'); select delete_my_data(); reset role; select t.ok(not exists (select 1 from coffee_moves where user_id = '00000000-0000-0000-0000-000000003601') and not exists (select 1 from coffee_codes), 'delete all takes the cups too');
+-- 1.0.62: a cup within one day; the rest of a day does not go on; cups from before stay
+insert into auth.users(id) values ('00000000-0000-0000-0000-000000003608'); insert into profiles(id, display_name, age_band) values ('00000000-0000-0000-0000-000000003608', 'Cup8', '25-34') on conflict (id) do nothing;
+create or replace function coffee_start() returns timestamptz language sql immutable as $$ select (date_trunc('day', now() at time zone 'Europe/Rome') - interval '20 days') at time zone 'Europe/Rome' $$;
+create or replace function coffee_day_start() returns date language sql immutable as $$ select (now() at time zone 'Europe/Rome')::date - 10 $$;
+set role authenticated; select t.as_user('00000000-0000-0000-0000-000000003608');
+insert into activities(kind, km, seconds, started_at) select 'walk', v.km, 5000, (date_trunc('day', now() at time zone 'Europe/Rome') - v.ago * interval '1 day' + v.h * interval '1 hour') at time zone 'Europe/Rome' from (values (3, 15, 9), (4, 14, 9), (2, 13, 9)) v(km, ago, h);
+select t.ok((coffee_mine()->>'cups')::int = 1, 'before the change 3 + 4 + 2 km are one cup, and it stays');
+insert into activities(kind, km, seconds, started_at) select 'walk', v.km, 5000, (date_trunc('day', now() at time zone 'Europe/Rome') - v.ago * interval '1 day' + v.h * interval '1 hour') at time zone 'Europe/Rome' from (values (4.9, 9, 9), (3, 8, 9), (2, 8, 15), (4, 7, 9), (7, 5, 9), (10, 4, 9)) v(km, ago, h);
+select t.ok((coffee_mine()->>'cups')::int = 5 and (coffee_mine()->>'walked')::int = 5, '4.9 none, 3 + 2 on one day one, 4 none, 7 one, 10 two'); select t.ok((coffee_mine()->>'pts')::numeric = 0 and (coffee_mine()->>'d')::date = (now() at time zone 'Europe/Rome')::date, 'a new day begins with an empty cup');
+select t.fails($$select coffee_walked(auth.uid())$$, 'permission denied'); reset role;
+create or replace function coffee_day_start() returns date language sql immutable as $$ select date '2027-01-04' $$;
 create or replace function coffee_start() returns timestamptz language sql immutable as $$ select timestamptz '2026-12-24 00:00+01' $$;
 -- 1.0.39: the promise of the week: only to one's own Guardian, counted by the server, told at the end
 reset role; insert into auth.users(id) select ('00000000-0000-0000-0000-00000000390' || i)::uuid from generate_series(1, 4) i on conflict do nothing;
@@ -921,7 +933,7 @@ select t.as_user('00000000-0000-0000-0000-000000005412'); select t.ok((select x 
 -- a new function that reads activities or steps must ask way_hidden / day_hidden, or be named here with a reason: only my own numbers, sums of whole groups or cities, challenges one has joined, the server's own work
 do $$ declare bad text; begin
   select string_agg(p.proname, ', ' order by p.proname) into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosrc ~ '(\mactivities\M|\mdaily_steps\M|\mbg_keys\M|coffee_way|coffee_points|challenge_progress|promise_done)' and p.prosrc !~ '(way_hidden|day_hidden|promise_seen)'
-    and p.proname not in ('activities_once', 'admin_overview', 'bg_key', 'bg_put', 'bg_tidy', 'challenge_board', 'challenge_progress', 'coffee_check', 'coffee_cups', 'coffee_points', 'coffee_way', 'delete_my_data', 'duel_now', 'group_board', 'group_km', 'group_page', 'my_challenges', 'my_counts', 'place_board', 'promise_done', 'purge_inactive', 'redeem_offer', 'steps_put');
+    and p.proname not in ('activities_once', 'admin_overview', 'bg_key', 'bg_put', 'bg_tidy', 'challenge_board', 'challenge_progress', 'coffee_check', 'coffee_cups', 'coffee_points', 'coffee_walked', 'coffee_way', 'delete_my_data', 'duel_now', 'group_board', 'group_km', 'group_page', 'my_challenges', 'my_counts', 'place_board', 'promise_done', 'purge_inactive', 'redeem_offer', 'steps_put');
   if bad is not null then raise exception 'shows days without asking whether they are hidden: %', bad; end if;
 end $$;
 -- 1.0.55: the terms of use, and reports about a group

@@ -1,5 +1,8 @@
 {
  "buttons": {
   "rk-all": "1.0.59: \"All rankings\" was the way from the small card in Together to the full rankings. The rankings are now a tab of their own in Social (his words 2026-12-31: chat, social, guardian, rankings) and still stand in History."
+ },
+ "pages": {
+  "settings": "1.0.62: the row \"Settings\" on the page Settings. Its four parts General, Tracking, Reminders, Privacy stand there themselves (his question and his yes, 2027-01-01)."
  }
 }

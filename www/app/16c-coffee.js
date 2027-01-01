@@ -1,7 +1,7 @@
 // The virtual coffee (1.0.34, docs/virtual-coffee.md): the server counts, the phone only shows. S.coffee = answer of coffee_mine(), S.cof = { err, old, qr: { code, until }, busy }
 const COF_PTS = 50, COF_WALK = 10;   // points of one cup, points of a kilometre on foot
 async function loadCoffee() { if (!Cloud.enabled || !D.profile.onboarded) return; let err = '';
-  try { const j = await Cloud.coffee(); if (j && j.cups != null) { S.coffee = j; D.cof = { cups: j.cups, pts: j.pts, walked: j.walked, mail: j.mail, welcome: j.welcome, gifts: j.gifts, used: j.used }; save(); } else err = 'err'; } catch (e) { err = e.status === 404 ? 'old' : e.network ? 'net' : 'err'; }
+  try { const j = await Cloud.coffee(); if (j && j.cups != null) { S.coffee = j; D.cof = { d: j.d, cups: j.cups, pts: j.pts, walked: j.walked, mail: j.mail, welcome: j.welcome, gifts: j.gifts, used: j.used }; save(); } else err = 'err'; } catch (e) { err = e.status === 404 ? 'old' : e.network ? 'net' : 'err'; }
   S.cofErr = err; if (S.cof || S.screen === 'together') render(true); }
 // the cup: p = 0 to 1, how full it is
 const cupArt = (p, z) => { const h = 46 * Math.max(0, Math.min(1, p)), y = 74 - h; return `<svg aria-hidden="true" width="${z}" height="${z}" viewBox="0 0 100 100"><defs><clipPath id="cupIn"><path d="M20 28h52v30a16 16 0 0 1 -16 16h-20a16 16 0 0 1 -16 -16z"/></clipPath></defs>
@@ -10,9 +10,11 @@ const cupArt = (p, z) => { const h = 46 * Math.max(0, Math.min(1, p)), y = 74 - 
   <path d="M46 20c-7 -6 5 -9 0 -16c9 1 11 8 6 11c-2 1 -4 2 -6 5z" fill="var(--green)"/></svg>`; };
 const cofLeft = (j) => { const k = Math.round(Math.max(0.1, (COF_PTS - j.pts) / COF_WALK) * 10) / 10; return num(k, k % 1 ? 1 : 0); };
 // Cups are kept (owner, 2026-12-26): which day filled how much, counted like coffee_points() on the server: measured activities since the start, 50 points a cup.
-const COF_FROM = Date.parse('2026-12-24T00:00:00+01:00'), cofNow = () => S.coffee || (D.cof ? Object.assign({ invites: [] }, D.cof) : null);
+const COF_FROM = Date.parse('2026-12-24T00:00:00+01:00'), cofNow = () => { const j = S.coffee || (D.cof ? Object.assign({ invites: [] }, D.cof) : null); return j && j.d && j.d !== today() ? Object.assign({}, j, { pts: 0 }) : j; };   // j.d = the day the filling belongs to
+// From this day on (1.0.62, his words of 2027-01-01) a cup is filled within one day: 5 km on foot = 1, 10 km = 2, and what does not fill a cup ends with the day. The same date stands on the server (coffee_day_start).
+const COF_DAY = '2027-01-04';
 function cofDays() { const by = {}; D.acts.forEach((a) => { if (!a.est && !a.sim && a.ts >= COF_FROM) { const k = dk(a.ts); by[k] = (by[k] || 0) + a.km * (PTS_PER_KM[a.kind] || 0); } });
-  let all = 0; return Object.keys(by).sort().map((k) => { const was = Math.floor(all / COF_PTS + 1e-9); all += by[k]; return { k, pts: by[k], cups: Math.floor(all / COF_PTS + 1e-9) - was }; }).reverse(); }
+  let all = 0; return Object.keys(by).sort().map((k) => { if (k >= COF_DAY) return { k, pts: by[k], cups: Math.floor(by[k] / COF_PTS + 1e-9) }; const was = Math.floor(all / COF_PTS + 1e-9); all += by[k]; return { k, pts: by[k], cups: Math.floor(all / COF_PTS + 1e-9) - was }; }).reverse(); }
 function vCofDays() { const L = cofDays(), n = S.cof.all ? L.length : 7; if (!L.length) return '';
   return `<div class="col cofd" style="gap:0"><b>${t('cofDaysT')}</b>${L.slice(0, n).map((x) => `<div class="row" style="gap:10px;padding:10px 0;border-bottom:1.5px solid var(--line)"><span class="grow">${new Date(x.k + 'T12:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="mut">${tf('cofDayP', { p: num(Math.min(999, Math.round(x.pts / COF_PTS * 100))) })}</span>${x.cups ? cofGot(x.cups) : ''}</div>`).join('')}${L.length > n ? `<button class="btn soft sm" data-a="cof-all" style="margin-top:10px">${t('cofAll')}</button>` : ''}</div>`; }
 function vCoffeeCard() { const j = cofNow();

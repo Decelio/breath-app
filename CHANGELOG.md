@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.62 (2027-01-01)
+His yes: "آره، ادیت ها رو بکن". **Server: run supabase/update-1.0.62.sql first.**
+- Settings inside Settings is gone: General, Tracking, Reminders and Privacy stand on the first page.
+- A virtual coffee is filled within one day from 4 January on (docs/virtual-coffee.md, 6). Coffees earned before stay.
+Moved: the four parts of Settings, one level up, same number of taps. Removed: the row "Settings" on the page Settings.
+
 ## 1.0.61 (2027-01-01)
 His question: a Guardian saw 282 active minutes on 22 December. **Server unchanged (1.0.59).**
 - The cause, read in his own rows: one walk of 1.886 km "lasted" 243 minutes, because Android never told its end, and a Guardian's page took the whole time. My own health page used another rule. Now one rule for both (Fit.active): a way slower than anybody walks counts only for as long as its distance can take. That day is about 55 minutes now.

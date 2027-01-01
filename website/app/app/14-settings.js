@@ -1,6 +1,6 @@
 // settings and everything under it
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, settings: vSettings, data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, admin: vAdmin, mutual: vMutual, gps: vGps, tools: vTools, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, general: () => vSettings('general'), tracking: () => vSettings('tracking'), reminders: () => vSettings('reminders'), privacy: () => vSettings('privacy'), data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, admin: vAdmin, mutual: vMutual, gps: vGps, tools: vTools, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
   const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
   return `<div class="scr c-sky">
@@ -18,7 +18,14 @@ function vMe() {
   </div>
   <div class="card" style="padding:4px 18px">
    ${Cloud.enabled ? row('acct', 'var(--green)', t('accT'), D.cloud.email ? ic('check', 16) : `<span class="pill c-sun">${t('accNone')}</span>`) : ''}
-   ${row('settings', 'var(--sky)', t('settings'))}
+  </div>
+  <div class="card" id="setParts" style="padding:4px 18px">
+   ${row('general', 'var(--sky)', t('setGeneral'))}
+   ${row('tracking', 'var(--green)', t('setTracking'))}
+   ${row('reminders', 'var(--sun-d)', t('setReminders'))}
+   ${row('privacy', 'var(--purple)', t('setPrivacy'))}
+  </div>
+  <div class="card" style="padding:4px 18px">
    ${row('tools', 'var(--teal)', t('toolsT'))}
    ${row('data', 'var(--mut)', t('yourData'))}
   </div>
@@ -70,7 +77,7 @@ function vSupport() {
 // "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
 // The guide belongs to the version: config.guide must be raised with every release (static test), together with gNew and the sections that changed.
 const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gCar', 'car', 'bike'], ['gTen', 'walk', 'bike'], ['gHist', 'cal', 'done'], ['gHealth', 'pulse', 'done'], ['gWeek', 'sparkle', 'stop'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['gSkin', 'sparkle', 'done'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
-const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gTen: ['ten', '', 'tenT'], gSoil: ['life', '', 'lifeB'], g4: ['wk-guard', '', 'tog_guard'], gHealth: ['wk-body', '', 'health'], gWeek: ['me-sub', 'settings', 'settings'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'settings', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
+const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gTen: ['ten', '', 'tenT'], gSoil: ['life', '', 'lifeB'], g4: ['wk-guard', '', 'tog_guard'], gHealth: ['wk-body', '', 'health'], gWeek: ['me-sub', 'reminders', 'setReminders'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'reminders', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
   return `${subHead(t('guide')).replace('<h2', '<h2 data-egg="20"')}
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
@@ -121,17 +128,19 @@ function vNotifLevel() { const SE = D.settings, v = nLevel();
 // the server keeps to it too: reactions of others, quiet hours
 async function syncNotify() { const SE = D.settings, j = { lvl: nLevel(), from: SE.sleepH, to: SE.wakeH, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, k = JSON.stringify(j); if (!Cloud.enabled || !D.cloud.uid || D.cloud.nset === k) return; try { await Cloud.setNotify(j); D.cloud.nset = k; save(); } catch (e) {} }
 
-function vSettings() {
+// 1.0.62 (his question of 2027-01-01: "why is there a Setting inside Setting?"): the row "Settings" on the page Settings is gone, its four parts stand there themselves
+const SET_PARTS = { general: ['setGeneral', () => ib('general')], tracking: ['setTracking', () => ib('tracking')], reminders: ['setReminders', () => ib('reminders')], privacy: ['setPrivacy', () => ib('privacy')] };
+function vSettings(part) {
   const SE = D.settings, sw = (a, on, label, hint) => `<div class="set"><div class="grow"><b>${label}</b>${hint ? `<div class="mut">${hint}</div>` : ''}</div><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}"><i></i></button></div>`;
-  return `${subHead(t('settings')).replace('<h2', '<h2 data-egg="7"')}${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}
-  <div class="row" style="gap:6px"><h3>${t('setGeneral')}</h3>${ib('general')}</div><div class="card" style="padding:4px 18px">
+  const P = {
+   general: () => `${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}<div class="card" style="padding:4px 18px">
    <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${c.toUpperCase()} · ${n}</option>`).join('')}</select></div>
    ${D.lang === 'fa' ? pickRow('calT', 'cal-set', [['jalali', t('calJ')], ['greg', t('calG')]], jalali() ? 'jalali' : 'greg') : ''}
    ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
    ${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}
    <div class="col" style="padding:4px 0 14px;gap:8px;border-bottom:1.5px solid var(--line)"><button class="set" data-a="me-sub" data-v="themes" style="width:100%;text-align:start;color:inherit;border:0"><div class="grow"><b>${t('skT')}</b><div class="mut">${t('skRow')}</div></div><b style="color:var(--green-d)">${t('skAll')}</b>${ic('chev', 18)}</button>${lookRow()}</div>
-   <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>
-  <div class="row" style="gap:6px"><h3>${t('setTracking')}</h3>${ib('tracking')}</div><div class="card" style="padding:4px 18px">
+   <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>`,
+   tracking: () => `<div class="card" style="padding:4px 18px">
    ${IOS ? '' : sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}
    ${SE.auto ? sw('autosave', SE.autoSave, t('autoSave'), t('autoSaveHint')) : ''}
    ${SE.auto && native && !IOS ? sw('autogps', !!SE.autoGps, t('autoGps'), SE.autoGps && S.gpsOk === false ? t('autoGpsNeed') : t('autoGpsHint')) : ''}
@@ -141,8 +150,8 @@ function vSettings() {
    ${sw('saver', SE.saver, t('saver'), t('saverHint'))}
    ${native ? `<button class="btn soft" data-a="gps-page" style="width:100%;margin:10px 0">${ic('aim', 18)}${t('gpsPage')}</button><button class="btn soft" data-a="steps-page" style="width:100%;margin:0 0 10px">${ic('walk', 18)}${t('stT')}</button>` : ''}
    ${native ? `<div class="set"><div class="grow"><b>${t('permSteps')}</b><div class="mut">${t('steps_' + S.stepsState)}</div></div>${S.stepsState !== 'on' ? `<button class="btn sm soft" data-a="perm-steps">${t('turnOn')}</button>` : ''}</div>` : ''}
-   ${IOS ? '' : `<div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div>`}</div>
-  <div class="row" style="gap:6px"><h3>${t('setReminders')}</h3>${ib('reminders')}</div><div class="card" style="padding:4px 18px">
+   ${IOS ? '' : `<div class="set"><div class="grow"><b>Health Connect</b><div class="mut">${D.settings.health ? t('hcOn') : t('hcOptional')}</div><button class="btn sm soft" data-a="hc-help" style="margin-top:6px">${t('hcHow')}</button></div>${D.settings.health ? `<span class="pill c-green">${ic('check', 16)}</span>` : `<button class="btn sm soft" data-a="hc">${t('connect')}</button>`}</div>`}</div>`,
+   reminders: () => `<div class="card" style="padding:4px 18px">
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
    ${SE.notif ? vNotifLevel() : ''}
    <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><div><b>${t('restT')}</b><div class="mut">${resting() ? tf('restUntil', { d: new Date(resting()[1] + 'T12:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) }) : t('restH')}</div></div><select class="txt" data-a="rest-set" style="min-height:44px" aria-label="${t('restT')}"><option value="0">${t('restNo')}</option>${resting() ? `<option value="" selected>${t('restOn')}</option>` : ''}${[1, 3, 7, 14].map((n) => `<option value="${n}">${tf('restDays', { n: num(n) })}</option>`).join('')}</select></div>
@@ -159,8 +168,8 @@ function vSettings() {
      ${SE.moveOn ? `<div class="set"><b class="grow">${t('hlMoveAfter')}</b><select class="txt" data-a="hl-move" style="width:auto;min-height:44px">${[45, 60, 90, 120].map((m) => `<option value="${m}" ${SE.moveMins === m ? 'selected' : ''}>${num(m)} ${t('uMin')}</option>`).join('')}</select></div>` : ''}
      ${sw('water', SE.water, t('water'), t('hlWaterHint'))}
      ${SE.water ? `<div class="set"><b class="grow">${t('hlWaterEvery')}</b><select class="txt" data-a="hl-water" style="width:auto;min-height:44px">${[2, 3, 4].map((h) => `<option value="${h}" ${SE.waterEvery === h ? 'selected' : ''}>${tf('hlHours', { n: num(h) })}</option>`).join('')}</select></div>` : ''}${native && (SE.moveOn || SE.water) ? `<p class="mut" style="margin:0;padding:10px 0">${t('snzHint')}</p>` : ''}</div>` : ''}
-   <p class="mut" style="padding:8px 0">${t('notifNote')}</p>${notifOffCard()}${Cloud.enabled ? `<button class="btn soft" data-a="push-check" ${S.pushDiag === 'busy' ? 'disabled' : ''}>${ic('bell', 18)}${t('pushCheck')}</button>${vPushDiag()}` : ''}</div>
-  <div class="row" style="gap:6px"><h3>${t('setPrivacy')}</h3>${ib('privacy')}</div><div class="card" style="padding:4px 18px">
+   <p class="mut" style="padding:8px 0">${t('notifNote')}</p>${notifOffCard()}${Cloud.enabled ? `<button class="btn soft" data-a="push-check" ${S.pushDiag === 'busy' ? 'disabled' : ''}>${ic('bell', 18)}${t('pushCheck')}</button>${vPushDiag()}` : ''}</div>`,
+   privacy: () => `<div class="card" style="padding:4px 18px">
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
    ${Cloud.enabled ? sw('searchable', SE.searchable !== false, t('searchable'), t('searchableHint')) : ''}
    ${Cloud.enabled ? sw('vis-photo', profVis().photo === 'friends', t('visPhoto'), t('visPhotoHint')) + sw('vis-stats', profVis().stats === 'friends', t('visStats'), t('visStatsHint')) : ''}
@@ -171,7 +180,9 @@ function vSettings() {
    ${SE.ghost || isYoung() ? `<div class="set"><b class="grow">${t('hideDist')}</b><select class="txt" data-a="hide-m" style="width:auto;min-height:44px" aria-label="${t('hideDist')}">${[200, 400, 800].filter((m) => !isYoung() || m >= 400).map((m) => `<option value="${m}" ${hideM() === m ? 'selected' : ''}>${num(m)} ${t('uM')}</option>`).join('')}</select></div>` : ''}
    <div class="col" style="padding:12px 0;gap:8px"><b>${t('zonesTitle')}</b><div class="mut">${t('zonesHint')}</div>
     ${zones().map((z, i) => `<div class="row"><span class="icon" style="width:36px;height:36px">${ic('pin', 16)}</span><b class="grow">${tf('zoneN', { n: num(i + 1) })} · ${num(z.r || ZONE_R)} ${t('uM')}</b><button class="icon" data-a="zone-rm" data-v="${i}" aria-label="${t('remove')}" style="width:40px;height:40px;background:var(--pink-t);color:var(--pink-d)">${ic('trash', 16)}</button></div>`).join('')}
-    ${native ? `<button class="btn sm soft" data-a="zone-here">${ic('pin', 16)}${t('zoneHere')}</button>` : ''}</div></div>`;
+    ${native ? `<button class="btn sm soft" data-a="zone-here">${ic('pin', 16)}${t('zoneHere')}</button>` : ''}</div></div>`
+  };
+  return subHead(t(SET_PARTS[part][0])).replace('<h2', part === 'general' ? '<h2 data-egg="7"' : '<h2').replace('</h2>', '</h2>' + SET_PARTS[part][1]()) + P[part]();
 }
 function vImpact() {
   const E = earth(), co2 = sum(D.acts, (a) => a.co2), treeDays = co2 / (21 / 365), km = sum(D.acts, (a) => a.km), i = S.slide || 0, last = 3;
