@@ -32,7 +32,7 @@ if (D.settings.stepsOn) startSteps(); else syncDaily();
 if (IOS) { D.settings.auto = false; D.settings.health = false; }   // no recording by itself and no Health yet on the iPhone
 if (D.profile.onboarded) { checkMissions(); checkBadges(); updateSoil(); if (D.settings.auto) startAuto(false).then(pullAuto);
 resumeRoute().catch(() => {});
-if (D.settings.autoGps) gpsLook(); scheduleReminders(false); }
+if (D.settings.autoGps) gpsLook(); scheduleReminders(false).then(careLook); }
 // ask for notifications right at the first start (once), before onboarding — like other messengers
 if (Push && !D.settings.askedNotif) { D.settings.askedNotif = true; save();
   Push.checkPermissions().then((p) => (p.receive === 'granted' || p.receive === 'denied') ? p : Push.requestPermissions()).then((p) => { S.pushPerm = p.receive; if (p.receive === 'granted' && D.profile.onboarded) setupPush(false); }).catch(() => {}); }

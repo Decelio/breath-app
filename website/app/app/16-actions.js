@@ -401,7 +401,7 @@ const A = {
 
   'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; S.detail = null; dropActs([id]); render(true); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; MR().bar = -1; render(true); },
-  'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
+  'ask-cheer': () => shareText(t('askCheerText')),
   'be-guardian': async () => { D.profile.offer = true; save();
     if (Cloud.enabled) { try { await cloudSync(); } catch (e) {} if (D.cloud.code) { shareText(tf('beGuardianLink', { link: joinLink('g') })); return; } }
     shareText(tf('beGuardianText', { url: getUrl() })); },

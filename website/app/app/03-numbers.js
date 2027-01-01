@@ -144,13 +144,13 @@ async function connectHealth() {
     D.settings.health = ok; save(); if (ok) { toast(t('hcConnected')); await syncDaily(); } else toast(t('hcDenied')); return ok; }
   catch (e) { toast(t('hcDenied')); return false; }
 }
-async function healthDays() {
+async function healthDays(n = 6) {
   if (!Health || !D.settings.health) return null;
   // Day by day (1.0.45): the answer is limited and begins with the oldest entry. A watch that writes every minute filled it before today was reached, so today's steps never came.
   const out = {}, src = {}, tk = today();
-  try { for (let i = 6; i >= 0; i--) { const k = daysAgo(i);
+  try { for (let i = n; i >= 0; i--) { const k = daysAgo(i);
       const r = await Health.readSamples({ dataType: 'steps', startDate: new Date(dayStart(i)).toISOString(), endDate: new Date(i ? dayStart(i - 1) : Date.now()).toISOString(), limit: 10000, ascending: true }), L = r.samples || [];
-      const d = dedupHourly(L); if (d[k]) out[k] = d[k];
+      const d = dedupHourly(L); if (d[k]) out[k] = d[k]; if (n > 6) { const q = {}; L.forEach((x) => { const id = x.sourceId || x.sourceName || '?'; q[id] = (q[id] || 0) + (+x.value || 0); }); (S.hcBy = S.hcBy || {})[k] = q; if (i > 6) continue; }
       for (const x of L) { const id = x.sourceId || x.sourceName || '?', o = src[id] = src[id] || { id, name: x.sourceName || id, day: 0, week: 0, at: 0 }; o.week += +x.value || 0; if (k === tk) o.day += +x.value || 0; o.at = Math.max(o.at, new Date(x.endDate).getTime() || 0); } }
     S.hcErr = ''; S.hcSrc = Object.values(src).sort((a, b) => b.at - a.at); return out;
   } catch (e) { S.hcErr = String((e && e.message) || e || 'error').slice(0, 160); S.hcSrc = null; return null; }
@@ -162,7 +162,9 @@ const hcName = (x) => HC_APPS[x.id] || HC_APPS[x.name] || (/^android$|healthdata
 const WATCHERS = ['com.sec.android.app.shealth', 'com.google.android.apps.fitness', 'com.fitbit.FitbitMobile', 'com.garmin.android.apps.connectmobile', 'com.huami.watch.hmwatchmanager', 'com.xiaomi.wearable', 'com.mi.health', 'com.withings.wiscale2', 'fi.polar.polarflow'];
 async function watchLook() { if (!Sys || !Sys.watchApps) return; try { S.hcApps = await Sys.watchApps(); } catch (e) { S.hcApps = null; } }
 // the phone has the app of a watch, but its steps do not reach Breath: said on Home (1.0.60), not only on a page nobody opens
-function watchGap() { if (!native || !Health || !S.hcApps || D.hwNo > Date.now()) return null; const L = S.hcApps.apps || [], w = L.find((a) => WATCHERS.includes(a.id)); if (!w) return null; if (!D.settings.health) return { name: w.name, off: 1 }; if (!Array.isArray(S.hcSrc)) return null; const g = S.hcSrc.find((x) => x.id === w.id); return g && g.day > 0 || stepsToday() < 1000 ? null : { name: w.name }; }
+function watchGap() { if (!native || !Health || !S.hcApps || D.hwNo > Date.now()) return null; const L = S.hcApps.apps || [], w = L.find((a) => WATCHERS.includes(a.id)); if (!w) return null; if (!D.settings.health) return { name: w.name, off: 1 }; if (!Array.isArray(S.hcSrc)) return null; const g = S.hcSrc.find((x) => x.id === w.id); return !watchLate(g, Date.now()) || stepsToday() < 1000 ? null : { name: w.name, at: g && g.at }; }
+// a watch sends its steps in batches, often hours later (1.0.61: the card said "no steps today" on a morning when it was only waiting). Late = no news for twenty hours.
+const watchLate = (g, now) => !g || !(g.day > 0) && now - g.at > 20 * 36e5;
 function vHcChain() { const Q = S.hcApps; if (!Q) return ''; const L = Q.apps || [], w = WATCHERS.map((id) => L.find((a) => a.id === id)).filter(Boolean).sort((a, b) => (b.state === 'ok') - (a.state === 'ok') || (b.state !== 'no') - (a.state !== 'no'))[0], wear = L.find((a) => a.id === 'com.samsung.android.app.watchmanager'), n = w ? w.name : 'Samsung Health', got = (S.hcSrc || []).find((x) => w && x.id === w.id);
   const row = (ok, txt, bad, help, btn) => `<div class="row" style="gap:10px;align-items:flex-start"><span class="pill ${ok ? 'c-green' : 'c-sun'}" style="flex:none">${ok ? ic('check', 14) : '!'}</span><div class="grow"><b>${ok ? txt : bad}</b>${ok || !help ? '' : `<div style="line-height:1.7">${help}</div>${btn || ''}`}</div></div>`, open = (id, l) => `<button class="btn sm soft" data-a="hc-open" data-v="${id}" style="margin-top:6px">${l}</button>`, sam = !w || w.id === WATCHERS[0];
   const R = [row(!!w, tf('hwApp', { n }), tf('hwAppX', { n }), tf(wear ? 'hwAppNo' : 'hwAppNo2', { n }), `<button class="btn sm soft" data-a="hc-shop" style="margin-top:6px">${t('hwShop')}</button>`)];

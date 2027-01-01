@@ -7,7 +7,7 @@ function wlText() { const L = t('wlL').split('|'), wheel = D.acts.slice(-40).fil
   return L[WeekStart.line(Math.floor(wkFirst().getTime() / 6048e5), L.length, (i) => (i !== 55 || g) && (!wheel || WL_ANY.includes(i)))]; }
 function wkReview() { const first = Math.min(...D.acts.map((a) => a.ts), ...Object.keys(D.stepHist || {}).filter((k) => D.stepHist[k] > 0).map((k) => new Date(k + 'T12:00').getTime()));
   return WeekStart.review([1, 2, 3, 4, 5].map((w) => { const f = wkFirst(w), K = [...Array(7)].map((_, i) => dk(new Date(f.getFullYear(), f.getMonth(), f.getDate() + i, 12))), A7 = K.flatMap((k) => onDay(k)).filter((a) => !a.sim), S7 = K.filter((k) => !restDay(k)).map(daySteps).filter((x) => x > 0);
-    return { min: Math.round(sum(A7, Fit.minutes)), steps: S7.length >= 4 ? Math.round(sum(S7, (x) => x) / S7.length) : null, days: K.filter(activeDay).length, long: Math.round(Math.max(0, ...A7.map((a) => (a.secs || 0) / 60))), rest: K.filter((k) => restDay(k) && !activeDay(k)).length, full: first < f.getTime() + 432e5 }; })); }
+    return { min: Math.round(sum(A7, Fit.minutes)), steps: S7.length >= 4 ? Math.round(sum(S7, (x) => x) / S7.length) : null, days: K.filter(activeDay).length, long: Math.round(Math.max(0, ...A7.map((a) => Fit.active(a) / 60))), rest: K.filter((k) => restDay(k) && !activeDay(k)).length, full: first < f.getTime() + 432e5 }; })); }
 const wkN = (k, x) => num(k === 'steps' ? Math.round(x / 100) * 100 : Math.round(x));
 // what is said about last week; also on the page Health
 function vWkLast(R) { if (R.state === 'new') return `<p class="mut">${t('wcNew')}</p>`; if (!R.main) return `<p>${t(R.state === 'rest' ? 'wcRest' : 'wcNone')}</p>`;

@@ -125,7 +125,7 @@ function feed(f) {   // one position: { la, lo, acc, t, alt }
   if (d < Math.max(8, 3 * Math.sqrt(T.kf.v))) { drawHere(); updateTrack(); return; }   // still within the noise: don't add distance
   const v = d / dt;
   if (v > KMH_CAP[T.kind] / 3.6) { T.skipped += d; p.gap = 1; T.pts.push(p); paintRoute(); return; }
-  if (v > 0.6) T.lastMove = t0;
+  if (v > 0.6) { T.lastMove = t0; T.mv = (T.mv || 0) + Math.min(dt, 60); }   // moving time out of the points themselves: with the screen off nothing ticks once a second
   T.m += d; p.v = v; T.pts.push(p); paintRoute();
 }
 // the notification's clock and the file follow pause / go on
@@ -144,7 +144,7 @@ function trkTick() { // once a second while running: GPS gap time, pace history,
     const prev = T.pts[T.pts.length - 1]; T.pts.push(p); T.here = { la: p.la, lo: p.lo, acc: 5 }; drawHere(true); }
   readMotion();
   T.hist.push([now, trkMeters()]); while (T.hist.length && now - T.hist[0][0] > 60000) T.hist.shift();
-  if (!real || now - (T.lastMove || T.since) < 10000) T.moving = (T.moving || 0) + 1;
+  if (!real) T.mv = (T.mv || 0) + 1;
   if (native && D.settings.autopause && (T.kind === 'run' || isRide(T.kind)) && trkSecs() > 30 && now - (T.lastMove || T.since) > 12000 && (!S.motion || S.motion.still || S.motion.motion < 0.12)) {
     T.acc += now - T.since; T.state = 'auto'; markRoute(); speak(t('autoPaused')); updateTrack(); return; }
   spokenUpdate(T); suggestKind(T);
@@ -190,7 +190,7 @@ async function trkFinish() {
   trkMeters(); finalPath(T); const secs = T.acc / 1000, meters = trkMeters(), steps = trkSteps();
   if ((!real || T.gps === 'sim' ? secs < 10 && meters < 20 : meters < TINY_HAND * 1000 && !(D.trkPh || []).length)) { S.trk = null; trkPics(null); toast(t('tooShort')); go('home'); return; }
   const km = meters / 1000, before = level();
-  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: T.moving || 0, co2: 0, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
+  const a = { id: Date.now().toString(36), kind: T.kind, km, secs, moving: Math.round(Math.min(secs, T.src === 'steps' ? steps / STEP_MIN * 60 : T.mv || 0)), co2: 0, ts: T.start || Date.now(), end: Date.now(), skippedKm: T.skipped / 1000, sim: !real || T.gps === 'sim', gain: Math.round(T.gain), steps, src: T.src || 'gps',
     pts: simplify(T.pts.map((p) => [+p.la.toFixed(5), +p.lo.toFixed(5), p.v ? +p.v.toFixed(1) : 0])) };
   if (a.pts.length < 2 && !a.sim) a.noMap = GPS_NO[T.gps] || T.gps === 'approx' ? T.gps : 'weak';   // so the page can say why there is no map
   // the everyday way: marked as such, with the answer of last time (it can be changed on the next page)
