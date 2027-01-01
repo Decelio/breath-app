@@ -12,6 +12,7 @@ function goBack() {
   if (S.screen === 'track') { trkClose(); return 'track'; }
   if (S.screen === 'ob') { if (S.ob > 0) { S.ob--; render(); } return 'ob'; }
   if (S.screen === 'me' && S.meSub) { S.meSub = null; render(); return 'sub'; }
+  if (S.screen === 'together' && S.meBack && S.togTab === 'feed') { const p = S.meBack; S.meBack = null; S.togTab = p.tg; go(p.s, true); if (p.m) { S.meSub = p.m; render(); } return 'prev'; }   // my page opened from Settings: back to Settings
   if (S.screen === 'together' && S.togTab !== 'guard') { A['tog-tab']({ dataset: { v: socUp() } }); return 'tab'; }
   if (S.screen === 'insights' && S.insTab !== 'history') { S.insTab = 'history'; render(); return 'tab'; }
   const p = NAV.pop(); if (p) { S.togTab = p.tg; S.insTab = p.it; go(p.s, true); if (p.m) { S.meSub = p.m; render(); } return 'prev'; }
@@ -125,22 +126,22 @@ function closeBell() { S.bell = false; (Array.isArray(S.notifs) ? S.notifs : [])
 function notifGo(n) {
   closeBell(); const who = n.actor;
   if (n.type === 'dm') return openDm(who, n.actor_name);
-  if ((n.type === 'group_msg' || n.type === 'mention_g') && n.ref) { go('together'); S.togTab = 'chats'; return Chat.open('g', n.ref, ''); }
-  if (['comment', 'post_cheer', 'reshare', 'comment_reply', 'mention', 'friend_post'].includes(n.type) && n.ref) { go('together'); S.togTab = 'feed'; return openPost(n.ref); }
+  if ((n.type === 'group_msg' || n.type === 'mention_g') && n.ref) { go('together'); S.togTab = 'chats'; S.chatK = 'g'; return Chat.open('g', n.ref, ''); }
+  if (['comment', 'post_cheer', 'reshare', 'comment_reply', 'mention', 'friend_post'].includes(n.type) && n.ref) { go('together'); S.togTab = 'feed'; S.soc = n.type === 'friend_post' ? 'friends' : S.soc; return openPost(n.ref); }
   if (n.type === 'mod_removed') { S.modNote = 'loading'; render(true); return Cloud.modNotice(n.ref).then((x) => { S.modNote = x; render(true); }).catch(() => { S.modNote = null; toast(t('cloudErr')); render(true); }); }
   if (n.type === 'mod_done') return;
   if (n.type === 'coffee') return A.coffee();
-  if (/^promise/.test(n.type)) return guardGo();
+  if (/^promise/.test(n.type)) return guardGo(['promise_ok', 'promise_ask', 'promise_mine'].includes(n.type) ? 'me' : 'i');
   if (n.type === 'nudge_water' || n.type === 'nudge_sit' || n.type === 'nudge') { go('home'); return; }
   if (n.type === 'challenge') { go('together'); S.togTab = 'ranks'; render(true); return loadChallenges(); }
-  if (n.type === 'group') { go('together'); S.togTab = 'chats'; render(true); return loadGroups(); }
+  if (n.type === 'group') { go('together'); S.togTab = 'chats'; S.chatK = 'g'; render(true); return loadGroups(); }
   go('together'); S.togTab = 'people'; render(true); openPerson(who, n.actor_name);
 }
 // A person's page (my own too): the public side from page_view(), and for friends and Guardians the private side from profile_view()
 async function openPerson(id, name) { if (Cloud.enabled && !Array.isArray(S.reqs)) loadPeople(); const again = S.person === id, mine = id === D.cloud.uid;
   Object.assign(S, { person: id, personName: name || '', post: null, likers: null, fList: null, unfriendAsk: null, blockAsk: null }); if (!again) Object.assign(S, { page: null, prof: null, profPosts: null, profActs: null, pDay: null, pOpen: false }); render(true);
   try { const [pg, pv, ps, pa] = await Promise.all([Cloud.page(id).catch((e) => { if (e.network) throw e; return null; }), mine ? null : Cloud.profile(id), Cloud.postsOf(id).catch(() => 'err'), mine ? [] : Cloud.friendActs(id, 60).catch((e) => (e.status && e.status < 500 ? [] : 'err'))]); if (S.person !== id) return; if (!mine && pv && (pv.friend || pv.i_guard || pv.guards_me)) Cloud.postBell(id).then((on) => { S.pBell = Object.assign({}, S.pBell, { [id]: !!on }); if (S.person === id) render(true); }).catch(() => {});
-    S.page = pg; if (mine) S.myPage = pg; if (pv && pv.i_guard) loadGarden(id); S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; if (pg && +pg.posts > 0 && Array.isArray(ps) && !ps.length) S.profPosts = 'err'; S.profActs = pa || []; }
+    endNo('page'); S.page = pg; if (mine) { S.myPage = pg; if (Array.isArray(ps)) { S.mePosts = ps; endNo('me'); } } if (pv && pv.i_guard) loadGarden(id); S.prof = pv || { user_id: id, none: true }; S.profPosts = ps || []; if (pg && +pg.posts > 0 && Array.isArray(ps) && !ps.length) S.profPosts = 'err'; S.profActs = pa || []; }
   catch (e) { if (S.person === id) S.prof = { user_id: id, err: true }; }
   if (S.person === id) render(true); }
 async function openPost(id) { S.post = id; S.comments = 'loading'; render(true);
@@ -183,15 +184,15 @@ async function peopleReq(id, kind) { if (S.gForm) S.gForm = null;
   if (S.found) S.found = await Cloud.search(S.pplQ).catch(() => S.found); refreshPeople();
 }
 async function refreshPeople() { render(true); await loadPeople(); try { S.circle = await Cloud.circle(); } catch (e) {} await loadProm(true); render(true); }
-async function loadFeed() { if (!Cloud.enabled) return; await socLast(); if (!Array.isArray(S.feedList)) { const was = S.feedList; S.feedList = 'loading'; if (was === 'error' && S.screen === 'together') render(true); }
-  try { S.feedList = await Cloud.feed(null) || []; S.feedOld = false; S.ends = {}; socKeep(); loadFaces(S.feedList.flatMap((x) => [x.author, x.orig && x.orig.author])); } catch (e) { if (!Array.isArray(S.feedList)) S.feedList = 'error'; } if (S.screen === 'together') render(true); }
+async function loadFeed() { if (S.screen === 'together' && S.togTab === 'feed' && socK() === 'me') loadMe(); if (!Cloud.enabled) return; await socLast(); if (!Array.isArray(S.feedList)) { const was = S.feedList; S.feedList = 'loading'; if (was === 'error' && S.screen === 'together') render(true); }
+  try { S.feedList = await Cloud.feed(null) || []; S.feedOld = false; endNo('feed'); socKeep(); loadFaces(S.feedList.flatMap((x) => [x.author, x.orig && x.orig.author])); } catch (e) { if (!Array.isArray(S.feedList)) S.feedList = 'error'; } if (S.screen === 'together') render(true); }
 // Social opens with what was there last time (1.0.47), the new things follow. Kept on this phone only, for this account only; "delete everything" takes it away with the pictures.
 let socRead = null, socTm = 0;
-const socLast = () => socRead || (socRead = (async () => { try { const x = await Pics.get('soc-last'); if (!x || x.uid !== D.cloud.uid) return; let n = 0; if (!Array.isArray(S.feedList) && x.feed) { S.feedList = x.feed; S.feedOld = true; n = 1; } if (!Array.isArray(S.dmchats) && x.dm) { S.dmchats = x.dm; S.gchats = S.gchats || x.g || []; n = 1; } if (n && S.screen === 'together') render(true); } catch (e) { /* the server has it */ } })());
-function socKeep() { clearTimeout(socTm); socTm = setTimeout(() => { if (D.cloud.uid) Pics.put('soc-last', { uid: D.cloud.uid, feed: Array.isArray(S.feedList) && !S.feedOld ? S.feedList.slice(0, 20) : null, dm: Array.isArray(S.dmchats) ? S.dmchats.slice(0, 40) : null, g: Array.isArray(S.gchats) ? S.gchats.slice(0, 40) : null }); }, 1500); }
+const socLast = () => socRead || (socRead = (async () => { try { const x = await Pics.get('soc-last'); if (!x || x.uid !== D.cloud.uid) return; let n = 0; if (!Array.isArray(S.feedList) && x.feed) { S.feedList = x.feed; S.feedOld = true; n = 1; } if (!Array.isArray(S.mePosts) && x.me) { S.mePosts = x.me; S.myPage = S.myPage || x.pg || null; n = 1; } if (!Array.isArray(S.dmchats) && x.dm) { S.dmchats = x.dm; S.gchats = S.gchats || x.g || []; n = 1; } if (n && S.screen === 'together') render(true); } catch (e) { /* the server has it */ } })());
+function socKeep() { clearTimeout(socTm); socTm = setTimeout(() => { if (D.cloud.uid) Pics.put('soc-last', { uid: D.cloud.uid, me: Array.isArray(S.mePosts) ? S.mePosts.slice(0, 20) : null, pg: S.myPage || null, feed: Array.isArray(S.feedList) && !S.feedOld ? S.feedList.slice(0, 20) : null, dm: Array.isArray(S.dmchats) ? S.dmchats.slice(0, 40) : null, g: Array.isArray(S.gchats) ? S.gchats.slice(0, 40) : null }); }, 1500); }
 async function loadGroups() { if (!Cloud.enabled) return; try { const [g, i] = await Promise.all([Cloud.myGroups(), Cloud.groupInvites()]); S.groups = g || []; S.gInvites = i || []; } catch (e) {} if (S.screen === 'together') render(true); }
 async function loadGroupTab() { const id = S.group; if (!id) return;
-  try { if (S.gTab === 'feed') { S.gFeed = 'loading'; render(true); S.gFeed = await Cloud.feed(id); loadFaces((S.gFeed || []).map((x) => x.author)); }
+  try { if (S.gTab === 'feed') { S.gFeed = 'loading'; render(true); S.gFeed = await Cloud.feed(id); endNo('group'); loadFaces((S.gFeed || []).map((x) => x.author)); }
     else if (S.gTab === 'rank') { S.gRank = null; render(true); S.gRank = await Cloud.groupRank(id); }
     else if (S.gTab === 'chat') { S.chat = await Cloud.chat(id); }
     else { S.gMembers = await Cloud.groupMembers(id); if (!Array.isArray(S.friends)) await loadPeople(); Cloud.groupLink(id).then((c) => { S.gLink = Object.assign({}, S.gLink, { [id]: c }); if (S.group === id) render(true); }).catch(() => {}); } } catch (e) { if (S.gTab === 'feed') S.gFeed = 'error'; }
@@ -199,8 +200,10 @@ async function loadGroupTab() { const id = S.group; if (!id) return;
 let chatTimer = null;
 function chatPoll(on) { clearInterval(chatTimer); chatTimer = null; if (on) chatTimer = setInterval(async () => { if (!S.group || S.gTab !== 'chat' || document.hidden) return;
   try { const C = await Cloud.chat(S.group); if (JSON.stringify(C.map((m) => m.id)) !== JSON.stringify((S.chat || []).map((m) => m.id))) { const typing = (document.getElementById('chatIn') || {}).value || ''; S.chat = C; render(true); const i = document.getElementById('chatIn'); if (i) { i.value = typing; } const b = document.getElementById('chatBox'); if (b) b.scrollTop = b.scrollHeight; } } catch (e) {} }, 8000); }
-async function morePosts(where) { const L = where === 'page' ? S.profPosts : where === 'all' ? S.explore : where === 'group' ? S.gFeed : S.feedList; if (!Array.isArray(L) || !L.length || S.moreBusy) return; S.moreBusy = true; render(true); const last = L[L.length - 1].created_at;
-  try { const N = (where === 'page' ? await Cloud.postsOf(S.person, last) : where === 'all' ? await Cloud.explore(last) : await Cloud.feed(where === 'group' ? S.group : null, last)) || [], add = N.filter((x) => !L.some((y) => y.id === x.id)); if (N.length < 30) (S.ends = S.ends || {})[where] = true; L.push(...add); loadFaces(add.map((x) => x.author)); } catch (e) { toast(t('cloudErr')); } S.moreBusy = false; render(true); }
+async function morePosts(where) { const L = where === 'page' ? S.profPosts : where === 'me' ? S.mePosts : where === 'all' ? S.explore : where === 'group' ? S.gFeed : S.feedList; if (!Array.isArray(L) || !L.length || S.moreBusy) return; S.moreBusy = true; render(true); const last = L[L.length - 1].created_at;
+  try { const N = (where === 'page' ? await Cloud.postsOf(S.person, last) : where === 'me' ? await Cloud.postsOf(D.cloud.uid, last) : where === 'all' ? await Cloud.explore(last) : await Cloud.feed(where === 'group' ? S.group : null, last)) || [], add = N.filter((x) => !L.some((y) => y.id === x.id)); if (N.length < 30) (S.ends = S.ends || {})[where] = true; L.push(...add); loadFaces(add.map((x) => x.author)); } catch (e) { toast(t('cloudErr')); } S.moreBusy = false; render(true); }
+// a list that is loaded anew begins with its first 30 posts, so its end is not known any more
+const endNo = (...where) => { S.ends = S.ends || {}; where.forEach((w) => { S.ends[w] = false; }); };
 const moreBtn = (L, where) => Array.isArray(L) && L.length >= 30 && !(S.ends || {})[where] ? `<button class="btn soft" data-a="more-posts" data-v="${where}" ${S.moreBusy ? 'disabled' : ''}>${t('olderPosts')}</button>` : '';
 // small round photos for posts and comments: asked once per person, only where they show it to me
 S.faces = {};
@@ -209,8 +212,8 @@ async function loadFaces(ids) { const L = [...new Set(ids)].filter((x) => x && S
 const face = (id, name, cls) => Chat.avatar(id === D.cloud.uid && okAv(mainPhoto()) ? mainPhoto() : S.faces[id], name, id, cls);
 const rtf = () => { try { return new Intl.RelativeTimeFormat(LOC(), { numeric: 'auto', style: 'short' }); } catch (e) { return null; } };
 function ago(ts) { const s2 = (Date.now() - new Date(ts).getTime()) / 1000, f = rtf(); if (!f || s2 > 6 * 864e2) return new Date(ts).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }); if (s2 < 60) return t('justNow'); return s2 < 3600 ? f.format(-Math.floor(s2 / 60), 'minute') : s2 < 86400 ? f.format(-Math.floor(s2 / 3600), 'hour') : f.format(-Math.floor(s2 / 86400), 'day'); }
-function eachPost(id, fn) { new Set([].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : [], Array.isArray(S.explore) ? S.explore : [], Array.isArray(S.profPosts) ? S.profPosts : [], (S.gp && S.gp.posts) || [], S.onePost || [])).forEach((x) => { if (x.id === id) fn(x); }); }
-function findPost(id) { return [].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : [], Array.isArray(S.explore) ? S.explore : [], Array.isArray(S.profPosts) ? S.profPosts : [], (S.gp && S.gp.posts) || [], S.onePost || []).find((x) => x.id === id); }
+function eachPost(id, fn) { new Set([].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : [], Array.isArray(S.explore) ? S.explore : [], Array.isArray(S.profPosts) ? S.profPosts : [], Array.isArray(S.mePosts) ? S.mePosts : [], (S.gp && S.gp.posts) || [], S.onePost || [])).forEach((x) => { if (x.id === id) fn(x); }); }
+function findPost(id) { return [].concat(Array.isArray(S.feedList) ? S.feedList : [], Array.isArray(S.gFeed) ? S.gFeed : [], Array.isArray(S.explore) ? S.explore : [], Array.isArray(S.profPosts) ? S.profPosts : [], Array.isArray(S.mePosts) ? S.mePosts : [], (S.gp && S.gp.posts) || [], S.onePost || []).find((x) => x.id === id); }
 async function loadChallenges() { loadDuels(); if (!Cloud.enabled) return; if (S.chs == null) S.chs = 'loading'; try { S.chs = await Cloud.myChallenges(); } catch (e) { S.chs = []; } if (S.screen === 'together') render(true); }
 async function loadPeople() {
   try { await cloudSync(); const [f, r, m] = await Promise.all([Cloud.friends(), Cloud.requests(), Cloud.dmList().catch(() => S.dms)]); S.friends = f || []; S.reqs = r || []; S.dms = m || []; } catch (e) { S.friends = S.friends || 'error'; }

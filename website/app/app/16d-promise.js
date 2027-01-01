@@ -62,10 +62,10 @@ function vWeek() { const W = weekActs(), min = Math.round(sum(W, Fit.minutes)), 
    ${row('wk-body', '', 'pulse', 'pink', t('wkBody'), Y ? tf('wkMin', { a: num(min), b: num(Fit.WEEK) }) : tf('wkMinK', { a: num(min), b: num(Fit.WEEK), k: kcalTxt(kc) }), t('rt_' + r.state))}
    ${row(q ? 'tr-ask' : 'why', 'co2', 'leaf', 'green', t('wkEarth'), n === 1 ? t('wkTrip1') : tf('wkTrips', { n: num(n) }), q ? tf(q === 1 ? 'trQ1' : 'trQ', { n: num(q) }) : g > 0 ? tf('trCo2', { g: co2Txt(g) }) : t('trNone'), tenBar())}
    ${G ? row('wk-guard', '', 'shield', 'purple', t('wkGuard'), G.b, G.s, G.p ? promBar(G.p) : '') : ''}</div>`; }
-const guardGo = () => { S.info = null; S.person = null; go('together'); S.togTab = 'guard'; render(true); loadProm(true); };
+const guardGo = (k) => { S.info = null; S.guardK = k === 'i' || k === 'me' ? k : null; S.person = null; go('together'); S.togTab = 'guard'; render(true); loadProm(true); };
 function promErr(e) { const m = String((e && e.message) || ''); return e && e.network ? 'netErr' : m.includes('promise_open') ? 'prE_open' : m.includes('not_guardian') ? 'prE_guard' : m.includes('too_many') ? 'prE_many' : e && e.status === 404 ? 'serverOldT' : 'cloudErr'; }
 Object.assign(A, {
-  'wk-body': () => { go('insights'); S.insTab = 'health'; render(); }, 'wk-guard': guardGo,
+  'wk-body': () => { go('insights'); S.insTab = 'health'; render(); }, 'wk-guard': () => guardGo('me'),
   'pr-new': () => { const o = promL().find((x) => x.mine), k = o ? o.kind : 'days'; S.prom = { who: (o && myGuards().some((x) => x.id === o.other) ? o.other : (myGuards()[0] || {}).id), kind: k, n: o ? o.target : PR_DEF[k] }; render(true); },
   'pr-x': () => { S.prom = null; render(true); }, 'pr-who': (el) => { S.prom.who = el.dataset.v; render(true); }, 'pr-kind': (el) => { const X = S.prom; if (X.kind !== el.dataset.v) { X.kind = el.dataset.v; X.n = PR_DEF[X.kind]; } render(true); },
   'pr-n': (el) => { const X = S.prom; X.n = Math.max(1, Math.min(PR_MAX[X.kind], X.n + +el.dataset.v * (X.kind === 'km' && X.n + +el.dataset.v >= 10 ? 5 : 1))); haptic('light'); render(true); },

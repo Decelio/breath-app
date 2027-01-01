@@ -238,7 +238,7 @@ function cardText(c) {
   return '';
 }
 function shareCard(c, out) { S.shareOut = out || null; window.Chat.share(cardText(c) + '\n' + cardTag(c), c); }
-function dayCard(k) { const x = dayData(k); return { t: 'day', st: x.steps, km: +x.km.toFixed(2), c: +x.co2.toFixed(2), n: x.acts.length, d: new Date(k + 'T12:00:00').getTime() }; }
+function dayCard(k) { const x = dayData(k); return { t: 'day', st: x.steps, km: +dayWay(k).km.toFixed(2), c: +x.co2.toFixed(2), n: x.acts.length, d: new Date(k + 'T12:00:00').getTime() }; }
 function actCard(a) { if (a.list) return { t: 'sum', n: a.title || tf('cardActsN', { n: num(a.n) }), km: +a.km.toFixed(2), c: +a.co2.toFixed(2), m: a.n, d: a.ts };
   return { t: 'act', k: a.kind, km: +(+a.km).toFixed(2), s: Math.round(a.secs || 0), c: +(+(a.co2 || 0)).toFixed(2), d: a.ts }; }
 // a simple, beautiful picture for days and weeks (activities keep their map card)

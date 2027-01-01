@@ -18,6 +18,7 @@ if (AppP) {
   if (IOS && Notif && Notif.addListener) Notif.addListener('localNotificationActionPerformed', (a) => { let i = +((a && a.notification) || {}).id; if (i > 1000 && i < 2000) i -= 1000; if (i === 101 || (i >= 210 && i <= 217)) onLink('breath://open?care=' + i); });
   AppP.addListener('appUrlOpen', (e) => onLink(e && e.url));
   try { AppP.getLaunchUrl().then((r) => { if (r && r.url) onLink(r.url); }).catch(() => {}); } catch (e) {}
+  watchLook().then(() => S.screen === 'home' && render(true));
   AppP.addListener('resume', () => { updLook(); if (D.settings.autoGps) gpsLook(); if (S.hcHelp) watchLook().then(syncDaily).then(() => S.hcHelp && render(true)); else syncDaily(); pullAuto(); updateSoil(); refreshLive(); if (S.screen === 'home') render(true); if (S.screen === 'together' && !Array.isArray(S.feedList)) loadFeed(); cloudSync(); });
 }
 // Hooks for the automated tests (web demo only; never present in the Android app).

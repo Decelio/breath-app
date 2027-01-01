@@ -53,11 +53,12 @@
     const KM = (b) => 111.32 * Math.cos((b[0] + b[2]) / 2 * Math.PI / 180), size = (b) => Math.hypot((b[2] - b[0]) * 110.54, (b[3] - b[1]) * KM(b)), gap = (a, b) => Math.hypot(Math.max(0, a[0] - b[2], b[0] - a[2]) * 110.54, Math.max(0, a[1] - b[3], b[1] - a[3]) * KM(a));
     const g = list.map((x, i) => i), root = (i) => (g[i] === i ? i : (g[i] = root(g[i]))); for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) if (gap(B[i], B[j]) <= Math.max(3, Math.max(size(B[i]), size(B[j])) / 3)) { const p = root(i), q = root(j); if (p !== q) g[Math.max(p, q)] = Math.min(p, q); }
     const out = new Map(); list.forEach((x, i) => { const r = root(i); if (!out.has(r)) out.set(r, []); out.get(r).push(i); }); return [...out.values()]; }
-  // Bars for a range: a day each, then weeks (from Monday), then months. val(a) = the number to add up.
-  function bins(list, from, to, val) {
+  // Bars for a range: a day each, then weeks, then months. val(a) = the number to add up. cal = the calendar of the person: wd(d) = place of the day in its week, first(d) = first day of its month (without it: from Monday, from the 1st).
+  function bins(list, from, to, val, cal) {
+    const C = cal || { wd: (d) => (d.getDay() + 6) % 7, first: (d) => new Date(d.getFullYear(), d.getMonth(), 1) }, one = (d) => { const f = new Date(C.first(d)); f.setHours(0, 0, 0, 0); return f; };
     const day = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; }, a = day(from), z = day(to), days = Math.round((z - a) / 864e5) + 1, unit = days <= 31 ? 'day' : days <= 190 ? 'week' : 'month', B = [];
-    const d = new Date(a); if (unit === 'week') d.setDate(d.getDate() - (d.getDay() + 6) % 7); if (unit === 'month') d.setDate(1);
-    while (d <= z && B.length < 240) { const s = d.getTime(); if (unit === 'day') d.setDate(d.getDate() + 1); else if (unit === 'week') d.setDate(d.getDate() + 7); else d.setMonth(d.getMonth() + 1); B.push({ from: s, to: d.getTime(), sum: 0, parts: [] }); }
+    let d = new Date(a); if (unit === 'week') d.setDate(d.getDate() - C.wd(d)); if (unit === 'month') d = one(d);
+    while (d <= z && B.length < 240) { const s = d.getTime(); if (unit === 'day') d.setDate(d.getDate() + 1); else if (unit === 'week') d.setDate(d.getDate() + 7); else d = one(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 32, 12)); B.push({ from: s, to: d.getTime(), sum: 0, parts: [] }); }
     for (const x of list) { const b = B.find((q) => x.ts >= q.from && x.ts < q.to), v = val(x); if (b && v > 0) { b.sum += v; b.parts.push([x.id, v]); } }
     return { unit, bins: B, max: Math.max(0, ...B.map((q) => q.sum)) };
   }

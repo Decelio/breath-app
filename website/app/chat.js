@@ -516,19 +516,19 @@ window.Chat = (() => {
     c.reply = { id: m.id, body: m.body, kind: m.kind, mine: m.mine, author: m.author, name: c.k === 'g' ? m.name : c.name }; c.menu = null; render(true); const i = document.getElementById('cvIn'); if (i) i.focus({ preventScroll: true }); }
 
   // ---------- chats list (Together → Chats) ----------
-  function vChats(top, note) {
+  function vChats(top, note, only) {
     if (!Cloud.enabled) return `<div class="card mut">${t('liveSoon')}</div>`;
     const Dm = Array.isArray(S.dmchats) ? S.dmchats : [], G = Array.isArray(S.gchats) ? S.gchats : [], q = (S.chatQ || '').trim();
     const rows = Dm.map((x) => ({ k: 'dm', id: x.other, name: x.name, av: x.avatar, at: x.last_at, line: (x.last_mine ? t('you') + ': ' : '') + preview(x.last_kind, x.last_body), mine: x.last_mine, read: x.last_read, un: +x.unread || 0, sub: x.handle ? '@' + x.handle : '' }))
       .concat(G.map((x) => ({ k: 'g', id: x.id, name: x.name, at: x.last_at, line: x.last_body != null || x.last_kind ? (x.last_mine ? t('you') : x.last_name) + ': ' + preview(x.last_kind, x.last_body) : tf('nMembers', { n: num(+x.members) }), mine: false, un: +x.unread || 0, sub: tf('nMembers', { n: num(+x.members) }) })))
-      .filter((r) => !q || seekIn(r.name, q)).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+      .filter((r) => (!only || r.k === only) && (!q || seekIn(r.name, q))).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
     return `<div class="card col tg-list" style="gap:0;padding:10px 10px 4px">
       <input id="chatQ" class="txt" style="margin-bottom:6px" placeholder="${t('searchChats')}" aria-label="${t('searchChats')}" value="${esc(S.chatQ || '')}">
       ${top || ''}${note || ''}
-      ${S.dmchats == null ? `<div role="status" aria-label="${t('loading')}"><div class="skel"></div><div class="skel"></div></div>` : S.dmchats === 'error' ? `<div class="mut" style="padding:12px">${t('cloudErr')}</div><button class="btn sm soft" data-a="chats-again">${t('cofRetry')}</button>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
+      ${(only === 'g' ? S.gchats : S.dmchats) == null ? `<div role="status" aria-label="${t('loading')}"><div class="skel"></div><div class="skel"></div></div>` : (only === 'g' ? S.gchats : S.dmchats) === 'error' ? `<div class="mut" style="padding:12px">${t('cloudErr')}</div><button class="btn sm soft" data-a="chats-again">${t('cofRetry')}</button>` : rows.length ? rows.map((r) => `<div class="r" data-a="cv-open" data-k="${r.k}" data-v="${esc(r.id)}" data-n="${esc(r.name)}" data-s="${esc(r.sub)}" role="button" tabindex="0">
         ${r.k === 'g' ? `<div class="tg-av lg" style="background:${colorOf(r.id)}">${ic('users', 24)}</div>` : avatar(r.av, r.name, r.id, 'lg')}
         <div class="mid"><div class="top"><b>${esc(r.name)}${muted(r.k, r.id) ? ` <span style="color:var(--mut)" aria-label="${t('muted')}">${ic('bellOff', 14)}</span>` : ''}</b><small>${r.mine && r.k === 'dm' ? `<span style="color:#34A853">${r.read ? '✓✓' : '✓'}</span> ` : ''}${esc(listTime(r.at))}</small></div>
-         <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.k === 'g' && r.un && (Array.isArray(S.notifs) ? S.notifs : []).some((n) => n.type === 'mention_g' && n.ref === r.id && !n.read) ? '<b class="un at2" aria-hidden="true">@</b>' : ''}${r.un ? `<b class="un" style="${muted(r.k, r.id) ? 'background:#9AA5B1' : ''}">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t('chatsNone')}</p>`}
+         <div class="bot"><span dir="auto">${esc(r.line)}</span>${r.k === 'g' && r.un && (Array.isArray(S.notifs) ? S.notifs : []).some((n) => n.type === 'mention_g' && n.ref === r.id && !n.read) ? '<b class="un at2" aria-hidden="true">@</b>' : ''}${r.un ? `<b class="un" style="${muted(r.k, r.id) ? 'background:#9AA5B1' : ''}">${num(r.un)}</b>` : ''}</div></div></div>`).join('') : `<p class="mut" style="padding:12px;margin:0">${t(only === 'g' ? 'ckGNone' : 'chatsNone')}</p>`}
       <button class="tg-fab" data-a="cv-new" aria-label="${t('newChat')}">${ic('pencil', 24)}</button></div>
       ${S.cvNew ? vNew() : ''}`;
   }
@@ -536,7 +536,7 @@ window.Chat = (() => {
   function vNew() {
     const F = Array.isArray(S.friends) ? S.friends : [];
     return `<div class="ov" style="background:rgba(17,24,39,.5);justify-content:flex-end" data-a="cv-new-close"><div class="card col c-green" data-a="noop" style="border-radius:28px 28px 0 0;padding:20px;gap:8px;max-height:85%;overflow-y:auto">
-      <h3>${t('newChat')}</h3>${idBox()}
+      <h3>${t('newChat')}</h3>
       <button class="btn soft" data-a="cv-new-find">${ic('search', 18)}${t('socFind')}</button>
       <button class="btn soft" data-a="cv-new-group">${ic('users', 18)}${t('groupNew')}</button>
       <b style="margin-top:6px">${t('gJoinCodeT')}</b>
