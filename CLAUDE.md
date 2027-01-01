@@ -67,6 +67,9 @@ You walk a way → you see what it did for your body and for the Earth → a Gua
 - Two copies of the app (Dual) are not to be merged by force: he wants the defect found.
 - A new name, a moved or a removed feature = say it in the outline and wait for his yes.
 
+## New home page, draft (2027-01-01)
+design/home/ on work/1.0.61, NOT published, waits for his yes. His words: seasons are meant for the SITE, in its sections, high graphics, 3D; not for the app. page.html + build.py (texts, five languages) -> index.html; world.js = the little Earth (three.js, one mesh, sapling = 16 pictures of the walk in the app), film/ by tests/tools/site_films.py. Private preview: https://claude.ai/artifact/KNnMMP6kHKUbBUDP7jBo68. After his yes: build.py --site, keep the old home page's links (#mission, #mutual, #apps, #how, #contact), and docs/make-pages.py reads styles and texts out of website/index.html, so it needs the old file kept as its template. To publish the site: git fetch origin site, then reset to FETCH_HEAD (origin/site in the worktree is old).
+
 ## Start here in a new chat (written 2026-12-24, night)
 - **Read docs/checklist.md first** (2026-12-28): what is open, removed, and what he was asked. 1.0.60 is released (2027-01-01, site too); next work goes to work/1.0.61. Google Play: docs/google-play.md. Breath is not open source (his decision, 2026-12-28).
 Released: APK 1.0.60, site 1.0.60 (schema 1.0.59 is run, checked 2026-12-31). (main is ancient.) Site 1.0.48 (branch `site`), unsigned Breath.ipa (prerelease `iphone`).
