@@ -1,4 +1,7 @@
 # Checklist of 2026-12-28 (his wish: what is not done, what was removed, what he was asked and did not answer)
+
+**2027-01-01, 12:09, his words "فعلا ورژن ندیم، بزار یه سری ایرادات اساسی پیدا بشه بعد یه جا رفع کنیم":** 1.0.61 is built and tested (commit 9ee69bd) but is NOT released. Collect the serious faults on work/1.0.61 and release them together, only on his word.
+- He asked why Offerio and TravelBest are gone from the site: the new home page put them into a closed fold without telling him. Proposed: a visible section for the three apps; waits for his yes.
 Take a line out when it is finished. Money, looks for sale and clubs are not in this public file; they are in the chat.
 
 ## Order (proposed 2026-12-28 evening, waits for his yes)
