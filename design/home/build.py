@@ -14,7 +14,8 @@ def over(**k):   # only it, de, nl: the old sentence is no longer true
     for a, L in k.items():
         assert len(L) == 3, a
         for l, x in zip(LG[2:], L): T[l][a] = x
-put(h_s=['Breath finds your way through the city and fits a walk into it.', 'نفس راهت رو توی شهر پیدا می‌کنه و یه کم پیاده‌روی هم توش جا می‌ده.', 'Breath trova la tua strada in città e ci fa stare dentro una passeggiata.', 'Breath findet deinen Weg durch die Stadt und packt einen Spaziergang hinein.', 'Breath vindt je weg door de stad en past er een wandeling in.'],
+put(ap_now=['You can try it now', 'همین حالا می‌تونی امتحانش کنی', 'Puoi già provarla', 'Schon zum Ausprobieren', 'Nu al te proberen'], ap_soon=['Not ready yet', 'هنوز آماده نیست', 'Non ancora pronta', 'Noch nicht fertig', 'Nog niet klaar'],
+ h_s=['Breath finds your way through the city and fits a walk into it.', 'نفس راهت رو توی شهر پیدا می‌کنه و یه کم پیاده‌روی هم توش جا می‌ده.', 'Breath trova la tua strada in città e ci fa stare dentro una passeggiata.', 'Breath findet deinen Weg durch die Stadt und packt einen Spaziergang hinein.', 'Breath vindt je weg door de stad en past er een wandeling in.'],
  iph=['iPhone version', 'نسخهٔ آیفون', 'Versione iPhone', 'iPhone-Version', 'iPhone-versie'],
  go=['Scroll and walk along', 'بکش پایین و باهاش راه برو', 'Scorri e cammina con noi', 'Scrolle und geh mit', 'Scrol en loop mee'],
  way_t=['Get off one stop earlier.', 'یه ایستگاه زودتر پیاده شو.', 'Scendi una fermata prima.', 'Steig eine Haltestelle früher aus.', 'Stap één halte eerder uit.'],
@@ -65,7 +66,13 @@ SRC1 = '<p class="src"><span data-t="ms_s"></span>: <a href="https://econpapers.
 import sys; SITE = '--site' in sys.argv; BASE = '' if SITE else 'https://decelio.com/'   # the preview points at the real pages
 html = (H / 'page.html').read_text(encoding='utf8')
 sub = dict(FILM_WAY=film('way'), FILM_DAY=film('day'), FILM_WORD=film('word'), THEMES=''.join(f'<button type="button" role="radio" id="th-{k}" data-sky="{k}" aria-checked="{str(k == "auto").lower()}">{ic(IC[k])}<span data-t="th_{k}"></span></button>' for k in IC),
- FOLDS=fold('sh_t', d('sh_p') + '<ul data-t="sh_l"></ul>', ' id="day"') + fold('ms_k', li('ms1', 'ms2', 'ms3') + SRC1) + fold('tn_t', d('tn_p') + li('tn1', 'tn2', 'tn3') + d('tn_h') + SRC, ' id="ten"') + fold('m_t', d('m_p') + li('m1', 'm2', 'm3', 'm4'), ' id="mutual"') + fold('wd_t', d('wd_p') + f'<ul><li><a href="{BASE}breath.html" data-l="breath.html" data-t="wd1"></a></li><li><a href="{BASE}offerio.html" data-l="offerio.html" data-t="wd2"></a></li><li><a href="{BASE}travelbest.html" data-l="travelbest.html" data-t="wd3"></a></li></ul>' + d('l_note', 'p', ' class="src"') + '<p><b data-t="x_t"></b> <span data-t="x_p"></span></p>', ' id="apps"') + fold('l_t', li('l1', 'l2', 'l3', 'l4'), ' id="links"') + fold('bd_t', li('bd1', 'bd2', 'bd3', 'bd4'), ' id="how"') + fold('rm_t', li('rm1', 'rm2', 'rm3'), ' id="road"') + fold('qa1', d('qb1'), ' id="faq"') + fold('qa3', d('qb3')),
+ FOLDS=fold('sh_t', d('sh_p') + '<ul data-t="sh_l"></ul>', ' id="day"') + fold('ms_k', li('ms1', 'ms2', 'ms3') + SRC1) + fold('tn_t', d('tn_p') + li('tn1', 'tn2', 'tn3') + d('tn_h') + SRC, ' id="ten"') + fold('m_t', d('m_p') + li('m1', 'm2', 'm3', 'm4'), ' id="mutual"') + fold('x_t', d('x_p')) + fold('bd_t', li('bd1', 'bd2', 'bd3', 'bd4'), ' id="how"') + fold('rm_t', li('rm1', 'rm2', 'rm3'), ' id="road"') + fold('qa1', d('qb1'), ' id="faq"') + fold('qa3', d('qb3')),
+
+ # the three apps stand open on the page (his word, 2027-01-01: "بقیه رو برگردون"; they had been put into a closed fold without asking him)
+ APPS=''.join(f'<a href="{BASE}{n.lower()}.html" data-l="{n.lower()}.html" style="--c:{c};--d:{e}">{ic(g)}<span class="nm">{n}<i data-t="{tag}"></i></span><span class="tx" data-t="{k}"></span></a>' for n, k, tag, c, e, g in [
+  ('Breath', 'wd1', 'ap_now', '#DFF5EA', '#1F6B4E', IC['auto']),
+  ('Offerio', 'wd2', 'ap_soon', '#FCEFD9', '#8A5A12', '<path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/>'),
+  ('TravelBest', 'wd3', 'ap_soon', '#E3F1F8', '#1F5E7A', '<path d="M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12Z"/><circle cx="12" cy="9" r="2.500"/>')]),
  BASE=BASE)
 for k, x in sub.items(): html = html.replace('{{' + k + '}}', x)
 use = set(re.findall(r'data-(?:t|al|tp)="(\w+)"', html)) | {'title', 'f_bad', 'f_ok'}; miss = [(l, k) for l in LG for k in use if k not in T[l]]; assert not miss, miss
