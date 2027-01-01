@@ -136,7 +136,8 @@ async function trimWalk(f, ride) {
   const edge = [f.ts, ...W.flatMap((w) => [w.st, w.en]), en], idle = W.length && edge.some((a, i) => i % 2 === 0 && edge[i + 1] - a >= 20 * 6e4 && inside(best, a, edge[i + 1]) / ((edge[i + 1] - a) / 6e4) < 15);
   if (n / (f.secs / 60) >= 40 && !idle) { if (n / (f.secs / 60) < 220) Object.assign(f, { hcSteps: Math.round(n), guess: true }); return []; }   // guess: still marked as an estimate, as before
   const as = (w) => ({ ts: w.st, secs: Math.max(60, (w.en - w.st) / 1000), hcSteps: w.n, cut: true });
-  if (W.length) { Object.assign(f, as(W[0])); return W.slice(1).map((w) => ({ id: 'a' + w.st, kind: f.kind, commute: false, ...as(w) })); }
+  if (W.length) { const way = f.commute, bus = (ride || []).some(([, b]) => Math.abs(f.ts - b) < AUTO_NEAR), last = W.length - 1;   // the part beside the bus is the part of the commute
+    Object.assign(f, as(W[0]), { commute: way && (bus || !last) }); return W.slice(1).map((w, i) => ({ id: 'a' + w.st, kind: f.kind, commute: way && !bus && i + 1 === last, ...as(w) })); }
   Object.assign(f, { secs: Math.min(f.secs, Math.max(300, n / STEP_MIN * 78)), hcSteps: Math.round(n), cut: true }); return [];
 }
 // how much of a way its recordings cover, 0 to 1

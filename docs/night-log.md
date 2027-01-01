@@ -1,6 +1,17 @@
 # Night log
 What the nightly runs changed, measured and left open. Newest first, the last 10 nights.
 
+## 2027-01-01 (branch work/1.0.63, new, from the released 1.0.62; the version number was not raised)
+Theme: a noticed walk whose end Android never told. No server change, so no database tests.
+- Defects, trimWalk / pullOnce in 08-detect.js: (1) new in 1.0.61: one signal over the way there, hours of sitting and the way back kept only the longer walk, the other was lost; (2) older: when the whole was quick enough (40 steps a minute or more), the hours between counted as walking, because the distance was guessed from the time although the phone knew the steps (only Health Connect was asked); (3) such a walk was saved with a guessed length although its route had been measured, because the recordings were matched before the time was cut; (4) a waiting walk with known steps that went on for a few minutes lost the kilometres of the later part.
+- Now: first the time out of the steps, then the recordings. Several walks in one signal stay several. 20 minutes with under 15 steps a minute are a break. Who walks slowly is not cut (60, then 48 steps a minute: one walk).
+- WayFinder.java / HandIn.java: what a Guardian sees with the app closed took the whole time at 4.8 km an hour (243 minutes = 19.4 km for 1.9). bySteps() uses the steps; it does not take several walks apart, that happens when the app is opened.
+- Measured on 300 made-up days with lost ends (not real walks), days more than 10% wrong: too short 125 -> 0, too long 37 -> 0. `node tests/detect-pull.test.js show` prints the sums.
+- Tests: more in detect-pull.test.js (8 of the first 11 new checks failed before), WayFinderTest.java, phone/detect.mjs. Emulator (branch phone/night0101, the one run of the night): ALL GOOD. After it only the mark "part of the commute" was changed (JavaScript, tested in node only).
+- All node tests and all 31 e2e suites pass, 1,500 random taps (fa, en): no error.
+- Walks whose steps come only from the phone and that stay whole keep the mark "estimate", so points for coffee and rankings follow the same rule as before. Parts cut out of a signal count as measured by steps, as since 1.0.61.
+- Open: (1) should a walk measured by the steps of the phone count like one measured by a watch? A question for the owner. (2) Walks saved too short or too long by 1.0.61 / 1.0.62 stay so; the signals are kept for a day only. (3) Without any steps (no permission) a lost end is still a guess by time. (4) On 2 and 3 January the cup of the virtual coffee looks empty until the server answers, when the app was last opened the day before (cofNow); it ends by itself on 4 January, left alone. (5) Everything open from 2026-12-31.
+
 ## 2026-12-31 (branch work/1.0.60, not released; the version number was not raised)
 Theme: the month and the day say the same everywhere, looked at on the last evening of the year (1 January 2027 = 11 Dey 1405). No Android and no server change, so no emulator run and no database tests.
 - Defects, Persian calendar: (1) "this month" and "3 months" on the map, the voice ("this month", "last month") and the challenge of the month counted from the 1st of the other calendar: on 1 January one day instead of 11, on 21 January 21 instead of one; (2) the bars of a long range held Gregorian months under Persian names, their weeks began on Monday; "۱۴۰۵ مرداد" is "مرداد ۱۴۰۵" now; (3) choosing days to hide: monthOf(1) gave the present month again, so "next" showed the same month and the first tap on "previous" did nothing.

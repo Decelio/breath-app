@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.63 (in work, not released)
+Server unchanged (1.0.62).
+- Night of 2027-01-01, walks the phone notices by itself: when Android never told the end of the first walk, the way there and the way back came as one signal, and since 1.0.61 only the longer one was saved. Now each is a walk of its own, with its own route if there is one.
+- Twenty minutes or more without steps inside such a walk no longer count as walking, and the phone's own steps give the distance (a day could say 7.4 km instead of 2.8).
+- What a Guardian sees while Breath is closed follows the steps too: 1.9 km no longer look like 19 km until the app is opened.
+Moved: nothing. Removed: nothing. Walks saved before stay as they are.
+
 ## 1.0.62 (2027-01-01)
 His yes: "آره، ادیت ها رو بکن". **Server: run supabase/update-1.0.62.sql first.**
 - Settings inside Settings is gone: General, Tracking, Reminders and Privacy stand on the first page.
