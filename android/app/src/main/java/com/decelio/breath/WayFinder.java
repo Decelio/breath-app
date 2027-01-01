@@ -76,6 +76,24 @@ final class WayFinder {
         return res;
     }
 
+    /**
+     * What Android called a walk can hold hours of sitting, when it never told the end (1.0.63: 1.9 km "lasted" 243 minutes and a Guardian read 19 km until the app was opened).
+     * sources = pieces { from, to, steps }, one list for each way of counting. Only guessed walks and runs of twenty minutes or more; trimWalk() in 08-detect.js, without taking several walks apart.
+     */
+    static List<Way> bySteps(List<Way> ways, List<List<long[]>> sources) {
+        List<Way> out = new ArrayList<>();
+        for (Way w : ways) {
+            double n = 0; if (unsure(w)) for (List<long[]> l : sources) n = Math.max(n, steps(l, w.from, w.to));
+            double min = w.secs() / 60d; if (n <= 0 || n / min >= 220) { out.add(w); continue; }
+            long to = n / min >= 40 ? w.to : Math.min(w.to, w.from + Math.max(300, Math.round(n / 105 * 78)) * 1000L);
+            out.add(new Way(w.kind, w.from, to, n * ("run".equals(w.kind) ? 1.1 : 0.76) / 1000, true));
+        }
+        return out;
+    }
+    /** Only guessed, on foot and long enough to hold a forgotten end. */
+    static boolean unsure(Way w) { return w.est && rank(w.kind) < 3 && w.secs() >= 1200; }
+    private static double steps(List<long[]> l, long a, long b) { double n = 0; for (long[] p : l) n += p[2] * (double) Math.max(0, Math.min(b, p[1]) - Math.max(a, p[0])) / Math.max(1, p[1] - p[0]); return n; }
+
     /** Length of a recording: lines "time,lat,lon,accuracy,speed"; bad fixes, trembling on the spot and impossible jumps do not count. */
     static double km(Iterable<String> lines, String kind) {
         double m = 0, la = 0, lo = 0; long t = 0; boolean first = true;

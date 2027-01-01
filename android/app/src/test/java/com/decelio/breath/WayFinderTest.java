@@ -49,6 +49,15 @@ public class WayFinderTest {
         assertEquals("walk0-10 0.8 bike10-30 5.0", far(WayFinder.find(Arrays.asList(e("walk", 1, 0), e("walk", 0, 10), e("bike", 1, 10), e("bike", 0, 30)), Arrays.asList(rec("bike", 10, 30, 5), rec("walk", 0, 10, .8)), 0)));   // each its own
     }
     @Test public void aStartTheMomentTheOneBeforeEnds() { assertEquals("run20-34 2.2~", far(WayFinder.find(Arrays.asList(e("bike", 1, 0), e("bike", 0, 20), e("run", 1, 20), e("run", 0, 34)), NONE, T + 20 * MIN))); }
+    @Test public void theEndWasNeverTold() {
+        List<long[]> L = new ArrayList<>(); for (int i = 0; i < 25; i++) L.add(new long[] { T + i * MIN, T + (i + 1) * MIN, 100 });
+        List<WayFinder.Way> far = WayFinder.find(Arrays.asList(e("walk", 1, 0), e("walk", 0, 243)), NONE, 0); assertEquals("walk0-243 19.4~", far(far));
+        assertEquals("walk0-30 1.9~", far(WayFinder.bySteps(far, Arrays.asList(new ArrayList<>(), L))));                         // 2,500 steps
+        assertEquals("walk0-243 19.4~", far(WayFinder.bySteps(far, Arrays.asList(new ArrayList<long[]>()))));                    // nobody counted: as before
+        assertEquals("walk0-30 1.9~", far(WayFinder.bySteps(WayFinder.find(Arrays.asList(e("walk", 1, 0), e("walk", 0, 30)), NONE, 0), Arrays.asList(L))));   // a real walk keeps its time
+        assertEquals("walk0-60 3.0", far(WayFinder.bySteps(Arrays.asList(rec("walk", 0, 60, 3)), Arrays.asList(L))));           // measured
+        assertEquals("bike0-60 15.0~", far(WayFinder.bySteps(WayFinder.find(Arrays.asList(e("bike", 1, 0), e("bike", 0, 60)), NONE, 0), Arrays.asList(L))));
+    }
     @Test public void length() {
         List<String> L = new ArrayList<>(); for (int i = 0; i <= 100; i++) L.add((T + i * 3000L) + "," + String.format(java.util.Locale.US, "%.6f", 45 + i * 0.0001) + ",7.600000,5.0,3.7");   // 11.1 m every 3 s
         assertEquals(1.112, WayFinder.km(L, "bike"), 0.01);

@@ -35,6 +35,21 @@ let bad = 0; const is = (name, got, want) => { if (got !== want) { bad++; consol
   p = phone([], [late(1, 20)], { mins: mins(0, 20) }); await open3(); is('begun nearly in time: measured', say(p.D.acts), 'walk 1-20 1.5km');
   { const d = Date.now() - T0 - 25 * m, sh = (x) => Object.assign(x, { start: x.start + d, end: x.end + d, pts: x.pts.map((q) => [q[0], q[1], q[2], q[3], q[4] + d]) }); p = phone([], [sh(late(0, 15))], {}); await open3(); is('ended ten minutes ago: wait for the steps', say(p.D.acts) + p.T.length, '1'); }
   p = phone([e('walk', 1, 0), e('walk', 0, 243)], [], { mins: mins(0, 25).concat([[T0 + 100 * m, T0 + 101 * m, 60], [T0 + 200 * m, T0 + 201 * m, 40]]) }); await open3(); is('Android never told the end: the time comes from the steps', say(p.D.acts), 'walk 0-25 2.0km~');
+  // the end was lost, so Android's one "walk" holds the way there, the hours between and the way back (night of 2027-01-01: only the longer one was kept, the other was gone)
+  const both = [e('walk', 1, 0), e('walk', 1, 120), e('walk', 0, 143)], legs = mins(0, 25).concat(mins(120, 143)); for (const autoSave of [true, false]) { const L = () => say(p.D.acts.concat(p.D.inbox)), how = autoSave ? 'saved by itself' : 'waiting for a yes';
+    p = phone(both, [], { autoSave, mins: legs }); await open3(); is('there and back in one signal, ' + how, L(), 'walk 0-25 2.0km~, walk 120-143 1.8km~');
+    p = phone(both, [track('walk', 0, 25, 5), track('walk', 120, 143, 5)], { autoSave, mins: legs }); await open3(); is('there and back, both recorded, ' + how, L(), 'walk 0-25 2.1km, walk 120-143 1.9km');
+    p = phone(both, [track('walk', 120, 143, 5)], { autoSave, mins: legs }); await open3(); is('there and back, only the way back recorded, ' + how, L(), 'walk 0-25 2.0km~, walk 120-143 1.9km');
+    p = phone([e('vehicle', 1, -20)].concat(both), [], { autoSave, mins: legs }); await open3(); is('there and back while a bus has no end, opened three times, ' + how, L(), 'walk 0-25 2.0km~, walk 120-143 1.8km~'); }
+  p = phone(both, [], { autoSave: false, mins: legs }); await p.pullAuto(); if (p.D.inbox[1]) p.drop(p.D.inbox[1].id); p.D.autoSeen = 0; p.D.stepSeen = T0 - m; await open3(); is('the way back was put away: it stays away', say(p.D.inbox), 'walk 0-25 2.0km~');
+  p = phone([e('walk', 1, 0), e('vehicle', 1, 60), e('vehicle', 0, 80), e('walk', 0, 200)], [], { mins: mins(0, 25).concat(mins(61, 79)) }); await open3(); is('shaken in the bus between is no walk', say(p.D.acts), 'walk 0-25 2.0km~');
+  p = phone([e('walk', 1, 0), e('walk', 0, 60)], [], { mins: mins(0, 30).map((q) => [q[0], q[1], 62]).concat(mins(30, 60).map((q) => [q[0], q[1], 48])) }); await open3(); is('a slow walk that gets slower stays one walk', say(p.D.acts), 'walk 0-60 2.5km~');
+  p = phone([e('walk', 1, 0), e('walk', 0, 55)], [], { mins: mins(0, 20).concat(mins(30, 55)) }); await open3(); is('ten minutes on a bench: one walk, the distance comes from the steps', say(p.D.acts), 'walk 0-55 3.6km~');
+  p = phone([e('walk', 1, 0), e('walk', 0, 80)], [], { mins: mins(0, 25).concat(mins(55, 80)) }); await open3(); is('half an hour in a shop: two walks', say(p.D.acts), 'walk 0-25 2.0km~, walk 55-80 2.0km~');
+  p = phone([e('walk', 1, 0), e('walk', 0, 60)], [], { mins: [[T0, T0 + 15 * m, 1500], [T0 + 15 * m, T0 + 30 * m, 1400], [T0 + 30 * m, T0 + 45 * m, 1500], [T0 + 45 * m, T0 + 60 * m, 1300]] }); await open3(); is('steps only known every quarter of an hour', say(p.D.acts), 'walk 0-60 4.3km~'); is('and it is still marked as an estimate', String(p.D.acts[0].est), 'true');
+  p = phone([e('walk', 1, 0), e('walk', 0, 30)], [], { autoSave: false, mins: mins(0, 30) }); await p.pullAuto(); p.ev.push(e('walk', 1, 32), e('walk', 0, 44)); await open3(); is('waiting, its steps known, and it went on for twelve minutes', say(p.D.inbox), 'walk 0-44 3.4km~');
+  { const bad0 = track('walk', 0, 143, 5); bad0.pts.forEach((q) => { q[3] = 90; }); p = phone(both, [bad0], { mins: legs }); await open3(); is('a recording without one good point', say(p.D.acts), 'walk 0-25 2.0km~, walk 120-143 1.8km~'); }
+  p = phone([e('walk', 1, 0), e('walk', 0, 60)], [track('walk', 0, 60, 3)], { mins: mins(0, 9) }); await open3(); is('measured all the way, hardly any steps (a pram): stays as measured', say(p.D.acts), 'walk 0-60 3.0km');
   p = phone([e('walk', 1, 0), e('walk', 0, 40)], [], { mins: mins(0, 40) }); await open3(); is('a real walk of forty minutes stays as it is', say(p.D.acts), 'walk 0-40 3.2km~');
   p = phone(bus, [], { autoSave: false }); await p.pullAuto(); p.drop('a' + (T0 + 20 * m)); await p.pullAuto(); is('a walk that was put away stays away', say(p.D.inbox), '');
   p = phone([e('bike', 1, 0), e('bike', 0, 20)], [track('bike', 0, 20, 15)]); await p.pullAuto(); p.ev.push(e('run', 1, 20), e('run', 0, 34)); await p.pullAuto(); is('a run that begins the moment the ride ends', say(p.D.acts), 'bike 0-20 5.0km, run 20-34 2.2km~');
@@ -49,5 +64,13 @@ let bad = 0; const is = (name, got, want) => { if (got !== want) { bad++; consol
       if (rnd() > .5) await (rnd() > .5 ? Promise.all([p.pullAuto(), p.pullAuto()]) : p.pullAuto()); }
     await open3(); const L = p.D.acts.concat(p.D.inbox).sort((a, b) => a.ts - b.ts), got = L.reduce((s, a) => s + kmOf(a), 0);
     if (got > km * 1.02 + .3 || L.some((a, i) => i && a.ts < L[i - 1].ts + L[i - 1].secs * 1000 - 1000)) { bad++; console.log(`FAIL chaos ${n}: ${say(L)} (${got.toFixed(1)} km) out of ${told.join(', ')} (${km.toFixed(1)} km)`); } }
+  // days of two to four walks where Android loses some of the ends, asked at any moment: nothing missing, nothing twice
+  const sum0 = { days: 0, short: 0, long: 0, km: 0, got: 0, mins: 0, gotM: 0 };
+  for (let n = 0; n < 300; n++) { const ev = [], legs = [], tr = []; let t = 0, km = 0, all = 0; const ways = [];
+    for (let i = 0, c = 2 + Math.floor(rnd() * 3); i < c && t < 320; i++) { const d = Math.round(10 + rnd() * 20); ev.push(e('walk', 1, t)); if (rnd() > .5 || i === c - 1) ev.push(e('walk', 0, t + d)); legs.push(...mins(t, t + d)); if (rnd() > .6) tr.push(track('walk', t, t + d, 4.788)); km += d * 105 * .76 / 1000; all += d; ways.push(`${t}-${t + d}`); t += d + Math.round(50 + rnd() * 60); }
+    if (ways.length && ev[ev.length - 1].e === 1) ev.push(e('walk', 0, +ways[ways.length - 1].split('-')[1]));
+    p = phone([], [], { autoSave: n % 2 > 0, mins: legs }); ev.forEach((q) => p.ev.push(q)); p.T.push(...tr); await open3(); const L = p.D.acts.concat(p.D.inbox), got = L.reduce((s, a) => s + kmOf(a), 0), gm = L.reduce((s, a) => s + a.secs / 60, 0);
+    sum0.days++; sum0.km += km; sum0.got += got; sum0.mins += all; sum0.gotM += gm; if (got < km * .9) { sum0.short++; if (bad < 5) { bad++; console.log(`FAIL lost ends ${n}: ${say(L)} out of ${ways.join(', ')}`); } } if (got > km * 1.1) { sum0.long++; if (bad < 5) { bad++; console.log(`FAIL lost ends ${n}: ${say(L)} out of ${ways.join(', ')}`); } } }
+  if (process.argv[2] === 'show') console.log(sum0);
   console.log(bad ? bad + ' check(s) of the noticed ways failed' : 'checks of the noticed ways passed'); process.exit(bad ? 1 : 0);
 })();

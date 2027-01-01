@@ -62,6 +62,8 @@ final class HandIn {
         } catch (Exception e) { return FAILED; } finally { if (h != null) h.disconnect(); }
     }
 
+    private static List<long[]> pieces(JSONArray a) { List<long[]> l = new ArrayList<>(); for (int i = 0; a != null && i < a.length(); i++) { JSONArray p = a.optJSONArray(i); if (p != null && p.length() == 3) l.add(new long[] { p.optLong(0), p.optLong(1), p.optLong(2) }); } return l; }
+
     static JSONArray ways(Context c, long seen, long now) throws org.json.JSONException {
         SharedPreferences sp = c.getSharedPreferences(AutoDetectReceiver.PREFS, Context.MODE_PRIVATE); JSONArray out = new JSONArray(); if (!sp.getBoolean("enabled", false)) return out;
         seen = Math.max(seen, now - 3 * 86400000L);
@@ -73,7 +75,9 @@ final class HandIn {
             try (BufferedReader r = new BufferedReader(new FileReader(x))) { String l; while ((l = r.readLine()) != null) if (AutoTrackService.lineTime(l) > 0) L.add(l); }
             tr.add(new WayFinder.Way(p[3], Long.parseLong(p[1]), Long.parseLong(p[2]), WayFinder.km(L, p[3]), false));
         } catch (Exception ignored) { }
-        for (WayFinder.Way w : WayFinder.find(ev, tr, seen)) { if (w.km < 0.2 || out.length() >= 12) continue; JSONObject o = new JSONObject();
+        List<WayFinder.Way> found = WayFinder.find(ev, tr, seen); long from = now; for (WayFinder.Way w : found) if (WayFinder.unsure(w)) from = Math.min(from, w.from);
+        if (from < now) { List<List<long[]>> steps = new ArrayList<>(); steps.add(pieces(Walked.pieces(c))); steps.add(pieces(StepMinutes.read(c, from, now))); found = WayFinder.bySteps(found, steps); }   // the steps are asked only when there is something to check
+        for (WayFinder.Way w : found) { if (w.km < 0.2 || out.length() >= 12) continue; JSONObject o = new JSONObject();
             o.put("k", w.kind); o.put("s", w.secs()); o.put("km", Double.parseDouble(String.format(Locale.US, "%.2f", w.km))); o.put("t", w.from); o.put("e", w.est); out.put(o); }
         return out;
     }
