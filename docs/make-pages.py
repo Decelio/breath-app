@@ -1,8 +1,9 @@
-# Builds website/offerio.html and website/travelbest.html from website/index.html (its styles, header and script) and the texts below.
+# Builds website/offerio.html and website/travelbest.html from docs/home-template.html (its styles, header and script) and the texts below.
 # Run: python3 docs/make-pages.py   Languages in every list: en, fa, it, de, nl. Everything here is a plan: say so, invent no numbers, names of shops or users.
 import re, json, pathlib
 R = pathlib.Path(__file__).resolve().parent.parent / 'website'; L = ['en', 'fa']   # it, de and nl are asleep since 1.0.35 (later/README.md); their texts below stay
-src = (R / 'index.html').read_text(encoding='utf8'); IT = json.loads(re.search(r'const T = (\{[\s\S]*?\});?\n', src).group(1))
+src = (R.parent / 'docs' / 'home-template.html').read_text(encoding='utf8')   # the home page before 2027-01-01: frame and style of these two pages
+IT = json.loads(re.search(r'const T = (\{[\s\S]*?\});?\n', src).group(1))
 css = src[src.index('<style>') + 7:src.index('</style>')]; script = src[src.index('function setLang'):src.index('</script>', src.index('function setLang'))]
 I = lambda d: f'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
 IC = {'home': '<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>', 'tag': '<path d="M3 12V4h8l10 10-8 8L3 12zM7.5 8.500v.01"/>', 'bag': '<path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/>', 'walk': '<circle cx="13" cy="4" r="2"/><path d="M7 21l3-4M16 21l-2-4-3-3 1-6M6 12l2-3 4-1 3 3 3 1"/>', 'leaf': '<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/>', 'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'scale': '<path d="M12 3v18M5 7h14M5 7l-3 7h6l-3-7m14 0-3 7h6l-3-7"/>', 'chat': '<path d="M4 5h16v11H9l-5 4z"/>', 'eye': '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', 'pin': '<path d="M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/>'}

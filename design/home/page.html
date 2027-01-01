@@ -83,10 +83,12 @@ footer{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;padding:44px
 {
 const T = {{T}};
 const $ = (s, o = document) => [...o.querySelectorAll(s)], root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let lang = 'en', W = null, sky = 'auto';
+// a film is fetched whole when it comes into sight (an iPhone asks for parts of a file, and the server of the site cannot give parts)
+const kept = {}; async function film(v) { const n = v.dataset.n; if (v.dataset.has !== n) { try { const u = kept[n] = kept[n] || URL.createObjectURL(new Blob([await (await fetch(n + '.mp4')).arrayBuffer()], { type: 'video/mp4' })); if (v.dataset.n !== n) return; v.src = u; v.dataset.has = n; } catch (e) { return; } } if (!calm && v.dataset.in) v.play().catch(() => { v.controls = true; }); }
 function setLang(l) { lang = T[l] ? l : 'en'; const d = T[lang]; root.lang = lang; root.dir = lang === 'fa' ? 'rtl' : 'ltr';
   $('[data-t]').forEach((e) => { e.innerHTML = d[e.dataset.t]; }); $('[data-al]').forEach((e) => e.setAttribute('aria-label', d[e.dataset.al])); $('[data-tp]').forEach((e) => { e.placeholder = d[e.dataset.tp]; });
-  $('a[data-l]').forEach((a) => { a.href = '{{BASE}}' + a.dataset.l + '?lang=' + lang + (a.dataset.h || ''); }); $('[data-film]').forEach((v) => { const on = !v.paused, n = 'film/' + v.dataset.film + '-' + lang; v.poster = n + '.webp'; v.src = n + '.mp4'; if (on) v.play().catch(() => {}); });
-  document.getElementById('lang').value = lang; if (W) W.side(lang === 'fa'); document.getElementById('hill').style.transform = lang === 'fa' ? 'scaleX(-1)' : ''; try { localStorage.setItem('breath.site.lang', lang); } catch (e) {} }
+  $('a[data-l]').forEach((a) => { a.href = '{{BASE}}' + a.dataset.l + '?lang=' + lang + (a.dataset.h || ''); }); $('[data-film]').forEach((v) => { const on = !v.paused, n = 'film/' + v.dataset.film + '-' + lang; v.poster = n + '.webp'; v.removeAttribute('src'); v.load(); v.dataset.n = n; v.dataset.has = ''; if (on) film(v); });
+  document.getElementById('lang').value = lang; document.title = d.title; if (W) W.side(lang === 'fa'); document.getElementById('hill').style.transform = lang === 'fa' ? 'scaleX(-1)' : ''; try { localStorage.setItem('breath.site.lang', lang); } catch (e) {} }
 { let s = null; try { s = localStorage.getItem('breath.site.lang'); } catch (e) {} setLang(new URLSearchParams(location.search).get('lang') || s || (navigator.language || 'en').slice(0, 2)); document.getElementById('lang').addEventListener('change', (e) => setLang(e.target.value)); }
 
 // where the page is = where the camera stands: each part walks through its picture, between two parts the season changes
@@ -100,9 +102,11 @@ function choose(k) { sky = k; $('[data-sky]').forEach((b) => { const me = b.data
 document.querySelector('.themes').addEventListener('keydown', (e) => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault(); const L = $('[data-sky]'), n = L[(L.findIndex((b) => b.dataset.sky === sky) + (root.dir === 'rtl' && /Left|Right/.test(e.key) ? -s : s) + L.length) % L.length]; choose(n.dataset.sky); n.focus(); }); choose('auto');
 
 // the films play only while they are on the screen
-const see = new IntersectionObserver((E) => E.forEach((e) => { const v = e.target; if (calm) { v.controls = true; return; } if (e.isIntersecting) v.play().catch(() => { v.controls = true; }); else v.pause(); }), { threshold: .35 }); $('video').forEach((v) => see.observe(v));
+const see = new IntersectionObserver((E) => E.forEach((e) => { const v = e.target; v.dataset.in = e.isIntersecting ? 1 : ''; if (calm) v.controls = true; if (e.isIntersecting) film(v); else v.pause(); }), { threshold: .35 }); $('video').forEach((v) => see.observe(v));
 document.getElementById('form').addEventListener('submit', (e) => { e.preventDefault(); const d = T[lang], m = document.getElementById('msg'), a = document.getElementById('email').value.trim(), o = document.getElementById('topic').value; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) { m.textContent = d.f_bad; return; } m.textContent = d.f_ok; location.href = 'mailto:contact@decelio.com?subject=' + encodeURIComponent('Decelio: ' + o) + '&body=' + encodeURIComponent('Email: ' + a + '\nTopic: ' + o + '\nLanguage: ' + lang); });
 
+// an old link to a part that is folded now opens it
+const unfold = () => { const d = location.hash && /^#[\w-]+$/.test(location.hash) && document.querySelector('details' + location.hash); if (d) { d.open = true; d.scrollIntoView(); } }; addEventListener('hashchange', unfold); addEventListener('load', unfold);
 // first the words and a flat picture, then the one with depth
 const begin = async () => { try { await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'scene.js'; e.onload = ok; e.onerror = no; document.body.append(e); }); W = Scene.start(document.getElementById('world'), { base: 'scene/', rtl: lang === 'fa', fail: () => root.classList.remove('live') }); if (W) { place(); W.jump(); await W.ready; root.classList.add('live'); } } catch (e) { console.warn(e); } window.__W = W; };
 if (document.readyState === 'complete') setTimeout(begin, 60); else addEventListener('load', () => setTimeout(begin, 60));
