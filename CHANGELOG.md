@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.60 (2026-12-31, built, not released yet)
+## 1.0.60 (2027-01-01)
 His report of the evening: "strange new faults in this version". **Server unchanged (1.0.59).**
 - Steps after a new installation: the counter of the phone begins at zero, and the steps the account already knew of that day were thrown away. Now the day goes on from there (D.stepPlus).
 - The permission for Health Connect goes with the app, and nobody said so. Now the page "Welcome back" offers to connect the watch, and Home says when the app of a watch is on the phone but its steps do not arrive.
