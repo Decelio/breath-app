@@ -14,7 +14,7 @@ for n in sys.argv[3:] or ['summer', 'autumn', 'rain', 'winter', 'spring']:
     for _ in range(2):   # a soft step between near and far becomes a sharp one
         lo, hi = cv2.erode(d, k(3)), cv2.dilate(d, k(3)); jump = hi - lo > .045; d = np.where(jump, np.where(hi - d < (d - lo) * 1.15, hi, lo), d)
     if n in WHO:   # one runner = one even depth, without the steps that the sharpening leaves along the rim
-        x0, y0, x1, y1 = WHO[n]; q = d[y0:y1, x0:x1]; body = np.zeros((H, W), 'u1'); body[y0:y1, x0:x1] = q > np.percentile(q, 50 if n in ('rain', 'spring') else 75) - .07; body[y0:y1, x0:x1] &= q > np.minimum(q[:, :1], q[:, -1:]) + .035; body = cv2.morphologyEx(body, cv2.MORPH_CLOSE, k(2)); w = body.astype('f4'); blur = lambda x: cv2.GaussianBlur(x, (0, 0), 16)
+        x0, y0, x1, y1 = WHO[n]; q = d[y0:y1, x0:x1]; body = np.zeros((H, W), 'u1'); body[y0:y1, x0:x1] = q > np.percentile(q, 50 if n in ('rain', 'spring') else 75) - .07; body[y0:y1, x0:x1] &= q > np.minimum(q[:, :1], q[:, -1:]) + .035; body = cv2.morphologyEx(body, cv2.MORPH_CLOSE, k(2)); _, lab, st, _ = cv2.connectedComponentsWithStats(body); body = (np.isin(lab, [i for i in range(1, len(st)) if st[i, 4] > 4000]) & (lab > 0)).astype('u1') if n != 'spring' else (lab == 1 + int(np.argmax(st[1:, 4]))).astype('u1'); w = body.astype('f4'); blur = lambda x: cv2.GaussianBlur(x, (0, 0), 16)
         d = np.where(body > 0, blur(np.minimum(d, 1) * w) / np.maximum(blur(w), 1e-3), d)
     lo = cv2.erode(d, k(1)); cut = (d - lo > .035).astype('u1')
     low = cv2.erode(d, k(13)); near = ((cv2.dilate(cut, k(13)) > 0) & (d - low > .05)).astype('u1'); 
@@ -23,6 +23,7 @@ for n in sys.argv[3:] or ['summer', 'autumn', 'rain', 'winter', 'spring']:
     bd = np.minimum(fill(d[..., None], near)[..., 0], d); bc = im.copy(); cv2.xphoto.inpaint(im, (1 - near) * 255, bc, cv2.xphoto.INPAINT_SHIFTMAP)   # with pieces of the same picture (opencv-contrib)
     top = im if im.shape[1] > 1900 else cv2.resize(im, (2016, 1134), interpolation=cv2.INTER_LANCZOS4); top = np.clip(top + .55 * (top.astype('f4') - cv2.GaussianBlur(top.astype('f4'), (0, 0), 1.4)), 0, 255).astype('u1')
     wide = cv2.dilate(d, k(5)); reach = (wide - d > .05) & (wide - d > d - cv2.erode(d, k(5))); fr = np.where(reach, wide, d); m = cv2.GaussianBlur((~reach).astype('f4'), (0, 0), .9); m = np.clip((m - .42) / .5, 0, 1)   # the near thing reaches five points further, a soft edge in the picture says where it really ends
+    keep = cv2.GaussianBlur((1 - m), (0, 0), .8)[..., None]; keep = np.clip(keep * 1.6, 0, 1); rim = cv2.dilate(body, k(8))[..., None] if n in WHO else 0; keep = keep * (1 - rim); bc = np.clip(bc * (1 - keep) + im * keep, 0, 255).astype('u1'); bd = np.where(reach & (np.squeeze(rim) < 1), d, bd)   # where the front is cut, the back shows the very same picture, so nothing is seen of the cut
     rgba = lambda w, h: cv2.merge([*cv2.split(cv2.resize(top, (w, h), interpolation=cv2.INTER_AREA)), (cv2.resize(m, (w, h), interpolation=cv2.INTER_LINEAR) * 255).astype('u1')])
     from PIL import Image
     for name, x, q in [('', rgba(2016, 1134), 82), ('-m', rgba(1600, 900), 78)]: Image.fromarray(x[:, :, [2, 1, 0, 3]]).save(O / f'{n}{name}.webp', quality=q, alpha_quality=80, method=6, exact=True)

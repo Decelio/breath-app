@@ -48,6 +48,7 @@ main{position:relative;z-index:2;color:#fff}
 .card h2{font-size:clamp(28px,3.1vw,46px);margin-bottom:14px}.card p{color:#E9F1EC}.card p+p{margin-top:12px}.card .big{font-weight:600;color:#fff}
 .two{display:grid;grid-template-columns:minmax(0,1fr) min(17vw,250px,33vh);gap:clamp(18px,2.4vw,36px);align-items:center;width:min(640px,50vw)}
 .ph{border-radius:clamp(20px,2.3vw,34px);background:linear-gradient(145deg,#3c4642,#0b0f0d 30%,#0b0f0d 70%,#2b322f);padding:clamp(4px,.5vw,7px);box-shadow:0 30px 60px -12px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.1)}.ph video{display:block;width:100%;height:auto;border-radius:clamp(17px,1.95vw,28px);background:#F6F2E7;aspect-ratio:540/1110}
+.weak .card{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(9,26,20,.8)}
 @media(max-width:760px){.pin{padding:70px 14px 82px;align-items:flex-start}.low .pin{align-items:flex-end}.card,.two{width:100%;border-radius:26px;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(9,26,20,.78)}.card{padding:18px 20px}.card h2{font-size:clamp(25px,7vw,30px);margin-bottom:10px}.card p{font-size:16px;line-height:1.5}[dir=rtl] .card p{line-height:1.7}.two{grid-template-columns:minmax(0,1fr) min(30vw,124px);gap:14px}.st{height:200vh}.hero{height:170vh}}
 </style>
 <div id="sky" aria-hidden="true"><img id="hill" src="scene/summer-f.webp" alt=""><canvas id="world"></canvas></div>
@@ -108,7 +109,7 @@ document.getElementById('form').addEventListener('submit', (e) => { e.preventDef
 // an old link to a part that is folded now opens it
 const unfold = () => { const d = location.hash && /^#[\w-]+$/.test(location.hash) && document.querySelector('details' + location.hash); if (d) { d.open = true; d.scrollIntoView(); } }; addEventListener('hashchange', unfold); addEventListener('load', unfold);
 // first the words and a flat picture, then the one with depth
-const begin = async () => { try { await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'scene.js'; e.onload = ok; e.onerror = no; document.body.append(e); }); W = Scene.start(document.getElementById('world'), { base: 'scene/', rtl: lang === 'fa', fail: () => root.classList.remove('live') }); if (W) { place(); W.jump(); await W.ready; root.classList.add('live'); } } catch (e) { console.warn(e); } window.__W = W; };
+const begin = async () => { try { await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'scene.js'; e.onload = ok; e.onerror = no; document.body.append(e); }); W = Scene.start(document.getElementById('world'), { base: 'scene/', rtl: lang === 'fa', slow: () => root.classList.add('weak'), fail: () => root.classList.remove('live') }); if (W) { place(); W.jump(); await W.ready; root.classList.add('live'); } } catch (e) { console.warn(e); } window.__W = W; };
 if (document.readyState === 'complete') setTimeout(begin, 60); else addEventListener('load', () => setTimeout(begin, 60));
 }
 </script>
