@@ -1,5 +1,6 @@
 // Breath texts: Italiano. Pages only moderators see (adm…, sr…) stay in English.
 window.I18N.it = {
+  careMissT: "{n} promemoria non hanno suonato", careMissP: "Il telefono ha bloccato Breath mentre era chiusa. Permettile di funzionare in background e arriveranno in orario.", careBat: "Impostazioni batteria", careAuto: "Apri Avvio automatico", hwcLast: "Breath può leggere, ma gli ultimi passi di {n} sono arrivati {t}. Apri {n} una volta con l’orologio vicino, così invia il resto.",
   admFull: "Full report of this phone", admFullH: "For finding faults: phone and system, permissions, battery, what became of every reminder, why Android ended Breath, steps, routes and errors. No names, messages or places.", admFullB: "Copy the report", admRing: "Test reminder in a minute", admRingOk: "Close Breath now and wait a minute or two", bkBell: "Dopo una nuova installazione i promemoria per l’acqua e per lo stare seduti sono spenti. Se li vuoi, accendili qui.",
   gdI: "Li proteggo io", gdMe: "I miei Guardiani", gdNoT: "Non sei ancora il Guardiano di nessuno", gdNoP: "Quando un amico te lo chiede, la sua promessa e la sua settimana stanno qui, e basta un tocco per rispondere.", ckDm: "Privata", ckG: "Gruppi", ckGNone: "Non sei ancora in nessun gruppo.", socMe: "La mia pagina",
   wbT: "Bentornato", bkWatch: "Hai uno smartwatch? Dopo una nuova installazione i suoi passi vanno ricollegati.", hwcT: "Mancano i passi del tuo orologio", hwcOff: "{n} è su questo telefono, ma Breath non è collegato. Fino ad allora contano solo i passi del telefono.", hwcNone: "Breath può leggere, ma oggi {n} non ha inviato passi.", hwcSee: "Scopri perché", hRest: "Altri passi", hRestH: "Fatti durante il giorno, fuori dai percorsi sopra",
@@ -862,7 +863,7 @@ window.I18N.it = {
   ta_rest: "Allora riposa. Nella Home tocca la goccia e scegli “Non potevo camminare”: i tuoi giorni restano e non mando promemoria. Non devi dire perché.",
   duShort: "Nuova sfida",
   gNewT: "Novità della {v}",
-  gNew: "I “minuti attivi” contano solo il tempo in cui ti muovevi. Le soste, o una camminata di cui il telefono non ha visto la fine, non li gonfiano più. Il tuo Guardian vede lo stesso conto.|Se il telefono non si accorge della fine di una camminata, la durata viene dai tuoi passi.|Le calorie non contano più il tempo da fermo.|Il controllo dei passi copia trenta giorni, con ora e durata di ogni camminata.|Il codice nella nostra e-mail ora ha sei cifre.|Dopo una nuova installazione puoi riaccendere subito i promemoria per l’acqua e per lo stare seduti.",
+  gNew: "I “minuti attivi” contano solo il tempo in cui ti muovevi. Le soste, o una camminata di cui il telefono non ha visto la fine, non li gonfiano più. Il tuo Guardian vede lo stesso conto.|Se il telefono non si accorge della fine di una camminata, la durata viene dai tuoi passi.|Le calorie non contano più il tempo da fermo.|Il controllo dei passi copia trenta giorni, con ora e durata di ogni camminata.|Il codice nella nostra e-mail ora ha sei cifre.|Dopo una nuova installazione puoi riaccendere subito i promemoria per l’acqua e per lo stare seduti.|La scelta dopo quanti minuti ricordarti di muoverti funziona di nuovo.|Se il telefono non fa suonare i promemoria, Breath te lo dice e ti mostra dove permetterlo.|L’avviso sui passi mancanti dell’orologio non appare più quando sono solo in ritardo.",
   gMore: "Tocca la “i” in ogni pagina per sapere che cos’è, come si usa e come si cambia.",
   gPlanT: "Trovare un percorso",
   gPlanP: "Tocca il pulsante rotondo, poi “Dove vai?”. Prima vedi la strada normale con tram, bus, metro, bici o a piedi, con gli orari. Sotto, la stessa con più strada a piedi, per esempio scendendo una fermata prima. I minuti in più seguono le tue settimane: quando ti viene facile crescono piano, così un giorno farai a piedi una strada che non avresti mai pensato di poter fare. Il calcolo avviene sul tuo telefono. Premi Parti e Breath ti dice cosa viene dopo; prima della tua fermata suona. Il viaggio sul mezzo non conta. Nella stessa pagina salva la tua strada di ogni giorno (casa e lavoro o università), e ti verrà proposta ogni giorno.",
@@ -2170,7 +2171,7 @@ window.I18N.it = {
   hlWake: "Ora di sveglia",
   hlSleep: "Ora di dormire",
   hlMove: "È ora di muoversi",
-  hlMoveHint: "Se stai fermo/a a lungo, un promemoria per fare almeno 10 passi.",
+  hlMoveHint: "Se stai seduto a lungo, ti ricorda di alzarti e camminare un po’.",
   hlMoveAfter: "Ricordamelo dopo",
   hlMin: "Minuti in movimento questa settimana",
   hlWaterHint: "Un promemoria per bere acqua nelle ore di veglia.",

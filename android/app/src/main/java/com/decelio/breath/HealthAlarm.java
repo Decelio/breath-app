@@ -36,7 +36,7 @@ public class HealthAlarm extends BroadcastReceiver {
         for (int i = 0; i < old.length(); i++) {
             int id = old.optJSONObject(i).optInt("id"); boolean stays = false;
             for (int j = 0; j < items.length(); j++) if (items.optJSONObject(j).optInt("id") == id) stays = true;
-            cancel(c, id); if (!stays) { cancel(c, id + AGAIN); NotificationManagerCompat.from(c).cancel(id); }
+            cancel(c, id); if (!stays) { prefs(c).edit().remove("due" + id).apply(); cancel(c, id + AGAIN); NotificationManagerCompat.from(c).cancel(id); }
         }
         prefs(c).edit().putString("list", items.toString()).putString("m15", m15).putString("h1", h1).putString("no", no).putInt("goal", goal).putString("lang", lang).apply();
         if (!items.toString().equals(old.toString())) CareLog.add(c, "planned " + items.length() + " daily reminders");
@@ -47,7 +47,16 @@ public class HealthAlarm extends BroadcastReceiver {
 
     static void planAll(Context c) { JSONArray l = list(c); for (int i = 0; i < l.length(); i++) plan(c, l.optJSONObject(i)); }
 
-    private static void plan(Context c, JSONObject o) { if (o != null) at(c, next(System.currentTimeMillis(), o.optInt("hour"), o.optInt("minute"), TimeZone.getDefault()), o.optInt("id"), o.optInt("id"), o.optString("title"), o.optString("body"), 0); }
+    private static void plan(Context c, JSONObject o) {
+        if (o == null) return; final int id = o.optInt("id"); final long now = System.currentTimeMillis(), when = next(now, o.optInt("hour"), o.optInt("minute"), TimeZone.getDefault()); SharedPreferences sp = prefs(c);
+        long due = sp.getLong("due" + id, 0);
+        if (missed(due, sp.getLong("rang" + id, 0), now, now - android.os.SystemClock.elapsedRealtime())) { CareLog.add(c, id + " NEVER RANG, due " + new java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(due))); sp.edit().putString("missed", sp.getString("missed", "") + due + ",").apply(); }
+        sp.edit().putLong("due" + id, when).apply(); at(c, when, id, id, o.optString("title"), o.optString("body"), 0);
+    }
+    /** Was it due more than 20 minutes ago (Android may be that late), with the phone on, and did it never ring? */
+    static boolean missed(long due, long rang, long now, long bootedAt) { return due > 0 && now - due > 20 * 60000L && rang < due - 60000L && bootedAt < due; }
+    /** How many were missed in the last three days. */
+    static int missedLately(Context c, long now) { int n = 0; StringBuilder keep = new StringBuilder(); for (String s : prefs(c).getString("missed", "").split(",")) if (!s.isEmpty() && now - Long.parseLong(s) < 3 * 86400000L) { n++; keep.append(s).append(','); } prefs(c).edit().putString("missed", keep.toString()).apply(); return n; }
 
     private static Intent intent(Context c, String action, int id) { return new Intent(c, HealthAlarm.class).setAction(action).putExtra("id", id); }
 
@@ -114,7 +123,7 @@ public class HealthAlarm extends BroadcastReceiver {
         } else if (CLOSE.equals(a)) { NotificationManagerCompat.from(c).cancel(id); cancel(c, id + AGAIN); }
         else if (FIRE.equals(a)) {
             long since = in.getLongExtra("since", 0);
-            if (since == 0) { JSONArray l = list(c); for (int i = 0; i < l.length(); i++) { JSONObject o = l.optJSONObject(i); if (o != null && o.optInt("id") == id) plan(c, o); } }
+            if (since == 0) { prefs(c).edit().putLong("rang" + id, now).apply(); JSONArray l = list(c); for (int i = 0; i < l.length(); i++) { JSONObject o = l.optJSONObject(i); if (o != null && o.optInt("id") == id) plan(c, o); } }
             long when = in.getLongExtra("when", 0); CareLog.add(c, id + " rang" + (when > 0 && now - when > 5 * 60000L ? " " + (now - when) / 60000L + " min late" : ""));
             if (muted(c, id, now)) { CareLog.add(c, id + " quiet: not today"); return; }
             if (since == 0 && quiet(c, id, now)) { CareLog.add(c, id + " quiet: yesterday was fine"); return; }

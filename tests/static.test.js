@@ -19,6 +19,9 @@ for (const L of ['fa', 'it', 'de', 'nl']) for (const k of Object.keys(I.en)) {
 }
 // 2. every literal key used in t()/tf() exists
 for (const m of app.matchAll(/\bt[f]?\('([A-Za-z0-9_\-]+)'[,)]/g)) ok(m[1] in I.en, 'unknown text key ' + m[1]);
+// 2b. what tf() is given and what the text asks for are the same (1.0.37 to 1.0.60: 'hlMin' had been given another meaning, and four choices of minutes all read "Active minutes this week")
+for (const m of app.matchAll(/\btf\('([A-Za-z0-9_\-]+)', \{/g)) { let i = m.index + m[0].length, d = 1, top = ''; for (; d && i < app.length; i++) { const c = app[i]; if (c === "'" || c === '"') { const e = app.indexOf(c, i + 1); i = e; continue; } if ('{(['.includes(c)) d++; else if ('})]'.includes(c)) d--; else if (d === 1) top += c; }
+  const given = [...top.matchAll(/(?:^|,)\s*(\w+)\s*(?=:|,|$)/g)].map((x) => x[1]).sort(), asks = [...new Set((String(I.en[m[1]]).match(/\{\w+\}/g) || []).map((x) => x.slice(1, -1)))].sort(); ok(given.join() === asks.join(), `the text ${m[1]} asks for {${asks}} and is given {${given}}`); }
 // 3. every literal data-a has a handler
 const handlers = new Set([...app.slice(app.indexOf('const A = {')).matchAll(/(?:^|[,{])\s*'?([a-z][\w-]*)'?\s*:\s*(?:async\s*)?\(/gm)].map((m) => m[1]));
 const dynamic = /^(sees-|lang$)/;

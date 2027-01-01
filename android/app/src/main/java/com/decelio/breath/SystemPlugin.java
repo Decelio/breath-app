@@ -105,6 +105,10 @@ public class SystemPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Reminders that were due in the last three days and never rang. */
+    @PluginMethod
+    public void careMissed(PluginCall call) { if (Boolean.TRUE.equals(call.getBoolean("clear", false))) HealthAlarm.prefs(getContext()).edit().remove("missed").apply(); JSObject r = new JSObject(); r.put("n", HealthAlarm.missedLately(getContext(), System.currentTimeMillis())); call.resolve(r); }
+
     /** The phone's side of the full report (admin panel). It reads the sensor list, jobs and permissions, so never on the main thread. */
     @PluginMethod
     public void report(PluginCall call) { getBridge().execute(() -> { try { call.resolve(new JSObject(PhoneReport.make(getContext()).toString())); } catch (Exception e) { call.reject("report_failed"); } }); }
@@ -197,6 +201,8 @@ public class SystemPlugin extends Plugin {
         } else {
             i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
         }
+        // Xiaomi, Redmi, Poco: an app without "Autostart" gets no alarms once it was swiped away. Where that page is missing, the page of the app.
+        if ("autostart".equals(what)) try { getContext().startActivity(new Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); return; } catch (Exception e) { /* go on with the page of the app */ }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { getContext().startActivity(i); call.resolve(); } catch (Exception e) { call.reject("no_settings"); }
     }

@@ -21,6 +21,8 @@ Status: agreed 2026-12-24 and built in 1.0.34 (order, step 1). His words: no sup
 4. The sapling, its level and the rankings stay as they are. On the screens where "points" is a reward, the cup is shown instead.
 5. Cups are kept: they add up from day to day and stay until they are used (his wish, 2026-12-26). The page shows what each day added (cofDays, counted on the phone like coffee_points on the server).
 
+6. ASKED 2027-01-01 (his words: "کافی مجازی به کسی داده میشه که تو یه روز حداقل قدم رو بزنه. کافی های روزای مختلف جمع بشن، اما قدم های ناقص که جمع نمیشه؟"): today the rest of a day DOES go on into the next cup (rule 1, his decision of 2026-12-24). Proposed: 5 km on foot in one day = 1 coffee, 10 km = 2; what does not fill a cup ends with the day; cups already earned stay; from the day of the change on. Needs coffee_points on the server, cofDays, the texts. Waits for his yes.
+
 ## QR
 - Shows only a random one-time code (no name, no e-mail, no account number). Made by the server, valid 5 minutes, a new one each time.
 - Using it is one step on the server: code valid and unused -> cup minus one -> both sides see it. A photo of the QR or a second scan does nothing.

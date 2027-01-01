@@ -1,5 +1,6 @@
 // Breath texts: Deutsch. Pages only moderators see (adm…, sr…) stay in English.
 window.I18N.de = {
+  careMissT: "{n} Erinnerungen kamen nicht an", careMissP: "Dein Handy hat Breath gebremst, während es geschlossen war. Erlaube die Arbeit im Hintergrund, dann kommen sie pünktlich.", careBat: "Akku-Einstellungen", careAuto: "Autostart öffnen", hwcLast: "Breath darf lesen, aber die letzten Schritte von {n} kamen {t}. Öffne {n} einmal mit der Uhr in der Nähe, dann schickt es den Rest.",
   admFull: "Full report of this phone", admFullH: "For finding faults: phone and system, permissions, battery, what became of every reminder, why Android ended Breath, steps, routes and errors. No names, messages or places.", admFullB: "Copy the report", admRing: "Test reminder in a minute", admRingOk: "Close Breath now and wait a minute or two", bkBell: "Nach einer neuen Installation sind die Erinnerungen ans Trinken und ans Aufstehen aus. Wenn du sie möchtest, schalte sie hier ein.",
   gdI: "Ich passe auf", gdMe: "Meine Guardians", gdNoT: "Du bist noch niemandes Guardian", gdNoP: "Wenn dich jemand bittet, stehen hier sein Versprechen und seine Woche, und ein Tipp genügt als Antwort.", ckDm: "Privat", ckG: "Gruppen", ckGNone: "Du bist noch in keiner Gruppe.", socMe: "Meine Seite",
   wbT: "Willkommen zurück", bkWatch: "Hast du eine Uhr? Nach einer neuen Installation müssen ihre Schritte neu verbunden werden.", hwcT: "Die Schritte deiner Uhr fehlen", hwcOff: "{n} ist auf diesem Handy, aber Breath ist nicht damit verbunden. Bis dahin zählen nur die Schritte des Handys.", hwcNone: "Breath darf lesen, aber {n} hat heute keine Schritte geschickt.", hwcSee: "Woran liegt es?", hRest: "Übrige Schritte", hRestH: "Über den Tag verteilt, außerhalb der Wege oben",
@@ -862,7 +863,7 @@ window.I18N.de = {
   ta_rest: "Dann ruh dich aus. Tippe auf der Startseite auf den Tropfen und wähle „Ich konnte nicht gehen“: Deine Tage bleiben, und ich erinnere dich nicht. Du musst nicht sagen, warum.",
   duShort: "Neues Duell",
   gNewT: "Neu in {v}",
-  gNew: "„Aktive Minuten“ zählen nur die Zeit, in der du unterwegs warst. Pausen oder ein Weg, dessen Ende das Handy verpasst hat, machen sie nicht mehr zu groß. Dein Guardian sieht dieselbe Rechnung.|Verpasst das Handy das Ende eines Spaziergangs, kommt die Dauer jetzt aus deinen Schritten.|Stehen zählt nicht mehr als Kalorien.|Die Schrittprüfung kopiert dreißig Tage, mit Uhrzeit und Dauer jedes Weges.|Der Code in unserer E-Mail hat jetzt sechs Ziffern.|Nach einer neuen Installation kannst du die Erinnerungen ans Trinken und Aufstehen gleich wieder einschalten.",
+  gNew: "„Aktive Minuten“ zählen nur die Zeit, in der du unterwegs warst. Pausen oder ein Weg, dessen Ende das Handy verpasst hat, machen sie nicht mehr zu groß. Dein Guardian sieht dieselbe Rechnung.|Verpasst das Handy das Ende eines Spaziergangs, kommt die Dauer jetzt aus deinen Schritten.|Stehen zählt nicht mehr als Kalorien.|Die Schrittprüfung kopiert dreißig Tage, mit Uhrzeit und Dauer jedes Weges.|Der Code in unserer E-Mail hat jetzt sechs Ziffern.|Nach einer neuen Installation kannst du die Erinnerungen ans Trinken und Aufstehen gleich wieder einschalten.|Die Auswahl, nach wie vielen Minuten du ans Bewegen erinnert wirst, geht wieder.|Hält dein Handy Erinnerungen zurück, sagt Breath es dir und zeigt, wo du es erlaubst.|Der Hinweis auf fehlende Schritte der Uhr kommt nicht mehr, wenn sie nur später eintreffen.",
   gMore: "Tippe auf jeder Seite auf das „i“: was es ist, wie man es nutzt und wie man es ändert.",
   gPlanT: "Einen Weg finden",
   gPlanP: "Tippe auf den runden Knopf, dann auf „Wohin?“. Zuerst siehst du den normalen Weg mit Tram, Bus, U-Bahn, Rad oder zu Fuß, mit Zeiten. Darunter denselben Weg mit mehr zu Fuß, zum Beispiel eine Haltestelle früher aussteigen. Die zusätzlichen Minuten richten sich nach deinen eigenen Wochen: Fällt es dir leicht, wachsen sie langsam, damit du eines Tages einen Weg gehst, den du dir nie zugetraut hättest. Das wird auf deinem Handy berechnet. Drück auf Los und Breath sagt dir, was als Nächstes kommt; vor deiner Haltestelle klingelt es. Die Fahrt selbst zählt nicht. Speichere auf derselben Seite deinen täglichen Weg (Zuhause und Arbeit oder Uni), dann wird er dir jeden Tag angeboten.",
@@ -2170,7 +2171,7 @@ window.I18N.de = {
   hlWake: "Aufstehzeit",
   hlSleep: "Schlafenszeit",
   hlMove: "Zeit für Bewegung",
-  hlMoveHint: "Wenn du länger still warst: eine Erinnerung, mindestens 10 Schritte zu gehen.",
+  hlMoveHint: "Wenn du lange gesessen hast, erinnert es dich ans Aufstehen und ein paar Schritte.",
   hlMoveAfter: "Erinnern nach",
   hlMin: "Minuten in Bewegung diese Woche",
   hlWaterHint: "Eine Erinnerung, Wasser zu trinken, in deinen Wachstunden.",

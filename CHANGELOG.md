@@ -9,6 +9,9 @@ His question: a Guardian saw 282 active minutes on 22 December. **Server unchang
 - The code in the mail has six digits (Supabase > Authentication > Email > OTP length, changed on 2027-01-01 at his wish).
 - No reminder for water or sitting on 1 January: a new installation starts with both switched off and nothing said so. The page after signing in again offers both switches now.
 - Full report of one phone in the admin panel (16p-report.js, PhoneReport.java, CareLog.java): phone, permissions, battery, what became of every reminder, who ended Breath, faults of the pages, steps and detection; and a test reminder.
+- "Remind me after" showed four times "Active minutes this week" (since 1.0.37, when the health page gave the same key another text): minutes again, and the static test compares every text with what it is given.
+- Reminders that were due and never rang are noticed (HealthAlarm.missed) and said in Settings and on Home, with the battery page and, on Xiaomi, Autostart.
+- The card about the watch waits twenty hours: a watch sends in batches.
 Moved: nothing. Removed: nothing. Old entries keep the length they were saved with.
 
 ## 1.0.60 (2027-01-01)

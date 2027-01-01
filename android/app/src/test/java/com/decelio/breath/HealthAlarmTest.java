@@ -29,4 +29,8 @@ public class HealthAlarmTest {
     @Test public void laterToday() { assertEquals(at(0, 5, 11, 0), HealthAlarm.next(at(0, 5, 9, 30), 11, 0, TZ)); }
     @Test public void tomorrowWhenPassed() { assertEquals(at(0, 6, 11, 0), HealthAlarm.next(at(0, 5, 11, 0), 11, 0, TZ)); }
     @Test public void sameClockTimeAfterTheClockChange() { assertEquals(at(2, 28, 11, 0), HealthAlarm.next(at(2, 27, 12, 0), 11, 0, TZ)); }
+    @Test public void aReminderThatNeverRang() {
+        long m = 60000L, due = 1000 * m; assertTrue(HealthAlarm.missed(due, 0, due + 21 * m, 0)); assertFalse("rang", HealthAlarm.missed(due, due + 9 * m, due + 90 * m, 0)); assertFalse("may still come", HealthAlarm.missed(due, 0, due + 10 * m, 0));
+        assertFalse("the phone was off", HealthAlarm.missed(due, 0, due + 90 * m, due + 30 * m)); assertFalse("never planned", HealthAlarm.missed(0, 0, due, 0)); assertTrue("rang yesterday only", HealthAlarm.missed(due, due - 1440 * m, due + 60 * m, 0));
+    }
 }

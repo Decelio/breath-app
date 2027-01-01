@@ -22,7 +22,13 @@ async function fullReport() { const Sy = native && !IOS ? plug('BreathSystem') :
   try { await loadStepDiag(); } catch (e) { errKeep('report: ' + e.message); }
   return [deviceInfo(), 'written ' + repAt(Date.now()), ''].concat(phoneLines(P), appLines(), '', '--- steps and detection', stepReport()).join('\n'); }
 const vAdmRep = () => `<div class="card col" id="admFullCard"><h3>${t('admFull')}</h3><p class="mut" style="margin:0;line-height:1.7">${t('admFullH')}</p><button class="btn" data-a="rep-copy" ${S.repBusy ? 'disabled' : ''}>${ic('copy', 18)}${t(S.repBusy ? 'loading' : 'admFullB')}</button>${native && !IOS ? `<button class="btn soft" data-a="rep-ring">${ic('bell', 18)}${t('admRing')}</button>` : ''}</div>`;
+// reminders that were due and never rang (HealthAlarm.java notices it with the next planning): said with a way out, in Settings and, from two on, on Home
+async function careLook() { const Sy = native && !IOS ? plug('BreathSystem') : null; if (!Sy || !Sy.careMissed) return; try { const n = (await Sy.careMissed({})).n || 0, was = S.careMiss || 0; S.careMiss = n; if (n !== was) render(true); } catch (e) { /* an older installation */ } }
+const careMissIn = () => `<b>${tf('careMissT', { n: num(S.careMiss) })}</b><span style="line-height:1.7">${t('careMissP')}${/xiaomi|redmi|poco/i.test(D.maker || '') ? ' ' + t('nrMi') : ''}</span><div class="row wrap" style="gap:8px"><button class="btn sm" data-a="care-fix" data-v="battery">${t('careBat')}</button>${/xiaomi|redmi|poco/i.test(D.maker || '') ? `<button class="btn sm soft" data-a="care-fix" data-v="autostart">${t('careAuto')}</button>` : ''}</div>`;
+const vCareMiss = () => (S.careMiss > 0 ? `<div class="tint c-sun col" id="careMiss" style="gap:8px" role="status">${careMissIn()}</div>` : '');
 Object.assign(A, {
+  'care-no': () => { D.careNo = Date.now() + 7 * 864e5; save(); render(true); },
+  'care-fix': async (el) => { const Sy = plug('BreathSystem'); try { if (el.dataset.v === 'autostart') await Sy.openSettings({ what: 'autostart' }); else await gpsFix('battery'); await Sy.careMissed({ clear: true }); S.careMiss = 0; } catch (e) { toast(t('cloudErr')); } },
   'rep-copy': async () => { if (S.repBusy) return; admKeep(); S.repBusy = true; render(true); let x = ''; try { x = await fullReport(); } catch (e) { x = deviceInfo() + '\nreport failed: ' + e.message; } admKeep(); S.repBusy = false; render(true); try { await navigator.clipboard.writeText(x); toast(t('copied')); } catch (e) { shareText(x); } },
   'rep-ring': async () => { const Sy = plug('BreathSystem'); try { await Sy.snoozeReminder({ id: 210, mins: 1 }); toast(t('admRingOk')); } catch (e) { toast(t('cloudErr')); } },
 });

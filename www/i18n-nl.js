@@ -1,5 +1,6 @@
 // Breath texts: Nederlands. Pages only moderators see (adm…, sr…) stay in English.
 window.I18N.nl = {
+  careMissT: "{n} herinneringen gingen niet af", careMissP: "Je telefoon hield Breath tegen terwijl de app dicht was. Sta werken op de achtergrond toe, dan komen ze op tijd.", careBat: "Batterij-instellingen", careAuto: "Automatisch starten openen", hwcLast: "Breath mag lezen, maar de laatste stappen van {n} kwamen {t}. Open {n} een keer met het horloge in de buurt, dan stuurt het de rest.",
   admFull: "Full report of this phone", admFullH: "For finding faults: phone and system, permissions, battery, what became of every reminder, why Android ended Breath, steps, routes and errors. No names, messages or places.", admFullB: "Copy the report", admRing: "Test reminder in a minute", admRingOk: "Close Breath now and wait a minute or two", bkBell: "Na een nieuwe installatie staan de herinneringen voor water en zitten uit. Zet ze hier aan als je ze wilt.",
   gdI: "Ik let op hen", gdMe: "Mijn Guardians", gdNoT: "Je bent nog van niemand de Guardian", gdNoP: "Als een vriend het je vraagt, staan hier de belofte en de week, en één tik is genoeg om te antwoorden.", ckDm: "Privé", ckG: "Groepen", ckGNone: "Je zit nog in geen groep.", socMe: "Mijn pagina",
   wbT: "Welkom terug", bkWatch: "Heb je een horloge? Na een nieuwe installatie moet je de stappen opnieuw koppelen.", hwcT: "De stappen van je horloge ontbreken", hwcOff: "{n} staat op deze telefoon, maar Breath is er niet mee verbonden. Tot dan tellen alleen de stappen van de telefoon.", hwcNone: "Breath mag lezen, maar {n} heeft vandaag geen stappen gestuurd.", hwcSee: "Bekijk waarom", hRest: "Overige stappen", hRestH: "Verspreid over de dag, buiten de routes hierboven",
@@ -862,7 +863,7 @@ window.I18N.nl = {
   ta_rest: "Rust dan maar. Tik op Home op de druppel en kies “Ik kon niet lopen”: je dagen blijven en ik stuur geen herinneringen. Je hoeft niet te zeggen waarom.",
   duShort: "Nieuwe uitdaging",
   gNewT: "Nieuw in {v}",
-  gNew: "‘Actieve minuten’ tellen alleen de tijd dat je onderweg was. Pauzes, of een wandeling waarvan de telefoon het einde miste, maken ze niet meer te hoog. Je Guardian ziet dezelfde telling.|Mist de telefoon het einde van een wandeling, dan komt de duur nu uit je stappen.|Stilstaan telt niet meer mee voor calorieën.|De stappencontrole kopieert dertig dagen, met tijd en duur van elke wandeling.|De code in onze e-mail heeft nu zes cijfers.|Na een nieuwe installatie kun je de herinneringen voor water en zitten meteen weer aanzetten.",
+  gNew: "‘Actieve minuten’ tellen alleen de tijd dat je onderweg was. Pauzes, of een wandeling waarvan de telefoon het einde miste, maken ze niet meer te hoog. Je Guardian ziet dezelfde telling.|Mist de telefoon het einde van een wandeling, dan komt de duur nu uit je stappen.|Stilstaan telt niet meer mee voor calorieën.|De stappencontrole kopieert dertig dagen, met tijd en duur van elke wandeling.|De code in onze e-mail heeft nu zes cijfers.|Na een nieuwe installatie kun je de herinneringen voor water en zitten meteen weer aanzetten.|Kiezen na hoeveel minuten je eraan wordt herinnerd te bewegen werkt weer.|Houdt je telefoon herinneringen tegen, dan zegt Breath het en laat zien waar je het toestaat.|De melding over ontbrekende stappen van het horloge komt niet meer als ze alleen wat later zijn.",
   gMore: "Tik op elke pagina op de “i”: wat het is, hoe je het gebruikt en hoe je het wijzigt.",
   gPlanT: "Een route vinden",
   gPlanP: "Tik op de ronde knop en dan op “Waarheen?”. Eerst zie je de gewone weg met tram, bus, metro, fiets of te voet, met tijden. Daaronder dezelfde weg met meer te voet, bijvoorbeeld door een halte eerder uit te stappen. De extra minuten volgen je eigen weken: gaat het makkelijk, dan groeien ze langzaam, zodat je op een dag een weg loopt die je nooit voor mogelijk had gehouden. Dat wordt op je telefoon berekend. Druk op Vertrek en Breath zegt wat er komt; vóór je halte gaat er een signaal. De rit zelf telt niet mee. Bewaar op dezelfde pagina je dagelijkse weg (thuis en werk of universiteit), dan krijg je die elke dag aangeboden.",
@@ -2170,7 +2171,7 @@ window.I18N.nl = {
   hlWake: "Opstaan",
   hlSleep: "Bedtijd",
   hlMove: "Tijd om te bewegen",
-  hlMoveHint: "Zat je een tijd stil, dan een seintje om minstens 10 stappen te lopen.",
+  hlMoveHint: "Als je lang hebt gezeten, herinnert het je eraan op te staan en een stukje te lopen.",
   hlMoveAfter: "Herinner me na",
   hlMin: "Minuten in beweging deze week",
   hlWaterHint: "Een herinnering om water te drinken tijdens je wakkere uren.",
