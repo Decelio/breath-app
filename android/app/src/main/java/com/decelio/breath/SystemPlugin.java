@@ -105,6 +105,10 @@ public class SystemPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The phone's side of the full report (admin panel). It reads the sensor list, jobs and permissions, so never on the main thread. */
+    @PluginMethod
+    public void report(PluginCall call) { getBridge().execute(() -> { try { call.resolve(new JSObject(PhoneReport.make(getContext()).toString())); } catch (Exception e) { call.reject("report_failed"); } }); }
+
     @PluginMethod
     public void clearChat(PluginCall call) { ChatNotifier.clear(getContext(), call.getString("chat")); call.resolve(); }
 

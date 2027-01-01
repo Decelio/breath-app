@@ -39,6 +39,7 @@ public class HealthAlarm extends BroadcastReceiver {
             cancel(c, id); if (!stays) { cancel(c, id + AGAIN); NotificationManagerCompat.from(c).cancel(id); }
         }
         prefs(c).edit().putString("list", items.toString()).putString("m15", m15).putString("h1", h1).putString("no", no).putInt("goal", goal).putString("lang", lang).apply();
+        if (!items.toString().equals(old.toString())) CareLog.add(c, "planned " + items.length() + " daily reminders");
         planAll(c);
     }
 
@@ -53,7 +54,7 @@ public class HealthAlarm extends BroadcastReceiver {
     private static void at(Context c, long when, int code, int id, String title, String body, long since) { at(c, when, code, id, title, body, since, false); }
     private static void at(Context c, long when, int code, int id, String title, String body, long since, boolean again) {
         AlarmManager am = c.getSystemService(AlarmManager.class); if (am == null) return;
-        Intent i = intent(c, FIRE, id).putExtra("title", title).putExtra("body", body).putExtra("since", since).putExtra("again", again);
+        Intent i = intent(c, FIRE, id).putExtra("title", title).putExtra("body", body).putExtra("since", since).putExtra("again", again).putExtra("when", when);
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 
@@ -74,6 +75,9 @@ public class HealthAlarm extends BroadcastReceiver {
         return days != null && days.optDouble(k, 0) >= min;
     }
 
+    /** Does Android still hold this alarm? */
+    static boolean waits(Context c, int code) { return PendingIntent.getBroadcast(c, code, intent(c, FIRE, 0), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE) != null; }
+
     static void cancel(Context c, int code) {
         AlarmManager am = c.getSystemService(AlarmManager.class); PendingIntent p = PendingIntent.getBroadcast(c, code, intent(c, FIRE, 0), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (am != null && p != null) { am.cancel(p); p.cancel(); }
@@ -89,7 +93,12 @@ public class HealthAlarm extends BroadcastReceiver {
         b.setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         b.addAction(0, sp.getString("m15", "In 15 min"), snooze(c, id, 15, title, body)).addAction(0, sp.getString("h1", "In 1 hour"), snooze(c, id, 60, title, body))
             .addAction(0, sp.getString("no", "Dismiss"), PendingIntent.getBroadcast(c, id, intent(c, CLOSE, id), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-        try { if (NotificationManagerCompat.from(c).areNotificationsEnabled()) { NotificationManagerCompat.from(c).notify(id, b.build()); ReminderGone.shown(c, id, System.currentTimeMillis()); } } catch (SecurityException ignored) { }
+        try {
+            if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) { CareLog.add(c, id + " NOT SHOWN: notifications are off for Breath"); return; }
+            android.app.NotificationChannel ch = c.getSystemService(android.app.NotificationManager.class).getNotificationChannel("breath_health");
+            NotificationManagerCompat.from(c).notify(id, b.build()); ReminderGone.shown(c, id, System.currentTimeMillis());
+            CareLog.add(c, ch != null && ch.getImportance() == 0 ? id + " NOT SHOWN: the channel is off" : id + " shown");
+        } catch (SecurityException e) { CareLog.add(c, id + " NOT SHOWN: refused by Android"); }
     }
 
     private static PendingIntent snooze(Context c, int id, int mins, String title, String body) {
@@ -106,7 +115,9 @@ public class HealthAlarm extends BroadcastReceiver {
         else if (FIRE.equals(a)) {
             long since = in.getLongExtra("since", 0);
             if (since == 0) { JSONArray l = list(c); for (int i = 0; i < l.length(); i++) { JSONObject o = l.optJSONObject(i); if (o != null && o.optInt("id") == id) plan(c, o); } }
-            if (muted(c, id, now) || (since == 0 && quiet(c, id, now))) return;
+            long when = in.getLongExtra("when", 0); CareLog.add(c, id + " rang" + (when > 0 && now - when > 5 * 60000L ? " " + (now - when) / 60000L + " min late" : ""));
+            if (muted(c, id, now)) { CareLog.add(c, id + " quiet: not today"); return; }
+            if (since == 0 && quiet(c, id, now)) { CareLog.add(c, id + " quiet: yesterday was fine"); return; }
             if (id != MoveReminder.NOTIF_ID && id != WALK) { show(c, id, title, body); return; }
             // these two ask to walk: first look at the sensor whether that has just happened
             final PendingResult wait = goAsync();
@@ -114,9 +125,9 @@ public class HealthAlarm extends BroadcastReceiver {
                 try {
                     long[] stamp = new long[1]; float v = -1; try { v = StepWorker.read(c, stamp, 4); } catch (SecurityException ignored) { }
                     long t = System.currentTimeMillis(); if (v >= 0) StepStore.record(c, v, stamp[0], t);
-                    if (id == MoveReminder.NOTIF_ID) { if (since == 0 || !MoveReminder.movedSince(c, v, since)) show(c, id, title, body); }
+                    if (id == MoveReminder.NOTIF_ID) { if (since == 0 || !MoveReminder.movedSince(c, v, since)) show(c, id, title, body); else CareLog.add(c, id + " quiet: walked since"); }
                     else { int what = walk(v < 0 ? -1 : Walked.since(c, v, t - 45 * 60000L), v < 0 ? 0 : StepStore.load(c).today(t), goal(c), RouteService.running, in.getBooleanExtra("again", false));
-                        if (what == SAY) show(c, id, title, body); else if (what == LATER) at(c, t + 60 * 60000L, id + AGAIN, id, title, body, t, true); }
+                        if (what == SAY) show(c, id, title, body); else CareLog.add(c, id + (what == LATER ? " later: walking just now" : " quiet: goal reached or walked")); if (what == LATER) at(c, t + 60 * 60000L, id + AGAIN, id, title, body, t, true); }
                 } finally { wait.finish(); }
             }).start();
         }

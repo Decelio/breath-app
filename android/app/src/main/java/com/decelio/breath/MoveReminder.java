@@ -24,14 +24,16 @@ public final class MoveReminder {
 
     static void check(Context c, float counter, long now) {
         SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        if (!sp.getBoolean("on", false) || counter < 0) return;
+        if (!sp.getBoolean("on", false)) return;
+        if (counter < 0) { CareLog.add(c, "sitting: the step sensor gave no answer"); return; }
         long mins = sp.getInt("mins", 60) * 60000L;
         if (RouteService.running) { active(c, now); return; }
-        if (!sat(Walked.since(c, counter, now - mins), sp.getLong("activeAt", now), now, mins)) return;
+        int lately = Walked.since(c, counter, now - mins);
+        if (!sat(lately, sp.getLong("activeAt", now), now, mins)) { CareLog.add(c, lately < 0 ? "sitting: nobody was looking long enough" : lately < MIN_STEPS ? "sitting: an activity not long ago" : "sitting: has walked"); return; }
         Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(now);
         int h = cal.get(Calendar.HOUR_OF_DAY), from = sp.getInt("from", 9), to = sp.getInt("to", 20);
-        if (h < from || h >= to) return;
-        if (now < sp.getLong("quietUntil", 0) || HealthAlarm.muted(c, NOTIF_ID, now)) return;
+        if (h < from || h >= to) { CareLog.add(c, "sitting: outside the hours"); return; }
+        if (now < sp.getLong("quietUntil", 0) || HealthAlarm.muted(c, NOTIF_ID, now)) { CareLog.add(c, "sitting: later or not today"); return; }
         if (now - sp.getLong("notified", 0) < mins) return;
         sp.edit().putLong("notified", now).apply();
         HealthAlarm.show(c, NOTIF_ID, sp.getString("title", "Time to move"), sp.getString("body", "Stand up and walk a little."));

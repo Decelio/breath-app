@@ -6,6 +6,9 @@ His question: a Guardian saw 282 active minutes on 22 December. **Server unchang
 - A noticed walk with far too few steps for its time takes its time from the steps (trimWalk).
 - The moving time of a recording was counted once a second, which stops with the screen off; now it comes out of the points.
 - Step check: 30 days instead of 8, with the time and length of each way and who counted in Health Connect.
+- The code in the mail has six digits (Supabase > Authentication > Email > OTP length, changed on 2027-01-01 at his wish).
+- No reminder for water or sitting on 1 January: a new installation starts with both switched off and nothing said so. The page after signing in again offers both switches now.
+- Full report of one phone in the admin panel (16p-report.js, PhoneReport.java, CareLog.java): phone, permissions, battery, what became of every reminder, who ended Breath, faults of the pages, steps and detection; and a test reminder.
 Moved: nothing. Removed: nothing. Old entries keep the length they were saved with.
 
 ## 1.0.60 (2027-01-01)
