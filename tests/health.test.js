@@ -6,6 +6,9 @@ near(H.kcal(act('walk', 5, 60), 70), 196, 1, 'an hour of walking, 70 kg'); near(
 for (const k of ['walk', 'run', 'bike', 'mtb', 'hike', 'wheel']) for (let v = 1, p = 0; v < 45; v++) { const m = H.met(k, v); ok(m >= p, k + ' ' + v + ' falls'); p = m; }
 near(H.stepKcal(10000, 70), 299, 15, '10,000 steps'); ok(H.stepKcal(-5, 70) === 0, 'never negative');
 near(H.minutes(act('walk', 2.5, 30)), 30, .01, 'walk counts once'); near(H.minutes(act('run', 5, 30)), 60, .01, 'run counts twice'); ok(H.minutes(act('walk', .8, 30)) === 0, 'strolling does not count');
+// 1.0.61: his 22 December, 1.886 km in 243 minutes; a way at a normal speed keeps its own time; nothing jumps in between
+near(H.active(act('walk', 1.886, 243)) / 60, 28, 1, 'a walk whose end never came'); near(H.active(act('walk', 2, 24)) / 60, 24, .01, 'a normal walk'); near(H.active(act('bike', 5, 20)) / 60, 20, .01, 'a ride'); ok(H.active(act('walk', 0, 90)) === 0, 'no way, no minutes'); ok(H.kcal(act('walk', 1.886, 243), 70) < 80, 'standing burns nothing');
+for (const k of ['walk', 'run', 'bike', 'mtb', 'hike', 'wheel']) for (let m = 1, p = null; m < 600; m++) { const v = H.active(act(k, 3, m)) / 60; ok(v <= m + .001 && (p == null || Math.abs(v - p) <= 1.6), `${k} ${m} min: ${p} then ${v}`); p = v; }
 ok(H.trend([0, 0, 0, 0, 0, 0, 0, 0]).way === 'new' && H.trend([0, 0, 0, 0, 0, 30, 40, 50]).way === 'new', 'too early'); ok(H.trend([30, 30, 30, 30, 60, 60, 60, 60]).way === 'up' && H.trend([60, 60, 60, 60, 30, 30, 30, 30]).way === 'down' && H.trend([50, 55, 50, 52, 50, 54, 51, 52]).way === 'same', 'up, down, same');
 ok(H.place(500) === 0 && H.place(4500) === .5 && H.place(20000) === 1, 'ladder');
 // 1.0.45: steps of a watch out of Health Connect. The answer is limited and starts with the oldest entry; a watch that writes every minute must not push today out of it.

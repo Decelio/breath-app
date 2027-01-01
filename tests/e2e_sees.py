@@ -40,5 +40,6 @@ with sync_playwright() as p:
         for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13', '14', "'d1'", "'d2'", "'d3'", "'d4'"]:
             for n in (1, 2): J(f"BreathTest.D.eggs = {{ [{k}]: {n} }}; BreathTest.S.egg = {k}; BreathTest.render()"); w(30); x = pg.inner_text('.egg h2') + '|' + pg.inner_text('.egg p'); ok(not re.search(r'egg(d?\d|N)', x) and '{' not in x and x not in seen, f'{tag} words of surprise {k}: {x}'); seen.add(x)
             check(pg, f'{tag} surprise {k}')
+        mn = J("lookDays([{ k: BreathTest.daysAgo(10), ts: Date.now() - 864e6, L: [{ kind: 'walk', km: 1.886, seconds: 14580, started_at: new Date(Date.now() - 864e6).toISOString() }] }], { d: { ok: true, steps: { [BreathTest.daysAgo(10)]: 5119 } } })[0].T.min"); ok(45 < mn < 65, f'{tag} a walk whose end never came: {mn} active minutes')   # 282 on his Guardian's page, 2027-01-01
         J("BreathTest.S.egg = null; BreathTest.render()"); ok(not [e for e in errs if '404' not in e], f'{tag} errors {errs[:3]}'); b.close()
 print('\n'.join(PROBLEMS) or 'what Guardians see: all good'); sys.exit(1 if PROBLEMS else 0)

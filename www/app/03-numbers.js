@@ -144,13 +144,13 @@ async function connectHealth() {
     D.settings.health = ok; save(); if (ok) { toast(t('hcConnected')); await syncDaily(); } else toast(t('hcDenied')); return ok; }
   catch (e) { toast(t('hcDenied')); return false; }
 }
-async function healthDays() {
+async function healthDays(n = 6) {
   if (!Health || !D.settings.health) return null;
   // Day by day (1.0.45): the answer is limited and begins with the oldest entry. A watch that writes every minute filled it before today was reached, so today's steps never came.
   const out = {}, src = {}, tk = today();
-  try { for (let i = 6; i >= 0; i--) { const k = daysAgo(i);
+  try { for (let i = n; i >= 0; i--) { const k = daysAgo(i);
       const r = await Health.readSamples({ dataType: 'steps', startDate: new Date(dayStart(i)).toISOString(), endDate: new Date(i ? dayStart(i - 1) : Date.now()).toISOString(), limit: 10000, ascending: true }), L = r.samples || [];
-      const d = dedupHourly(L); if (d[k]) out[k] = d[k];
+      const d = dedupHourly(L); if (d[k]) out[k] = d[k]; if (n > 6) { const q = {}; L.forEach((x) => { const id = x.sourceId || x.sourceName || '?'; q[id] = (q[id] || 0) + (+x.value || 0); }); (S.hcBy = S.hcBy || {})[k] = q; if (i > 6) continue; }
       for (const x of L) { const id = x.sourceId || x.sourceName || '?', o = src[id] = src[id] || { id, name: x.sourceName || id, day: 0, week: 0, at: 0 }; o.week += +x.value || 0; if (k === tk) o.day += +x.value || 0; o.at = Math.max(o.at, new Date(x.endDate).getTime() || 0); } }
     S.hcErr = ''; S.hcSrc = Object.values(src).sort((a, b) => b.at - a.at); return out;
   } catch (e) { S.hcErr = String((e && e.message) || e || 'error').slice(0, 160); S.hcSrc = null; return null; }

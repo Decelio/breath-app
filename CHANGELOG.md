@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.61 (2027-01-01)
+His question: a Guardian saw 282 active minutes on 22 December. **Server unchanged (1.0.59).**
+- The cause, read in his own rows: one walk of 1.886 km "lasted" 243 minutes, because Android never told its end, and a Guardian's page took the whole time. My own health page used another rule. Now one rule for both (Fit.active): a way slower than anybody walks counts only for as long as its distance can take. That day is about 55 minutes now.
+- A noticed walk with far too few steps for its time takes its time from the steps (trimWalk).
+- The moving time of a recording was counted once a second, which stops with the screen off; now it comes out of the points.
+- Step check: 30 days instead of 8, with the time and length of each way and who counted in Health Connect.
+Moved: nothing. Removed: nothing. Old entries keep the length they were saved with.
+
 ## 1.0.60 (2027-01-01)
 His report of the evening: "strange new faults in this version". **Server unchanged (1.0.59).**
 - Steps after a new installation: the counter of the phone begins at zero, and the steps the account already knew of that day were thrown away. Now the day goes on from there (D.stepPlus).

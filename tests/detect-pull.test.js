@@ -34,6 +34,8 @@ let bad = 0; const is = (name, got, want) => { if (got !== want) { bad++; consol
   p = phone([], [late(9, 20)], {}); await open3(); is('begun late, no minutes known', say(p.D.acts), 'walk 9-20 0.9km');
   p = phone([], [late(1, 20)], { mins: mins(0, 20) }); await open3(); is('begun nearly in time: measured', say(p.D.acts), 'walk 1-20 1.5km');
   { const d = Date.now() - T0 - 25 * m, sh = (x) => Object.assign(x, { start: x.start + d, end: x.end + d, pts: x.pts.map((q) => [q[0], q[1], q[2], q[3], q[4] + d]) }); p = phone([], [sh(late(0, 15))], {}); await open3(); is('ended ten minutes ago: wait for the steps', say(p.D.acts) + p.T.length, '1'); }
+  p = phone([e('walk', 1, 0), e('walk', 0, 243)], [], { mins: mins(0, 25).concat([[T0 + 100 * m, T0 + 101 * m, 60], [T0 + 200 * m, T0 + 201 * m, 40]]) }); await open3(); is('Android never told the end: the time comes from the steps', say(p.D.acts), 'walk 0-25 2.0km~');
+  p = phone([e('walk', 1, 0), e('walk', 0, 40)], [], { mins: mins(0, 40) }); await open3(); is('a real walk of forty minutes stays as it is', say(p.D.acts), 'walk 0-40 3.2km~');
   p = phone(bus, [], { autoSave: false }); await p.pullAuto(); p.drop('a' + (T0 + 20 * m)); await p.pullAuto(); is('a walk that was put away stays away', say(p.D.inbox), '');
   p = phone([e('bike', 1, 0), e('bike', 0, 20)], [track('bike', 0, 20, 15)]); await p.pullAuto(); p.ev.push(e('run', 1, 20), e('run', 0, 34)); await p.pullAuto(); is('a run that begins the moment the ride ends', say(p.D.acts), 'bike 0-20 5.0km, run 20-34 2.2km~');
   p = phone([], [track('walk', 0, 20, 5)]); await p.pullAuto(); is('a recording without signals', say(p.D.acts), 'walk 0-20 1.7km');
