@@ -124,6 +124,14 @@ async function walksOfSteps(ev, found) {
     busy.push([w.st - 5 * 6e4, w.end + 5 * 6e4]); out.push({ id: 'a' + w.st, kind: w.fine && w.n / (len / 6e4) > 150 ? 'run' : 'walk', ts: w.st, secs: len / 1000, hcSteps: w.n, sw: true, commute: false }); }
   D.stepSeen = to; return out;
 }
+// Android sometimes never tells that a walk has ended (1.0.61: 1.9 km in 243 minutes). Far too few steps for the time = the walk was only a part of it: its time comes from the steps.
+async function trimWalk(f) {
+  if (f.kind === 'bike' || f.gps || f.sw || f.kmMix || f.secs < 1200) return; const en = f.ts + f.secs * 1000, srcs = await stepSources(f.ts); let best = null, n = 0;
+  for (const src of srcs) { const L = (src || []).filter((p) => p[1] > f.ts && p[0] < en), m = sum(L, (p) => +p[2]); if (m > n) { n = m; best = L; } }
+  if (!n || n / (f.secs / 60) >= 40) return; const w = stepWalks(best).sort((a, b) => b.n - a.n)[0];
+  if (w) { const st = Math.max(f.ts, w.st); Object.assign(f, { ts: st, secs: Math.max(60, (Math.min(en, w.en) - st) / 1000), hcSteps: w.n, cut: true }); }
+  else Object.assign(f, { secs: Math.min(f.secs, Math.max(300, n / STEP_MIN * 78)), hcSteps: Math.round(n), cut: true });
+}
 async function startAuto(ask) { if (!AutoDet || !D.settings.auto) return false; try { await AutoDet.start({ ask: !!ask }); S.autoOn = true; return true; } catch (e) { S.autoOn = false; return false; } }
 // Which way does each recording belong to? The phone starts a new recording after every stop, so one ride can have several (1.0.47: the second one was counted as a ride of its own).
 // Of the same kind: the way it lies over most, or the nearest one within three minutes. Of another kind: only when at least half of it lies inside.
@@ -159,8 +167,8 @@ async function pullOnce() {
   for (const n of used) AutoDet.deleteTrack({ name: n }).catch(() => {});
   if (tracks.length) AutoDet.clearTracksBefore({ t: Date.now() - 2 * 864e5 }).catch(() => {});
   try { const L = await walksOfSteps(ev, r.found); r.found.push(...L.filter((f) => !del.has(f.id))); } catch (e) {}
-  for (const f of r.found) {
-    if (f.kind !== 'bike' && !f.gps && !f.sw && !f.kmMix) { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
+  for (const f of r.found) { await trimWalk(f);
+    if (f.kind !== 'bike' && !f.gps && !f.sw && !f.kmMix && !f.cut) { const n = await autoSteps(f.ts, f.ts + f.secs * 1000); if (n > 0 && n / (f.secs / 60) < 220) f.hcSteps = n; }
     const fe = f.ts + f.secs * 1000, same = D.inbox.find((x) => x.kind === f.kind && within(f.ts, fe, x.ts, x.ts + x.secs * 1000) > 1000);   // told again, while something before it has no end yet: only what came after is new
     if (same) { const more = fe - same.ts - same.secs * 1000; if (more > AUTO_GAP) { const k0 = autoKm(same); if (same.gps || same.half || same.hcSteps) Object.assign(same, { gps: false, half: true, kmMix: k0 + AUTO_SPEED[f.kind] * more / 36e5 }); same.secs += more / 1000; } continue; }
     const prev = D.inbox.find((x) => x.kind === f.kind && f.ts - (x.ts + x.secs * 1000) < AUTO_GAP && f.ts >= x.ts);   // continues one already waiting

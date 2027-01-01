@@ -18,7 +18,7 @@ const gmHas = (g) => ['km'].concat(g.steps ? ['steps'] : [], g.kcal && !isYoung(
 const gmTxt = (m, v) => v == null ? '–' : num(m === 'km' && v < 100 ? gmRound.km(v) : Math.round(v), m === 'km' && v < 100 ? 1 : 0);
 function lookDays(days, G) { const g = (G && G.d && G.d.ok && G.d) || {}, kc = !!g.kcal && !isYoung();
   return days.map((d) => { const x = guardDay(d, G), extra = Math.max(0, (x.st || 0) - x.foot * 1300), z = () => ({ walk: 0, bike: 0, run: 0 }), M = { km: z(), min: z(), kcal: kc ? z() : null, steps: x.st == null ? null : Object.assign(z(), { walk: x.st }) };
-    d.L.forEach((a) => { const k = G_KIND(a.kind), km = +a.km || 0; M.km[k] += km; M.min[k] += a.seconds / 60; if (kc) M.kcal[k] += Fit.kcal({ kind: a.kind, km, secs: a.seconds }, 70); });
+    d.L.forEach((a) => { const k = G_KIND(a.kind), km = +a.km || 0; M.km[k] += km; M.min[k] += Fit.active({ kind: a.kind, km, secs: a.seconds }) / 60; if (kc) M.kcal[k] += Fit.kcal({ kind: a.kind, km, secs: a.seconds }, 70); });
     M.km.walk += extra * 0.00075; M.min.walk += extra / 100; if (kc) M.kcal.walk += Fit.stepKcal(extra, 70);
     const T = {}; for (const m in M) T[m] = M[m] ? M[m].walk + M[m].bike + M[m].run : null; const off = Array.isArray(g.off) && g.off.includes(d.k);
     return { k: d.k, ts: d.ts, off, miss: !off && !d.L.length && !x.st, L: d.L, st: x.st, m: T.min, M, T }; }); }

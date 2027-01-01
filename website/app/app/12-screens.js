@@ -86,6 +86,8 @@ const homeNotice = () => [
   () => native && S.hcAvail && !D.settings.health && !D.hcDismissed ? `<div class="card row c-sky"><div class="icon">${ic('heart')}</div><div class="grow"><b>${t('hcPromptT')}</b><div class="mut">${t('hcHint')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="hc">${t('connect')}</button><button class="btn sm soft" data-a="hc-no">${t('notNow')}</button></div></div>` : '',
   mapCard,
   () => Cloud.enabled && !D.cloud.email && D.acts.length >= 3 && !D.accNo ? `<div class="card row c-sky"><div class="icon">${ic('mail', 22)}</div><div class="grow"><b>${t('accNudgeT')}</b><div class="mut">${t('accNudgeH')}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="acct">${t('accSave')}</button><button class="btn sm soft" data-a="acc-no">${t('notNow')}</button></div></div>` : '',
+  () => (S.careMiss > 1 && !(D.careNo > Date.now()) ? `<div class="card col c-sun" id="careCard" style="gap:10px">${careMissIn()}<button class="btn sm soft" data-a="care-no">${t('notNow')}</button></div>` : ''),   // reminders that Android never let ring
+  () => { const w = watchGap(); return w ? `<div class="card col c-sky" id="hwCard" style="gap:10px"><div class="row" style="gap:12px"><div class="icon">${ic('watch', 22)}</div><div class="grow"><b>${t('hwcT')}</b><div style="line-height:1.7">${w.at ? tf('hwcLast', { n: esc(w.name), t: ago(w.at) }) : tf(w.off ? 'hwcOff' : 'hwcNone', { n: esc(w.name) })}</div></div></div><div class="row" style="gap:8px"><button class="btn sm" data-a="${w.off ? 'hc' : 'hc-help'}">${t(w.off ? 'connect' : 'hwcSee')}</button><button class="btn sm soft" data-a="hw-no">${t('notNow')}</button></div></div>` : ''; },
   () => mailOpen() && !(D.mqNo > Date.now()) ? `<div class="card row c-sky" id="mqCard"><div class="icon">${ic('mail', 22)}</div><div class="grow"><b>${t('mqCardT')}</b><div class="mut" dir="ltr" style="text-align:start;overflow-wrap:anywhere">${esc(D.cloud.email)}</div></div><div class="col" style="gap:6px"><button class="btn sm" data-a="mq-open">${t('mqRowB')}</button><button class="btn sm soft" data-a="mq-no">${t('notNow')}</button></div></div>` : '',
   () => (() => { const g = goalAdvice(); return g ? `<div class="card col c-purple"><b>${g.down ? tf('goalDown', { n: num(g.n) }) : tf('goalUp', { n: num(g.n) })}</b><div class="row"><button class="btn sm" data-a="goal-set" data-v="${g.n}" data-w="${g.wk}">${tf('useGoal', { n: num(g.n) })}</button><button class="btn sm soft" data-a="goal-keep" data-w="${g.wk}">${t('keepGoal')}</button></div></div>` : ''; })(),
   statCard,
@@ -135,9 +137,9 @@ function vHome() {
    ${head}
    <button class="hn" data-a="why" data-v="steps"><b data-live="stepsToday">${num(st)}</b><span data-live="stepsLeft">${stepsLeft()}</span></button>
    ${perm}
-   <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? skinNow() ? 'var(--green-d)' : '#1F7A4B' : '#fff'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><button class="tree" data-m="${mood}" data-a="tt-open" aria-label="${t('ttAsk')}">${Nafi(mood, 196, level(), playful())}</button></div>
+   <div class="hr"><svg viewBox="0 0 250 250" role="img" aria-label="${num(st)} / ${num(goal)}"><circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,${k === 'day' ? '.65' : '.32'})" stroke-width="9"/><circle data-ring="steps" cx="125" cy="125" r="${R}" fill="none" stroke="${k === 'day' ? skinNow() ? 'var(--green-d)' : '#1F7A4B' : '#FFD666'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 125 125)"/></svg><span class="rdone" ${pct >= 1 ? '' : 'hidden'}>${ic('check', 20)}</span><button class="tree" data-m="${mood}" data-a="tt-open" aria-label="${t('ttAsk')}">${Nafi(mood, 196, level(), playful())}</button></div>
   </div>`}
-  <div class="hs"><div class="hchips${isYoung() ? '' : ' h4'}">${chip('km', 'stepsKm', num(st * 0.00075, 1) + ' ' + t('km'), t('today') + (real ? '' : ' · ' + t('demoTag')), 'route')}${isYoung() ? '' : chip('kcal', 'kcal', kcalTxt(dayKcal(today())), t('sbKcal'), 'flame')}${co2Chip()}${chip('streak', 'streak', num(streak()), t('streakDays'), 'drop')}</div>
+  <div class="hs"><div class="hchips${isYoung() ? '' : ' h4'}">${chip('km', 'stepsKm', num(dayWay(today()).km, 1) + ' ' + t('km'), t('today') + (real ? '' : ' · ' + t('demoTag')), 'route')}${isYoung() ? '' : chip('kcal', 'kcal', kcalTxt(dayKcal(today())), t('sbKcal'), 'flame')}${co2Chip()}${chip('streak', 'streak', num(streak()), t('streakDays'), 'drop')}</div>
   ${vNews()}${vWkCard()}${dailyIdea() || vIdea()}${vWeek()}${D.acts.length ? `<button class="msall" data-a="more" data-v="ms">${missionsToday().map((m) => `<i class="${m.done ? 'on' : ''}">${m.done ? ic('check', 12) : ''}</i>`).join('')}<span>${t('msAll')}</span>${ic('chev', 15)}</button>` : ''}${homeNotice()}${vGarden()}</div></div>`;
 }
 const stepsLeft = () => { const n = (D.profile.goalSteps || 6000) - stepsToday(); return n > 0 ? tf('stepsLeft', { n: num(n) }) : t('stepsFull'); };
@@ -203,7 +205,7 @@ const MR = () => S.mr || (S.mr = { r: 'month', mode: '', met: 'km', ids: null, f
 function multiActs() { const m = MR(), n = new Date(dayStart(0)); let L, from, to = Date.now();
   if (m.r === 'sel' && m.ids) { L = D.acts.filter((a) => m.ids[a.id]); from = Math.min(...L.map((a) => a.ts)); to = Math.max(...L.map((a) => a.ts)); if (!L.length) from = to; }
   else { const c = (x, end) => new Date(x + (end ? 'T23:59:59' : 'T00:00:00')).getTime();
-    from = m.r === 'week' ? dayStart(6) : m.r === 'month' ? new Date(n.getFullYear(), n.getMonth(), 1).getTime() : m.r === 'm3' ? new Date(n.getFullYear(), n.getMonth() - 2, 1).getTime() : m.r === 'own' && m.from ? c(m.from) : D.acts.length ? Math.min(...D.acts.map((a) => a.ts)) : n.getTime();
+    from = m.r === 'week' ? dayStart(6) : m.r === 'month' ? monthStart() : m.r === 'm3' ? monthStart(-2) : m.r === 'own' && m.from ? c(m.from) : D.acts.length ? Math.min(...D.acts.map((a) => a.ts)) : n.getTime();
     if (m.r === 'own' && m.to) to = c(m.to, true); if (to < from) [from, to] = [c(m.to), c(m.from, true)];
     L = D.acts.filter((a) => a.ts >= from && a.ts <= to && (S.mapKind === 'all' || a.kind === S.mapKind)); }
   return { L: L.slice().sort((x, y) => x.ts - y.ts), from, to }; }
@@ -221,8 +223,8 @@ const metTxt = (k, v) => k === 'km' ? num(v, 1) + ' ' + t('km') : k === 'time' ?
 // every chart has a scale people can read (his question of 2026-12-28): 0, the middle and the top line on round numbers; minutes in quarters and halves of an hour
 const roundTop = (v, mins) => { if (mins) { const m = [10, 20, 30, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720, 960, 1200, 1440].find((x) => x >= v); return m || Math.ceil(v / 600) * 600; } const p = 10 ** Math.floor(Math.log10(Math.max(0.1, v))); return +([1, 2, 3, 4, 5, 6, 8, 10].find((x) => x * p >= v * 0.999) * p).toFixed(3); };
 function scaled(top, met, bars) { const L = [0, top / 2, top].filter((v) => met !== 'acts' || v === Math.round(v)), pc = (v) => (v / top * 100).toFixed(1) + '%'; return `<div class="rscale"><div class="rax" aria-hidden="true">${L.map((v) => `<span style="bottom:${pc(v)}">${num(v, met === 'km' && v !== Math.round(v) ? (top < 1 ? 2 : 1) : 0)}</span>`).join('')}</div><div class="rbox">${L.slice(1).map((v) => `<s style="bottom:${pc(v)}"></s>`).join('')}${bars}</div></div>`; }
-function vRangeBars(M) { const m = MR(), B = Routes.bins(M.L, M.from, M.to, MET[m.met]), n = B.bins.length, top = roundTop(B.max || 1, m.met === 'time'), f = (b, o) => new Date(b.from).toLocaleDateString(LOC(), o || (B.unit === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' })), hit = B.bins[m.bar];
-  const best = B.bins.reduce((x, b) => (!x || b.sum > x.sum ? b : x), null), say = (b) => `${B.unit === 'week' ? tf('weekOf', { d: f(b) }) : f(b, B.unit === 'month' ? { month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' })}: ${metTxt(m.met, b.sum)}`;
+function vRangeBars(M) { const m = MR(), B = Routes.bins(M.L, M.from, M.to, MET[m.met], calBins), n = B.bins.length, top = roundTop(B.max || 1, m.met === 'time'), f = (b, o) => new Date(b.from).toLocaleDateString(LOC(), o || (B.unit === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' })), hit = B.bins[m.bar];
+  const best = B.bins.reduce((x, b) => (!x || b.sum > x.sum ? b : x), null), say = (b) => `${B.unit === 'week' ? tf('weekOf', { d: f(b) }) : B.unit === 'month' ? monthName(new Date(b.from)) : f(b, { weekday: 'long', day: 'numeric', month: 'long' })}: ${metTxt(m.met, b.sum)}`;
   return `<div class="card col" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3>${t('rangeBars')}</h3><div class="row" style="gap:6px">${['km', 'time', 'acts'].map((k) => `<button class="chip${m.met === k ? ' on' : ''}" data-a="mr-met" data-v="${k}" style="min-height:40px;padding:0 12px">${t(k === 'acts' ? 'pActs' : k)}</button>`).join('')}</div></div>
    <div class="mut" role="status" style="min-height:22px">${B.max ? say(hit && hit.sum ? hit : best) : t('histNone')}</div>
    ${scaled(top, m.met, `<div class="rbars">${B.bins.map((b, i) => `<div role="button" tabindex="0" data-a="mr-bar" data-v="${i}" aria-label="${esc(say(b))}" class="${m.bar === i ? 'on' : ''}"><div style="height:${B.max ? (b.sum / top * 100).toFixed(1) : 0}%">${b.parts.slice().reverse().map(([id, v]) => `<i style="flex:${v};background:${M.mode !== 'heat' && M.col[id] || 'var(--green)'}"></i>`).join('')}</div></div>`).join('')}</div>`)}
@@ -264,14 +266,21 @@ function dayData(k) { const acts = onDay(k).sort((x, y) => x.ts - y.ts), real = 
 const jalali = () => D.lang === 'fa' && D.settings.cal !== 'greg', wkDay = (d) => (d.getDay() + (jalali() ? 1 : 6)) % 7;
 const JF = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { day: 'numeric' }), jDay = (d) => +JF.formatToParts(d).find((p) => p.type === 'day').value;
 const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
-// first day and number of days of the month, off months from now (off is 0 or less)
+// first day of the month a day lies in
+const monthFirst = (d) => (jalali() ? plusDays(d, 1 - jDay(plusDays(d, 0))) : new Date(d.getFullYear(), d.getMonth(), 1, 12));
+const calBins = { wd: (d) => wkDay(d), first: (d) => monthFirst(d) };   // for the bars in routes.js
+// first day and number of days of the month, off months from now (before: less than 0, ahead: more)
 function monthOf(off) { let d = plusDays(new Date(), 0); if (!jalali()) { const a = new Date(d.getFullYear(), d.getMonth() + off, 1, 12); return { first: a, n: new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate() }; }
-  d = plusDays(d, 1 - jDay(d)); for (let i = off; i < 0; i++) { d = plusDays(d, -1); d = plusDays(d, 1 - jDay(d)); } const e = plusDays(d, 31); return { first: d, n: 32 - jDay(e) }; }
+  d = monthFirst(d); for (let i = off; i < 0; i++) d = monthFirst(plusDays(d, -1)); for (let i = 0; i < off; i++) d = monthFirst(plusDays(d, 31)); const e = plusDays(d, 31); return { first: d, n: 32 - jDay(e) }; }
 // the month a person reads in the calendar is the month every sum on the phone uses (1.0.49: the card above counted from the 1st of the other calendar)
-const monthStart = () => new Date(monthOf(0).first).setHours(0, 0, 0, 0);
+const monthStart = (off) => new Date(monthOf(off || 0).first).setHours(0, 0, 0, 0);
 const monthName = (d) => { const p = new Intl.DateTimeFormat(LOC(), { month: 'long', year: 'numeric' }).formatToParts(d), g = (k) => (p.find((x) => x.type === k) || {}).value || ''; return g('month') + ' ' + g('year'); };
-// kilometres of a day: the measured ones; when nothing was measured the estimate, and it says so
-const dayKmTxt = (x) => { const e = !x.km, v = x.km || sum(x.acts, (a) => a.km); return v >= 0.05 ? (e ? '≈\u00a0' : '') + num(v, 1) : ''; };
+// kilometres of a day: dayWay() in 03-numbers. w = its answer when the caller has it already: a month and a long list ask for many days
+const dayKmTxt = (x, w = dayWay(x.k, x.acts)) => { return w.km >= 0.05 ? (w.est ? '≈\u00a0' : '') + num(w.km, 1) : ''; };
+// the whole day in one line above its ways, and under them the steps that belong to no way: together they are the number on Home
+/* the small number under a day of the calendar: no room for a decimal once an estimate has two digits */ const calKm = (x) => { const w = dayWay(x.k, x.acts); return w.est && w.km >= 9.95 ? '≈' + num(w.km, 0) : dayKmTxt(x, w).replace('\u00a0', ''); };
+const daySum = (k, w = dayWay(k)) => { return w.steps || w.km ? `<span class="mut hsum">${num(w.steps)} ${t('steps')} · ${dayKmTxt({ k }, w)} ${t('km')}</span>` : ''; };
+const dayRest = (k, w = dayWay(k)) => { return w.rest < 0.2 ? '' : `<div class="row hrest" data-a="day-open" data-v="${k}" role="button" tabindex="0"><div class="icon">${ic('walk', 20)}</div><div class="grow"><b>${t('hRest')} · ≈\u00a0${num(w.rest, 1)} ${t('km')}</b><div class="mut">${t('hRestH')}</div></div></div>`; };
 function vCalendar() {
   const M = monthOf(S.calM || 0), first = wkDay(M.first), goal = D.profile.goalSteps || 6000, tk = today();
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (jalali() ? 6 : 1) + i, 12).toLocaleDateString(LOC(), { weekday: 'narrow' }));
@@ -279,7 +288,7 @@ function vCalendar() {
   for (let d = 1; d <= M.n; d++) { const day = plusDays(M.first, d - 1), k = dk(day.getTime()), x = dayData(k), fut = k > tk, f = Math.min(1, (x.steps + (x.acts.length ? dayMore(k) : 0)) / goal);
     const ring = x.steps || x.acts.length ? `background:conic-gradient(var(--green) ${Math.round(f * 360)}deg, var(--line) 0)` : '';
     cells.push(fut ? `<span class="cal-d" style="opacity:.35"><b>${num(d)}</b></span>`
-      : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${dayKmTxt(x)}</em></button>`); }
+      : `<button class="cal-d${k === tk ? ' now' : ''}" data-a="day-open" data-v="${k}" aria-label="${esc(day.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }))}: ${num(x.steps)} ${t('steps')}"><i style="${ring}"><b>${num(d)}</b></i><em>${calKm(x)}</em></button>`); }
   return `<div class="card col" style="gap:10px"><div class="row between"><button class="icon" data-a="cal-m" data-v="-1" aria-label="${t('prevMonth')}">${ic('back', 18)}</button>
     <b id="calName" data-egg="17">${monthName(M.first)}</b>
     <button class="icon" data-a="cal-m" data-v="1" aria-label="${t('nextMonth')}" ${(S.calM || 0) >= 0 ? 'disabled style="opacity:.3"' : ''}><span style="display:inline-block;transform:scaleX(-1)">${ic('back', 18)}</span></button></div>
@@ -296,7 +305,7 @@ function vDay() { const k = S.day, x = dayData(k), d = new Date(k + 'T12:00:00')
     <div style="font-size:34px;font-weight:900">${num(x.steps)}</div><div class="mut">${t('steps')} · ${num(Math.min(100, Math.round(all / goal * 100)))}% ${t('ofGoal')}</div>${more >= 100 ? `<div style="font-weight:700;text-align:center;line-height:1.6">${tf('dayMoreT', { n: num(Math.round(more / 100) * 100) })}</div>` : ''}
     <div class="bar" style="width:100%"><i style="width:${Math.min(100, all / goal * 100)}%"></i></div></div>
    <div class="${isYoung() ? 'g3' : 'g2'}" style="gap:8px">${tile(dayKmTxt(x) || num(0), t('km'))}${isYoung() ? '' : tile(kcalTxt(dayKcal(k)), t('hlKcal'))}${tile(num(x.co2, 2), t('co2Kg'))}${tile(num(x.pts), t('greenPoints'))}</div>
-   ${x.acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${x.acts.map(actRow).join('')}</div>` : `<div class="card row">${Nafi('wave', 56, level())}<div class="mut grow">${t('dayNone')}</div></div>`}
+   ${x.acts.length ? `<div class="card col" style="padding:6px 16px;gap:0">${x.acts.map(actRow).join('')}${dayRest(k)}</div>` : `<div class="card row">${Nafi('wave', 56, level())}<div class="mut grow">${t('dayNone')}</div></div>`}
    ${hideRow(k)}${x.acts.length || x.steps ? `<button class="btn" data-a="share-day" data-v="${k}">${ic('share', 18)}${t('shareDay')}</button>` : ''}</div></div>`;
 }
 function vHistory() {
@@ -315,11 +324,11 @@ function vHistory() {
   // Today, the days before it one tap away, any day through the calendar (owner, 2026-12-24)
   const dName = (k) => k === daysAgo(1) ? t('yesterday') : new Date(k + 'T12:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }), old = {}; if (S.hOld) D.acts.forEach((a) => { const k = dk(a.ts); if (k < tk && a.ts >= dayStart(S.hOld)) (old[k] = old[k] || []).push(a); });
   const oldD = Object.keys(old).sort().reverse(), older2 = D.acts.some((a) => dk(a.ts) < tk), further = S.hOld && D.acts.some((a) => a.ts < dayStart(S.hOld));
-  if (!S.hSel) return `${earth}${vCalendar()}<div class="row between" style="gap:8px"><h3>${t('today')}</h3>${pick}</div>
-  ${mine.length ? `<div class="card col" style="padding:6px 16px;gap:0">${dayRows(mine, tk)}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('todayNone')}</div></div>`}
+  if (!S.hSel) return `${earth}${vCalendar()}<div class="row between" style="gap:8px"><div class="col" style="gap:2px"><h3>${t('today')}</h3>${daySum(tk)}</div>${pick}</div>
+  ${mine.length || dayRest(tk) ? `<div class="card col" style="padding:6px 16px;gap:0">${dayRows(mine, tk)}${dayRest(tk)}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('todayNone')}</div></div>`}
   ${AutoDet && !IOS ? `<button class="hlost" data-a="h-lost">${ic('search', 16)}${t('hLost')}</button>` : ''}
   ${older2 ? `<button class="btn soft" data-a="h-old" aria-expanded="${!!S.hOld}">${t(S.hOld ? 'hOldHide' : 'hOldShow')}<span style="display:inline-flex;${S.hOld ? 'transform:scaleY(-1)' : ''}">${ic('down', 18)}</span></button>` : ''}
-  ${S.hOld ? (oldD.map((k) => `<div class="col" style="gap:6px"><b style="padding:0 6px">${dName(k)}</b><div class="card col" style="padding:6px 16px;gap:0">${dayRows(old[k].sort((x, y) => y.ts - x.ts), k)}</div></div>`).join('') || `<p class="mut" style="margin:0;text-align:center">${t('hOldNone')}</p>`) + (further ? `<button class="btn soft" data-a="h-older">${t('histMore')}</button>` : '') + `<button class="btn" data-a="h-sel">${ic('share', 18)}${t('hSelect')}</button>` : ''}`;
+  ${S.hOld ? (oldD.map((k) => { const w = dayWay(k, old[k]); return `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${dName(k)}</b>${daySum(k, w)}</div><div class="card col" style="padding:6px 16px;gap:0">${dayRows(old[k].sort((x, y) => y.ts - x.ts), k)}${dayRest(k, w)}</div></div>`; }).join('') || `<p class="mut" style="margin:0;text-align:center">${t('hOldNone')}</p>`) + (further ? `<button class="btn soft" data-a="h-older">${t('histMore')}</button>` : '') + `<button class="btn" data-a="h-sel">${ic('share', 18)}${t('hSelect')}</button>` : ''}`;
   const dSteps = (k) => k === tk ? stepsToday() : D.stepHist[k] || 0, dOn = (d) => d.acts.length ? d.acts.every((a) => S.hSel[a.id]) : !!(S.hDay || {})[d.k];
   return `<div class="row between" style="gap:8px"><b>${t('hPickHint')}</b>${pick}</div>${vPickBars()}<div class="row wrap" style="gap:8px">${chips}</div>
   ${days.length ? days.map((d) => `<div class="col" style="gap:6px"><div class="row between" style="padding:0 6px"><b>${new Date(d.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' })}<br><small class="mut" style="font-weight:600">${num(dSteps(d.k))} ${t('steps')}</small></b><button class="btn sm ${dOn(d) ? '' : 'soft'}" data-a="h-day" data-v="${d.k}" aria-pressed="${dOn(d)}">${t(dOn(d) ? 'dayOff' : 'dayAll')}</button></div>

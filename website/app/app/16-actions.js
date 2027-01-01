@@ -129,7 +129,7 @@ const A = {
   'ppl-block-ask': (el) => { S.blockAsk = el.dataset.v; render(true); },
   'ppl-block': async (el) => { try { await Cloud.block(el.dataset.v); toast(t('blocked')); } catch (e) { toast(t('cloudErr')); } S.person = null; S.found = (S.found || []).filter((x) => x.user_id !== el.dataset.v); refreshPeople(); },
   'post-menu': (el) => { S.postMenu = S.postMenu === el.dataset.v ? null : el.dataset.v; render(true); },
-  'post-del': async (el) => { const p = findPost(el.dataset.v), ph = p && p.photo; try { await Cloud.postDelete(el.dataset.v); if (ph) Cloud.postsRemoved().catch((e) => { if (e.status === 404) Cloud.postMediaDelete(ph).catch(() => {}); }); toast(t('goneToast')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; if (Array.isArray(S.profPosts)) S.profPosts = S.profPosts.filter((x) => x.id !== el.dataset.v); render(true); loadFeed(); if (S.group) loadGroupTab(); if (S.gp) gpOpen(S.gp.id); },
+  'post-del': async (el) => { const p = findPost(el.dataset.v), ph = p && p.photo; try { await Cloud.postDelete(el.dataset.v); if (ph) Cloud.postsRemoved().catch((e) => { if (e.status === 404) Cloud.postMediaDelete(ph).catch(() => {}); }); toast(t('goneToast')); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; S.post = null; if (Array.isArray(S.mePosts)) S.mePosts = S.mePosts.filter((x) => x.id !== el.dataset.v); if (Array.isArray(S.profPosts)) S.profPosts = S.profPosts.filter((x) => x.id !== el.dataset.v); render(true); loadFeed(); if (S.group) loadGroupTab(); if (S.gp) gpOpen(S.gp.id); },
   'post-vis': async (el) => { const v = el.dataset.w; try { await Cloud.postVisibility(el.dataset.v, v); eachPost(el.dataset.v, (x) => { x.visibility = v; }); toast(t('vis_' + v)); } catch (e) { toast(t('cloudErr')); } S.postMenu = null; render(true); },
   'post-report': (el) => { S.postMenu = null; S.rep = { target: 'post', id: el.dataset.v }; render(true); },
   'grp-report': (el) => { S.rep = { target: 'group', id: el.dataset.v }; render(true); },
@@ -140,7 +140,7 @@ const A = {
   'post-pick': (el) => { keepBody(); if (el.dataset.off) { toast(t('visNeedPage')); return; } S.posting.vis = el.dataset.v; S.posting.grp = ''; render(true); },
   'post-photo': () => { keepBody(); pickPhoto('post'); },
   'post-photo-x': (el) => { keepBody(); const P = S.posting, i = +el.dataset.v; P.photos.splice(i, 1); if (i < (P.ra || 0)) P.ra--; P.touch = true; S.stSel = null; render(true); },
-  'pg-zoom': (el) => gridZoom(+el.dataset.v), 'my-page': () => openPerson(D.cloud.uid, D.profile.name),
+  'pg-zoom': (el) => gridZoom(+el.dataset.v), 'my-page': () => { const from = { s: S.screen, m: S.meSub, tg: S.togTab }; S.person = null; S.info = null; if (S.screen !== 'together') go('together', true); S.soc = 'me'; S.meBack = from; A['tog-tab']({ my: 1, dataset: { v: 'feed' } }); },
   'mini-small': () => { S.miniS = true; haptic('light'); render(true); }, 'mini-big': () => { S.miniS = false; haptic('light'); render(true); },
   'page-edit': () => { const g = S.myPage || {}; S.pageEdit = { pub: !!g.public, bio: g.bio || '', name: D.profile.name || '', h: D.cloud.handle || '' }; render(true); },
   'page-edit-x': () => { S.pageEdit = null; render(true); },
@@ -148,7 +148,7 @@ const A = {
   'page-photos': () => { S.pageEdit = null; S.person = null; go('me'); S.meSub = 'photos'; render(); },
   'page-save': async () => { const E = S.pageEdit; pageKeep(); if (!E.name.trim()) { toast(t('pgNameNo')); return; } if (E.name.trim() !== D.profile.name && Cloud.enabled && !E.busy) { E.busy = true; const free = await Cloud.nameFree(E.name.trim(), 'person').catch(() => true); E.busy = false; if (free === false) { toast(t('pgNameRes')); return; } } D.profile.name = E.name.trim().slice(0, 24); save(); E.busy = true; render(true);
     const h = (E.h || '').trim().replace(/^@/, '').toLowerCase(); if (h && h !== D.cloud.handle) { try { await Cloud.setHandle(h); D.cloud.handle = h; save(); } catch (e) { const m = String(e.message); E.busy = false; E.hm = t(m.includes('taken') ? 'idTaken' : m.includes('name_reserved') ? 'idRes' : m.includes('format') ? 'idRules' : 'cloudErr'); render(true); return; } } E.hm = '';
-    try { await cloudSync(); await Cloud.pageSave(E.pub, E.bio); S.pageEdit = null; toast(t('pageSaved')); await openPerson(D.cloud.uid, D.profile.name); }
+    try { await cloudSync(); await Cloud.pageSave(E.pub, E.bio); S.pageEdit = null; toast(t('pageSaved')); if (S.person === D.cloud.uid) await openPerson(D.cloud.uid, D.profile.name); else await loadMe(); }
     catch (e) { E.busy = false; toast(t(String(e.message).includes('suspended') ? 'suspendedT' : String(e.message).includes('adults') ? 'pageNoAge' : 'cloudErr')); render(true); } },
   'page-share': () => shareText(tf('pageShareText', { id: '@' + (D.cloud.handle || ''), link: JOIN_URL + '?t=p&h=' + encodeURIComponent(D.cloud.handle || '') + '&l=' + D.lang })),
   // "friend and Guardian": added as a friend, and asked to look after my garden; my activities open only when they say yes
@@ -341,6 +341,7 @@ const A = {
   tree: () => { D.settings.ttOff = !D.settings.ttOff; save(); render(true); },
   autonotify: () => { D.settings.autoNotify = !D.settings.autoNotify; save(); scheduleReminders(false); render(true); },
   fusion: () => { D.settings.fusion = !D.settings.fusion; save(); if (!D.settings.fusion && MotionP && S.motionOn) { MotionP.stop().catch(() => {}); S.motionOn = false; S.motion = null; } else if (D.settings.fusion && S.trk) startMotion(); render(true); },
+  'hw-no': () => { D.hwNo = Date.now() + 14 * 864e5; save(); render(true); },
   hc: async () => { S.hcHelp = false; await connectHealth(); render(true); },
   'hc-open': (el) => { if (Sys && Sys.openWatchApp) Sys.openWatchApp({ id: el.dataset.v || '' }).catch(() => toast(t('shNoApp'))); }, 'hc-shop': () => openLink('https://play.google.com/store/apps/details?id=com.sec.android.app.shealth'),
   'hc-help': async () => { S.hcAvail = await healthAvailable(); await watchLook(); S.hcHelp = true; render(true); if (D.settings.health) { await syncDaily(); if (S.hcHelp) render(true); } },
@@ -400,11 +401,11 @@ const A = {
 
   'detail-del': () => { if (!S.confirmDelAct) { S.confirmDelAct = true; render(true); return; } const id = S.detail; S.detail = null; dropActs([id]); render(true); },
   'map-kind': (el) => { S.mapKind = el.dataset.v; MR().bar = -1; render(true); },
-  'ask-cheer': () => shareText(tf('askCheerText', { name: D.profile.name || '' })),
+  'ask-cheer': () => shareText(t('askCheerText')),
   'be-guardian': async () => { D.profile.offer = true; save();
     if (Cloud.enabled) { try { await cloudSync(); } catch (e) {} if (D.cloud.code) { shareText(tf('beGuardianLink', { link: joinLink('g') })); return; } }
     shareText(tf('beGuardianText', { url: getUrl() })); },
-  'ch-join': () => { const n = new Date(), ym = n.getFullYear() + '-' + n.getMonth(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
+  'ch-join': () => { const ym = monKey(); D.chJoined = D.chJoined || {}; D.chJoined[ym] = !D.chJoined[ym]; save(); if (D.chJoined[ym]) { toast(t('chJoinedToast')); haptic('success'); } render(true); },
   skin: (el) => { if (skinCur() !== el.dataset.v) { S.skTry = { id: el.dataset.v }; render(true); } }, 'skin-yes': () => { const X = S.skTry; S.skTry = null; if (X) pickSkin(X.id); }, 'skt-x': () => { S.skTry = null; render(true); }, 'look-move': () => { D.settings.skinStill = !D.settings.skinStill; save(); render(true); }, 'look-name': () => lookName2(), 'look-nav': (el) => lookSet('nav', el.dataset.v), 'look-del': () => lookDel(), 'look-mot': (el) => lookSet('mot', el.dataset.v), 'look-still': () => lookSet('still', !(skinNow() || {}).still), 'look-reset': () => lookReset(), 'look-flip': () => { const x = myLook(D.settings.skin); if (x) { x.ed = Object.assign({}, x.ed, { m: !(x.ed || {}).m }); save(); render(true); } },
   playful: () => { D.settings.playful = !playful(); save(); render(true); },
   remind: async () => { D.settings.remind = !D.settings.remind; save(); const ok = await scheduleReminders(true); if (D.settings.remind && !ok && native) toast(t('notifDenied')); render(true); },
