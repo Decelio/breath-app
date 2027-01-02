@@ -50,13 +50,13 @@ def world(seed):
     gkm = lambda g, lo, hi=0, k=None: rnd(sum((sum((a[2] for a in byU.get(m, []) if hi < a[3] <= min(lo, t) and not a[4] and (k is None or a[1] == k)), X(0)) for m, (t, r) in G[g]['M'].items()), X(0)))
     for me in R.sample(ids, min(n, 14)):
         S.append(f"select set_config('request.uid', {q(me)}, true) is null;"); want.append((None, None))
-        for days in (7, 30, 99):
-            w = min(days, 31) * DAY - 1; k = R.choice([None, None, 'walk', 'bike'])   # "started_at > now() - 7 days"
+        for days in (7, 30, 90, 999):
+            w = min(days, 366) * DAY - 1; k = R.choice([None, None, 'walk', 'bike'])   # "started_at > now() - 7 days"
             rows = [(sum((a[2] * (KP[a[1]] if k is None else 1) for a in byU.get(u, []) if a[3] <= w and not a[4] and (k is None or a[1] == k)), X(0)), u) for u in ids if (u == me or (U[u]['show'] and not blk(me, u))) and any(a[3] <= w and not a[4] and (k is None or a[1] == k) for a in byU.get(u, []))]
             rows.sort(key=lambda r: (-r[0], r[1])); ask(f'select name, km, pts, is_me from board({days}, {q(k)})', [dict(name=U[u]['name'] or 'Runner', km=rnd(km(u, w, 0, k)), pts=rnd(sum((a[2] * KP[a[1]] for a in byU.get(u, []) if a[3] <= w and not a[4] and (k is None or a[1] == k)), X(0)), 0), is_me=u == me) for _, u in rows[:20]], f'people, {days} days, {k}')
             for ctry, cty in ((None, None), ('IT', None), ('IT', 'TORINO')):
                 for tot in (False, True):
-                    L = [(g, gkm(g, min(days, 31) * DAY), len(G[g]['M'])) for g in G if page(g) and len(G[g]['M']) >= 3 and (ctry is None or G[g]['country'] == ctry) and (cty is None or (G[g]['city'] or '').lower() == cty.lower())]
+                    L = [(g, gkm(g, min(days, 366) * DAY), len(G[g]['M'])) for g in G if page(g) and len(G[g]['M']) >= 3 and (ctry is None or G[g]['country'] == ctry) and (cty is None or (G[g]['city'] or '').lower() == cty.lower())]
                     L = sorted([x for x in L if x[1] > 0], key=lambda x: (-(x[1] if tot else x[1] / x[2]), G[x[0]]['name']))[:50]
                     ask(f'select id, members, km, per, mine from group_board({days}, {q(ctry)}, {q(cty)}, {str(tot).lower()})', ('ties', [dict(id=g, members=m, km=v, per=rnd(v / m), mine=me in G[g]['M']) for g, v, m in L], 'km' if tot else 'per'), f'groups, {days} days, {ctry} {cty}')
             for scope in ('city', 'country'):

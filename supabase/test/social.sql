@@ -811,6 +811,13 @@ insert into activities(user_id, kind, km, seconds, started_at) select ('00000000
 set role authenticated; select t.as_user('00000000-0000-0000-0000-000000006301');
 select t.ok((select user_id = '00000000-0000-0000-0000-000000006302' from board(7, 'hike') where name = 'Rk2'), 'somebody who may be found can be opened'); select t.ok((select count(*) = 1 and bool_and(user_id is null) from board(7, 'hike') where name = 'Rk3'), 'who hides from the search stays closed');
 select t.as_user('00000000-0000-0000-0000-000000006304'); select t.ok((select bool_and(user_id is null) from board(7, 'hike') where not is_me), 'under 18 opens nobody'); reset role;
+-- 1.0.64: rankings of three months and a year; never further back than a year; a day somebody hides from me stays hidden in the long ones too
+insert into activities(user_id, kind, km, seconds, started_at) select '00000000-0000-0000-0000-000000006302', 'hike', k, 3600 * k, now() - d * interval '1 day' from (values (1, 20), (2, 60), (4, 200), (8, 400)) v(k, d);
+set role authenticated; select t.as_user('00000000-0000-0000-0000-000000006301');
+select t.ok((select array_agg((select km from board(d, 'hike') where name = 'Rk2') order by d) = array[32, 33, 35, 39, 39]::numeric[] from unnest(array[7, 30, 90, 365, 9999]) d), 'board: 7, 30, 90 days, a year, never more'); reset role;
+insert into day_hides(user_id, day, tz, who) values ('00000000-0000-0000-0000-000000006302', ((now() - interval '60 days') at time zone 'UTC')::date, 'UTC', array['00000000-0000-0000-0000-000000006301'::uuid]);
+set role authenticated; select t.as_user('00000000-0000-0000-0000-000000006301'); select t.ok((select km = 33 from board(90, 'hike') where name = 'Rk2'), 'a hidden day is not in the long ranking of the one it is hidden from');
+select t.as_user('00000000-0000-0000-0000-000000006303'); select t.ok((select km = 35 from board(90, 'hike') where name = 'Rk2'), 'the others still see it'); reset role; delete from day_hides where user_id = '00000000-0000-0000-0000-000000006302';
 -- 1.0.62: a cup within one day; the rest of a day does not go on; cups from before stay
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000003608'); insert into profiles(id, display_name, age_band) values ('00000000-0000-0000-0000-000000003608', 'Cup8', '25-34') on conflict (id) do nothing;
 create or replace function coffee_start() returns timestamptz language sql immutable as $$ select (date_trunc('day', now() at time zone 'Europe/Rome') - interval '20 days') at time zone 'Europe/Rome' $$;

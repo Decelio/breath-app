@@ -339,9 +339,9 @@ function vHistory() {
 // Rankings: each kind by km, plus a total score (Green Points: km x points per km of that kind). Estimated activities never count.
 function vRanks() {
   if (RK().tab !== 'people') return vRkTabs() + vRkList();
-  const seg = vRkTabs() + `<div class="row" style="gap:8px"><button class="chip${S.range === 'week' ? ' on' : ''}" data-a="range" data-v="week">${t('week')}</button><button class="chip${S.range === 'month' ? ' on' : ''}" data-a="range" data-v="month">${t('month')}</button></div>
+  const seg = vRkTabs() + `<div class="row wrap" style="gap:6px">${rkSpans('data-a="range"')}</div>
    <div class="row wrap" style="gap:8px">${['total'].concat(KIND_IDS).map((k) => `<button class="chip${S.rankKind === k ? ' on' : ''}" data-a="rank-kind" data-v="${k}" style="min-height:40px">${k === 'total' ? t('rankTotal') : t(k)}</button>`).join('')}</div>`;
-  const tot = S.rankKind === 'total', mineActs = actsSince(S.range === 'week' ? 7 : 30).filter((a) => !a.est && (tot || a.kind === S.rankKind));
+  const tot = S.rankKind === 'total', mineActs = actsSince(rkDays()).filter((a) => !a.est && (tot || a.kind === S.rankKind));
   const mine = tot ? sum(mineActs, actPts) : sum(mineActs, (a) => a.km);
   let rows, note = `<p class="mut" style="margin:0">${t('rankEstNote')}</p>`;
   if (Cloud.enabled && Array.isArray(S.board)) rows = S.board.map((r) => ({ id: r.is_me ? '' : r.user_id || '', name: r.is_me ? t('you') : r.name, v: tot ? +r.pts : +r.km, me: r.is_me }));

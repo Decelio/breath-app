@@ -2,6 +2,8 @@
 
 ## START HERE (2027-01-02, 12:31; he proposed to go on in a new chat)
 
+**Added 2027-01-02, afternoon:** the rankings of three months and a year are BUILT in work/1.0.64 (versionCode 68, schema 1.0.64), not released: waits for his yes, then update-1.0.64.sql BEFORE the app. Asked and proposed, no answer yet: a row "Delete account" on the page Account (now it is only under Settings > Your data > Delete all, and he did not find it); "This week" in the rankings also counts the last 7 days, so it should say so.
+
 **Added 2027-01-02, 13:01:**
 - Google Play stopped version 67 (1.0.63) at "Missing sign-in details". He filled in the form (App content > Sign-in details, answer Yes) with HIS OWN account, which is a moderator. Advised, not confirmed: make a demo account (adult, used for nothing else), put it into the form, Save, Publishing overview > Send for review, and only then change the password of his own account. Ask him whether this is done and whether the version was sent for review. Never ask for the password.
 - Points and coffee, read in the code: km x points of the kind (walk, run, wheel 10, hike 12, bike 4, mtb 5), only ways with est = false. Ways counted by the steps of the phone with a known beginning and end (a.sw, f.cut) DO count; only guesses (f.guess, or neither steps nor GPS) do not. The earlier answer "they do not count" was wrong and he was told. Proposed: leave it so; no answer yet.

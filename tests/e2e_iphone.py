@@ -12,7 +12,7 @@ UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.1
 def api(route):
     u = route.request.url; body = []
     if '/auth/v1/' in u: body = {'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': '11111111-1111-1111-1111-111111111111'}}
-    if 'breath_schema' in u: body = '1.0.63'
+    if 'breath_schema' in u: body = '1.0.64'
     route.fulfill(status=200, content_type='application/json', body=json.dumps(body), headers={'access-control-allow-origin': '*'})
 with sync_playwright() as p:
     b = p.chromium.launch()

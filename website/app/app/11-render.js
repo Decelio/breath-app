@@ -226,7 +226,8 @@ async function loadPeople() {
   try { await cloudSync(); const [f, r, m] = await Promise.all([Cloud.friends(), Cloud.requests(), Cloud.dmList().catch(() => S.dms)]); S.friends = f || []; S.reqs = r || []; S.dms = m || []; } catch (e) { S.friends = S.friends || 'error'; }
   if (S.screen === 'together') render(true);
 }
-async function loadBoard() { S.board = 'loading'; render(true); try { S.board = await Cloud.board(S.range === 'week' ? 7 : 30, S.rankKind === 'total' ? null : S.rankKind); } catch (e) { S.board = 'error'; } if (S.screen === 'insights' || S.screen === 'together') render(true); }
+async function loadBoard() { const k = S.boardK = rkSpan() + S.rankKind; S.board = 'loading'; render(true); let L; try { L = await Cloud.board(rkDays(), S.rankKind === 'total' ? null : S.rankKind); } catch (e) { L = 'error'; } if (S.boardK !== k) return; S.board = L;   // a year takes longer than a week: a late answer must not land under another button
+  if (S.screen === 'insights' || S.screen === 'together') render(true); }
 
 let barSig = '';
 function paintBars() { if (!Sys || !Sys.bars) return; const cs = getComputedStyle(document.documentElement), hx = (n, f) => { const v = cs.getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : f; }, dk2 = isDark();

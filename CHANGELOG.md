@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.64 (in work, not released)
+His words of 2027-01-02: "سی روز گذشته بمونه، رنک سه ماهه و یک ساله هم بد نیست". **Server: run supabase/update-1.0.64.sql first.**
+- Rankings of people, groups, cities and countries also over three months (90 days) and a year (365 days). The button "This month" is called "Last 30 days", which is what it always counted.
+- The "i" says that whoever joined lately has less to show in the long ones. Hidden days stay hidden there too.
+- On a server before 1.0.64 the two long buttons are not shown, because it would quietly answer with 31 days.
+- Speed, measured with 5,000 people and 915,000 activities: a year of people 5.9 s, now 1.6 s (the question "is this day hidden?" is asked only for people who hide one).
+- A late answer of one span can no longer land under another button.
+- A fault of 1.0.58: in the ranking of groups the button for the sum of all members read "All rankings"; it is "Together" again.
+Moved: in the ranking of groups, "for each member / together" stands in a row of its own. Removed: nothing.
+
 ## 1.0.63 (in work, not released)
 **Server: run supabase/update-1.0.63.sql first.**
 - His words of 2027-01-02: in the browser version, back left the app. Now it closes one level at a time (webTrail/webBack in 11-render.js) and leaves only from the first page.
