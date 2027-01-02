@@ -12,7 +12,7 @@ His question: what do users see as the most effective ways to influence each oth
 - CO2 alone did not change behaviour in the one study that showed only that; several effects together did better. https://spiral.imperial.ac.uk/server/api/core/bitstreams/bfd45729-eaf4-4ad7-ad5d-bacc09bf29a7/content
 - About 70% leave a health app within 100 days; reasons: faults, lost data, an account first, confusing, annoying notifications, no accountability. https://pmc.ncbi.nlm.nih.gov/articles/PMC11694054/
 
-## Proposed Guardian page (waits for his yes)
+## Guardian page (his yes of 2027-01-02, built in 1.0.64)
 1. "Our week": two rows of seven dots, hers and mine; a day on which both moved is marked. No kilometres against each other.
 2. Side "I guard": first ONE person who needs a word now, with one ready action; below, one short row for each of the others. The three steps promise / seeing / result go away as a drawing (the states stay).
 3. Side "My Guardians": first what they said to me, then my promise, then "how shall he help me?".

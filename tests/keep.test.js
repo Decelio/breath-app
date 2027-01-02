@@ -4,7 +4,7 @@
 const fs = require('fs'), P = require('path'), R = P.join(__dirname, '..'), rd = (f) => fs.readFileSync(P.join(R, f), 'utf8'), J = 'android/app/src/main/java/com/decelio/breath/';
 const web = fs.readdirSync(P.join(R, 'www/app')).filter((f) => f.endsWith('.js')).map((f) => 'www/app/' + f).concat(['www/chat.js', 'www/tree.js', 'www/mention.js', 'www/index.html']).map(rd).join('\n'), all = (s, re) => [...s.matchAll(re)].map((m) => m[1]);
 const now = {
-  buttons: all(web, /data-a="([a-z0-9-]+)"/g).concat(all(web, /\bb\('([a-z0-9-]+)', '/g)), pages: all(web, /data-a="(?:me-sub|ins|tog-tab|nav|info)" data-v="([A-Za-z-]+)"/g).concat(all(web, /\brow\('([a-z]+)', 'var/g), all(web, /\bib\('([a-z]+)'\)/g).map((x) => 'i:' + x)),
+  buttons: all(web, /data-a="([a-z0-9-]+)"/g).concat(all(web, /\bb\('([a-z0-9-]+)', '/g), all(web, /\btile\('([a-z0-9-]+)', '/g)), pages: all(web, /data-a="(?:me-sub|ins|tog-tab|nav|info)" data-v="([A-Za-z-]+)"/g).concat(all(web, /\b(?:row|subRow)\('([a-z]+)', '/g), all(web, /\btile\('me-sub', '([a-z]+)'/g), all(web, /\bib\('([a-z]+)'\)/g).map((x) => 'i:' + x)),
   windows: all(rd('www/app/11-render.js').match(/const BACK = \[[\s\S]*?\]\];/)[0], /\['([A-Za-z0-9]+)'/g), server: all(rd('www/cloud.js'), /^    ([a-zA-Z0-9]+): (?:async )?\(/gm),
   phone: fs.readdirSync(P.join(R, J)).filter((f) => f.endsWith('Plugin.java')).flatMap((f) => all(rd(J + f), /@PluginMethod[^\n]*\n(?:\s*@[^\n]*\n)*\s*public void (\w+)/g).map((m) => f.replace('.java', '.') + m)),
   receivers: all(rd('android/app/src/main/AndroidManifest.xml'), /<(?:receiver|service)[^>]*android:name="([^"]+)"/g), tests: fs.readdirSync(__dirname).filter((f) => /^e2e.*\.py$|\.test\.js$/.test(f)) };

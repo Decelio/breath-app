@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.0.64 (in work, not released)
+**The new structure (his yes of 2027-01-02, 17:03; server: supabase/update-1.0.65.sql after 1.0.64).** Why: docs/research-guardian.md.
+- Guardian, "I guard": first ONE person who could use a word now, with one ready action; the others in short rows. "Our week": seven days of both, a golden ring on a day on which both moved. Only yes or no, no kilometres. The Guardian can keep his own days to himself.
+- Guardian, "my Guardians": first their words, with "Thank you" and "Answer"; then my promise, our week, "I set off now", and how the Guardian shall help: cheer / ask after two quiet days / walk along. The next promise is never bigger than what was reached.
+- "I heard you" is now "I am with you". The drawing promise / seen / result is gone.
+- Invitation with a promise: "I want to walk on 3 days this week. Will you be my Guardian?"; the join page shows it before anything is installed.
+- First start: days for this week and "tell somebody who matters to you", in place of two explaining cards.
+- Home: the Guardian is the first row of "This week".
+- Settings: four tiles and six parts with a line under each, then Tools, Help, and Management (moderators). Back from a page behind a page leads to the page before.
+Moved: daily step goal and the least steps of a day to Steps and activity; figure and photos to My account; read receipts and @all to Privacy; the sapling and the card of the week to Look and language; My reports and Mutualism to Tools; guide, support, about to Help; panel, reported content, who stays to Management. Removed: the drawing of the three steps; two cards of the first start (the same text stands in the "i").
 His words of 2027-01-02: "سی روز گذشته بمونه، رنک سه ماهه و یک ساله هم بد نیست". **Server: run supabase/update-1.0.64.sql first.**
 - Rankings of people, groups, cities and countries also over three months (90 days) and a year (365 days). The button "This month" is called "Last 30 days", which is what it always counted.
 - The "i" says that whoever joined lately has less to show in the long ones. Hidden days stay hidden there too.

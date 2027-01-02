@@ -49,7 +49,7 @@ def back_checks(p):
             if pg.evaluate('window.BreathTest.S.screen') != want[1]: fail(f'{tag} [{lang}] "{want[0]}" did not open {want[1]}')
             pg.evaluate("window.BreathTest.S.voice = null; window.BreathTest.render()")
     pg.evaluate("window.BreathTest.D.lang = 'en'; window.BreathTest.S.screen = 'me'; window.BreathTest.S.meSub = 'tools'; window.BreathTest.render()"); pg.click('[data-a=water-add]'); pg.click('[data-a=why][data-v=sit]'); check(pg, tag + ' number explained'); back()
-    pg.evaluate("window.BreathTest.S.screen = 'me'; window.BreathTest.S.meSub = 'tools'; window.BreathTest.render()"); pg.click('[data-a=mut-open]'); pg.click('[data-a=mut][data-v=earth]'); check(pg, tag + ' mutualism')
+    pg.evaluate("window.BreathTest.S.screen = 'me'; window.BreathTest.S.meSub = 'tools'; window.BreathTest.render()"); pg.click('[data-a=me-sub][data-v=mutual]'); pg.click('[data-a=mut][data-v=earth]'); check(pg, tag + ' mutualism')
     PROBLEMS.extend(f'{tag} {e}' for e in sorted(set(errs))); b.close()
 def fail(msg): PROBLEMS.append(msg)
 def png_size(b): return struct.unpack('>II', b[16:24]) if b[:8] == b'\x89PNG\r\n\x1a\n' else None
@@ -222,7 +222,7 @@ def share_flow(p, lang, age='25-34'):
 # ---------------------------------------------------------------- 3. local Guardians and supporters
 def photos_flow(p, lang):
     errs = []; b, pg = new_page(p, errs); tag = f'[photos {lang}]'; onboard(pg, lang)
-    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=photos]'); pg.set_input_files('input[type=file][multiple]', PHOTO); pg.wait_for_selector('#crImg'); pg.wait_for_timeout(400); check(pg, tag + ' crop')
+    pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=acct]'); pg.click('[data-a=me-sub][data-v=photos]'); pg.set_input_files('input[type=file][multiple]', PHOTO); pg.wait_for_selector('#crImg'); pg.wait_for_timeout(400); check(pg, tag + ' crop')
     box = pg.locator('#crBox').bounding_box(); pg.mouse.move(box['x'] + 100, box['y'] + 100); pg.mouse.down(); pg.mouse.move(box['x'] + 40, box['y'] + 100, steps=4); pg.mouse.up(); pg.click('[data-a=crop-ok]'); pg.wait_for_timeout(700)
     z = pg.evaluate("async () => { const D = window.BreathTest.D, i = new Image(); i.src = D.photos[0]; await i.decode(); return [D.photos.length, i.width, i.height]; }")
     if z != [1, 560, 560]: fail(f'{tag} the cropped photo is wrong: {z}')
@@ -428,6 +428,7 @@ def cloud_flow(p, lang):
     pg.click('[data-a=fl-open][data-v=friends]'); pg.wait_for_timeout(300); check(pg, tag + ' followers'); pg.click('button[data-a=fl-x]')
     # 1.0.49: the row comes by itself, also when my page was never opened since the start
     pg.evaluate("() => { const S = BreathTest.S; S.myPage = null; S.meSub = null; S.screen = 'home'; BreathTest.render(); }"); pg.click('nav [data-a=nav][data-v=me]'); pg.wait_for_timeout(500)
+    pg.click('[data-a=me-sub][data-v=manage]')
     if pg.locator('[data-a=me-sub][data-v=mod]').count() != 1: fail(f'{tag} the moderator does not see the reports in Settings')
     pg.click('[data-a=me-sub][data-v=mod]'); pg.wait_for_timeout(400); check(pg, tag + ' moderation'); pg.click('[data-a=mod-ask][data-w=remove]'); check(pg, tag + ' moderation reason'); pg.click('[data-a=mod-yes]'); pg.wait_for_timeout(500)
     if not state['mod'] or state['mod'][0]['action'] != 'remove' or not state['mod'][0]['reason']: fail(f'{tag} moderation decision not sent: {state["mod"]}')
@@ -731,7 +732,7 @@ def tree_check(p):
         pg.click('button[data-a=tt-close]')
         # first steps card on Home, and the guide marks one of them done
         if pg.locator('[data-a=st-hide]').count() != 1: fail(f'{tag} no "first steps" card for a new person')
-        pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=guide]'); pg.wait_for_timeout(300); check(pg, tag + ' guide')
+        pg.click('[data-a=nav][data-v=me]'); pg.click('[data-a=me-sub][data-v=help]'); pg.click('[data-a=me-sub][data-v=guide]'); pg.wait_for_timeout(300); check(pg, tag + ' guide')
         if pg.locator('.scr [data-a=g-tog]').count() < 12: fail(f'{tag} the guide is incomplete')
         if not pg.evaluate("window.BreathTest.D.guideSeen"): fail(f'{tag} reading the guide was not noted')
         pg.click('[data-a=me-back]')

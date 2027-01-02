@@ -43,6 +43,14 @@ p{color:var(--mut)}
   <p class="small" id="note"></p>
 </main>
 <script>
+// An invitation with a promise (app 1.0.64): n = the days somebody wants to walk this week; whoever opens it becomes the Guardian.
+const PROM = {
+  en: [(n) => `A friend wants to walk on ${n} ${n === 1 ? 'day' : 'days'} this week. Will you be the Guardian?`, 'You see on which days your friend moved and send a kind word. That is all it takes. Never the routes.'],
+  fa: [(n) => `دوستت می‌خواد این هفته ${n.toLocaleString('fa-IR')} روز پیاده بره. نگاهبانش می‌شی؟`, 'می‌بینی کدوم روزها راه رفته و یه حرف دلگرم‌کننده بهش می‌زنی. همین کافیه. مسیرهاش رو نمی‌بینی.'],
+  it: [(n) => `Un amico vuole camminare ${n} ${n === 1 ? 'giorno' : 'giorni'} questa settimana. Vuoi essere il suo Guardian?`, 'Vedi in quali giorni si è mosso e gli mandi una parola gentile. Basta questo. Mai i percorsi.'],
+  de: [(n) => `Jemand will diese Woche an ${n} ${n === 1 ? 'Tag' : 'Tagen'} gehen. Bist du der Guardian?`, 'Du siehst, an welchen Tagen sich etwas bewegt hat, und schickst ein nettes Wort. Mehr braucht es nicht. Nie die Strecken.'],
+  nl: [(n) => `Een vriend wil deze week ${n} ${n === 1 ? 'dag' : 'dagen'} wandelen. Word jij de Guardian?`, 'Je ziet op welke dagen je vriend op pad was en stuurt een vriendelijk woord. Meer is niet nodig. Nooit de routes.']
+};
 // Texts in Breath's five languages; the link carries the inviter's language (l=) and the phone's language wins if it's one of ours.
 const T = {
   en: { p: 'See this page on Breath', ph: 'Walks, rides and routes, and the CO₂ they saved.', gr: 'Join my group on Breath', grh: 'A friend invited you to a Breath group — walks, rides and chat together.', s: 'Join my Breath circle', sh: 'Cheer a friend on as they walk and ride for a cleaner city.', g: 'I’d like to be your Guardian', gh: 'A friend wants to cheer you on. They will see only what you allow.',
@@ -61,6 +69,7 @@ const phone = (navigator.language || '').slice(0, 2), L = T[phone] ? phone : (T[
 document.documentElement.lang = L; if (L === 'fa') document.documentElement.dir = 'rtl';
 const set = (id, v) => { document.getElementById(id).textContent = v; };
 set('title', kind === 'p' ? x.p : kind === 'g' ? x.g : kind === 'gr' ? x.gr : x.s); set('hint', kind === 'p' ? x.ph : kind === 'g' ? x.gh : kind === 'gr' ? x.grh : x.sh); set('open', x.open); set('dl', x.dl); set('s1', x.s1); set('s2', x.s2); set('codeL', x.code); set('code', code); set('note', x.note);
+const days = kind === 's' ? Math.min(7, Math.max(0, parseInt(q.get('n'), 10) || 0)) : 0; if (days) { set('title', PROM[L][0](days)); set('hint', PROM[L][1]); }
 const arg = kind === 'p' ? 'h=' + handle + '&t=p' : 'c=' + code + '&t=' + kind, deep = 'breath://join?' + arg;
 if (kind === 'p') { document.getElementById('codebox').style.display = 'none'; if (handle) set('title', x.p + ' · @' + handle); }
 const android = /android/i.test(navigator.userAgent);

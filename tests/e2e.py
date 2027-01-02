@@ -92,8 +92,14 @@ def run(lang, theme, full):
             click('[data-a=gd-k][data-v=me]'); click('#gsetGo'); click('[data-a=ck-on]'); check('check-in on'); click('[data-a=g-rm]'); check('remove confirm'); click('[data-a=g-rm-yes]'); check('after remove'); click('.scr [data-a=tog-tab][data-v=guard]')
             click('.stabs [data-v=ranks]'); click('[data-a=ch-join]'); check('challenge joined')
             click('[data-a=nav][data-v=me]'); check('me')
-            for sub in ['photos', 'badges', 'reports', 'general', 'tracking', 'reminders', 'privacy', 'tools', 'data', 'support', 'about']:
-                click(f'[data-a=me-sub][data-v={sub}]'); check('me/' + sub); click('[data-a=me-back]')
+            for up, subs in {'': ['badges', 'general', 'tracking', 'reminders', 'privacy', 'tools', 'data', 'help', 'acct'], 'acct': ['photos'], 'tools': ['reports', 'mutual'], 'help': ['guide', 'support', 'about']}.items():
+                if pg.locator('[data-a=me-sub][data-v=acct]').count() == 0: continue
+                if up: click(f'[data-a=me-sub][data-v={up}]')
+                for sub in subs:
+                    click(f'[data-a=me-sub][data-v={sub}]'); check('me/' + sub); click('[data-a=me-back]')
+                    if up and pg.locator(f'[data-a=me-sub][data-v={sub}]').count() != 1 and sub != 'photos': PROBLEMS.append(f'{tag} back from {sub} does not lead to {up}')
+                    if up and pg.locator('#setParts').count(): click(f'[data-a=me-sub][data-v={up}]')
+                if up: click('[data-a=me-back]')
             click('[data-a=me-sub][data-v=general]')
             for part, L in [('general', ['playful']), ('reminders', ['notif', 'notif', 'autonotify', 'water']), ('tracking', ['autosave', 'fusion']), ('privacy', ['ghost', 'showlb'])]:
                 if part != 'general': click(f'[data-a=me-sub][data-v={part}]')

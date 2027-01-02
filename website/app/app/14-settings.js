@@ -1,41 +1,34 @@
 // settings and everything under it
+// 1.0.64 (his words of 2027-01-02: "confusing and unclear, better categories"): six parts by what one wants to change, each with a line that says what is in it. ME_UP = where back leads from a page behind a page.
+const ME_UP = { guide: 'help', support: 'help', about: 'help', admin: 'manage', mod: 'manage', stat: 'manage', reports: 'tools', mutual: 'tools', voice: 'tools', themes: 'general', gps: 'tracking', steps: 'tracking', photos: Cloud.enabled ? 'acct' : null };
+const subRow = (v, i, l) => `<button class="lrow" data-a="me-sub" data-v="${v}">${ic(i, 20)}<span class="grow">${l}</span>${ic('chev', 18)}</button>`;
+const vHelp = () => `${subHead(t('helpT'))}<div class="card" style="padding:4px 18px">${subRow('guide', 'help', t('guide'))}${subRow('support', 'mail', t('support'))}${subRow('about', 'leaf', t('about'))}</div>`;
+const vManage = () => `${subHead(t('manT'))}<div class="card" id="manCard" style="padding:4px 18px">${subRow('admin', 'shield', t('admT'))}${subRow('mod', 'gavel', t('modT'))}${subRow('stat', 'chart', t('srT'))}</div>`;
+// about me: pictures and the figure of the week garden; part of "My account"
+const meCard = () => `<div class="card" id="meCard" style="padding:4px 18px">${subRow('photos', 'camera', t('profilePhotos'))}${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}</div>`;
 function vMe() {
-  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, general: () => vSettings('general'), tracking: () => vSettings('tracking'), reminders: () => vSettings('reminders'), privacy: () => vSettings('privacy'), data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, admin: vAdmin, mutual: vMutual, gps: vGps, tools: vTools, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
+  const sub = S.meSub; if (sub) return `<div class="scr c-sky">${({ photos: vMePhotos, badges: vMeBadges, reports: vMeReports, general: () => vSettings('general'), tracking: () => vSettings('tracking'), reminders: () => vSettings('reminders'), privacy: () => vSettings('privacy'), data: vMeData, voice: vMeVoice, support: vSupport, about: vAbout, guide: vGuide, stat: vStat, mod: vMod, admin: vAdmin, mutual: vMutual, gps: vGps, tools: vTools, help: vHelp, manage: vManage, themes: vThemes, acct: vAcct, steps: vStepCheck })[sub]()}</div>`;
   const P = D.profile, lv = level(), next = LEVELS[lv + 1], prog = next ? (D.points - LEVELS[lv]) / (next - LEVELS[lv]) : 1, nb = Object.keys(D.badges).length;
-  const row = (sub2, dot, label, right) => `<button class="lrow" data-a="me-sub" data-v="${sub2}"><i class="dot" style="background:${dot}"></i>${label}<span class="chev">${right || ''}${ic('chev', 18)}</span></button>`;
+const row = (v, i, l, k, right) => `<button class="lrow" data-a="me-sub" data-v="${v}">${ic(i, 20)}<span class="grow">${l}<small>${t('su_' + k)}</small></span><span class="chev">${right || ''}${ic('chev', 18)}</span></button>`, tile = (a, v, i, l, n) => `<button data-a="${a}" data-v="${v}">${ic(i, 24)}<span>${l}</span>${n ? `<small class="mut">${n}</small>` : ''}</button>`;
   return `<div class="scr c-sky">
   <div class="band b-blue"><div class="row">${playful() && !D.photos.length ? Nafi(lv >= 3 ? 'cheer' : 'happy', 84, lv, true) : `<button data-a="${Cloud.enabled ? 'my-page' : 'me-sub'}" data-v="photos" aria-label="${t(Cloud.enabled ? 'myPage' : 'profilePhotos')}">${myAvatar()}</button>`}
    <div class="grow col" style="gap:6px"><h2 style="font-size:24px">${P.name ? esc(P.name) : t('friendCap')}</h2><span class="wpill" style="align-self:flex-start">${ic('sparkle', 14)}${t('lv' + lv)}</span>
    <div class="bar" style="background:rgba(255,255,255,.25)"><i style="width:${prog * 100}%;background:#fff"></i></div><div class="mut" style="font-size:13px">${next ? tf('toNext', { n: num(next - D.points) }) : t('maxLevel')}</div></div></div>
    <div class="g3" style="margin-top:14px;gap:8px">${[[num(sum(D.acts, (a) => a.km), 1), t('totalKm')], [num(sum(D.acts, (a) => a.co2), 1), t('kgCo2')], [num(D.points), t('greenPoints')]].map(([v, l]) => `<div class="glass" style="text-align:center"><b style="font-size:20px">${v}</b><div style="font-size:12px;opacity:.92">${l}</div></div>`).join('')}</div></div>
-  <div class="card" style="padding:4px 18px">
-   ${Cloud.enabled ? `<button class="lrow" data-a="my-page"><i class="dot" style="background:var(--green-d)"></i>${t('myPage')}<span class="chev">${S.myPage ? t(S.myPage.public ? 'pageIsPub' : 'pageIsPriv') : ''}${ic('chev', 18)}</span></button>` : ''}
-   ${row('photos', 'var(--green)', t('profilePhotos'), D.photos.length ? num(D.photos.length) : '')}
-   ${row('badges', 'var(--purple)', t('badges'), num(nb) + '/' + num(BADGES.length))}
-   <button class="lrow" data-a="impact"><i class="dot" style="background:var(--pink)"></i>${t('rewards')}<span class="chev">${ic('chev', 18)}</span></button>
-   <button class="lrow" data-a="coffee"><i class="dot" style="background:var(--sun-d)"></i>${t('cofT')}<span class="chev">${S.coffee && S.coffee.cups ? num(S.coffee.cups) : ''}${ic('chev', 18)}</span></button>
-   ${row('reports', 'var(--sun)', t('myReports'), D.reports.length ? num(D.reports.length) : '')}
-  </div>
-  <div class="card" style="padding:4px 18px">
-   ${Cloud.enabled ? row('acct', 'var(--green)', t('accT'), D.cloud.email ? ic('check', 16) : `<span class="pill c-sun">${t('accNone')}</span>`) : ''}
-  </div>
+  <div class="mtl">${Cloud.enabled ? tile('my-page', '', 'user', t('myPage')) : tile('me-sub', 'photos', 'user', t('profilePhotos'))}${tile('coffee', '', 'cup', t('cofTile'), S.coffee && S.coffee.cups ? num(S.coffee.cups) : '')}${tile('me-sub', 'badges', 'star', t('badges'), num(nb) + '/' + num(BADGES.length))}${tile('impact', '', 'gift', t('rewards'))}</div>
   <div class="card" id="setParts" style="padding:4px 18px">
-   ${row('general', 'var(--sky)', t('setGeneral'))}
-   ${row('tracking', 'var(--green)', t('setTracking'))}
-   ${row('reminders', 'var(--sun-d)', t('setReminders'))}
-   ${row('privacy', 'var(--purple)', t('setPrivacy'))}
+   ${row('acct', 'user', t('accMe'), 'acct', !Cloud.enabled || D.cloud.email ? '' : `<span class="pill c-sun">${t('accNone')}</span>`)}
+   ${row('tracking', 'walk', t('setTracking'), 'tracking')}
+   ${row('reminders', 'bell', t('setReminders'), 'reminders')}
+   ${row('privacy', 'lock', t('setPrivacy'), 'privacy')}
+   ${row('general', 'sparkle', t('setGeneral'), 'general')}
+   ${row('data', 'inbox', t('yourData'), 'data')}
   </div>
   <div class="card" style="padding:4px 18px">
-   ${row('tools', 'var(--teal)', t('toolsT'))}
-   ${row('data', 'var(--mut)', t('yourData'))}
+   ${row('tools', 'wrench', t('toolsT'), 'tools', D.reports.length ? num(D.reports.length) : '')}
+   ${row('help', 'help', t('helpT'), 'help')}
   </div>
-  ${S.myPage && S.myPage.moderator ? `<div class="card" id="admCard" style="padding:4px 18px">${row('admin', 'var(--purple-d)', t('admT'))}${row('mod', 'var(--pink-d)', t('modT'))}${row('stat', 'var(--sky-d)', t('srT'))}</div>` : ''}
-  <div class="card" style="padding:4px 18px">
-   ${row('support', 'var(--pink)', t('support'))}
-   ${row('mutual', 'var(--green-d)', t('mutT'))}
-   ${row('guide', 'var(--green)', t('guide'))}
-   ${row('about', 'var(--purple)', t('about'))}
-  </div>
+  ${S.myPage && S.myPage.moderator ? `<div class="card" id="admCard" style="padding:4px 18px">${row('manage', 'shield', t('manT'), 'manage')}</div>` : ''}
   <p class="mut" id="verT" style="text-align:center;margin:0;padding:8px 0">Breath ${VERSION} · ${t('byDecelio')}</p></div>`;
 }
 function vMePhotos() { const L = D.photos;
@@ -77,7 +70,7 @@ function vSupport() {
 // "How Breath works": the philosophy and the person's role, in eight short parts with Tiny Tree's moods
 // The guide belongs to the version: config.guide must be raised with every release (static test), together with gNew and the sections that changed.
 const GUIDE = [['g1', 'globe', 'stop'], ['g2', 'leaf', 'done'], ['gSoil', 'drop', 'done'], ['g3', 'play', 'stop'], ['gPlan', 'route', 'stop'], ['gCar', 'car', 'bike'], ['gTen', 'walk', 'bike'], ['gHist', 'cal', 'done'], ['gHealth', 'pulse', 'done'], ['gWeek', 'sparkle', 'stop'], ['g4', 'shield', 'heart'], ['g5', 'users', 'heart'], ['gGroup', 'trophy', 'bike'], ['gRing', 'bell', 'air'], ['gAcc', 'mail', 'heart'], ['gSkin', 'sparkle', 'done'], ['g6', 'cup', 'done'], ['g7', 'hand', 'bike'], ['g8', 'plus', 'heart']];
-const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gTen: ['ten', '', 'tenT'], gSoil: ['life', '', 'lifeB'], g4: ['wk-guard', '', 'tog_guard'], gHealth: ['wk-body', '', 'health'], gWeek: ['me-sub', 'reminders', 'setReminders'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'reminders', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
+const GUIDE_GO = { gCar: ['info', 'trips', 'moreInfo'], gTen: ['ten', '', 'tenT'], gSoil: ['life', '', 'lifeB'], g4: ['wk-guard', '', 'tog_guard'], gHealth: ['wk-body', '', 'health'], gWeek: ['me-sub', 'general', 'setGeneral'], gPlan: ['plan-open', 'walk', 'planTo'], gHist: ['nav', 'insights', 'scrHistory'], gGroup: ['rk-open', 'groups', 'rkT'], gRing: ['me-sub', 'reminders', 'setReminders'], gAcc: ['acct', '', 'accT'], g6: ['coffee', '', 'cofOpen'], g8: ['invite', '', 'inviteTitle'] };
 function vGuide() { D.guideSeen = true; save(); const o = S.gOpen;
   return `${subHead(t('guide')).replace('<h2', '<h2 data-egg="20"')}
   <div class="card col c-green" style="align-items:center;text-align:center;gap:8px">${Nafi('wave', 110, level(), true)}<h2 style="font-size:23px">${t('imp2T')}</h2><p style="margin:0;line-height:1.7">${t('g_intro')}</p></div>
@@ -136,11 +129,14 @@ function vSettings(part) {
    general: () => `${WEBAPP ? `<div class="card col c-sky" style="gap:6px"><b>${t('webT')}</b><div class="mut">${t('webH')}</div></div>` : ''}<div class="card" style="padding:4px 18px">
    <div class="set"><b class="grow">${t('language')}</b><select class="txt" data-a="lang-sel" style="width:auto;min-height:46px" aria-label="${t('language')}">${LANGS.map(([c, n]) => `<option value="${c}" ${D.lang === c ? 'selected' : ''}>${c.toUpperCase()} · ${n}</option>`).join('')}</select></div>
    ${D.lang === 'fa' ? pickRow('calT', 'cal-set', [['jalali', t('calJ')], ['greg', t('calG')]], jalali() ? 'jalali' : 'greg') : ''}
-   ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
-   ${pickRow('sexT', 'sex-sel', [['x', t('sexX')], ['f', t('sexF')], ['m', t('sexM')], ['o', t('sexO')]], D.profile.sex || 'x', 'sexH')}
    <div class="col" style="padding:4px 0 14px;gap:8px;border-bottom:1.5px solid var(--line)"><button class="set" data-a="me-sub" data-v="themes" style="width:100%;text-align:start;color:inherit;border:0"><div class="grow"><b>${t('skT')}</b><div class="mut">${t('skRow')}</div></div><b style="color:var(--green-d)">${t('skAll')}</b>${ic('chev', 18)}</button>${lookRow()}</div>
-   <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div></div>`,
+   <div class="set"><div class="grow"><b>${t('playful')}</b><div class="mut">${t('playfulHint')}</div></div>${playful() ? Nafi('cheer', 46, level(), true) : ''}<button class="sw${playful() ? ' on' : ''}" role="switch" aria-checked="${playful()}" aria-label="${t('playful')}" data-a="playful"><i></i></button></div>
+   ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
+   ${sw('wkcard', !SE.wkOff, t('wcSet'), t('wcSetH'))}
+  </div>`,
    tracking: () => `<div class="card" style="padding:4px 18px">
+   ${pickRow('qGoal', 'goal-sel', [...new Set([3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000, D.profile.goalSteps])].sort((a, b) => a - b).map((v) => [v, num(v)]), D.profile.goalSteps)}
+   <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row"><div class="grow"><b>${t('soilMinT')}</b><div class="mut">${t('soilMinH')}</div></div>${ib('soil')}</div><select class="txt" data-a="soil-min" style="min-height:44px" aria-label="${t('soilMinT')}">${[300, 500, 1000, 2000, 3000].map((n) => `<option value="${n}" ${soilMin() === n ? 'selected' : ''}>${tf('soilMinN', { n: num(n) })}</option>`).join('')}</select></div>
    ${IOS ? '' : sw('auto', SE.auto, t('autoDetect'), native ? (S.autoOn ? t('autoOnHint') : t('autoHint')) : t('webPerms'))}
    ${SE.auto ? sw('autosave', SE.autoSave, t('autoSave'), t('autoSaveHint')) : ''}
    ${SE.auto && native && !IOS ? sw('autogps', !!SE.autoGps, t('autoGps'), SE.autoGps && S.gpsOk === false ? t('autoGpsNeed') : t('autoGpsHint')) : ''}
@@ -155,10 +151,6 @@ function vSettings(part) {
    ${sw('notif', SE.notif, t('allNotif'), t('allNotifHint'))}
    ${SE.notif ? vNotifLevel() : ''}
    <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><div><b>${t('restT')}</b><div class="mut">${resting() ? tf('restUntil', { d: new Date(resting()[1] + 'T12:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) }) : t('restH')}</div></div><select class="txt" data-a="rest-set" style="min-height:44px" aria-label="${t('restT')}"><option value="0">${t('restNo')}</option>${resting() ? `<option value="" selected>${t('restOn')}</option>` : ''}${[1, 3, 7, 14].map((n) => `<option value="${n}">${tf('restDays', { n: num(n) })}</option>`).join('')}</select></div>
-   <div class="set" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row"><div class="grow"><b>${t('soilMinT')}</b><div class="mut">${t('soilMinH')}</div></div>${ib('soil')}</div><select class="txt" data-a="soil-min" style="min-height:44px" aria-label="${t('soilMinT')}">${[300, 500, 1000, 2000, 3000].map((n) => `<option value="${n}" ${soilMin() === n ? 'selected' : ''}>${tf('soilMinN', { n: num(n) })}</option>`).join('')}</select></div>
-   ${sw('wkcard', !SE.wkOff, t('wcSet'), t('wcSetH'))}
-   ${sw('tree', !SE.ttOff, t('ttSetting'), t('ttSettingHint'))}
-   ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) + sw('mall', SE.mentionAll !== false && !isYoung(), t('atAll'), t(isYoung() ? 'atAllYoung' : 'atAllH')) : ''}
    ${SE.notif ? `${sw('autonotify', SE.autoNotify, t('autoNotify'), t('autoNotifyHint'))}` : ''}
    ${SE.notif ? sw('remind', SE.remind, t('remind'), t('remindHint')) : ''}
    ${SE.notif && SE.remind ? `<div class="set"><b class="grow">${t('remindAt')}</b><select class="txt" data-a="remind-at" style="width:auto;min-height:44px">${['07:30', '12:30', '17:00', '18:00', '19:30', '21:00'].map((x) => `<option ${SE.remindAt === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` : ''}
@@ -173,6 +165,7 @@ function vSettings(part) {
    ${sw('showlb', showLb(), t('showLb'), isYoung() ? t('showLbYoung') : '')}
    ${Cloud.enabled ? sw('searchable', SE.searchable !== false, t('searchable'), t('searchableHint')) : ''}
    ${Cloud.enabled ? sw('vis-photo', profVis().photo === 'friends', t('visPhoto'), t('visPhotoHint')) + sw('vis-stats', profVis().stats === 'friends', t('visStats'), t('visStatsHint')) : ''}
+   ${Cloud.enabled ? sw('rr', SE.readReceipts !== false, t('readReceipts'), t('readReceiptsHint')) + sw('mall', SE.mentionAll !== false && !isYoung(), t('atAll'), t(isYoung() ? 'atAllYoung' : 'atAllH')) : ''}
    ${Cloud.enabled && !isYoung() ? `<div class="set" style="flex-direction:column;align-items:stretch;gap:6px"><div><b>${t('phoneT')}</b><div class="mut">${t('phoneHint')}</div></div>
      <div class="row"><input id="phoneIn" class="txt grow" type="tel" dir="ltr" maxlength="24" value="${esc(D.profile.phone || '')}" placeholder="+39 333 123 4567" aria-label="${t('phoneT')}"><button class="btn sm" data-a="phone-save">${t('save')}</button></div></div>
      ${D.profile.phone ? sw('vis-phone', (SE.vis || {}).phone === 'friends', t('visPhone'), '') : ''}` : ''}

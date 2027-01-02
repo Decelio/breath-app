@@ -3,7 +3,7 @@
 const TERMS_V = '2026-12-29', tramOn = () => !D.play, termsUrl = () => 'https://decelio.com/terms.html' + (D.lang === 'fa' ? '#fa' : ''), PRIV_URL = 'https://decelio.com/privacy.html';
 const termsOk = () => !!(D.terms && D.terms.v === TERMS_V);
 // every place where somebody writes, shows or reads what people made; whoever has not agreed sees the rules first
-const SOC_KEYS = ['cv', 'person', 'posting', 'postEdit', 'pageEdit', 'gp', 'gpEdit', 'group', 'chNew', 'post', 'cvNew', 'con', 'cheerFor', 'prMsg', 'duel', 'chBoard'];
+const SOC_KEYS = ['cv', 'person', 'posting', 'postEdit', 'pageEdit', 'gp', 'gpEdit', 'group', 'chNew', 'post', 'cvNew', 'con', 'cheerFor', 'prMsg', 'prInv', 'duel', 'chBoard'];
 const termsAsk = () => Cloud.enabled && !termsOk() && D.profile.onboarded && (S.screen === 'together' || SOC_KEYS.some((k) => S[k]));
 function termsYes() { D.terms = { v: TERMS_V, at: Date.now() }; save(); termsSend(); }
 async function termsSend() { const T = D.terms; if (!T || T.sent === D.cloud.uid || !Cloud.enabled || !D.cloud.uid) return; try { await Cloud.termsAccept(T.v); T.sent = D.cloud.uid; save(); } catch (e) { /* an older server: tried again at the next sync */ } }
