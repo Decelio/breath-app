@@ -1,0 +1,25 @@
+Performing Streamed Install
+Success
+OK   Android is asked and says yes  -> {"enabled":true,"askAt":1798882128050,"askOk":true,"askErr":"","updated":1798882111062,"refused":"","fine":true,"always":true,"gps":false,"user":0,"free":false,"stepGo":"","rescued":0,"rescuedAt":0,"bucket":10}
+OK   and Google's service lists us
+OK   the ride is saved although the walk before it never ended  -> [["walk",8,0.6],["bike",36,9],["bike",18,4]]
+OK   a ride with a stop is one ride with its own route
+OK   opened again: nothing twice
+OK   the page shows it
+OK   the way there from History
+Performing Streamed Install
+Success
+OK   asked again after an update, app closed
+OK   and once more a little later  -> 1798882170642 1798882306429
+OK   a recording that Android broke off keeps its route  -> [[15,1.3,true]]
+OK   and the report counts it  -> {"enabled":true,"askAt":1798882306429,"askOk":true,"askErr":"","updated":1798882169301,"refused":"","fine":true,"always":true,"gps":false,"user":0,"free":false,"stepGo":"","rescued":1,"rescuedAt":1798882340527,"bucket":10}
+OK   two walks out of the steps alone  -> [["walk",1470,1.1],["walk",1600,1.2]]
+the phone's own step recorder: {"mins":[],"marks":[[1798871553673,1798872453673,1470],[1798872453673,1798873353673,10],[1798876353673,1798877253673,760],[1798877253673,1798878153673,840],[1798878153673,1798879053673,10]],"state":"not available"}
+OK   the counter will be read after midnight
+OK   there and back in one signal: two walks  -> [["walk",1470,1.1],["walk",1600,1.2]]
+OK   few steps start nothing
+with the usual battery limits: refused 1798882505315 ForegroundServiceStartNotAllowedException
+OK   walking starts the recording, app closed
+OK   and says so at once
+OK   the route is there and marked as begun late  -> [["walk",true,30]]
+OK   Android was asked afresh, app closed
