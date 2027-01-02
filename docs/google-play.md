@@ -22,7 +22,7 @@ Internal testing first (a few people, no 14 days, does not count for the rule), 
 | Account deletion | https://decelio.com/delete.html |
 | Terms of use | https://decelio.com/terms.html |
 | Child safety standards (only if the category were Social; ready all the same) | https://decelio.com/terms.html#children , contact contact@decelio.com |
-| App access | All functions can be used without special access: an account is made by itself, no login needed |
+| App access | SOME functions are restricted (corrected 2027-01-02: the robot found the sign-in sheet in version 67 and asked for details; the old answer "no login needed" was wrong). A demo account of an adult, used for nothing else; its password only in the Play Console, never here |
 | Category | Health & Fitness (not Social: other rules) |
 | Health apps | Activity and fitness; Health Connect: READ_STEPS only |
 | Background location | text in store/listing.md, a 30 s film from his phone; the disclosure comes before the Android question |
