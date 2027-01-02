@@ -1,5 +1,7 @@
 # Checklist of 2026-12-28 (his wish: what is not done, what was removed, what he was asked and did not answer)
 
+**2027-01-02, 10:15:** 1.0.63 released after a review (his words "یه بررسی عمیق بکن ... بعد بیا ورژن بده برا گوگل"). Server 1.0.63 is run (checked). Waiting for him: the aab into the closed test, the full report of his phone, should a walk counted only by the phone's own steps give coffee and rank points (now: no), "this month" in the rankings = last 30 days or the month of the calendar.
+
 **2027-01-01, 21:29:** 1.0.61 released on his words "با بحثایی که شده ورژن بده". 22:16: his yes to the coffee rule and to Settings without Settings: 1.0.62. Waiting for him: update-1.0.62.sql, the aab, correcting the old walk of 22 December, the full report of his phone (why no reminder came on 1 January although both switches are on).
 
 ## Order (proposed 2026-12-28 evening, waits for his yes)
