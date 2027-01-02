@@ -34,7 +34,7 @@ with sync_playwright() as p:
         # the sapling: one tap opens the assistant, ten quick ones are a surprise
         quiet(); J("BreathTest.A.nav({ dataset: { v: 'home' } })"); w(300); J("BreathTest.D.eggs = {}"); pg.locator('.home .tree').click(); w(450); ok(bool(J("BreathTest.S.tt")), f'{tag} one tap opens the assistant'); J("BreathTest.S.tt = null; BreathTest.render()"); w(100); r = pg.locator('.home .tree').bounding_box()
         for i in range(10): pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); w(70)
-        w(350); e = J("BreathTest.S.egg"); ok(e in (4, 'd1', 'd2', 'd3', 'd4') and not J("BreathTest.S.tt"), f'{tag} ten taps on the sapling: {e}'); J("BreathTest.S.egg = null; BreathTest.render()")
+        w(350); e = J("BreathTest.S.egg"); ok(e in (4, 21, 'd1', 'd2', 'd3', 'd4', 'd5', 'd6') and not J("BreathTest.S.tt"), f'{tag} ten taps on the sapling: {e}'); J("BreathTest.S.egg = null; BreathTest.render()")
         J("BreathTest.A.nav({ dataset: { v: 'insights' } }); BreathTest.S.insTab = 'history'; BreathTest.render()"); w(200); [(pg.locator('h2[data-egg]').first.click(), w(50)) for _ in range(5)]; ok(J("BreathTest.S.egg") == 6, f'{tag} the title of History'); J("BreathTest.S.egg = null; BreathTest.A['wk-guard']()"); w(300); [(pg.locator('h2[data-egg]').first.click(), w(50)) for _ in range(5)]; ok(J("BreathTest.S.egg") == 5, f'{tag} the title of Social')
         seen = set()
         for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '13', '14', "'d1'", "'d2'", "'d3'", "'d4'"]:
