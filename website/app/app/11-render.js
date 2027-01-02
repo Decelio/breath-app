@@ -19,6 +19,13 @@ function goBack() {
   if (S.screen !== 'home') { go('home', true); return 'home'; }
   S.exit = 1; render(true); return 'ask';   // his wish of 2026-12-26: never out of the app without a question
 }
+// The browser's own back button and the swipe back (1.0.63; he tried the web version on 2027-01-02: back left the app, whatever was open). The browser only knows pages, so every level the person opens becomes
+// one: back then closes that level. Only after a tap, because Chrome skips entries that were made without one. On the first page with nothing open, back leaves, after a word.
+const webDepth = () => (termsAsk() ? 1 : 0) + BACK.filter(([k]) => S[k]).length + (S.screen === 'ob' ? S.ob || 0 : 0) + (S.screen === 'track' ? 1 : 0) + (S.meSub ? 1 : 0) + (S.screen === 'together' && S.togTab !== 'guard' ? 1 : 0) + (S.screen === 'insights' && S.insTab !== 'history' ? 1 : 0) + (S.screen !== 'home' && S.screen !== 'ob' ? Math.max(1, NAV.length) : 0);
+let webAt = WEBAPP && history.state ? +history.state.n || 0 : 0;
+function webTrail() { while (webDepth() > webAt) history.pushState({ n: ++webAt }, ''); }
+function webBack(e) { const n = e.state ? +e.state.n || 0 : 0, was = webAt; webAt = n; if (n >= was) return; if (webDepth() > 0) { goBack(); return; } if (n > 0) history.go(-n); else toast(t('backOnce')); }
+if (WEBAPP) { addEventListener('click', () => setTimeout(webTrail, 80)); addEventListener('popstate', webBack); }
 const NAV = [];   // where the person came from: the phone's back button returns there
 function go(screen, back) { if (!back && D.profile.onboarded && screen !== S.screen && ['home', 'insights', 'together', 'me'].includes(S.screen)) { NAV.push({ s: S.screen, m: S.meSub, tg: S.togTab, it: S.insTab }); if (NAV.length > 20) NAV.shift(); } if (screen === 'home') NAV.length = 0; if (window.Tree && D.profile.onboarded && screen !== 'together') setTimeout(() => Tree.greet(screen), 900); if (S.screen === 'track' && screen !== 'track') killMap(); if (screen !== 'me') S.meSub = null; S.screen = screen; S.confirmDel = false; render(); const s = app.querySelector('.scr'); if (s) s.scrollTop = 0; onEnter(screen); }
 async function onEnter(screen) {

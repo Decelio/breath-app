@@ -10,7 +10,7 @@ const cupArt = (p, z) => { const h = 46 * Math.max(0, Math.min(1, p)), y = 74 - 
   <path d="M46 20c-7 -6 5 -9 0 -16c9 1 11 8 6 11c-2 1 -4 2 -6 5z" fill="var(--green)"/></svg>`; };
 const cofLeft = (j) => { const k = Math.round(Math.max(0.1, (COF_PTS - j.pts) / COF_WALK) * 10) / 10; return num(k, k % 1 ? 1 : 0); };
 // Cups are kept (owner, 2026-12-26): which day filled how much, counted like coffee_points() on the server: measured activities since the start, 50 points a cup.
-const COF_FROM = Date.parse('2026-12-24T00:00:00+01:00'), cofNow = () => { const j = S.coffee || (D.cof ? Object.assign({ invites: [] }, D.cof) : null); return j && j.d && j.d !== today() ? Object.assign({}, j, { pts: 0 }) : j; };   // j.d = the day the filling belongs to
+const COF_FROM = Date.parse('2026-12-24T00:00:00+01:00'), cofNow = () => { const j = S.coffee || (D.cof ? Object.assign({ invites: [] }, D.cof) : null); return j && j.d && j.d !== today() && today() >= COF_DAY ? Object.assign({}, j, { pts: 0 }) : j; };   // j.d = the day the filling belongs to
 // From this day on (1.0.62, his words of 2027-01-01) a cup is filled within one day: 5 km on foot = 1, 10 km = 2, and what does not fill a cup ends with the day. The same date stands on the server (coffee_day_start).
 const COF_DAY = '2027-01-04';
 function cofDays() { const by = {}; D.acts.forEach((a) => { if (!a.est && !a.sim && a.ts >= COF_FROM) { const k = dk(a.ts); by[k] = (by[k] || 0) + a.km * (PTS_PER_KM[a.kind] || 0); } });
