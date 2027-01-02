@@ -51,7 +51,7 @@ function vMeReports() { const st = { received: 0, forwarded: 1, progress: 2, sol
   return `${subHead(t('myReports'), 'report')}${D.reports.length ? `<div class="card col c-sun">${D.reports.slice().reverse().map((r) => `<div class="row">${r.thumb ? `<img src="${r.thumb}" alt="" style="width:60px;height:60px;border-radius:16px;object-fit:cover">` : `<div class="icon">${ic('wrench')}</div>`}<div class="grow col" style="gap:6px"><b>${t('cat_' + r.cat)}</b><div class="steps">${[0, 1, 2, 3].map((i) => `<i class="${i <= st[r.status || 'received'] ? 'on' : ''}"></i>`).join('')}</div><div class="mut">${t('rs_' + (r.status || 'received'))}</div></div></div>`).join('')}${!Cloud.enabled ? `<p class="mut" style="margin:0">${t('reportsLocal')}</p>` : ''}</div>` : `<div class="card mut">${t('noReports')}</div>`}
   <button class="btn" data-a="report">${ic('camera', 18)}${t('reportTitle')}</button>`; }
 function vMeData() { return `${subHead(t('yourData'))}<div class="card col"><p style="margin:0">${t('dataHint')}</p><b>${t('bkT')}</b><div class="mut">${t('bkH')}</div><button class="btn soft" data-a="export">${ic('share', 18)}${t('bkSave')}</button><button class="btn soft" data-a="restore">${ic('inbox', 18)}${t('bkOpen')}</button>
-  ${S.confirmDel ? `<button class="btn c-pink" data-a="delete-yes"${S.deleting ? ' disabled' : ''}>${t('deleteSure')}</button>` : `<button class="btn line c-pink" data-a="delete">${t('delete')}</button>`}</div>
+  ${delBtn('delete')}</div>
   ${stsRow()}
   <div class="card col"><b>${t('cloud')}</b><div class="mut">${Cloud.enabled ? t('cloudOn') : t('cloudOff')}</div></div>`; }
 function vMeVoice() { return `${subHead(t('voiceCommands'))}<div class="card col"><p style="margin:0">${t('voiceIntro')}</p>

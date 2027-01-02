@@ -50,7 +50,7 @@ async function duelDo(fn, msg) { try { await fn(); if (msg) toast(t(msg)); hapti
 
 // ---------- rankings: groups, cities, countries ----------
 // How far a ranking looks back (his decision of 2027-01-02): always full days up to now, never the month of the calendar. The long ones need server 1.0.64: an older one would quietly answer with 31 days, so they are not offered there.
-const RK_DAYS = { week: 7, month: 30, m3: 90, year: 365 }, RK_L = { week: 'week', month: 'rk30', m3: 'rk90', year: 'rk365' };
+const RK_DAYS = { week: 7, month: 30, m3: 90, year: 365 }, RK_L = { week: 'rk7', month: 'rk30', m3: 'rk90', year: 'rk365' };
 const rkSpan = () => (S.serverOld && RK_DAYS[S.range] > 31 ? 'month' : RK_DAYS[S.range] ? S.range : 'week'), rkDays = () => RK_DAYS[rkSpan()];
 const rkSpans = (a) => Object.keys(RK_DAYS).filter((k) => !S.serverOld || RK_DAYS[k] <= 31).map((k) => `<button class="chip${rkSpan() === k ? ' on' : ''}" ${a} data-v="${k}" aria-pressed="${rkSpan() === k}" style="min-height:42px;padding-inline:10px">${t(RK_L[k])}</button>`).join('');
 const RK = () => S.rk || (S.rk = { tab: 'people', area: 'world', total: false, L: null });

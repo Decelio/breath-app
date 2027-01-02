@@ -8,6 +8,7 @@ His words of 2027-01-02: "سی روز گذشته بمونه، رنک سه ماه
 - Speed, measured with 5,000 people and 915,000 activities: a year of people 5.9 s, now 1.6 s (the question "is this day hidden?" is asked only for people who hide one).
 - A late answer of one span can no longer land under another button.
 - A fault of 1.0.58: in the ranking of groups the button for the sum of all members read "All rankings"; it is "Together" again.
+- His wishes of 2027-01-02, 14:12: "This week" in the rankings reads "Last 7 days"; on the page Account the button is called "Show my password" and there is "Delete account" (the same action as "Delete all" under Your data, which stays). A password that is saved already cannot be shown: the page says why and that a new one can be written without the old one.
 Moved: in the ranking of groups, "for each member / together" stands in a row of its own. Removed: nothing.
 
 ## 1.0.63 (in work, not released)
