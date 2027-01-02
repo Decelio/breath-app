@@ -484,6 +484,7 @@ create or replace function public.kind_points(k text) returns numeric language s
 $$;
 
 drop function if exists public.board(int);
+drop function if exists public.board(int, text);
 create or replace function public.board(days int default 7, kind text default null)
 returns table(name text, km numeric, pts numeric, is_me boolean)
 language sql security definer set search_path = public stable as $$
@@ -3258,6 +3259,7 @@ returns table(place text, country text, people int, km numeric, per numeric, min
   select case when scope = 'city' then s.city else s.country end, s.country, s.n, round(s.km, 1), round(s.km / s.n, 1), s.me from s where s.w >= 3 and s.km > 0 order by s.km / s.n desc, 1 limit 50;
 $$;
 -- people I blocked, or who blocked me, are not in my ranking
+drop function if exists public.board(int, text);
 create or replace function public.board(days int default 7, kind text default null)
 returns table(name text, km numeric, pts numeric, is_me boolean)
 language sql security definer set search_path = public stable as $$
@@ -4197,18 +4199,23 @@ create or replace function public.group_rank(gid uuid, days int default 7) retur
     left join activities a on a.user_id = m.user_id and not a.estimated and not way_hidden(m.user_id, auth.uid(), a.started_at) and a.started_at > now() - make_interval(days => least(greatest(group_rank.days, 1), 31))
   where m.group_id = gid and in_group(gid, auth.uid()) and not blocked_between(m.user_id, auth.uid()) and (coalesce(p.show_on_board, false) or m.user_id = auth.uid()) group by m.user_id, p.display_name order by 3 desc limit 100;
 $$;
+-- 1.0.63 (his wish of 2027-01-02): a name in the ranking opens the page. Only people who may also be found in the search, and my own circle; for the others user_id stays empty and the row cannot be tapped.
+drop function if exists public.board(int, text);
 create or replace function public.board(days int default 7, kind text default null)
-returns table(name text, km numeric, pts numeric, is_me boolean)
+returns table(name text, km numeric, pts numeric, is_me boolean, user_id uuid)
 language sql security definer set search_path = public stable as $$
-  select coalesce(p.display_name, 'Runner'), round(sum(a.km), 1), round(sum(a.km * kind_points(a.kind))), a.user_id = auth.uid()
+  select coalesce(p.display_name, 'Runner'), round(sum(a.km), 1), round(sum(a.km * kind_points(a.kind))), a.user_id = auth.uid(),
+    case when a.user_id = auth.uid() or linked(auth.uid(), a.user_id) or ((p.searchable or page_public(p.id)) and not is_minor(auth.uid()) and not is_minor(p.id)) then a.user_id end
   from activities a join profiles p on p.id = a.user_id
   where a.started_at > now() - make_interval(days => least(greatest(days, 1), 31)) and not a.estimated and (board.kind is null or a.kind = board.kind)
     and not way_hidden(a.user_id, auth.uid(), a.started_at)
     and (a.user_id = auth.uid() or (p.show_on_board and not exists (select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = a.user_id) or (b.blocked = auth.uid() and b.blocker = a.user_id))))
-  group by a.user_id, p.display_name
+  group by a.user_id, p.id, p.display_name, p.searchable
   order by case when board.kind is null then sum(a.km * kind_points(a.kind)) else sum(a.km) end desc, a.user_id
   limit 20;
 $$;
+revoke execute on function public.board(int, text) from public, anon;
+grant execute on function public.board(int, text) to authenticated;
 create or replace function public.guard_garden(uid uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare me uuid := auth.uid(); p profiles; first date; today date := current_date; res jsonb;
 begin
@@ -4463,7 +4470,7 @@ end $$;
 -- Server version: the app and the live CI check read this to see whether the newest schema.sql was run.
 -- Bump it together with the app version whenever this file changes.
 -- =====================================================================
-create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.62' $$;
+create or replace function public.breath_schema() returns text language sql immutable as $$ select '1.0.63' $$;
 grant execute on function public.breath_schema() to anon, authenticated;
 -- tell the Supabase API to see the new tables and functions straight away
 notify pgrst, 'reload schema';

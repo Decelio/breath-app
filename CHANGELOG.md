@@ -1,7 +1,9 @@
 # Changelog
 
 ## 1.0.63 (in work, not released)
-Server unchanged (1.0.62).
+**Server: run supabase/update-1.0.63.sql first.**
+- His words of 2027-01-02: in the browser version, back left the app. Now it closes one level at a time (webTrail/webBack in 11-render.js) and leaves only from the first page.
+- A name in the ranking of people, in the ranking inside a group and in the race of the week opens the page, with the button to ask. Only people who may be found in the search, and the own circle; nobody under 18.
 - Night of 2027-01-01, walks the phone notices by itself: when Android never told the end of the first walk, the way there and the way back came as one signal, and since 1.0.61 only the longer one was saved. Now each is a walk of its own, with its own route if there is one.
 - Twenty minutes or more without steps inside such a walk no longer count as walking, and the phone's own steps give the distance (a day could say 7.4 km instead of 2.8).
 - What a Guardian sees while Breath is closed follows the steps too: 1.9 km no longer look like 19 km until the app is opened.

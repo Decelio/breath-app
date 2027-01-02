@@ -12,7 +12,7 @@ UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.1
 def api(route):
     u = route.request.url; body = []
     if '/auth/v1/' in u: body = {'access_token': 't', 'refresh_token': 'r', 'expires_in': 3600, 'user': {'id': '11111111-1111-1111-1111-111111111111'}}
-    if 'breath_schema' in u: body = '1.0.22'
+    if 'breath_schema' in u: body = '1.0.63'
     route.fulfill(status=200, content_type='application/json', body=json.dumps(body), headers={'access-control-allow-origin': '*'})
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -26,10 +26,17 @@ with sync_playwright() as p:
         if SHOTS: pg.screenshot(path=f'{SHOTS}/ip_{lang}_0.png')
         pg.click('#instHere')
         if pg.evaluate("window.BreathTest.S.joinAsk && window.BreathTest.S.joinAsk.c") != 'ABCD2345': fail(lang + ' the invite code was lost')
-        pg.evaluate("l=>{const T=window.BreathTest;T.D.lang=l;T.D.profile.onboarded=true;T.D.profile.age='25-34';T.D.profile.name='Sara';T.S.joinAsk=null;T.S.screen='home';T.save();T.render()}", lang); pg.wait_for_timeout(300)
+        pg.evaluate("l=>{const T=window.BreathTest;T.D.lang=l;T.D.profile.onboarded=true;T.D.profile.age='25-34';T.D.profile.name='Sara';T.S.joinAsk=null;T.D.terms={v:'2026-12-29',at:1};T.S.screen='home';T.save();T.render()}", lang); pg.wait_for_timeout(300)
         if pg.evaluate("window.BreathApp.stepsToday()") != 0: fail(lang + ' demo steps shown')
         if pg.locator('[data-a=voice]').count(): fail(lang + ' voice button shown (not possible on iPhone)')
         if SHOTS: pg.screenshot(path=f'{SHOTS}/ip_{lang}_1.png')
+        # the browser's back button goes back level by level and leaves only from the first page
+        V = lambda: pg.evaluate("(() => { const S = BreathTest.S; return [S.screen, S.meSub || '', S.info || '', webDepth()]; })()"); ck = lambda s: (pg.locator(s).first.click(), pg.wait_for_timeout(250)); bk = lambda: (pg.evaluate("history.back()"), pg.wait_for_timeout(300))
+        ck('nav [data-v=me]'); ck('[data-a=me-sub][data-v=general]'); ck('[data-a=info]'); seen = [V()]
+        for _ in range(3): bk(); seen.append(V())
+        if [x[:2] for x in seen] != [['me', 'general'], ['me', 'general'], ['me', ''], ['home', '']] or not seen[0][2] or seen[1][2]: fail(f'{lang} back in the browser: {seen}')
+        ck('nav [data-v=insights]'); ck('nav [data-v=together]'); ck('nav [data-v=me]'); ck('[data-a=me-sub][data-v=privacy]'); ck('[data-a=me-back]'); ck('nav [data-v=home]'); bk(); pg.wait_for_timeout(300)
+        if V()[0] != 'home' or pg.evaluate('webAt') != 0 or '/app/' not in pg.url: fail(f'{lang} back on the first page: {V()} {pg.evaluate("webAt")} {pg.url}')
         pg.locator('[data-a=start][data-v=walk]').first.click(); pg.wait_for_timeout(900)
         if pg.evaluate("window.BreathTest.S.trk.gps") not in ('ok', 'wait'): fail(lang + ' no GPS: ' + str(pg.evaluate("window.BreathTest.S.trk.gps")))
         pg.locator('[data-a=trk-go]').first.click()

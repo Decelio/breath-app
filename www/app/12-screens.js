@@ -344,14 +344,14 @@ function vRanks() {
   const tot = S.rankKind === 'total', mineActs = actsSince(S.range === 'week' ? 7 : 30).filter((a) => !a.est && (tot || a.kind === S.rankKind));
   const mine = tot ? sum(mineActs, actPts) : sum(mineActs, (a) => a.km);
   let rows, note = `<p class="mut" style="margin:0">${t('rankEstNote')}</p>`;
-  if (Cloud.enabled && Array.isArray(S.board)) rows = S.board.map((r) => ({ name: r.is_me ? t('you') : r.name, v: tot ? +r.pts : +r.km, me: r.is_me }));
+  if (Cloud.enabled && Array.isArray(S.board)) rows = S.board.map((r) => ({ id: r.is_me ? '' : r.user_id || '', name: r.is_me ? t('you') : r.name, v: tot ? +r.pts : +r.km, me: r.is_me }));
   else if (Cloud.enabled && S.board === 'loading') return seg + `<div class="card mut">${t('loading')}</div>`;
   else { rows = [{ name: t('you'), v: mine, me: true }]; note = `<p class="mut" style="margin:0">${Cloud.enabled && S.board === 'error' ? t('cloudErr') : t('rankSolo')}</p>` + note; }
   if (!rows.some((r) => r.me) && mine > 0) rows.push({ name: t('you'), v: mine, me: true });
   rows.sort((a, b) => b.v - a.v);
   const mx = Math.max(1, ...rows.map((r) => r.v)), medal = ['linear-gradient(140deg,#FDE68A,#D97706)', 'linear-gradient(140deg,#E5E7EB,#6B7280)', 'linear-gradient(140deg,#FDBA74,#B45309)'];
   const val = (v) => tot ? num(Math.round(v)) + ' ' + t('ptsShort') : num(v, 1) + ' ' + t('km');
-  return seg + `<div class="card col" style="padding:8px 14px;gap:0">${rows.map((r, i) => `<div class="row" style="padding:10px 4px;${r.me ? 'background:var(--purple-t);border-radius:20px;padding-inline:10px' : ''}"><div class="icon" style="width:36px;height:36px;font-weight:900;background:${medal[i] || 'var(--purple-t)'};color:${i < 3 ? '#fff' : 'var(--purple-d)'}">${num(i + 1)}</div><div class="grow"><b>${esc(r.name)}</b><div class="bar" style="margin-top:6px;height:8px"><i style="width:${r.v / mx * 100}%;background:linear-gradient(90deg,var(--purple),var(--purple-d))"></i></div></div><b>${val(r.v)}</b></div>`).join('')}</div>${note}`;
+  return seg + `<div class="card col" style="padding:8px 14px;gap:0">${rows.map((r, i) => `<${r.id ? `button data-a="ppl-open" data-v="${esc(r.id)}" data-n="${esc(r.name)}" aria-label="${esc(tf('openProfileOf', { n: r.name }))}"` : 'div'} class="row rkp" style="width:100%;text-align:start;padding:10px 4px;${r.me ? 'background:var(--purple-t);border-radius:20px;padding-inline:10px' : ''}"><div class="icon" style="width:36px;height:36px;font-weight:900;background:${medal[i] || 'var(--purple-t)'};color:${i < 3 ? '#fff' : 'var(--purple-d)'}">${num(i + 1)}</div><div class="grow" style="min-width:0"><b dir="auto">${esc(r.name)}</b><div class="bar" style="margin-top:6px;height:8px"><i style="width:${r.v / mx * 100}%;background:linear-gradient(90deg,var(--purple),var(--purple-d))"></i></div></div><b>${val(r.v)}</b>${r.id ? `<span class="chv">${ic('chev', 18)}</span>` : ''}</${r.id ? 'button' : 'div'}>`).join('')}</div>${note}`;
 }
 function vPatterns() {
   const cells = []; let mx = 0;
@@ -392,11 +392,11 @@ function myWeekSteps() { if (!real) return stepsToday() + 18400; let n = 0; cons
 function km30() { return sum(D.acts.filter((a) => a.ts > Date.now() - 30 * 864e5), (a) => a.km); }
 function vWeekRace() {
   const me = myWeekSteps(), left = 7 - ((new Date().getDay() + 6) % 7);
-  let rows = Cloud.enabled && S.week && S.week.length ? S.week.map((x) => ({ name: x.is_me ? t('you') : x.name, steps: x.is_me ? Math.max(me, +x.steps) : +x.steps, me: x.is_me })) : [{ name: t('you'), steps: me, me: true }];
+  let rows = Cloud.enabled && S.week && S.week.length ? S.week.map((x) => ({ id: x.is_me ? '' : x.user_id || '', name: x.is_me ? t('you') : x.name, steps: x.is_me ? Math.max(me, +x.steps) : +x.steps, me: x.is_me })) : [{ name: t('you'), steps: me, me: true }];
   rows.sort((a, b) => b.steps - a.steps); const mx = Math.max(1, ...rows.map((r) => r.steps));
   const medal = ['var(--sun)', 'var(--sky)', 'var(--pink)'];
   return `<div class="card col c-green"><div class="row between" style="flex-wrap:wrap;gap:6px"><div class="row" style="gap:6px"><h3>${t('weekRace')}</h3>${ib('race')}</div><span class="pill" style="white-space:nowrap;flex-shrink:0">${tf(left === 1 ? 'dayLeft1' : 'daysLeft', { n: num(left) })}</span></div>
-   <div class="col" style="gap:10px">${rows.slice(0, 8).map((r, i) => `<div class="row" style="gap:10px"><div class="av sm" style="background:${medal[i] || 'var(--green)'}">${num(i + 1)}</div><div class="grow"><div class="row between"><b>${esc(r.name)}</b><span class="mut" style="font-weight:700">${num(r.steps)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3, r.steps / mx * 100)}%;background:${r.me ? 'linear-gradient(90deg,var(--green),var(--green-d))' : 'linear-gradient(90deg,var(--sky),var(--sky-d))'}"></i></div></div></div>`).join('')}</div>
+   <div class="col" style="gap:10px">${rows.slice(0, 8).map((r, i) => `<div class="row" style="gap:10px"><div class="av sm" style="background:${medal[i] || 'var(--green)'}">${num(i + 1)}</div><div class="grow"><div class="row between">${r.id ? `<button data-a="ppl-open" data-v="${esc(r.id)}" data-n="${esc(r.name)}" style="font-weight:800;min-height:32px;text-align:start">${esc(r.name)}</button>` : `<b>${esc(r.name)}</b>`}<span class="mut" style="font-weight:700">${num(r.steps)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3, r.steps / mx * 100)}%;background:${r.me ? 'linear-gradient(90deg,var(--green),var(--green-d))' : 'linear-gradient(90deg,var(--sky),var(--sky-d))'}"></i></div></div></div>`).join('')}</div>
    ${rows.length < 2 ? `<p class="mut" style="margin:0">${t(Cloud.enabled ? 'weekRaceAdd' : 'weekRaceSoon')}</p><button class="btn" data-a="${Cloud.enabled ? 'chx-new' : 'invite'}">${ic(Cloud.enabled ? 'flag' : 'share', 18)}${t('challengeFriend')}</button>` : `<button class="btn soft" data-a="race-share">${ic('share', 18)}${t('shareRace')}</button>`}</div>`;
 }
 function vRewards() {
