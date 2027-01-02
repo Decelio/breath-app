@@ -37,6 +37,20 @@ with sync_playwright() as p:
         if [x[:2] for x in seen] != [['me', 'general'], ['me', 'general'], ['me', ''], ['home', '']] or not seen[0][2] or seen[1][2]: fail(f'{lang} back in the browser: {seen}')
         ck('nav [data-v=insights]'); ck('nav [data-v=together]'); ck('nav [data-v=me]'); ck('[data-a=me-sub][data-v=privacy]'); ck('[data-a=me-back]'); ck('nav [data-v=home]'); bk(); pg.wait_for_timeout(300)
         if V()[0] != 'home' or pg.evaluate('webAt') != 0 or '/app/' not in pg.url: fail(f'{lang} back on the first page: {V()} {pg.evaluate("webAt")} {pg.url}')
+        # two levels with one tap, and sixty random taps: back closes what is open, one thing at a time, and never leaves the app before the first page
+        pg.evaluate("(() => { const b = document.createElement('button'); b.id = 'two'; b.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;width:40px;height:40px'; b.onclick = (e) => { e.stopPropagation(); setTimeout(webTrail, 80); A['care-set'](); }; document.body.append(b); })()"); pg.click('#two'); pg.wait_for_timeout(300); a1 = V(); bk(); a2 = V(); bk(); a3 = V(); pg.evaluate("document.getElementById('two').remove()")
+        if [a1[:2], a2[:2], a3[:2]] != [['me', 'reminders'], ['me', ''], ['home', '']]: fail(f'{lang} two levels with one tap: {a1} {a2} {a3}')
+        import random; R = random.Random(7)
+        for _ in range(60):
+            L = pg.locator('nav button, .stabs button, .subt button, [data-a=me-sub], [data-a=info], [data-a=me-back], [data-a=day-open], [data-a=more]').all(); L = [x for x in L if x.is_visible()]
+            if L:
+                try: R.choice(L).click(timeout=700)
+                except Exception: pass
+            pg.wait_for_timeout(110)
+            if pg.evaluate('webAt < webDepth()'): fail(f'{lang} a level without its way back: {V()} {pg.evaluate("webAt")}'); break
+        n = 0
+        while V()[3] and n < 60: was = V(); bk(); n += 1; now = V(); (now == was) and fail(f'{lang} back did nothing: {was}')
+        if V()[0] != 'home' or '/app/' not in pg.url: fail(f'{lang} after random taps: {V()} {pg.url}')
         pg.locator('[data-a=start][data-v=walk]').first.click(); pg.wait_for_timeout(900)
         if pg.evaluate("window.BreathTest.S.trk.gps") not in ('ok', 'wait'): fail(lang + ' no GPS: ' + str(pg.evaluate("window.BreathTest.S.trk.gps")))
         pg.locator('[data-a=trk-go]').first.click()

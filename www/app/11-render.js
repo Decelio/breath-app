@@ -23,7 +23,7 @@ function goBack() {
 // one: back then closes that level. Only after a tap, because Chrome skips entries that were made without one. On the first page with nothing open, back leaves, after a word.
 const webDepth = () => (termsAsk() ? 1 : 0) + BACK.filter(([k]) => S[k]).length + (S.screen === 'ob' ? S.ob || 0 : 0) + (S.screen === 'track' ? 1 : 0) + (S.meSub ? 1 : 0) + (S.screen === 'together' && S.togTab !== 'guard' ? 1 : 0) + (S.screen === 'insights' && S.insTab !== 'history' ? 1 : 0) + (S.screen !== 'home' && S.screen !== 'ob' ? Math.max(1, NAV.length) : 0);
 let webAt = WEBAPP && history.state ? +history.state.n || 0 : 0;
-function webTrail() { if (webDepth() > webAt) history.pushState({ n: ++webAt }, ''); }
+function webTrail() { while (webDepth() > webAt) history.pushState({ n: ++webAt }, ''); }
 function webBack(e) { const n = e.state ? +e.state.n || 0 : 0, was = webAt; webAt = n; if (n >= was) return; if (webDepth() > 0) { goBack(); return; } if (n > 0) history.go(-n); else toast(t('backOnce')); }
 if (WEBAPP) { addEventListener('click', () => setTimeout(webTrail, 80)); addEventListener('popstate', webBack); }
 const NAV = [];   // where the person came from: the phone's back button returns there

@@ -324,7 +324,7 @@ function vHistory() {
   // Today, the days before it one tap away, any day through the calendar (owner, 2026-12-24)
   const dName = (k) => k === daysAgo(1) ? t('yesterday') : new Date(k + 'T12:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }), old = {}; if (S.hOld) D.acts.forEach((a) => { const k = dk(a.ts); if (k < tk && a.ts >= dayStart(S.hOld)) (old[k] = old[k] || []).push(a); });
   const oldD = Object.keys(old).sort().reverse(), older2 = D.acts.some((a) => dk(a.ts) < tk), further = S.hOld && D.acts.some((a) => a.ts < dayStart(S.hOld));
-  if (!S.hSel) return `${earth}${vCalendar()}<div class="row between" style="gap:8px"><div class="col" style="gap:2px"><h3>${t('today')}</h3>${daySum(tk)}</div>${pick}</div>
+  if (!S.hSel) return `${vLong()}${earth}${vCalendar()}<div class="row between" style="gap:8px"><div class="col" style="gap:2px"><h3>${t('today')}</h3>${daySum(tk)}</div>${pick}</div>
   ${mine.length || dayRest(tk) ? `<div class="card col" style="padding:6px 16px;gap:0">${dayRows(mine, tk)}${dayRest(tk)}</div>` : `<div class="card row">${Nafi('wave', 64, level())}<div class="mut grow">${t('todayNone')}</div></div>`}
   ${AutoDet && !IOS ? `<button class="hlost" data-a="h-lost">${ic('search', 16)}${t('hLost')}</button>` : ''}
   ${older2 ? `<button class="btn soft" data-a="h-old" aria-expanded="${!!S.hOld}">${t(S.hOld ? 'hOldHide' : 'hOldShow')}<span style="display:inline-flex;${S.hOld ? 'transform:scaleY(-1)' : ''}">${ic('down', 18)}</span></button>` : ''}

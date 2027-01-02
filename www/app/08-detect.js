@@ -140,6 +140,14 @@ async function trimWalk(f, ride) {
     Object.assign(f, as(W[0]), { commute: way && (bus || !last) }); return W.slice(1).map((w, i) => ({ id: 'a' + w.st, kind: f.kind, commute: way && !bus && i + 1 === last, ...as(w) })); }
   Object.assign(f, { secs: Math.min(f.secs, Math.max(300, n / STEP_MIN * 78)), hcSteps: Math.round(n), cut: true }); return [];
 }
+// Walks saved too long before 1.0.61 (his decision of 2026-12-28: correct them, but ask first and show the old and the new length). Only ones Android noticed, without a route, that took more than twice what their distance needs.
+const tooLong = (a) => !!a.auto && !a.gps && !a.virt && !a.tmOk && !!FOOT[a.kind] && a.km > 0 && a.secs >= 1800 && Fit.active(a) < 0.5 * a.secs;
+const longOnes = () => D.acts.filter(tooLong).sort((x, y) => y.ts - x.ts);
+function vLong() { const L = longOnes(), a = L[0]; if (!a) return ''; const m = (s) => num(Math.round(s / 60)) + ' ' + t('uMin');
+  return `<div class="card col c-sun" id="longCard" style="gap:10px"><b>${t('longT')}</b><div style="line-height:1.7">${tf('longP', { d: new Date(a.ts).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }), h: hhmm(new Date(a.ts)), k: num(a.km, 1), a: m(a.secs), b: m(Fit.active(a)) })}</div>
+   <div class="row wrap" style="gap:8px"><button class="btn sm" data-a="long-fix" data-v="${esc(a.id)}" ${S.longBusy ? 'disabled' : ''}>${tf('longYes', { b: m(Fit.active(a)) })}</button><button class="btn sm soft" data-a="long-keep" data-v="${esc(a.id)}">${t('longNo')}</button>${L.length > 1 ? `<span class="mut">${tf('longMore', { n: num(L.length - 1) })}</span>` : ''}</div></div>`; }
+async function longFix(id) { const a = D.acts.find((x) => String(x.id) === id); if (!a || S.longBusy) return; const s = Math.round(Fit.active(a)), q = (D.cloud.queue || []).find((x) => x.client_id === String(a.id));
+  S.longBusy = 1; render(true); try { if (q) q.seconds = s; else if (Cloud.enabled && D.cloud.uid) await Cloud.patchAct(a.id, { seconds: s }); a.secsWas = a.secs; a.secs = s; a.end = a.ts + s * 1000; a.tmOk = 1; save(); toast(t('longOk')); } catch (e) { toast(t(e.network ? 'netErr' : 'cloudErr')); } S.longBusy = 0; render(true); }   // the server first: what a Guardian sees and what I see stay the same
 // how much of a way its recordings cover, 0 to 1
 const covered = (f, L) => { const en = f.ts + f.secs * 1000; return sum(L || [], (x) => Math.max(0, Math.min(x.end, en) - Math.max(x.start, f.ts))) / Math.max(1, en - f.ts); };
 async function startAuto(ask) { if (!AutoDet || !D.settings.auto) return false; try { await AutoDet.start({ ask: !!ask }); S.autoOn = true; return true; } catch (e) { S.autoOn = false; return false; } }
