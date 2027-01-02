@@ -1,5 +1,16 @@
 # Checklist of 2026-12-28 (his wish: what is not done, what was removed, what he was asked and did not answer)
 
+## START HERE (2027-01-02, 12:31; he proposed to go on in a new chat)
+Released and live: app and web version 1.0.63, server 1.0.63 (run, checked). Work goes on in branch work/1.0.64; the version number there is still 1.0.63.
+**Decided by him (2027-01-02, 12:31: "سی روز گذشته بمونه، رنک سه ماهه و یک ساله هم بد نیست"), to build in 1.0.64:**
+- Rankings: the last 30 days stay; the label "This month" becomes "last 30 days" (five languages). Two new spans: three months and one year.
+- The server caps every ranking at 31 days: least(greatest(days, 1), 31) in board, group_board, place_board, group_rank (the LAST definition of each in schema.sql counts). Raise it to 366 there, NOT in duel_new. Needs a short update-1.0.64.sql for him. Look at the speed of a year with many people (index on started_at). People who joined lately have less to show: say so in the "i" text. The rules of hidden days stay.
+**Waits for his answer:** may a walk counted only by the phone's own steps give coffee and rank points? Now: no; proposed: leave it so.
+**Waits for him:** the aab of 1.0.63 in the closed test; "Copy report" from the admin panel one day after installing (why no reminder came on 1 January); the yes on the card in History for 22 December; a real photo of spring for the site; does he want breath.html in the new style.
+**Google:** the 14 days count while at least 12 testers stay opted in without a break; about 15 January at the earliest he can apply for production.
+**Never tried on real devices:** back button in Safari on an iPhone; the counting of walks whose end Android never told, with a real walk.
+**People nearby who have Breath** (both visible, rough distance, adults only): issue 27, after the six-week test. Supabase maintenance: 5 January, 13:00 to 16:00.
+
 **2027-01-02, 10:15:** 1.0.63 released after a review (his words "یه بررسی عمیق بکن ... بعد بیا ورژن بده برا گوگل"). Server 1.0.63 is run (checked). Waiting for him: the aab into the closed test, the full report of his phone, should a walk counted only by the phone's own steps give coffee and rank points (now: no), "this month" in the rankings = last 30 days or the month of the calendar.
 
 **2027-01-01, 21:29:** 1.0.61 released on his words "با بحثایی که شده ورژن بده". 22:16: his yes to the coffee rule and to Settings without Settings: 1.0.62. Waiting for him: update-1.0.62.sql, the aab, correcting the old walk of 22 December, the full report of his phone (why no reminder came on 1 January although both switches are on).
